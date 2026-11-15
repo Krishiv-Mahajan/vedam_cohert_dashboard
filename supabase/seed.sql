@@ -1,0 +1,2 @@
+-- Seed data for local development.
+-- Add inserts here once the first migrations in supabase/migrations exist.
