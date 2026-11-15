@@ -20,8 +20,8 @@ Local stack: Postgres 17, API on `127.0.0.1:54321`, DB on `127.0.0.1:54322` (`su
 | `…_verification_scoring_appeals.sql`    | Evidence checks, reviews, decisions, appeals                                  | Dev                                       |
 | `…_wallets_rewards_inventory.sql`       | Wallets, XP/VC, awards, rewards, stock, reservations                          | Anuruddha (+ Dev for award issuance RPCs) |
 | `…_projects_assessments_graduation.sql` | Projects, assessments, graduation                                             | Anuruddha                                 |
-| `…_portfolio_recognition_alumni.sql`    | Portfolios, recognition, alumni                                               | Confirm ownership                         |
-| `…_operations.sql`                      | Notifications, content, settings, approvals, budgets, imports, reports        | Split — see TEAM_DEVELOPMENT              |
+| `…_portfolio_recognition_alumni.sql`    | Portfolios, recognition, alumni                                               | Dev (Module 8 — F25, F26, F35)            |
+| `…_operations.sql`                      | Notifications, content, settings, approvals, budgets, imports, reports        | Split — see TEAM_DEVELOPMENT.md           |
 | `…_storage.sql`                         | Buckets: avatars, learning-evidence, content-attachments, support-attachments | Shared                                    |
 | `…_security_private_execute.sql`        | Hardens `private` EXECUTE grants                                              | All (do not regress)                      |
 

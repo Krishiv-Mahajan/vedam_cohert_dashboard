@@ -2,6 +2,41 @@
 
 Get a local app + local Supabase database running. **Do not put production project credentials in `.env.local` for daily development.** Use the local stack from `supabase start` and copy keys from `supabase status`.
 
+Ownership, first tasks, and PR rules: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md).
+
+---
+
+## Database environments
+
+| Environment                           | Purpose                                              | Day-to-day?                                        |
+| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| **Local Supabase** (`supabase start`) | Default for daily development, migrations, and pgTAP | Yes — use this                                     |
+| **Shared non-production Supabase**    | Integration testing and demos                        | Only when coordinating a demo or integration check |
+| **Production Supabase**               | Live programme data                                  | **Never** for ordinary development or testing      |
+
+Rules:
+
+- Fill `.env.local` from **local** `supabase status` keys.
+- Do not point a laptop env at production “just to try something.”
+- Shared non-production access is arranged with the project lead; it does not replace local migration discipline.
+- Schema changes always start as versioned migrations applied locally first.
+
+---
+
+## Git and PR workflow (day one)
+
+Agreed team workflow (no `develop` branch):
+
+1. Work from up-to-date `main`: `git checkout main && git pull`
+2. Create a task branch: `feat/<module>-<description>` or `fix/<module>-<description>`
+3. Never push commits directly to `main`; never develop features on `main`
+4. Before opening a PR: `npm run check` and `npm run build` (plus DB reset/test/types if SQL changed)
+5. Open a PR targeting `main`; at least one other developer must review
+6. Coordinate before touching shared files or cross-module schema
+7. Never commit secrets or `.env.local`
+
+Full detail: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md).
+
 ---
 
 ## Prerequisites
@@ -14,7 +49,7 @@ Get a local app + local Supabase database running. **Do not put production proje
 | Docker       | Required for local Supabase                                                                                                         |
 | Supabase CLI | Install per [Supabase CLI docs](https://supabase.com/docs/guides/local-development/cli/getting-started) (`supabase` on your `PATH`) |
 
-Optional: access to the linked remote Supabase project for demos — ask the project lead. That is separate from local env files.
+Optional: access to the **shared non-production** Supabase project for integration demos — ask the project lead. That is separate from local env files and is not a substitute for local development.
 
 ---
 
@@ -165,9 +200,10 @@ Your feature folder under `src/features/<module>/` starts empty (`.gitkeep`). De
 ## Day-one checklist
 
 - [ ] Docker + Supabase CLI working (`supabase start`)
-- [ ] `.env.local` filled with **local** keys only
+- [ ] `.env.local` filled with **local** keys only (not production)
 - [ ] `npm ci` && `npm run db:reset` && `npm run db:test` pass
 - [ ] `npm run dev` shows the home page
 - [ ] `npm run check` passes
-- [ ] You know your owner section in [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)
+- [ ] You know your modules and first deliverables in [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)
+- [ ] You will branch as `feat/…` or `fix/…` and open PRs to `main` (no direct pushes to `main`)
 - [ ] You have **not** committed secrets

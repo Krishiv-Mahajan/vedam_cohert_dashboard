@@ -28,7 +28,7 @@ Stack facts: Next.js App Router, Supabase session clients, privileged writes via
 ## Request validation
 
 1. Parse and validate **before** any write.
-2. Prefer a shared schema library once the team adds one (decision open — see unresolved list in [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)). Until then, validate explicitly and reject unknown fields.
+2. Standardize on **Zod** for client and server input validation (confirmed — see [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)). Each module owns its schemas; server-side validation remains mandatory. Until Zod is installed (separate task), validate explicitly and reject unknown fields.
 3. Never trust client-supplied actor ids, role names, or “on behalf of” user ids. The database takes `auth.uid()`.
 4. Coerce UUIDs and enums carefully; pass Postgres enum labels that match generated `Database` types.
 5. Cap string lengths to match DB checks (see column `check` constraints in migrations).

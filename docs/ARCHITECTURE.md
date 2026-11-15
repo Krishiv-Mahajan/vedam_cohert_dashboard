@@ -34,7 +34,7 @@ Requirements authority: [`docs/featureBook.md`](featureBook.md) (features F01–
 
 - Authenticate with the **user** session client (`@/lib/supabase/server`) and `supabase.auth.getClaims()` (not `getSession()` alone).
 - Prefer `supabase.rpc('command_name', …)` for privileged writes; do not bypass RLS with the service role except for integration workers.
-- Validate input at the boundary; map DB errors to stable API error shapes (see [`API_CONVENTIONS.md`](API_CONVENTIONS.md)).
+- Validate input at the boundary with **Zod** (client and server); server-side validation and authorization remain mandatory. Each module owns its schemas. Map DB errors to stable API error shapes (see [`API_CONVENTIONS.md`](API_CONVENTIONS.md)). Zod installation is a separate implementation task.
 
 ### Database (Supabase)
 
@@ -83,15 +83,15 @@ src/
 │   ├── (auth)/               # Sign-in / sign-up (F02)
 │   ├── (dashboard)/          # Authenticated app shell
 │   └── api/                  # Route Handlers (empty until features land)
-├── features/                 # Module ownership boundary
-│   ├── identity/             # Krishiv
-│   ├── learning/             # Arya
-│   ├── mentorship/           # Arya
-│   ├── contributions/        # Dev
-│   ├── rewards/              # Anuruddha
-│   ├── projects/             # Anuruddha
-│   ├── portfolio/            # Shared — confirm (see TEAM_DEVELOPMENT.md)
-│   └── administration/       # Krishiv
+├── features/                 # Module ownership boundary (see TEAM_DEVELOPMENT.md)
+│   ├── identity/             # Krishiv — Module 2
+│   ├── learning/             # Arya — Modules 1/3 (with app/(public)/)
+│   ├── mentorship/           # Arya — Modules 4/9
+│   ├── contributions/        # Dev — Module 5
+│   ├── rewards/              # Anuruddha — Module 6
+│   ├── projects/             # Anuruddha — Module 7
+│   ├── portfolio/            # Dev — Module 8 (F25, F26, F35)
+│   └── administration/       # Krishiv — Module 10
 ├── components/{ui,layout,shared}/
 ├── lib/supabase/{client,server,admin}.ts
 ├── hooks/
@@ -133,5 +133,5 @@ Do not put cross-module business logic in `app/`. Shared UI goes in `components/
 
 - [`DATABASE_GUIDE.md`](DATABASE_GUIDE.md) — schema domains, migrations, testing
 - [`API_CONVENTIONS.md`](API_CONVENTIONS.md) — handlers, errors, authz
-- [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md) — ownership and Git
-- [`TEAM_ONBOARDING.md`](TEAM_ONBOARDING.md) — local setup
+- [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md) — module ownership, decisions, Git/PR workflow, first deliverables
+- [`TEAM_ONBOARDING.md`](TEAM_ONBOARDING.md) — local setup, Git workflow, database environments
