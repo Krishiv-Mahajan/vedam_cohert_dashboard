@@ -2,7 +2,7 @@
 
 Four developers share one repo and one schema. Own your feature folders and primary migrations; coordinate anything that crosses wallets, grants, policies, shared UI, or another owner's authoritative data.
 
-Requirements authority: [`featureBook.md`](featureBook.md). Schema authority: `supabase/migrations/`. Setup: [`TEAM_ONBOARDING.md`](TEAM_ONBOARDING.md).
+Requirements authority: [`featureBook.md`](featureBook.md). Schema authority: `supabase/migrations/`. Setup: [`TEAM_ONBOARDING.md`](TEAM_ONBOARDING.md). Git branching and PRs: [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md).
 
 ---
 
@@ -237,30 +237,30 @@ Initial task list per developer. Order within each list is preferred; cross-owne
 
 ## Git branch and PR workflow
 
-Agreed workflow (no `develop` branch at this stage):
+**Canonical policy:** [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md). Do not use older “branch from `main` / PR to `main`” shortcuts.
 
-| Rule                     | Detail                                                                      |
-| ------------------------ | --------------------------------------------------------------------------- |
-| Stable branch            | `main` is the stable integration branch                                     |
-| No direct work on `main` | No feature development and **no direct pushes** to `main`                   |
-| Branch per task          | Each task gets its own feature branch                                       |
-| Naming                   | `feat/<module>-<description>` or `fix/<module>-<description>`               |
-| Examples                 | `feat/learning-mission-submit`, `fix/contributions-claim-rls`               |
-| PR target                | All PRs target `main`                                                       |
-| Review                   | At least **one other developer** must review each PR                        |
-| Quality gate             | `npm run check` and `npm run build` must pass before merging                |
-| Database                 | Schema changes require **versioned** Supabase migrations                    |
-| Shared / cross-module    | Shared files and cross-module schema changes require **prior coordination** |
-| Secrets                  | Never commit secrets or `.env.local`                                        |
+| Rule                   | Detail                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| Permanent branches     | `main` = production; `development` = integration. No separate `prod` / `production` branch  |
+| Module branches        | `module/<module-name>` created from latest `development` (see mapping in `GIT_WORKFLOW.md`) |
+| Task branches          | `feat                                                                                       | fix   | refactor                                                              | docs | test/<name>` created from the owning **module** branch only |
+| Repo-wide docs/tooling | Temporary `docs                                                                             | chore | ci/…`from`development`→ PR to`development`only (see`GIT_WORKFLOW.md`) |
+| PR hierarchy           | Feature → module → `development` → `main`. Never feature → `main`; never module → `main`    |
+| Review                 | At least **one other developer** must review each PR                                        |
+| Quality gate           | `npm run check` and `npm run build` must pass before merging                                |
+| Database               | Schema changes require **versioned** Supabase migrations                                    |
+| Shared / cross-module  | Shared files and cross-module schema changes require **prior coordination** with owners     |
+| Secrets                | Never commit secrets or `.env.local`                                                        |
 
-Day-to-day steps:
+Day-to-day steps (abbreviated; full commands in `GIT_WORKFLOW.md`):
 
-1. `git checkout main && git pull`
-2. `git checkout -b feat/<module>-<short-description>` (or `fix/...`)
+1. Update `development`, then work on your `module/<name>` branch (create it from `development` if missing).
+2. From the module branch, create `feat|fix|…/<short-description>`.
 3. Keep commits focused; one migration concern per PR when possible.
 4. Before push: `npm run check` and `npm run build`. If SQL changed: `npm run db:reset && npm run db:test && npm run db:types`.
-5. Open PR → `main`; request at least one review (prefer a different module owner for shared/schema PRs).
-6. Merge only after checks and review pass.
+5. Open PR → **module** branch; request at least one review (prefer a different module owner for shared/schema PRs).
+6. After module testing, PR module → `development`; after full integration, PR `development` → `main`.
+7. Merge only after checks and review pass.
 
 ---
 
