@@ -73,3 +73,28 @@ export interface ProgrammeOverviewData {
   phases: PublicPhaseSummary[];
   tracks: PublicTrackSummary[];
 }
+
+// Module 08 Consented Showcase & Recognition Projections
+export interface ConsentedPortfolioItem {
+  id: string;
+  portfolioId: string;
+  sourceType:
+    "learning_submission" | "contribution_award" | "project" | "assessment";
+  publicTitle: string;
+  publicSummary: string | null;
+  authorDisplayName: string | null;
+  authorHeadline: string | null;
+  authorSlug: string | null;
+}
+
+export interface ConsentedLeaderboardEntry {
+  rank: number;
+  displayName: string | null;
+  xp: number;
+}
+
+export interface ConsentedRecognitionData {
+  periodName: string | null;
+  entries: ConsentedLeaderboardEntry[];
+  showcaseItems: ConsentedPortfolioItem[];
+}

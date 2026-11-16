@@ -24,13 +24,19 @@ export function PublicFooter() {
             href="/programme"
             className="transition-colors hover:text-foreground"
           >
-            Programme
+            Programme & Tracks
           </Link>
           <Link
             href="/events"
             className="transition-colors hover:text-foreground"
           >
-            Events
+            Events & Sessions
+          </Link>
+          <Link
+            href="/showcase"
+            className="transition-colors hover:text-foreground"
+          >
+            Hall of Fame
           </Link>
           <Link
             href="/policies"
@@ -42,7 +48,7 @@ export function PublicFooter() {
             href="/apply"
             className="font-semibold text-primary transition-colors hover:text-foreground"
           >
-            Apply (P06)
+            Apply
           </Link>
         </nav>
       </div>

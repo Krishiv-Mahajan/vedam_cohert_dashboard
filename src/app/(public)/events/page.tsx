@@ -26,7 +26,7 @@ export default async function PublicEventsPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <span className="text-xs font-semibold tracking-wider text-primary uppercase">
-              Public Events & Sessions (P03)
+              Public Events & Sessions
             </span>
             <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               Published Technical Sessions & Workshops
@@ -98,7 +98,7 @@ export default async function PublicEventsPage() {
             <div className="mt-5">
               <Button asChild size="sm" className="gap-1.5 font-medium">
                 <Link href="/apply">
-                  Apply for Admission (P06)
+                  Apply for Admission
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </Button>

@@ -16,7 +16,7 @@ export default function PoliciesPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <span className="text-xs font-semibold tracking-wider text-primary uppercase">
-              Governance & Rules (P05)
+              Governance & Rules
             </span>
             <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               Cohort Policies & Guidelines

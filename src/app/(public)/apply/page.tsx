@@ -18,7 +18,7 @@ export default function ApplyPage() {
         </div>
 
         <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">
-          Admission Page (P06)
+          Admission Page
         </span>
 
         <h1 className="mt-4 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

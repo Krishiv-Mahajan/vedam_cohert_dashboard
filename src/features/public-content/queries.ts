@@ -4,6 +4,9 @@ import type {
   PublicPhaseSummary,
   PublicSessionSummary,
   ProgrammeOverviewData,
+  ConsentedPortfolioItem,
+  ConsentedRecognitionData,
+  ConsentedLeaderboardEntry,
 } from "./types";
 
 /**
@@ -297,5 +300,133 @@ export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
     }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * Fetch consented portfolio items (P04 / M08).
+ * Privacy & Security Invariants:
+ * - Query executes via user/anon RLS client (never admin)
+ * - RLS policy on portfolio_items: only items where private.is_item_published(id) is true
+ * - RLS policy on portfolios: only portfolios where private.has_published_items(id) is true
+ * - Never joins raw wallets, private scores, or unconsented profiles
+ */
+export async function getConsentedShowcaseItems(): Promise<
+  ConsentedPortfolioItem[]
+> {
+  try {
+    const supabase = await createClient();
+
+    // Query published portfolio items visible through RLS
+    const { data: items, error: itemsError } = await supabase
+      .from("portfolio_items")
+      .select(
+        "id, portfolio_id, source_type, public_title, public_summary, sort_order",
+      )
+      .order("sort_order", { ascending: true })
+      .limit(12);
+
+    if (itemsError || !items || items.length === 0) {
+      return [];
+    }
+
+    const portfolioIds = Array.from(new Set(items.map((i) => i.portfolio_id)));
+
+    // Fetch matching consented public portfolios
+    const { data: portfolios } = await supabase
+      .from("portfolios")
+      .select("id, public_slug, public_display_name, headline")
+      .in("id", portfolioIds);
+
+    const portfolioMap = new Map(
+      portfolios?.map((p) => [
+        p.id,
+        {
+          slug: p.public_slug,
+          name: p.public_display_name,
+          headline: p.headline,
+        },
+      ]) ?? [],
+    );
+
+    return items.map((item) => {
+      const author = portfolioMap.get(item.portfolio_id);
+      return {
+        id: item.id,
+        portfolioId: item.portfolio_id,
+        sourceType: item.source_type,
+        publicTitle: item.public_title,
+        publicSummary: item.public_summary,
+        authorDisplayName: author?.name ?? "Anonymous Builder",
+        authorHeadline: author?.headline ?? null,
+        authorSlug: author?.slug ?? null,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetch consented recognition leaderboard for active public period (M08).
+ * Calls public.recognition_leaderboard(period_id) RPC.
+ * Identities appear only if public_identity_consent is true.
+ */
+export async function getConsentedRecognition(): Promise<ConsentedRecognitionData> {
+  const showcaseItems = await getConsentedShowcaseItems();
+
+  try {
+    const supabase = await createClient();
+
+    // Fetch latest published recognition period for public audience
+    const { data: periods, error: periodError } = await supabase
+      .from("recognition_periods")
+      .select("id, name, status, audience, starts_at, ends_at")
+      .eq("status", "published")
+      .eq("audience", "public")
+      .order("ends_at", { ascending: false })
+      .limit(1);
+
+    if (periodError || !periods || periods.length === 0) {
+      return {
+        periodName: null,
+        entries: [],
+        showcaseItems,
+      };
+    }
+
+    const activePeriod = periods[0];
+
+    // Call public RPC recognition_leaderboard
+    const { data: leaderboardData, error: leaderboardError } =
+      await supabase.rpc("recognition_leaderboard", {
+        p_period_id: activePeriod.id,
+      });
+
+    if (leaderboardError || !leaderboardData) {
+      return {
+        periodName: activePeriod.name,
+        entries: [],
+        showcaseItems,
+      };
+    }
+
+    const entries: ConsentedLeaderboardEntry[] = leaderboardData.map((row) => ({
+      rank: Number(row.rank),
+      displayName: row.display_name ?? "Anonymous Builder",
+      xp: Number(row.xp),
+    }));
+
+    return {
+      periodName: activePeriod.name,
+      entries,
+      showcaseItems,
+    };
+  } catch {
+    return {
+      periodName: null,
+      entries: [],
+      showcaseItems,
+    };
   }
 }

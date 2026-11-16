@@ -28,7 +28,7 @@ export default async function ProgrammeSyllabusPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <span className="text-xs font-semibold tracking-wider text-primary uppercase">
-              Programme Syllabus (P02)
+              Programme Syllabus
             </span>
             <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               180-Day Curriculum & Track Breakdown
@@ -64,7 +64,7 @@ export default async function ProgrammeSyllabusPage() {
             </p>
           </div>
 
-          <TrackCardGrid tracks={tracks} />
+          <TrackCardGrid tracks={tracks} columns={4} />
         </div>
       </section>
 
@@ -140,7 +140,7 @@ export default async function ProgrammeSyllabusPage() {
           <div className="mt-14 text-center">
             <Button asChild size="lg" className="gap-2 font-semibold">
               <Link href="/apply">
-                Start Your Application (P06)
+                Start Your Application
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>

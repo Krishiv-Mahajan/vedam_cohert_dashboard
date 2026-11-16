@@ -23,10 +23,10 @@ export function SessionCard({
 
   return (
     <article
-      className={`rounded-xl border bg-card p-6 shadow-xs transition ${
+      className={`rounded-xl border bg-card p-6 shadow-card transition-all duration-200 ${
         isCancelled
           ? "border-destructive/30 bg-destructive/5 opacity-85"
-          : "border-border hover:border-border/80"
+          : "border-border hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card-hover"
       }`}
       aria-labelledby={`session-title-${session.id}`}
     >
@@ -47,19 +47,19 @@ export function SessionCard({
           )}
         </div>
 
-        {/* Status badges */}
+        {/* Status badges per docs/ui/DESIGN_TOKENS.md */}
         {isCancelled ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
+          <span className="inline-flex items-center gap-1 rounded-md bg-[#C23A1E]/10 px-2 py-0.5 text-xs font-semibold text-[#C23A1E]">
             <Ban className="size-3.5" aria-hidden="true" />
             Cancelled
           </span>
         ) : session.status === "proposed" ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+          <span className="inline-flex items-center gap-1 rounded-md bg-[#FFF3CD] px-2 py-0.5 text-xs font-semibold text-[#5C4400]">
             <AlertCircle className="size-3.5" aria-hidden="true" />
             Proposed
           </span>
         ) : (
-          <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 capitalize dark:text-emerald-400">
+          <span className="inline-flex items-center rounded-md bg-[#1F7A44]/10 px-2 py-0.5 text-xs font-semibold text-[#1F7A44] capitalize">
             {session.status}
           </span>
         )}
@@ -137,7 +137,7 @@ export function SessionCard({
                     {sp.displayName}
                   </span>
                   {isSpeakerProposed && (
-                    <span className="py-0.2 rounded bg-amber-500/10 px-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    <span className="rounded bg-[#FFF3CD] px-1.5 py-0.5 text-[10px] font-semibold text-[#5C4400]">
                       Proposed
                     </span>
                   )}

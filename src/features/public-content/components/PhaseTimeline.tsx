@@ -22,7 +22,7 @@ export function PhaseTimeline({
             } gap-6 md:gap-12`}
           >
             {/* Timeline node */}
-            <div className="absolute top-1 left-4 flex size-7 -translate-x-1/2 items-center justify-center rounded-full border-4 border-background bg-primary text-[10px] font-bold text-primary-foreground md:left-1/2">
+            <div className="absolute top-2 left-4 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border-4 border-background bg-gradient-to-br from-[#8A18FF] to-[#2B135C] text-xs font-black text-white shadow-xs md:left-1/2">
               {phase.sequence}
             </div>
 
@@ -30,24 +30,21 @@ export function PhaseTimeline({
             <div
               className={`ml-10 w-[calc(100%-2.5rem)] md:ml-0 md:w-1/2 ${isEven ? "md:text-right" : "md:text-left"}`}
             >
-              <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <div className="rounded-xl border border-border/80 bg-card p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card-hover">
                 <div
-                  className={`mb-2 flex flex-wrap items-center gap-2 ${isEven ? "md:justify-end" : "md:justify-start"}`}
+                  className={`mb-3 flex flex-wrap items-center gap-2 ${isEven ? "md:justify-end" : "md:justify-start"}`}
                 >
-                  <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+                  <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary tabular-nums">
                     {hasApprovedCalendar
-                      ? `Days ${phase.startDay}–${phase.endDay}`
-                      : `Relative Day ${phase.startDay} – Day ${phase.endDay}`}
-                  </span>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    Phase 0{phase.sequence}
+                      ? `Phase ${phase.sequence}: Days ${phase.startDay}–${phase.endDay}`
+                      : `Phase ${phase.sequence}: Relative Day ${phase.startDay} – Day ${phase.endDay}`}
                   </span>
                 </div>
-                <h4 className="font-heading text-base font-semibold tracking-tight text-foreground">
+                <h4 className="font-heading text-lg font-bold tracking-tight text-foreground">
                   {phase.name}
                 </h4>
                 {phase.summary && (
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {phase.summary}
                   </p>
                 )}
