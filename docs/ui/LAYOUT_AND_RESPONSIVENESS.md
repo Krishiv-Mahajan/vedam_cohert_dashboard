@@ -10,11 +10,11 @@ Do **not** simply shrink desktop layouts. Adapt navigation, tables, forms, and w
 
 Three shells, one brand:
 
-| Shell      | Surfaces                                            | Chrome                                                    |
-| ---------- | --------------------------------------------------- | --------------------------------------------------------- |
+| Shell | Surfaces | Chrome |
+| ----- | -------- | ------ |
 | **Public** | F01 explore, F28 content, public portfolio showcase | Marketing-style top nav + brand-true CTAs; no app sidebar |
-| **Auth**   | F02 sign-in / identity linking                      | Split brand panel + form (portal precedent)               |
-| **App**    | Authenticated Learn / Workbench                     | Top bar + left sidebar + content canvas `#F3F1F6`         |
+| **Auth** | F02 sign-in / identity linking | Split brand panel + form (portal precedent) |
+| **App** | Authenticated Learn / Workbench | Top bar + left sidebar + content canvas `#F3F1F6` |
 
 Public vs private data boundaries from the Feature Book apply regardless of shell.
 
@@ -22,15 +22,15 @@ Public vs private data boundaries from the Feature Book apply regardless of shel
 
 ## 2. App chrome constants (PROPOSED)
 
-| Element           | Spec                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| Top bar           | Height 64px, white, 1px bottom `border`; logo + name left; search, inbox, avatar right |
-| Sidebar collapsed | 64px icon rail                                                                         |
-| Sidebar expanded  | 240px with labels                                                                      |
-| Active nav        | Pill fill `#530E99`, white icon/label                                                  |
-| Content max width | 1280px centered                                                                        |
-| Content padding   | 24px (`space.6`)                                                                       |
-| Grid              | 12 columns, 24px gutters (desktop)                                                     |
+| Element | Spec |
+| ------- | ---- |
+| Top bar | Height 64px, white, 1px bottom `border`; logo + name left; search, inbox, avatar right |
+| Sidebar collapsed | 64px icon rail |
+| Sidebar expanded | 240px with labels |
+| Active nav | Pill fill `#530E99`, white icon/label |
+| Content max width | 1280px centered |
+| Content padding | 24px (`space.6`) |
+| Grid | 12 columns, 24px gutters (desktop) |
 
 Logo clear space ≥ 30% of logo size (BRANDBOOK).
 
@@ -40,13 +40,13 @@ Logo clear space ≥ 30% of logo size (BRANDBOOK).
 
 Role-scoped groups (show only what grants allow):
 
-| Group           | Typical roles                | Contents (Feature Book oriented)                                                                                      |
-| --------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Learn           | STU (default)                | Home, roadmap/sessions, missions, placement/pod, issues, contributions, wallet, rewards, projects, portfolio, support |
-| Review & Mentor | MEN, TRL, SCR, VER, APL, TEC | Evidence, missions builder, project review, verification, scoring, appeals, sessions ops, milestones, accommodations  |
-| Rewards Ops     | INV, FIN                     | Offers/inventory, fulfillment, budgets/procurement                                                                    |
-| Admin           | OPS, GOV, SYS, COM           | Cohort config, applications, health, approvals, content, imports, audit, roles/settings                               |
-| Account         | all                          | Profile/identity, notifications                                                                                       |
+| Group | Typical roles | Contents (Feature Book oriented) |
+| ----- | ------------- | -------------------------------- |
+| Learn | STU (default) | Home, roadmap/sessions, missions, placement/pod, issues, contributions, wallet, rewards, projects, portfolio, support |
+| Review & Mentor | MEN, TRL, SCR, VER, APL, TEC | Evidence, missions builder, project review, verification, scoring, appeals, sessions ops, milestones, accommodations |
+| Rewards Ops | INV, FIN | Offers/inventory, fulfillment, budgets/procurement |
+| Admin | OPS, GOV, SYS, COM | Cohort config, applications, health, approvals, content, imports, audit, roles/settings |
+| Account | all | Profile/identity, notifications |
 
 **Workbench mode:** reviewer/ops/admin routes use dense full-width layout; sidebar collapsed by default; queue + filter + side detail.
 
@@ -60,9 +60,9 @@ Do not ship a student-only 5-item sidebar for the full product — Feature Book 
 
 Example composition (PROPOSED):
 
-1. Hero row: continue-learning (8 col) + calendar (4 col)
-2. Progress row: roadmap (4) + missions due (4) + wallet summary (4)
-3. Lower rows: contributions / projects as needed
+1. Hero row: continue-learning (8 col) + calendar (4 col)  
+2. Progress row: roadmap (4) + missions due (4) + wallet summary (4)  
+3. Lower rows: contributions / projects as needed  
 
 One primary job per section. Hero pastels allowed here; not on every card below.
 
@@ -70,11 +70,11 @@ One primary job per section. Hero pastels allowed here; not on every card below.
 
 ## 5. Breakpoints (PROPOSED)
 
-| Name    | Width      | Behaviour                                                             |
-| ------- | ---------- | --------------------------------------------------------------------- |
-| Desktop | ≥ 1200px   | Full shell (matches current portal minimum)                           |
-| Tablet  | 768–1199px | Icon-rail sidebar; 8-col grid; stack hero                             |
-| Mobile  | < 768px    | Bottom tab (≤5 core Learn destinations); top bar keeps inbox + avatar |
+| Name | Width | Behaviour |
+| ---- | ----- | --------- |
+| Desktop | ≥ 1200px | Full shell (matches current portal minimum) |
+| Tablet | 768–1199px | Icon-rail sidebar; 8-col grid; stack hero |
+| Mobile | < 768px | Bottom tab (≤5 core Learn destinations); top bar keeps inbox + avatar |
 
 ### Open product decision
 
@@ -87,16 +87,16 @@ Live `student.vedam.org` uses a hard **“Open on Desktop”** gate below 1200px
 
 ## 6. Adaptation rules by pattern
 
-| Pattern             | Desktop                      | Tablet                      | Mobile                                                      |
-| ------------------- | ---------------------------- | --------------------------- | ----------------------------------------------------------- |
-| Nav                 | Expanded/collapsible sidebar | Icon rail                   | Bottom tabs (Learn)                                         |
-| Cards               | Multi-column grid            | 2-col / stack               | Full-width stack                                            |
-| Tables (student)    | Table                        | Table or cards              | Card list                                                   |
-| Tables (workbench)  | Dense table + side panel     | Horizontal scroll + filters | “Best on desktop” message; limited actions only             |
-| Forms               | 1–2 columns                  | 1 column preferred          | 1 column; sticky primary CTA                                |
-| IDE / code evidence | Split description \| editor  | Narrow split or stacked     | Description + status only; defer editing with clear message |
-| Modals              | Centered 560px               | Same                        | Near full-width                                             |
-| Public marketing    | Full marketing layout        | Responsive like vedam.org   | Hamburger + stacked sections                                |
+| Pattern | Desktop | Tablet | Mobile |
+| ------- | ------- | ------ | ------ |
+| Nav | Expanded/collapsible sidebar | Icon rail | Bottom tabs (Learn) |
+| Cards | Multi-column grid | 2-col / stack | Full-width stack |
+| Tables (student) | Table | Table or cards | Card list |
+| Tables (workbench) | Dense table + side panel | Horizontal scroll + filters | “Best on desktop” message; limited actions only |
+| Forms | 1–2 columns | 1 column preferred | 1 column; sticky primary CTA |
+| IDE / code evidence | Split description \| editor | Narrow split or stacked | Description + status only; defer editing with clear message |
+| Modals | Centered 560px | Same | Near full-width |
+| Public marketing | Full marketing layout | Responsive like vedam.org | Hamburger + stacked sections |
 
 Touch targets ≥ 44px. Provide non-hover alternatives for every hover-only affordance.
 

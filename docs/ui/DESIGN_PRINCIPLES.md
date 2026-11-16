@@ -4,12 +4,12 @@ Foundational visual and UX rules for the Vedam Cohort Dashboard. Every module UI
 
 **Labels used in this doc set**
 
-| Label            | Meaning                                                                    |
-| ---------------- | -------------------------------------------------------------------------- |
-| **BRANDBOOK**    | Official Vedam Brandbook Capsule — must follow                             |
-| **FEATURE BOOK** | Product behaviour / privacy / workflow — must follow                       |
-| **OBSERVED**     | Measured on live Vedam properties (research, 15 Nov 2026)                  |
-| **PROPOSED**     | Dashboard UI decision — team standard until superseded in the decision log |
+| Label | Meaning |
+| ----- | ------- |
+| **BRANDBOOK** | Official Vedam Brandbook Capsule — must follow |
+| **FEATURE BOOK** | Product behaviour / privacy / workflow — must follow |
+| **OBSERVED** | Measured on live Vedam properties (research, 15 Nov 2026) |
+| **PROPOSED** | Dashboard UI decision — team standard until superseded in the decision log |
 
 ---
 
@@ -28,13 +28,13 @@ Foundational visual and UX rules for the Vedam Cohort Dashboard. Every module UI
 
 A daily-use operational product that is unmistakably Vedam (violet spine, orange→violet accents, human voice) while staying quiet and predictable where work happens.
 
-| Do                                                                       | Don’t                                                       |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| Lavender-grey canvas, white cards, one warm hero zone per student screen | Paint whole pages with brand gradient or pastels            |
-| Electric Violet for actions and selection only                           | Use violet for success/error/warning                        |
-| Soft portal-like surfaces for Learn                                      | Toy-like 36px radii on dense workbench tables               |
-| Motivational copy in empty/hero spots                                    | Marketing glow shadows, scroll-jacking, autoplay decoration |
-| Dense, calm queues for Review / Ops / Admin                              | A second visual brand for staff                             |
+| Do | Don’t |
+| -- | ----- |
+| Lavender-grey canvas, white cards, one warm hero zone per student screen | Paint whole pages with brand gradient or pastels |
+| Electric Violet for actions and selection only | Use violet for success/error/warning |
+| Soft portal-like surfaces for Learn | Toy-like 36px radii on dense workbench tables |
+| Motivational copy in empty/hero spots | Marketing glow shadows, scroll-jacking, autoplay decoration |
+| Dense, calm queues for Review / Ops / Admin | A second visual brand for staff |
 
 ---
 
@@ -49,12 +49,12 @@ A daily-use operational product that is unmistakably Vedam (violet spine, orange
 
 ### Colour meaning (product application)
 
-| Colour          | Hex                        | Role in product UI                                                                   |
-| --------------- | -------------------------- | ------------------------------------------------------------------------------------ |
-| Electric Violet | `#8A18FF`                  | Primary actions, active nav/tab, focus rings, in-app links                           |
-| Deep Violet     | `#2B135C`                  | Strong headings on light, dark surfaces                                              |
-| Orange          | `#F97D03`                  | Gradient endpoint; celebration / public Apply CTAs — not default in-app primary fill |
-| Brand gradient  | Orange → Violet (diagonal) | Thin bars, button borders, progress/celebration accents — **never behind body text** |
+| Colour | Hex | Role in product UI |
+| ------ | --- | ------------------ |
+| Electric Violet | `#8A18FF` | Primary actions, active nav/tab, focus rings, in-app links |
+| Deep Violet | `#2B135C` | Strong headings on light, dark surfaces |
+| Orange | `#F97D03` | Gradient endpoint; celebration / public Apply CTAs — not default in-app primary fill |
+| Brand gradient | Orange → Violet (diagonal) | Thin bars, button borders, progress/celebration accents — **never behind body text** |
 
 Secondary Brandbook colours (`#0C0931`, `#1D1856`, `#E80074`, `#C200DB`, `#00CFE5`) and neutrals (`#1E1E1E`, `#A7A7A7`, `#F9F9F9`, `#F8F3EA`) are reserved for the uses listed in [`DESIGN_TOKENS.md`](DESIGN_TOKENS.md). Do not invent new brand hexes.
 
@@ -82,10 +82,10 @@ One rule that keeps a multi-role product readable:
 
 Same token set, two density profiles:
 
-| Profile       | Who                                                 | Feel                                                     |
-| ------------- | --------------------------------------------------- | -------------------------------------------------------- |
-| **Learn**     | Students / graduates (default)                      | Spacious cards, larger radii on hero surfaces, calm home |
-| **Workbench** | Mentors, scorers, verification, ops, finance, admin | Compact radii, denser tables, filters + detail panels    |
+| Profile | Who | Feel |
+| ------- | --- | ---- |
+| **Learn** | Students / graduates (default) | Spacious cards, larger radii on hero surfaces, calm home |
+| **Workbench** | Mentors, scorers, verification, ops, finance, admin | Compact radii, denser tables, filters + detail panels |
 
 Do not fork into separate design systems.
 
@@ -109,7 +109,7 @@ These are product requirements expressed as UI rules:
 - Prefer **skeletons** that match layout over full-page spinners for content loads > ~300ms.
 - Every empty list/queue explains **why empty** and **what happens next**.
 - Destructive actions require an explicit confirmation dialog.
-- Disabled controls explain _why_ when the reason is not obvious from context.
+- Disabled controls explain *why* when the reason is not obvious from context.
 - Motion is short (150–250ms ease); respect `prefers-reduced-motion`.
 - Feedback after actions: toast for ephemeral confirmation; inbox (F27) for durable notifications.
 

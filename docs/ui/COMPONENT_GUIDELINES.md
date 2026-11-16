@@ -26,15 +26,15 @@ Style them with Vedam tokens ([`DESIGN_TOKENS.md`](DESIGN_TOKENS.md)); do not fo
 
 **When:** primary user actions; one clear primary per region.
 
-| Variant                     | Appearance                                                              | Use                                                          |
-| --------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Primary                     | Fill `#8A18FF`, white text, radius sm, height ~40px, Nunito Sans 700/14 | Main commit actions (Submit, Complete, Save)                 |
-| Secondary (brand signature) | White fill, 1.5px orange→violet gradient border, violet text            | Emphasised secondary (“View full calendar”, Apply on public) |
-| Tertiary / ghost            | Transparent, violet text, hover `#F3E8FF`                               | Low emphasis                                                 |
-| Outline                     | Border `border`, white/surface fill                                     | Neutral secondary in dense UI                                |
-| Danger                      | Fill `#C23A1E` white text, or outline danger                            | Destructive — always confirm in a dialog                     |
-| Link                        | Violet text, underline on hover                                         | Inline navigation                                            |
-| Icon                        | 40px lavender circle (`#F3E8FF`) + violet glyph                         | Chevron / compact actions                                    |
+| Variant | Appearance | Use |
+| ------- | ---------- | --- |
+| Primary | Fill `#8A18FF`, white text, radius sm, height ~40px, Nunito Sans 700/14 | Main commit actions (Submit, Complete, Save) |
+| Secondary (brand signature) | White fill, 1.5px orange→violet gradient border, violet text | Emphasised secondary (“View full calendar”, Apply on public) |
+| Tertiary / ghost | Transparent, violet text, hover `#F3E8FF` | Low emphasis |
+| Outline | Border `border`, white/surface fill | Neutral secondary in dense UI |
+| Danger | Fill `#C23A1E` white text, or outline danger | Destructive — always confirm in a dialog |
+| Link | Violet text, underline on hover | Inline navigation |
+| Icon | 40px lavender circle (`#F3E8FF`) + violet glyph | Chevron / compact actions |
 
 **States:** default · hover (primary darken ~8%) · focus-visible ring · active (1px press) · disabled (`grey.400` / muted) · loading (spinner replaces label or trailing icon; keep width stable).
 
@@ -64,11 +64,11 @@ Style them with Vedam tokens ([`DESIGN_TOKENS.md`](DESIGN_TOKENS.md)); do not fo
 
 **When:** grouping related content. Prefer cards for **interaction containers** and dashboard modules — not decorative wrapping.
 
-| Variant  | Radius / padding                                        | Use                                         |
-| -------- | ------------------------------------------------------- | ------------------------------------------- |
-| Hero     | `radius.hero` 36px, pastel header → white, padding 24px | Student home / subject-like highlights only |
-| Standard | `radius.lg` 16px, padding 24px                          | Default Learn surfaces                      |
-| Dense    | `radius.md` 12px, padding 16px                          | Workbench panels                            |
+| Variant | Radius / padding | Use |
+| ------- | ---------------- | --- |
+| Hero | `radius.hero` 36px, pastel header → white, padding 24px | Student home / subject-like highlights only |
+| Standard | `radius.lg` 16px, padding 24px | Default Learn surfaces |
+| Dense | `radius.md` 12px, padding 16px | Workbench panels |
 
 **Appearance:** white surface; either soft `shadow.card` or 1px `border` — not both heavy.
 
@@ -133,9 +133,9 @@ Style them with Vedam tokens ([`DESIGN_TOKENS.md`](DESIGN_TOKENS.md)); do not fo
 
 **When:** peer views of one entity (e.g. Session | Attendance | Assignment).
 
-| Variant   | Appearance                                           |
-| --------- | ---------------------------------------------------- |
-| Underline | Grey labels; active violet + 2px underline           |
+| Variant | Appearance |
+| ------- | ---------- |
+| Underline | Grey labels; active violet + 2px underline |
 | Segmented | Lavender track; white active segment (List \| Chart) |
 
 **States:** inactive · active · disabled · overflow (scroll or dropdown on narrow).
@@ -162,12 +162,12 @@ Style them with Vedam tokens ([`DESIGN_TOKENS.md`](DESIGN_TOKENS.md)); do not fo
 
 **When:** workflow state, stock state, publication state.
 
-| Kind              | Style                              |
-| ----------------- | ---------------------------------- |
+| Kind | Style |
+| ---- | ----- |
 | Terminal positive | Filled `#1F7A44`, white text, pill |
-| Pending / neutral | Outline `#637179`                  |
-| Action needed     | `#FFF3CD` bg + `#5C4400` text      |
-| Terminal negative | Filled `#C23A1E`, white text       |
+| Pending / neutral | Outline `#637179` |
+| Action needed | `#FFF3CD` bg + `#5C4400` text |
+| Terminal negative | Filled `#C23A1E`, white text |
 
 Always include a **text label**. Pair with **StateLine** (state + next actor + safe reason) on entity cards/rows — see [`INTERACTION_STATES.md`](INTERACTION_STATES.md).
 
@@ -199,11 +199,11 @@ Always include a **text label**. Pair with **StateLine** (state + next actor + s
 
 **When:** waiting on data.
 
-| Pattern                     | Use                                            |
-| --------------------------- | ---------------------------------------------- |
-| Skeleton cards/rows         | Content regions > ~300ms                       |
-| Violet arc / button spinner | Short tab loads, button pending                |
-| Shell-first                 | Paint chrome immediately; skeleton the content |
+| Pattern | Use |
+| ------- | --- |
+| Skeleton cards/rows | Content regions > ~300ms |
+| Violet arc / button spinner | Short tab loads, button pending |
+| Shell-first | Paint chrome immediately; skeleton the content |
 
 Skeletons must approximate final layout (no layout jump when data arrives).
 
@@ -213,11 +213,11 @@ Skeletons must approximate final layout (no layout jump when data arrives).
 
 **When:** load failure, validation failure, forbidden, policy blocked.
 
-| Level                | Treatment                                       |
-| -------------------- | ----------------------------------------------- |
-| Field                | Inline error text under control                 |
-| Section              | Banner with retry                               |
-| Page                 | Illustration + safe message + recovery CTA      |
+| Level | Treatment |
+| ----- | --------- |
+| Field | Inline error text under control |
+| Section | Banner with retry |
+| Page | Illustration + safe message + recovery CTA |
 | Policy blocked (Dxx) | Explicit “pending policy” — do not fake success |
 
 Never expose stack traces, RLS internals, or confidential details in student-facing errors. Map API codes per [`../API_CONVENTIONS.md`](../API_CONVENTIONS.md).
@@ -244,13 +244,13 @@ Never expose stack traces, RLS internals, or confidential details in student-fac
 
 ## Build order for shared UI (PROPOSED)
 
-1. Token wiring in `globals.css` + fonts
-2. App shell (top bar, sidebar)
-3. Button variants (incl. gradient-border secondary)
-4. Card variants + Status pill + StateLine
-5. Tabs / Segmented
-6. Input / Select / Modal / Toast / Empty / Skeleton
-7. Table / QueueTable
+1. Token wiring in `globals.css` + fonts  
+2. App shell (top bar, sidebar)  
+3. Button variants (incl. gradient-border secondary)  
+4. Card variants + Status pill + StateLine  
+5. Tabs / Segmented  
+6. Input / Select / Modal / Toast / Empty / Skeleton  
+7. Table / QueueTable  
 8. Progress · Calendar · IDE split (as features need them)
 
 Coordinate shell ownership with Identity (auth) and team agreements in [`../TEAM_DEVELOPMENT.md`](../TEAM_DEVELOPMENT.md).
