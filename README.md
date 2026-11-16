@@ -204,9 +204,11 @@ These need the [Supabase CLI](https://supabase.com/docs/guides/local-development
 
 ## Contribution workflow
 
-1. Pull the latest `main`: `git checkout main && git pull`.
-2. Create a branch: `git checkout -b feature/<module>-<short-description>` (or `fix/...`).
+Canonical Git policy: [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Ownership: [`docs/TEAM_DEVELOPMENT.md`](docs/TEAM_DEVELOPMENT.md).
+
+1. Update `development`, then work on your `module/<module-name>` branch (created from `development` if needed).
+2. From the module branch, create `feat|fix|refactor|docs|test/<short-description>` — never branch features from `main` or `development`.
 3. Keep changes inside your module (`src/features/<module>`) where possible. Discuss changes to shared code (`components/`, `lib/`, `config/`) with the team first.
 4. Run `npm run check` and `npm run build` before pushing. If you changed the database, also run `npm run db:reset`, `npm run db:test` and `npm run db:types`.
-5. Push your branch and open a pull request against `main`. Request at least one review from another developer.
-6. Never commit `.env.local`, keys or other secrets.
+5. Open a PR into your **module** branch. After module testing, PR the module into `development`; after full integration, PR `development` into `main`. Request at least one review from another developer.
+6. Never commit `.env.local`, keys or other secrets. Never push directly to `main` or `development`.

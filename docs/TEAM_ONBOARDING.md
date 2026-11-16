@@ -2,7 +2,7 @@
 
 Get a local app + local Supabase database running. **Do not put production project credentials in `.env.local` for daily development.** Use the local stack from `supabase start` and copy keys from `supabase status`.
 
-Ownership, first tasks, and PR rules: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md).
+Ownership and first tasks: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md). Git branching and PRs: [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md).
 
 ---
 
@@ -25,17 +25,17 @@ Rules:
 
 ## Git and PR workflow (day one)
 
-Agreed team workflow (no `develop` branch):
+Module-based workflow (permanent branches: `main` + `development` only):
 
-1. Work from up-to-date `main`: `git checkout main && git pull`
-2. Create a task branch: `feat/<module>-<description>` or `fix/<module>-<description>`
-3. Never push commits directly to `main`; never develop features on `main`
+1. Start from up-to-date `development`, then use your module’s `module/<name>` branch (see [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md))
+2. Create task branches from the **module** branch: `feat|fix|refactor|docs|test/<description>` — never from `main` or `development`
+3. Never push commits directly to `main` or `development`; never develop features on those branches
 4. Before opening a PR: `npm run check` and `npm run build` (plus DB reset/test/types if SQL changed)
-5. Open a PR targeting `main`; at least one other developer must review
+5. Open a PR targeting your **module** branch; later promote module → `development` → `main` via PRs
 6. Coordinate before touching shared files or cross-module schema
 7. Never commit secrets or `.env.local`
 
-Full detail: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md).
+Full detail: [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md). Ownership: [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md).
 
 ---
 
@@ -205,5 +205,5 @@ Your feature folder under `src/features/<module>/` starts empty (`.gitkeep`). De
 - [ ] `npm run dev` shows the home page
 - [ ] `npm run check` passes
 - [ ] You know your modules and first deliverables in [`TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)
-- [ ] You will branch as `feat/…` or `fix/…` and open PRs to `main` (no direct pushes to `main`)
+- [ ] You will branch as `feat|fix|…` from your `module/…` branch and open PRs to the module branch (then module → `development` → `main`; no direct pushes to `main`/`development`)
 - [ ] You have **not** committed secrets
