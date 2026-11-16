@@ -8,11 +8,11 @@ Accessibility is a release gate for UI PRs, not a polish pass.
 
 ## 1. Contrast
 
-| Pairing | Requirement |
-| ------- | ----------- |
-| Body text | ≥ 4.5:1 against background |
-| Large text (≥18px/14px bold) | ≥ 3:1 |
-| UI components / focus | ≥ 3:1 non-text contrast where applicable |
+| Pairing                      | Requirement                              |
+| ---------------------------- | ---------------------------------------- |
+| Body text                    | ≥ 4.5:1 against background               |
+| Large text (≥18px/14px bold) | ≥ 3:1                                    |
+| UI components / focus        | ≥ 3:1 non-text contrast where applicable |
 
 Known good pairings (from research measurements — re-verify after token wiring):
 
@@ -90,11 +90,11 @@ Known good pairings (from research measurements — re-verify after token wiring
 
 Before merge of UI-heavy PRs:
 
-1. Keyboard-only pass of the changed flow  
-2. Spot-check contrast for new colour usage  
-3. Screen reader smoke test for new dialogs/forms (VoiceOver or equivalent)  
-4. Resize to tablet/mobile breakpoints (or document desktop-only exception if team approved)  
-5. Toggle reduced-motion and confirm no broken UX  
+1. Keyboard-only pass of the changed flow
+2. Spot-check contrast for new colour usage
+3. Screen reader smoke test for new dialogs/forms (VoiceOver or equivalent)
+4. Resize to tablet/mobile breakpoints (or document desktop-only exception if team approved)
+5. Toggle reduced-motion and confirm no broken UX
 
 Automated lint/a11y tools help but do not replace the checklist below.
 
@@ -104,13 +104,13 @@ Automated lint/a11y tools help but do not replace the checklist below.
 
 Copy into the PR when UI changes:
 
-- [ ] Text contrast meets AA for new tokens/usages  
-- [ ] Status / charts not colour-only  
-- [ ] Focus visible on all new interactive elements  
-- [ ] Keyboard can complete the primary flow  
-- [ ] Form fields have labels; errors are announced  
-- [ ] Dialogs trap focus and restore it on close  
-- [ ] `prefers-reduced-motion` respected  
-- [ ] Touch targets ≥ 44px where applicable  
-- [ ] Images have appropriate alt text  
-- [ ] No private/confidential data on public surfaces  
+- [ ] Text contrast meets AA for new tokens/usages
+- [ ] Status / charts not colour-only
+- [ ] Focus visible on all new interactive elements
+- [ ] Keyboard can complete the primary flow
+- [ ] Form fields have labels; errors are announced
+- [ ] Dialogs trap focus and restore it on close
+- [ ] `prefers-reduced-motion` respected
+- [ ] Touch targets ≥ 44px where applicable
+- [ ] Images have appropriate alt text
+- [ ] No private/confidential data on public surfaces
