@@ -47,9 +47,10 @@ Canonical repository-wide instructions for every AI coding agent working in this
 Use this priority order:
 
 1. **[`docs/featureBook.md`](docs/featureBook.md)** — product requirements and feature definitions (F01–F38), roles, business rules, unresolved D01–D12.
-2. **[`docs/TEAM_DEVELOPMENT.md`](docs/TEAM_DEVELOPMENT.md)** — module ownership, confirmed cross-module decisions, Git/PR workflow, first deliverables.
-3. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)**, **[`docs/DATABASE_GUIDE.md`](docs/DATABASE_GUIDE.md)**, **[`docs/API_CONVENTIONS.md`](docs/API_CONVENTIONS.md)**, **[`docs/database-security-audit.md`](docs/database-security-audit.md)**, **[`docs/TEAM_ONBOARDING.md`](docs/TEAM_ONBOARDING.md)** — technical conventions, schema, security, setup.
-4. **Existing implementation** (`src/`, `supabase/migrations/`, tests) — what is currently built.
+2. **[`docs/TEAM_DEVELOPMENT.md`](docs/TEAM_DEVELOPMENT.md)** — module ownership, confirmed cross-module decisions, first deliverables.
+3. **[`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md)** — canonical Git branching, PR targets, and merge hierarchy (module-based).
+4. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)**, **[`docs/DATABASE_GUIDE.md`](docs/DATABASE_GUIDE.md)**, **[`docs/API_CONVENTIONS.md`](docs/API_CONVENTIONS.md)**, **[`docs/database-security-audit.md`](docs/database-security-audit.md)**, **[`docs/TEAM_ONBOARDING.md`](docs/TEAM_ONBOARDING.md)** — technical conventions, schema, security, setup.
+5. **Existing implementation** (`src/`, `supabase/migrations/`, tests) — what is currently built.
 
 Rules for agents:
 
@@ -208,20 +209,22 @@ From the Feature Book and database docs — do **not** simplify or reinterpret:
 
 ## H. Git and pull request workflow
 
-From [`docs/TEAM_DEVELOPMENT.md`](docs/TEAM_DEVELOPMENT.md):
+**Canonical policy:** [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Cursor also loads [`.cursor/rules/git-workflow.mdc`](.cursor/rules/git-workflow.mdc). Do not contradict those files.
 
-- `main` is the stable integration branch.
-- Do not develop on or push directly to `main`.
-- Branch naming: `feat/<module>-<description>` or `fix/<module>-<description>`.
-- PRs target `main`.
-- At least one other developer must review.
-- `npm run check` and `npm run build` must pass before merge.
-- Database changes include versioned migrations (+ tests/types as needed).
-- Coordinate shared schema/API/shared-file changes before coding.
+Summary (full detail in `GIT_WORKFLOW.md`):
+
+- Permanent branches only: `main` (production) and `development` (integration). No separate `prod` / `production` branch.
+- Module branches: `module/<module-name>`, always created from latest `development`.
+- Module task branches: `feat|fix|refactor|docs|test/<name>`, always created from the owning **module** branch — never from `main`. Do not create **feature** branches from `development`.
+- Exception: repository-wide documentation, CI, shared tooling, and global config (not owned by one module) may use a temporary `docs|chore|ci/…` branch from `development` with PR → `development` only.
+- PR hierarchy: feature → module → `development` → `main`. Module feature PRs must not target `development` or `main`. Module/feature/temporary docs branches must not merge directly into `main`.
+- Ownership and recommended `module/…` names: [`docs/TEAM_DEVELOPMENT.md`](docs/TEAM_DEVELOPMENT.md) + mapping table in `GIT_WORKFLOW.md` (do not reassign modules).
+- At least one other developer must review each PR.
+- `npm run check` and `npm run build` must pass before merge; database changes include versioned migrations (+ tests/types as needed).
+- Coordinate shared schema/API/shared-file and cross-module work before coding.
 - Never commit `.env.local`, API keys, credentials, or other secrets.
 - Keep PRs focused and reasonably small.
-- No `develop` branch at this stage.
-- Agents: do not commit, push, merge, or deploy unless the human explicitly asks.
+- Agents: check current branch first; never force-push; never delete branches without approval; never switch branches with uncommitted user changes; ask before shared-branch/remote Git ops; stop and explain if on the wrong branch. Do not commit, push, merge, or deploy unless the human explicitly asks.
 
 ---
 
@@ -255,7 +258,7 @@ Rules:
 
 ## J. AI agent operating rules
 
-1. Before implementing, read the relevant Feature Book feature(s) and confirm module ownership in `TEAM_DEVELOPMENT.md`.
+1. Before implementing, read the relevant Feature Book feature(s) and confirm module ownership in `TEAM_DEVELOPMENT.md`. Confirm the current Git branch matches that module per `docs/GIT_WORKFLOW.md`; if not, stop and explain.
 2. Inspect existing implementation and migrations before changing files.
 3. Prefer small, incremental changes over large rewrites.
 4. Do not install new dependencies without a clear reason and **human approval** (includes Zod).
