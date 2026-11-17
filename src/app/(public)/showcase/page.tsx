@@ -4,10 +4,7 @@ import {
   getConsentedRecognition,
   getConsentedShowcaseItems,
 } from "@/features/public-content/queries";
-import {
-  ShowcaseGrid,
-  CohortSnapshotWidget,
-} from "@/features/public-content/components";
+import { ShowcaseGrid } from "@/features/public-content/components";
 
 export const metadata = {
   title: "Hall of Fame & Consented Showcase | Vedam Cohort",
@@ -214,13 +211,6 @@ export default async function ShowcasePage() {
                   </table>
                 </div>
               )}
-            </div>
-          </div>
-
-          {/* Footer Callout: Cohort 01 Snapshot Banner */}
-          <div className="mt-16 border-t border-border/60 pt-10">
-            <div className="mx-auto max-w-xl">
-              <CohortSnapshotWidget />
             </div>
           </div>
         </div>
