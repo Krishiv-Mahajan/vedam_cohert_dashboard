@@ -1,11 +1,11 @@
 import React from "react";
+import { Trophy } from "lucide-react";
 import {
   getConsentedRecognition,
   getConsentedShowcaseItems,
 } from "@/features/public-content/queries";
 import {
   ShowcaseGrid,
-  HallOfFameWidget,
   CohortSnapshotWidget,
 } from "@/features/public-content/components";
 
@@ -49,12 +49,95 @@ export default async function ShowcasePage() {
         </div>
       </section>
 
-      {/* Main Grid: Showcase Artifacts on Left + Leaderboard / Hall of Fame on Right */}
+      {/* Main Content Area */}
       <section className="py-12 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {/* Prominent Centered Hall of Fame Box */}
+          <div className="mb-12">
+            <div className="relative overflow-hidden rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/[0.08] via-card to-[#8A18FF]/[0.05] p-6 shadow-card sm:p-8">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-12 -right-12 h-48 w-48 rounded-full bg-amber-500/10 blur-2xl"
+              />
+              <div className="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-11 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-600 shadow-xs dark:text-amber-400">
+                    <Trophy className="size-5.5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                        Hall of Fame
+                      </h2>
+                      <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                        Opt-In Standouts
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+                      {recognition.periodName
+                        ? `Celebrating standout builders for ${recognition.periodName}`
+                        : "Celebrating verified milestone achievements and standout cohort contributors"}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-xs font-semibold text-muted-foreground">
+                  Ranked by Verified Contribution XP
+                </div>
+              </div>
+
+              {recognition.entries.length === 0 ? (
+                <div className="mt-6 rounded-xl border border-dashed border-amber-500/30 bg-card/60 p-8 text-center backdrop-blur-xs">
+                  <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                    <Trophy className="size-6" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-heading text-sm font-bold text-foreground sm:text-base">
+                    No Standouts Published Yet
+                  </h3>
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    Consented builders with verified milestone achievements and
+                    pull request merges will appear here as the cohort
+                    progresses.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {recognition.entries.slice(0, 6).map((builder) => (
+                    <div
+                      key={builder.rank}
+                      className="flex items-center justify-between rounded-xl border border-border/80 bg-card/90 p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-500/40 hover:shadow-card"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`flex size-7 items-center justify-center rounded-lg text-xs font-bold ${
+                            builder.rank === 1
+                              ? "bg-amber-500/20 text-amber-700 ring-1 ring-amber-500/40 dark:text-amber-300"
+                              : builder.rank === 2
+                                ? "bg-slate-300/30 text-slate-700 ring-1 ring-slate-400/40 dark:text-slate-300"
+                                : builder.rank === 3
+                                  ? "bg-amber-700/20 text-amber-800 ring-1 ring-amber-700/40 dark:text-amber-200"
+                                  : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          #{builder.rank}
+                        </span>
+                        <span className="text-sm font-medium text-foreground">
+                          {builder.displayName ?? "Anonymous Builder"}
+                        </span>
+                      </div>
+                      <span className="font-mono text-sm font-bold text-[#8A18FF]">
+                        {builder.xp.toLocaleString()} XP
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Lower Grid: Showcase Artifacts on Left + Leaderboard / Snapshot on Right */}
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             {/* Left 8 cols: Consented Project / Artifact Showcase */}
-            <div className="space-y-8 lg:col-span-8">
+            <div className="space-y-10 lg:col-span-8">
               <div>
                 <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
                   <div>
@@ -76,7 +159,7 @@ export default async function ShowcasePage() {
               </div>
 
               {/* Full Leaderboard Table (if populated) */}
-              <div className="pt-6">
+              <div className="pt-2">
                 <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
                   <div>
                     <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
@@ -136,12 +219,8 @@ export default async function ShowcasePage() {
               </div>
             </div>
 
-            {/* Right 4 cols: Side Rail Widgets */}
+            {/* Right 4 cols: Cohort Snapshot & Live Overview */}
             <aside className="space-y-6 lg:col-span-4">
-              <HallOfFameWidget
-                entries={recognition.entries}
-                periodName={recognition.periodName}
-              />
               <CohortSnapshotWidget />
             </aside>
           </div>
