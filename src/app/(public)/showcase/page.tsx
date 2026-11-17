@@ -134,95 +134,94 @@ export default async function ShowcasePage() {
             </div>
           </div>
 
-          {/* Lower Grid: Showcase Artifacts on Left + Leaderboard / Snapshot on Right */}
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Left 8 cols: Consented Project / Artifact Showcase */}
-            <div className="space-y-10 lg:col-span-8">
-              <div>
-                <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
-                  <div>
-                    <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
-                      Consented Projects & Milestones
-                    </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Publicly showcased engineering artifacts, capstone
-                      defenses, and open source PRs.
-                    </p>
-                  </div>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {showcaseItems.length}{" "}
-                    {showcaseItems.length === 1 ? "Artifact" : "Artifacts"}
-                  </span>
+          {/* Middle: Consented Projects & Milestones and Recognition Leaderboard */}
+          <div className="space-y-12">
+            <div>
+              <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
+                <div>
+                  <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                    Consented Projects & Milestones
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Publicly showcased engineering artifacts, capstone defenses,
+                    and open source PRs.
+                  </p>
                 </div>
-
-                <ShowcaseGrid items={showcaseItems} />
+                <span className="text-xs font-medium text-muted-foreground">
+                  {showcaseItems.length}{" "}
+                  {showcaseItems.length === 1 ? "Artifact" : "Artifacts"}
+                </span>
               </div>
 
-              {/* Full Leaderboard Table (if populated) */}
-              <div className="pt-2">
-                <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
-                  <div>
-                    <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
-                      Recognition Leaderboard (Opt-In Only)
-                    </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Builders who have granted explicit public identity consent
-                      for verified contribution XP.
-                    </p>
-                  </div>
-                  {recognition.periodName && (
-                    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
-                      {recognition.periodName}
-                    </span>
-                  )}
-                </div>
-
-                {recognition.entries.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border bg-card/40 p-6 py-6 text-center text-xs text-muted-foreground">
-                    <p className="font-medium text-foreground">
-                      Recognition Period in Progress
-                    </p>
-                    <p className="mx-auto mt-1 max-w-md">
-                      Rankings update automatically as contribution reviews are
-                      verified and participants activate public recognition
-                      consent.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-hidden rounded-xl border border-border bg-card">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
-                        <tr>
-                          <th className="px-4 py-3">Rank</th>
-                          <th className="px-4 py-3">Builder</th>
-                          <th className="px-4 py-3 text-right">Verified XP</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/40">
-                        {recognition.entries.map((entry) => (
-                          <tr key={entry.rank} className="hover:bg-muted/20">
-                            <td className="px-4 py-3 font-mono font-bold">
-                              #{entry.rank}
-                            </td>
-                            <td className="px-4 py-3 font-medium text-foreground">
-                              {entry.displayName ?? "Anonymous Builder"}
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono font-bold text-primary">
-                              {entry.xp.toLocaleString()} XP
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+              <ShowcaseGrid items={showcaseItems} />
             </div>
 
-            {/* Right 4 cols: Cohort Snapshot & Live Overview */}
-            <aside className="space-y-6 lg:col-span-4">
+            {/* Full Leaderboard Table (if populated) */}
+            <div className="pt-2">
+              <div className="mb-6 flex items-center justify-between border-b border-border/60 pb-4">
+                <div>
+                  <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                    Recognition Leaderboard (Opt-In Only)
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Builders who have granted explicit public identity consent
+                    for verified contribution XP.
+                  </p>
+                </div>
+                {recognition.periodName && (
+                  <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
+                    {recognition.periodName}
+                  </span>
+                )}
+              </div>
+
+              {recognition.entries.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-card/40 p-6 py-6 text-center text-xs text-muted-foreground">
+                  <p className="font-medium text-foreground">
+                    Recognition Period in Progress
+                  </p>
+                  <p className="mx-auto mt-1 max-w-md">
+                    Rankings update automatically as contribution reviews are
+                    verified and participants activate public recognition
+                    consent.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3">Rank</th>
+                        <th className="px-4 py-3">Builder</th>
+                        <th className="px-4 py-3 text-right">Verified XP</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {recognition.entries.map((entry) => (
+                        <tr key={entry.rank} className="hover:bg-muted/20">
+                          <td className="px-4 py-3 font-mono font-bold">
+                            #{entry.rank}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-foreground">
+                            {entry.displayName ?? "Anonymous Builder"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-primary">
+                            {entry.xp.toLocaleString()} XP
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Footer Callout: Cohort 01 Snapshot Banner */}
+          <div className="mt-16 border-t border-border/60 pt-10">
+            <div className="mx-auto max-w-xl">
               <CohortSnapshotWidget />
-            </aside>
+            </div>
           </div>
         </div>
       </section>
