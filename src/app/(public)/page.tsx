@@ -37,17 +37,17 @@ export default async function ProgrammeOverviewPage() {
   return (
     <div className="flex flex-col">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-card via-card/95 to-background py-16 sm:py-24">
+      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-[#8A18FF]/[0.06] via-card to-background py-16 sm:py-24">
         {/* Subtle grid pattern with bottom gradient mask */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-grid-pattern [mask-image:linear-gradient(to_bottom,white_40%,transparent)] opacity-60"
+          className="pointer-events-none absolute inset-0 -z-10 bg-grid-pattern [mask-image:linear-gradient(to_bottom,white_40%,transparent)] opacity-40"
         />
 
-        {/* Subtle radial brand light accent */}
+        {/* Soft radial purple brand light accent */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-32 left-1/2 -z-10 h-[520px] w-[800px] -translate-x-1/2 blur-2xl hero-glow"
+          className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[520px] w-[800px] -translate-x-1/2 opacity-60 blur-3xl hero-glow"
         />
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -97,7 +97,7 @@ export default async function ProgrammeOverviewPage() {
 
             {/* Key Metrics */}
             <div className="mt-14 grid w-full max-w-4xl grid-cols-2 gap-4 border-t border-border/60 pt-8 sm:grid-cols-4 sm:gap-6">
-              <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card/60 p-4 shadow-xs backdrop-blur-xs">
+              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
                 <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {data.plannedDays}
                 </span>
@@ -105,7 +105,7 @@ export default async function ProgrammeOverviewPage() {
                   Cohort Days
                 </span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card/60 p-4 shadow-xs backdrop-blur-xs">
+              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
                 <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {data.plannedSessions}
                 </span>
@@ -113,7 +113,7 @@ export default async function ProgrammeOverviewPage() {
                   Curated Sessions
                 </span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card/60 p-4 shadow-xs backdrop-blur-xs">
+              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
                 <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   4
                 </span>
@@ -121,7 +121,7 @@ export default async function ProgrammeOverviewPage() {
                   Specialized Tracks
                 </span>
               </div>
-              <div className="flex flex-col items-center rounded-xl border border-border/60 bg-card/60 p-4 shadow-xs backdrop-blur-xs">
+              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
                 <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   100%
                 </span>
