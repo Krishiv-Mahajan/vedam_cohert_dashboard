@@ -134,13 +134,14 @@ export function RoleGrantsInbox({
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-700" />
         <div>
           <span className="font-semibold">
-            F31 Authorization Governance & D04 Notice:
+            F31 Access Governance & Policy Notice:
           </span>{" "}
-          Role assignments are governed by strict two-person separation of
-          duties. Direct grant creation through the client is disabled pending
-          formal council ratification of the D04 operating approver roster.
-          Governance members may review and decide pending requests or revoke
-          active grants below.
+          Role assignments require an approved grant in an active validity
+          window with separation of duties (Feature Book F31). The operational
+          approver roster and initial roles remain unresolved under Launch
+          Decision D04. Direct self-service grant creation is not enabled until
+          an approved policy version names the approver roster and scope
+          boundaries.
         </div>
       </div>
 

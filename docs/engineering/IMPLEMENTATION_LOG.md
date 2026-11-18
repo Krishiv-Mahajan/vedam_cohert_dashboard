@@ -4,6 +4,58 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 15 — F31 End-to-End Security, Authorization & Integration Audit
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a rigorous end-to-end security audit and integration verification of F31 (Grant Scoped Roles and Access) across database constraints, command RPCs, Server Actions, typed queries, and the administrative UI:
+  1. **Direct Database Boundary Verification:**
+     - Verified that unauthenticated callers are denied execution on `request_role_grant`, `decide_role_grant`, and `revoke_role_grant` (SQLSTATE `42501`).
+     - Verified that ordinary authenticated callers (e.g. students, applicants) cannot request, decide, or revoke grants (SQLSTATE `42501`).
+     - Verified that platform administrators receive zero decision authority on role grants (SQLSTATE `42501`).
+     - Verified separation of duties: requester recusal (`decided_by <> requested_by`) and grantee recusal (`decided_by <> user_id`) are enforced by table constraints and RPC logic (SQLSTATE `42501`).
+     - Verified that self-revocation is strictly blocked for both governance and platform administrators (SQLSTATE `42501`).
+     - Verified safe failure modes: nonexistent grant IDs and repeated decisions/revocations fail cleanly without state corruption.
+  2. **Audit Gap Hardening (Empty/Whitespace Reasons & Reason Length Constraints):**
+     - Discovered that `public.revoke_role_grant` previously lacked reason validation, allowing empty (`''`) or whitespace (`'   '`) strings to be recorded in `role_grants.revoke_reason`.
+     - Discovered that `public.decide_role_grant` permitted whitespace strings and unbounded length payloads.
+     - Added versioned migration `supabase/migrations/20261118180000_role_grants_reason_validation.sql`:
+       - Added table check constraint `role_grants_reasons_length_check` enforcing trimmed non-empty strings up to 1,000 characters for both `decision_reason` and `revoke_reason`.
+       - Updated `public.decide_role_grant` and `public.revoke_role_grant` to validate trimmed reasons and enforce the 1,000 character maximum.
+  3. **Expired Grant Lifecycle & Revocation Semantics:**
+     - Proved that expired-but-active grants (`valid_until <= now()`, `status = 'active'`) dynamically confer zero privileges across all 7 database authorization helpers (`user_has_role`, `holds_any_role`, `require_role`, `can_see_profile`, `reviewer_is_eligible`, `assign_support_case`, `is_approved_request`).
+     - Proved that `public.revoke_role_grant` allows revoking expired-but-active grants to attach a formal audit reason on the permanent ledger (audit hygiene).
+  4. **Revocation Freshness:**
+     - Verified that role grants are never cached in the client JWT or proxy session.
+     - All authorization checks (RLS, Server Actions, dashboard layout server gate) query `public.role_grants` dynamically. Revocations take effect immediately on the very next HTTP request or action.
+  5. **Member Enumeration Defense-in-Depth (`searchGrantMembers`):**
+     - Hardened `src/features/administration/queries/search-grant-members.ts` to require an active `governance` or `platform_admin` role before executing candidate searches.
+     - Enforced secondary deterministic sorting (`order("id", { ascending: false })`) across all administrative pagination queries (`getActiveRoleGrants`, `getPendingRoleGrants`, `getRoleGrantHistory`).
+  6. **D04 Policy Text Alignment:**
+     - Updated the D04 notice banner in `RoleGrantsInbox` to reflect authoritative Feature Book and Database Guide wording without asserting unratified ratification procedures.
+  7. **pgTAP Database Test Suite Expansion:**
+     - Created `supabase/tests/database/06_role_grants_authorization.test.sql` containing 24 comprehensive database tests covering unauthenticated access, role privilege boundaries, SoD recusal, repeated decisions, reason validation, expired grant audit revocation, and check constraint integrity.
+- **Files Created:**
+  - `supabase/migrations/20261118180000_role_grants_reason_validation.sql`
+  - `supabase/tests/database/06_role_grants_authorization.test.sql`
+- **Files Modified:**
+  - `src/features/administration/queries/search-grant-members.ts`
+  - `src/features/administration/queries/get-pending-role-grants.ts`
+  - `src/features/administration/queries/get-active-role-grants.ts`
+  - `src/features/administration/queries/get-role-grant-history.ts`
+  - `src/features/administration/components/role-grants-inbox.tsx`
+  - `src/types/database.ts`: Regenerated database types.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Added Task 15 audit and verification record.
+- **Verification & Testing Results:**
+  - **Database pgTAP Tests (`npm run db:test`):** **230/230 tests passed (100% PASS)** across all 6 test files (`01`–`06`).
+  - **Roles Unit Tests (`jiti`):** **69/69 passed (100% PASS)**.
+  - **Approvals Unit Tests (`jiti`):** **89/89 passed (100% PASS)**.
+  - **Identity Unit Tests (`jiti`):** **86/86 passed (100% PASS)** across 4 test files.
+  - **Static Analysis & Formatting (`npm run check`):** **0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting**.
+  - **Production Build (`npm run build`):** Turbopack build compiled in 1052ms with all 14 routes intact.
+
+---
+
 ## Task 14 — F31 Scoped Roles & Access: Administrative UI (Read, Review & Governance Actions)
 
 - **Date:** 2026-11-18

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import type { MemberSearchResult } from "../types/roles";
 
 /**
@@ -6,10 +7,12 @@ import type { MemberSearchResult } from "../types/roles";
  *
  * Security:
  * - Uses the authenticated server Supabase client.
+ * - Restricted to staff holding 'governance' or 'platform_admin' role (defense-in-depth against enumeration).
  * - Under RLS, callers can only read permitted profile records.
  * - Returns ONLY minimal public profile information (id, full_name, display_name, avatar_url).
  * - Never returns contact details (phone, email) or confidential application records.
  * - Clamps limit between 1 and 50 to prevent unbounded result sets.
+ * - Deterministic ordering by full_name and id.
  */
 export async function searchGrantMembers(
   searchQuery: string,
@@ -33,6 +36,16 @@ export async function searchGrantMembers(
     return [];
   }
 
+  // Authorization check: Only governance or platform_admin can search candidates for role grants
+  const authResult = await getUserAuthorization(supabase, user.id);
+  const isAuthorizedAdmin = authResult.activeRoles.some(
+    (r) => r.role === "governance" || r.role === "platform_admin",
+  );
+
+  if (!isAuthorizedAdmin) {
+    return [];
+  }
+
   // Sanitize search query to prevent ILIKE pattern injection
   const safeQuery = sanitized.replace(/[%_\\]/g, "\\$&");
 
@@ -41,6 +54,7 @@ export async function searchGrantMembers(
     .select("id, full_name, display_name, avatar_url")
     .or(`full_name.ilike.%${safeQuery}%,display_name.ilike.%${safeQuery}%`)
     .order("full_name", { ascending: true })
+    .order("id", { ascending: true })
     .limit(clampedLimit);
 
   if (error || !data) {
