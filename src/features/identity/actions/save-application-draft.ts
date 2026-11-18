@@ -93,6 +93,14 @@ export async function saveApplicationDraft(
     const existing =
       existingApps && existingApps.length > 0 ? existingApps[0] : null;
 
+    // Optimistic concurrency safety: if a specific ID was passed, verify it matches an existing draft
+    if (providedId && (!existing || existing.id !== providedId)) {
+      return {
+        success: false,
+        error: "Application record conflict. Please refresh the page.",
+      };
+    }
+
     if (existing) {
       // Prevent editing if application is already submitted or under review
       if (
@@ -103,14 +111,6 @@ export async function saveApplicationDraft(
           success: false,
           error: `Application has already been ${existing.status} and cannot be modified.`,
           isLocked: true,
-        };
-      }
-
-      // Optimistic concurrency safety: if a specific ID was passed, verify it matches
-      if (providedId && providedId !== existing.id) {
-        return {
-          success: false,
-          error: "Application record conflict. Please refresh the page.",
         };
       }
 
@@ -220,6 +220,15 @@ export async function saveApplicationDraft(
                 status: updatedRace.status,
                 updated_at: updatedRace.updated_at,
               },
+            };
+          }
+
+          if (!updatedRace) {
+            return {
+              success: false,
+              error:
+                "Application status was modified concurrently and can no longer be edited.",
+              isLocked: true,
             };
           }
         }

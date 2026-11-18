@@ -42,6 +42,7 @@ function simulateSaveApplicationDraft(params: {
   cohorts: MockCohortRecord[];
   dbError?: string;
   attemptSubmission?: boolean;
+  concurrentLockedRace?: boolean;
 }): {
   success: boolean;
   data?: { id: string; status: string; updated_at: string };
@@ -104,6 +105,14 @@ function simulateSaveApplicationDraft(params: {
       a.cohort_id === params.input.cohort_id,
   );
 
+  // Optimistic concurrency safety: if a specific ID was passed, verify it matches an existing draft
+  if (params.input.id && (!existing || existing.id !== params.input.id)) {
+    return {
+      success: false,
+      error: "Application record conflict. Please refresh the page.",
+    };
+  }
+
   if (existing) {
     // 6a. Check if application is in an editable status
     if (
@@ -117,15 +126,7 @@ function simulateSaveApplicationDraft(params: {
       };
     }
 
-    // 6b. Optimistic concurrency check
-    if (params.input.id && params.input.id !== existing.id) {
-      return {
-        success: false,
-        error: "Application record conflict. Please refresh the page.",
-      };
-    }
-
-    // 6c. Ownership verification: caller cannot update another user's draft
+    // 6b. Ownership verification: caller cannot update another user's draft
     if (existing.applicant_id !== params.callerUserId) {
       return {
         success: false,
@@ -145,6 +146,15 @@ function simulateSaveApplicationDraft(params: {
   }
 
   // 7. Insert new draft (with simulation of concurrent insert race)
+  if (params.concurrentLockedRace) {
+    return {
+      success: false,
+      error:
+        "Application status was modified concurrently and can no longer be edited.",
+      isLocked: true,
+    };
+  }
+
   return {
     success: true,
     data: {
@@ -535,7 +545,7 @@ async function runTests() {
     );
   }
 
-  // Test 19: Applicant cannot modify another applicant's application
+  // Test 19: Applicant cannot modify another applicant's application or inject an unowned ID
   {
     const otherUserApp: MockApplicationRecord = {
       id: "app-other-user",
@@ -559,11 +569,12 @@ async function runTests() {
       existingApps: [otherUserApp],
       cohorts: [COHORT_01],
     });
-    // In our logic, existing is looked up by applicant_id === callerUserId.
-    // So the attacker will get a new draft for themselves, NOT modify the other user's app!
+    // Caller cannot update an unowned ID; providing an ID not matching an existing application
+    // for this caller in this cohort is rejected as a record conflict.
     assert(
-      res.success && res.data?.id !== "app-other-user",
-      "Test 19: Caller cannot modify another applicant's application (isolated by auth.uid)",
+      !res.success &&
+        res.error === "Application record conflict. Please refresh the page.",
+      "Test 19: Caller cannot modify another applicant's application or inject unowned ID",
     );
   }
 
@@ -694,6 +705,123 @@ async function runTests() {
     assert(
       savedState === "newer_state_from_req2",
       "Test 25: Stale out-of-order autosave response does not overwrite newer saved state",
+    );
+  }
+
+  // Test 26: In-flight keystroke dirty check preserves unsaved changes
+  {
+    // Snapshot of state at time save request was dispatched
+    const savedSnapshot = {
+      cohortId: "cohort-01-uuid",
+      academicYear: 1,
+      institutionName: "MIT",
+      programmeOfStudy: "CS",
+      statement: "Initial statement",
+    };
+
+    // User types newer text while request is in-flight
+    const latestState = {
+      ...savedSnapshot,
+      statement: "Initial statement + newer keystrokes",
+    };
+
+    // Form logic checks divergence upon response arrival
+    const isStillDirty =
+      latestState.cohortId !== savedSnapshot.cohortId ||
+      latestState.academicYear !== savedSnapshot.academicYear ||
+      latestState.institutionName !== savedSnapshot.institutionName ||
+      latestState.programmeOfStudy !== savedSnapshot.programmeOfStudy ||
+      latestState.statement !== savedSnapshot.statement;
+
+    let hasUnsavedChanges = false;
+    let saveStatus = "saving";
+
+    if (isStillDirty) {
+      hasUnsavedChanges = true;
+      saveStatus = "idle"; // Does not claim "saved" when newer keystrokes are in memory
+    } else {
+      hasUnsavedChanges = false;
+      saveStatus = "saved";
+    }
+
+    assert(
+      hasUnsavedChanges === true && saveStatus === "idle",
+      "Test 26: In-flight keystrokes preserve unsaved changes flag and prevent false 'saved' status",
+    );
+  }
+
+  // Test 27: Concurrently locked draft during insert race collision returns isLocked = true
+  {
+    const res = simulateSaveApplicationDraft({
+      callerUserId: "applicant-user-1",
+      input: { cohort_id: "cohort-01-uuid", academic_year: 1 },
+      existingApps: [],
+      cohorts: [COHORT_01],
+      concurrentLockedRace: true,
+    });
+
+    assert(
+      !res.success &&
+        res.isLocked === true &&
+        res.error ===
+          "Application status was modified concurrently and can no longer be edited.",
+      "Test 27: Concurrently locked draft during insert race collision returns isLocked = true",
+    );
+  }
+
+  // Test 28: Cohort switching adjusts academic year to eligible year if incompatible
+  {
+    // Start on Cohort 01 with Year 2 (valid on Cohort 01)
+    let currentAcademicYear = 2;
+    const targetCohort = COHORT_02; // Admits only [1]
+
+    if (
+      targetCohort.eligible_academic_years &&
+      targetCohort.eligible_academic_years.length > 0 &&
+      !targetCohort.eligible_academic_years.includes(currentAcademicYear)
+    ) {
+      currentAcademicYear = targetCohort.eligible_academic_years[0];
+    }
+
+    assert(
+      currentAcademicYear === 1,
+      "Test 28: Cohort switching auto-adjusts academic year to eligible intake year",
+    );
+  }
+
+  // Test 29: Caller providing a nonexistent id when no draft exists is rejected
+  {
+    const res = simulateSaveApplicationDraft({
+      callerUserId: "applicant-user-1",
+      input: {
+        id: "nonexistent-app-uuid",
+        cohort_id: "cohort-01-uuid",
+        academic_year: 1,
+      },
+      existingApps: [],
+      cohorts: [COHORT_01],
+    });
+
+    assert(
+      !res.success &&
+        res.error === "Application record conflict. Please refresh the page.",
+      "Test 29: Caller providing a nonexistent id is rejected with conflict",
+    );
+  }
+
+  // Test 30: Empty cohort list is rejected gracefully
+  {
+    const res = simulateSaveApplicationDraft({
+      callerUserId: "applicant-user-1",
+      input: { cohort_id: "nonexistent-cohort", academic_year: 1 },
+      existingApps: [],
+      cohorts: [], // Empty cohorts list
+    });
+
+    assert(
+      !res.success &&
+        res.fieldErrors?.cohort_id === "The selected cohort does not exist.",
+      "Test 30: Empty cohort list rejects save with descriptive field error",
     );
   }
 

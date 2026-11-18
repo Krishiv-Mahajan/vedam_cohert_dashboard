@@ -44,6 +44,19 @@ export function ApplicationForm({
   // Read-only state can be dynamically updated if server reports application was locked
   const [isLockedByServer, setIsLockedByServer] = useState(false);
 
+  // When switching cohorts before saving, ensure academic year aligns with new cohort intake rules
+  const handleCohortChange = (newCohortId: string) => {
+    setCohortId(newCohortId);
+    const targetCohort = cohorts.find((c) => c.id === newCohortId);
+    if (
+      targetCohort?.eligible_academic_years &&
+      targetCohort.eligible_academic_years.length > 0 &&
+      !targetCohort.eligible_academic_years.includes(academicYear)
+    ) {
+      setAcademicYear(targetCohort.eligible_academic_years[0]);
+    }
+  };
+
   // Save state
   const [saveStatus, setSaveStatus] = useState<
     "idle" | "saving" | "saved" | "error"
@@ -129,6 +142,14 @@ export function ApplicationForm({
     setSaveStatus("saving");
     setErrorMessage(null);
 
+    const savedSnapshot = {
+      cohortId: current.cohortId,
+      academicYear: current.academicYear,
+      institutionName: current.institutionName,
+      programmeOfStudy: current.programmeOfStudy,
+      statement: current.statement,
+    };
+
     const payload: SaveDraftInput = {
       id: current.applicationId,
       cohort_id: current.cohortId,
@@ -146,14 +167,31 @@ export function ApplicationForm({
     }
 
     if (result.success && result.data) {
-      hasUnsavedChanges.current = false;
-      setSaveStatus("saved");
       setApplicationId(result.data.id);
       setLastSavedAt(result.data.updated_at);
       setFieldErrors({});
+
+      // Preserve unsaved changes flag if newer edits occurred while request was in-flight
+      const isStillDirty =
+        latestStateRef.current.cohortId !== savedSnapshot.cohortId ||
+        latestStateRef.current.academicYear !== savedSnapshot.academicYear ||
+        latestStateRef.current.institutionName !==
+          savedSnapshot.institutionName ||
+        latestStateRef.current.programmeOfStudy !==
+          savedSnapshot.programmeOfStudy ||
+        latestStateRef.current.statement !== savedSnapshot.statement;
+
+      if (isStillDirty) {
+        hasUnsavedChanges.current = true;
+        setSaveStatus("idle");
+      } else {
+        hasUnsavedChanges.current = false;
+        setSaveStatus("saved");
+      }
     } else {
       if (result.isLocked) {
         setIsLockedByServer(true);
+        hasUnsavedChanges.current = false;
       }
       setSaveStatus("error");
       setErrorMessage(result.error || "Failed to save draft.");
@@ -201,6 +239,10 @@ export function ApplicationForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (autosaveTimerRef.current) {
+          clearTimeout(autosaveTimerRef.current);
+          autosaveTimerRef.current = null;
+        }
         executeSave();
       }}
       className="space-y-8"
@@ -298,33 +340,39 @@ export function ApplicationForm({
           </p>
         </div>
 
-        <div>
-          <label
-            htmlFor="cohort_id"
-            className="mb-1 block text-xs font-medium text-gray-700"
-          >
-            Cohort
-          </label>
-          <select
-            id="cohort_id"
-            value={cohortId}
-            disabled={isReadOnly || !!initialApplication?.id}
-            onChange={(e) => setCohortId(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-2xs transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
-          >
-            {cohorts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.code}) — {c.planned_days} days /{" "}
-                {c.planned_sessions} sessions
-              </option>
-            ))}
-          </select>
-          {fieldErrors.cohort_id && (
-            <p className="mt-1 text-xs text-rose-600">
-              {fieldErrors.cohort_id}
-            </p>
-          )}
-        </div>
+        {cohorts.length === 0 ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
+            No active cohorts are currently open for admission.
+          </div>
+        ) : (
+          <div>
+            <label
+              htmlFor="cohort_id"
+              className="mb-1 block text-xs font-medium text-gray-700"
+            >
+              Cohort
+            </label>
+            <select
+              id="cohort_id"
+              value={cohortId}
+              disabled={isReadOnly || !!applicationId}
+              onChange={(e) => handleCohortChange(e.target.value)}
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-2xs transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+            >
+              {cohorts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code}) — {c.planned_days} days /{" "}
+                  {c.planned_sessions} sessions
+                </option>
+              ))}
+            </select>
+            {fieldErrors.cohort_id && (
+              <p className="mt-1 text-xs text-rose-600">
+                {fieldErrors.cohort_id}
+              </p>
+            )}
+          </div>
+        )}
 
         {selectedCohort?.summary && (
           <p className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-600">
@@ -383,9 +431,8 @@ export function ApplicationForm({
           {!isYearEligible && (
             <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-700">
               Note: {selectedCohort?.name || "This cohort"} only admits students
-              in <strong>Year {eligibleYears.join(" and Year ")}</strong>. You
-              can still save your draft, but eligible year alignment is required
-              for admission.
+              in <strong>Year {eligibleYears.join(" and Year ")}</strong>.
+              Please select an eligible academic year to save your application.
             </p>
           )}
 
