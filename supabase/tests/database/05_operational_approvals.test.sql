@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(45);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (created as migration owner, bypassing RLS)
@@ -495,6 +495,44 @@ select is(
   (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'budget')),
   false,
   'Test 20d: Role grant revoked BEFORE decision timestamp fails closed'
+);
+
+-- ===========================================================================
+-- Test 21: Database Invariant - role_grants_non_revoked_clean_check
+-- ===========================================================================
+reset role;
+
+-- 21a: Cannot insert active role grant with non-null revoked_at
+select throws_matching(
+  $$ insert into public.role_grants (
+       user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at, valid_from, revoked_at
+     ) values (
+       '00000000-0000-0000-0000-0000000000a6', 'mentor', 'cohort', '20000000-0000-0000-0000-000000000001',
+       'anomalous active grant', '00000000-0000-0000-0000-0000000000a3', 'active',
+       '00000000-0000-0000-0000-0000000000a1', now(), now(), now() - interval '1 day'
+     ) $$,
+  'role_grants_non_revoked_clean_check',
+  'Test 21a: Cannot insert active role grant with non-null revoked_at (fails with clean check violation)'
+);
+
+-- 21b: Cannot update active role grant to set revoked_at without changing status to revoked
+select throws_matching(
+  $$ update public.role_grants
+     set revoked_at = now()
+     where user_id = '00000000-0000-0000-0000-0000000000a5' and status = 'active' $$,
+  'role_grants_non_revoked_clean_check',
+  'Test 21b: Cannot update active role grant to set revoked_at while status remains active'
+);
+
+-- 21c: Valid revocation with status = 'revoked' and all metadata succeeds
+select lives_ok(
+  $$ update public.role_grants
+     set status = 'revoked',
+         revoked_by = '00000000-0000-0000-0000-0000000000a1',
+         revoked_at = now(),
+         revoke_reason = 'Valid administrative revocation'
+     where user_id = '00000000-0000-0000-0000-0000000000a5' and status = 'active' $$,
+  'Test 21c: Valid revocation with status = revoked and complete revocation metadata succeeds'
 );
 
 select * from finish();

@@ -4,6 +4,49 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 11.3 — Final F38 Authorization Invariant Check (`role_grants` Revocation Invariant)
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Inspect database constraints and triggers governing `public.role_grants` to verify whether the database guarantees that an active grant cannot possess a non-null `revoked_at`:
+  1. **Invariant Investigation & Vulnerability Proof:**
+     - Compared application capability helpers (which reject grants where `revoked_at IS NOT NULL`) with `private.holds_any_role()` / `private.user_has_role()` (which check `status = 'active'` without checking `revoked_at`).
+     - Inspected foundation check constraint `role_grants_revocation_check`:
+       `check ((status = 'revoked') = (revoked_by is not null and revoked_at is not null and revoke_reason is not null))`
+     - Demonstrated boolean flaw: When `status = 'active'`, `(status = 'revoked')` evaluates to `FALSE`. If `revoked_at` was set while leaving `revoked_by` or `revoke_reason` as `NULL`, the right-hand side `(revoked_by is not null and revoked_at is not null and revoke_reason is not null)` evaluated to `FALSE`. Because `FALSE = FALSE` is `TRUE`, the row passed constraint checks.
+     - Furthermore, `private.guard_role_grant_update()` checks immutability only for `(user_id, role, scope_type, scope_id, is_senior, reason, valid_from, valid_until, requested_by)`. `revoked_at` is omitted from the immutable tuple.
+     - Executed a live proof against the database: an active grant could indeed be inserted or updated with a non-null `revoked_at`, creating an anomalous state where `holds_any_role()` considered it active, while `is_approved_request()` and application capability helpers considered it revoked.
+  2. **Database-Side Hardening:**
+     - Added migration `supabase/migrations/20261118170000_role_grants_revocation_invariant.sql` introducing table check constraint:
+       ```sql
+       alter table public.role_grants
+         add constraint role_grants_non_revoked_clean_check
+         check (status = 'revoked' or (revoked_by is null and revoked_at is null and revoke_reason is null));
+       ```
+     - This guarantees the database-level invariant: If `status <> 'revoked'`, then `revoked_by`, `revoked_at`, and `revoke_reason` must all be strictly `NULL`.
+     - In combination with `role_grants_revocation_check`, `status = 'revoked'` if and only if all three revocation fields are non-null. It is now impossible for an active grant to carry a non-null `revoked_at`.
+  3. **pgTAP Regression Test Suite:**
+     - Added Test 21 (21a, 21b, 21c) to `supabase/tests/database/05_operational_approvals.test.sql` (expanded assertions from 42 to 45):
+       - Test 21a: Attempting to insert an active role grant with non-null `revoked_at` throws `role_grants_non_revoked_clean_check` (SQLSTATE `23514`).
+       - Test 21b: Attempting to update an active role grant to set `revoked_at` while status remains `active` throws `role_grants_non_revoked_clean_check` (SQLSTATE `23514`).
+       - Test 21c: Valid revocation setting `status = 'revoked'` alongside complete metadata (`revoked_by`, `revoked_at`, `revoke_reason`) succeeds.
+- **Files Created:**
+  - `supabase/migrations/20261118170000_role_grants_revocation_invariant.sql`: Enforces `role_grants_non_revoked_clean_check`.
+- **Files Modified:**
+  - `supabase/tests/database/05_operational_approvals.test.sql`: Added Test 21 suite (45 plan assertions).
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 11.3 invariant verification, SQL proof, constraint fix, and test results.
+- **Verification & Testing Results:**
+  - **Database pgTAP Tests (`npm run db:test`):** **206/206 tests passed (100% PASS)** across all 5 test files (`01`–`05`).
+  - **Runtime Unit Tests (`jiti`):** **89/89 approvals tests passed (100% PASS)**.
+  - **Static Analysis & Formatting (`npm run check`):** Passed cleanly with 0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting.
+  - **Production Build (`npm run build`):** Turbopack production build compiled cleanly in 555ms with all routes intact.
+- **Governance & Policy Invariants:**
+  - Role scopes, governance rules, and approval routing remain unchanged.
+  - Direct `INSERT` into `approval_requests` remains strictly disabled fail-closed.
+  - Contested launch decisions D01–D12 remain untouched.
+
+---
+
 ## Task 11.2 — F38 Final Database/Application Authorization and Lifecycle Audit
 
 - **Date:** 2026-11-18
