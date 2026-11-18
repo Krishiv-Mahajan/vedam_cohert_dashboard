@@ -4,6 +4,58 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 13 — F31 Data Access Layer, Validation & Server Actions
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the application-layer foundation for F31 (Grant Scoped Roles and Access) under `src/features/administration/`, covering Zod validation schemas, secure Server Actions, typed paginated queries, and unit tests without building UI or modifying database migrations:
+  1. **Zod Validation Schemas (`src/features/administration/types/roles.ts`):**
+     - Defined `requestRoleGrantSchema`, `decideRoleGrantSchema`, and `revokeRoleGrantSchema`.
+     - Validates UUIDs, `app_role` (14 roles), and `grant_scope_type` (7 scopes). Explicitly excludes unsupported `'case'` scope (which belongs to `support_case_assignments`).
+     - Enforces scope consistency: global scope requires `scopeId` to be null; non-global scopes require a valid UUID `scopeId`.
+     - Enforces role terms: `isSenior` is restricted exclusively to `scorer` (matches DB constraint `role_grants_senior_check`).
+     - Enforces time validity: `validUntil` must be an ISO-8601 string representing a future timestamp.
+     - Enforces reason constraints ($1 \le \text{length} \le 1000$).
+  2. **Secure Server Actions (`src/features/administration/actions/`):**
+     - Implemented `requestRoleGrant`, `decideRoleGrant`, and `revokeRoleGrant`.
+     - Validates input structure using Zod; authenticates caller server-side via `@/lib/supabase/server`.
+     - Never accepts client-supplied actor, requester, or status fields; derives caller from session.
+     - Invokes PostgreSQL command RPCs (`public.request_role_grant`, `public.decide_role_grant`, `public.revoke_role_grant`), preserving database authorization and separation of duties as the authoritative boundary.
+     - Maps PostgreSQL error codes (`42501`, `23503`, `23P01`, `23514`) into actionable user-friendly messages while suppressing internal database details and stack traces.
+     - Revalidates administrative route caches upon successful mutation.
+  3. **Typed Read Queries (`src/features/administration/queries/`):**
+     - `getPendingRoleGrants`: Reads pending requests awaiting governance approval with pagination and grantee/requester profile joins.
+     - `getActiveRoleGrants`: Reads unexpired active grants (`status = 'active'`, `valid_from <= now`, `valid_until > now`), joining grantee, requester, and decider profiles.
+     - `getRoleGrantHistory`: Reads historical grants with dynamic `isExpired` calculation and status filtering (`active`, `rejected`, `revoked`, `expired`, `all`).
+     - `searchGrantMembers`: Member search query with query trimming, ILIKE character escaping (`%`, `_`), clamped limits (1–50), and projection restricted to minimal public fields (`id`, `full_name`, `display_name`, `avatar_url`).
+  4. **Unit Test Suite (`src/features/administration/__tests__/roles.test.ts`):**
+     - Implemented 52 test cases covering Zod validations, global/non-global scope consistency, senior flag exclusivity, future date enforcement, reason boundaries, Server Action authentication guards, RPC error mapping (42501 SoD, 23503, 23P01, status conflicts), pagination clamping, and query filtering.
+- **Files Created:**
+  - `src/features/administration/types/roles.ts`
+  - `src/features/administration/actions/request-role-grant.ts`
+  - `src/features/administration/actions/decide-role-grant.ts`
+  - `src/features/administration/actions/revoke-role-grant.ts`
+  - `src/features/administration/queries/get-pending-role-grants.ts`
+  - `src/features/administration/queries/get-active-role-grants.ts`
+  - `src/features/administration/queries/get-role-grant-history.ts`
+  - `src/features/administration/queries/search-grant-members.ts`
+  - `src/features/administration/__tests__/roles.test.ts`
+- **Files Modified:**
+  - `src/features/administration/index.ts`: Re-exported F31 types, actions, and queries.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Added Task 13 record.
+- **Verification & Testing Results:**
+  - **Roles Unit Test Suite (`jiti`):** **52/52 tests passed (100% PASS)**.
+  - **Approvals Unit Test Suite (`jiti`):** **89/89 tests passed (100% PASS)**.
+  - **Static Analysis & Formatting (`npm run check`):** Passed cleanly with 0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting.
+  - **Production Build (`npm run build`):** Turbopack production build compiled cleanly in 854ms.
+  - **Database pgTAP Tests (`npm run db:test`):** **206/206 tests passed (100% PASS)** across all 5 test files (`01`–`05`).
+- **Governance & Policy Invariants:**
+  - No changes made to database schemas or migrations.
+  - Unratified approver roster under D04 remains untouched.
+  - No seed grants or automatic role promotions introduced.
+
+---
+
 ## Task 11.3 — Final F38 Authorization Invariant Check (`role_grants` Revocation Invariant)
 
 - **Date:** 2026-11-18
