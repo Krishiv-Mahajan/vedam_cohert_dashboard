@@ -4,6 +4,54 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 10 — F38 Routing Vulnerability Containment & Fail-Closed Authorization
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Contain the F38 operational approval routing vulnerability and enforce fail-closed authorization at the database boundary without inventing unratified product policy:
+  1. Disable direct authenticated approval request creation until an authoritative routing policy matrix is ratified by human governance.
+  2. Preserve authorized reading, decision-making, and withdrawal behavior for existing legitimate requests.
+  3. Harden `private.is_approved_request()` with strict technical invariants (decision record existence, version alignment, separation of duties, role-grant validity at decision time).
+  4. Enforce financial authority containment: reject unratified routing combinations (such as mentor-approved budget or commitment requests) fail-closed at the downstream financial boundary (`budget_lines`, `quotes`, `expenditures`).
+- **Security Boundary & Write-Path Analysis:**
+  - **Direct PostgREST / Client `INSERT`:** Disabled for `authenticated` users via RLS policy split (no `INSERT` policy for `authenticated`) and defense-in-depth trigger `private.guard_approval_request_insert()` raising error `42501` (`Direct approval request creation is disabled until an operational routing policy is ratified`).
+  - **Direct `UPDATE`:** Preserved for requesters on their own non-decided requests (`payload`, `title`, `summary`, `subject_table`, `subject_id`). Trigger `guard_approval_request()` blocks modifying routing fields (`kind`, `requested_by`, `approver_role`, `cohort_id`) and blocks direct status mutation (`Use decide_approval_request to decide or withdraw_approval_request to withdraw`). Decided requests remain strictly immutable.
+  - **Direct `DELETE`:** Blocked unconditionally by `approval_requests_forbid_delete`.
+  - **Decisions & Withdrawals:** Enforced exclusively through `SECURITY DEFINER` RPCs (`decide_approval_request` and `withdraw_approval_request`), which maintain separation of duties, version checking, and audit logging.
+- **Hardening Implemented:**
+  - **Migration `20261118160000_operational_approvals_fail_closed.sql`:**
+    1. Replaced `approval requests: requesters manage own` (`FOR ALL`) with separate `SELECT` and `UPDATE` policies for `authenticated`. No `INSERT` policy is granted to `authenticated`.
+    2. Added `approval_requests_guard_insert` trigger executing `private.guard_approval_request_insert()` to reject any direct API write inserts (`42501`).
+    3. Overhauled `private.is_approved_request(p_request_id uuid, p_kind public.approval_kind)` to validate:
+       - Existence of matching approved request.
+       - Existence of an approved `approval_decisions` row matching current `request_version`.
+       - Separation of duties: `decided_by <> requested_by`.
+       - Role grant validity: decider held an active, unrevoked grant for `approver_role` in the required scope at `decision.created_at`.
+       - Financial containment: for financial kinds (`budget`, `quote`, `commitment`), `approver_role` must be in `('finance_lead', 'governance')` and decider must have held that financial role. Non-financial roles (e.g. `mentor`) return `FALSE` fail-closed.
+- **Database Regression Tests (`supabase/tests/database/05_operational_approvals.test.sql`):**
+  - Expanded test suite from 35 to 40 assertions (+5 tests):
+    - _Test 2:_ Asserts authenticated staff direct `INSERT` is rejected fail-closed with `42501` (`Direct approval request creation is disabled until an operational routing policy is ratified`).
+    - _Test 18a–18c:_ Asserts unsafe mentor-routed budget request returns `FALSE` from `private.is_approved_request()` and downstream `budget_lines` insert fails with `Budget approval requires an approved budget request`.
+    - _Test 19a–19c:_ Asserts legitimate finance-routed budget request approved by `finance_lead` returns `TRUE` from `private.is_approved_request()` and downstream `budget_lines` insert succeeds.
+    - _Test 20a & 20b:_ Asserts technical invariants: non-existent request and kind mismatch return `FALSE`.
+- **Validation Results:**
+  - `npm run db:test`: **201/201 tests passed** across all 5 suites (`01_access_control`: 24, `02_contributions_wallets_rewards`: 68, `03_security_hardening`: 26, `04_learning_diagnostics_pathways`: 43, `05_operational_approvals`: 40).
+  - Runtime Unit Tests: **86/86 passed** across 4 suites via `jiti`.
+  - `npm run check`: **Passed cleanly** (ESLint 0 errors, TypeScript 0 errors, Prettier check clean).
+  - `npm run build`: **Passed** (Next.js 16.4.6 Turbopack production build succeeded).
+- **Governance Requirements (Unratified Policy Matrix):**
+  - The exact operational approvals routing matrix remains unratified and requires formal human governance decision before direct request creation or application-layer creation workflows can be unlocked.
+  - Unresolved items requiring human ratification:
+    1. Allowed requester roles per approval kind (`budget`, `quote`, `commitment`, `stock_exception`, `policy_exception`, `emergency_exception`).
+    2. Allowed approver roles per approval kind.
+    3. Permitted scope (cohort vs. global) per approval kind.
+    4. Whether multi-stage or dual-approver workflows are required for financial commitments exceeding standard thresholds.
+- **Next Recommended Task:**
+  - Human review and ratification of the operational approvals routing matrix.
+  - Task 11: F38 Application-Layer Implementation (Approvals Inbox queries, Server Actions for request submission and decision-making, and UI components).
+
+---
+
 ## Task 09 — F38 Operational Approvals: Authorization Hardening & Database Regression Tests
 
 - **Date:** 2026-11-18

@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(40);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (created as migration owner, bypassing RLS)
@@ -48,8 +48,14 @@ insert into public.role_grants (user_id, role, scope_type, scope_id, reason, req
    '00000000-0000-0000-0000-0000000000a3', 'active', '00000000-0000-0000-0000-0000000000a1', now(),
    now() - interval '2 days', now() - interval '1 day', null, null, null);
 
+-- Existing legitimate approval request fixture for core lifecycle tests
+insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by, payload)
+values ('30000000-0000-0000-0000-000000000002', 'stock_exception', 'Workshop Hardware Exception', 'mentor',
+        '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5',
+        '{"reason": "Need extra microcontrollers"}'::jsonb);
+
 -- ===========================================================================
--- Test 1: Non-staff request creation (rejected by RLS WITH CHECK)
+-- Test 1: Non-staff request creation (rejected by fail-closed authorization)
 -- ===========================================================================
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b1", "role": "authenticated"}';
@@ -63,19 +69,22 @@ select throws_ok(
 );
 
 -- ===========================================================================
--- Test 2: Staff request creation (allowed for staff holding active role)
+-- Test 2: Staff direct request creation (also rejected fail-closed until policy ratification)
 -- ===========================================================================
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
 
-select lives_ok(
+select throws_ok(
   $$ insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by, payload)
-     values ('30000000-0000-0000-0000-000000000002', 'stock_exception', 'Workshop Hardware Exception', 'mentor',
+     values ('30000000-0000-0000-0000-000000000003', 'stock_exception', 'Direct Staff Request', 'mentor',
              '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5',
              '{"reason": "Need extra microcontrollers"}'::jsonb) $$,
-  'Test 2: Staff user holding active role can create an approval request'
+  '42501',
+  'Direct approval request creation is disabled until an operational routing policy is ratified',
+  'Test 2: Direct authenticated staff request creation is rejected fail-closed'
 );
 
--- Subject reference pairing constraint
+-- Subject reference pairing constraint (tested at schema level)
+reset role;
 select throws_ok(
   $$ insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by, subject_table, subject_id)
      values ('30000000-0000-0000-0000-000000000003', 'stock_exception', 'Dangling subject table', 'mentor',
@@ -89,6 +98,8 @@ select throws_ok(
 -- Test 3: Request ownership & isolation
 -- ===========================================================================
 -- Mentor 1 (requester) can see own request
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
 select is(
   (select count(*)::int from public.approval_requests where id = '30000000-0000-0000-0000-000000000002'),
   1,
@@ -202,12 +213,12 @@ select throws_ok(
 -- ===========================================================================
 -- Test 11: Stale request version rejection
 -- ===========================================================================
--- Create a new request for version testing
-set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
+reset role;
 insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by, payload)
 values ('30000000-0000-0000-0000-000000000011', 'stock_exception', 'Stale version test request', 'mentor',
         '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5', '{"v": 1}'::jsonb);
 
+set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a6", "role": "authenticated"}';
 select throws_ok(
   $$ select public.decide_approval_request('30000000-0000-0000-0000-000000000011', 99, 'approved', 'Wrong version') $$,
@@ -231,7 +242,7 @@ select is(
   'Test 12b: Request status becomes changes_requested'
 );
 
--- Requester updates the payload to address feedback
+-- Requester updates the payload to address feedback (update on own request is permitted)
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
 update public.approval_requests
 set payload = '{"v": 2, "quantity": 10}'::jsonb
@@ -283,7 +294,6 @@ select throws_ok(
 -- ===========================================================================
 -- Test 15: Role revocation and expiry blocks approver at decision time
 -- ===========================================================================
--- Insert fresh request for testing revocation and expiry
 insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by)
 values ('30000000-0000-0000-0000-000000000015', 'stock_exception', 'Revocation test request', 'mentor',
         '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5');
@@ -321,7 +331,6 @@ select is(
 -- ===========================================================================
 -- Test 17: Withdrawal behavior and audit history
 -- ===========================================================================
--- Create request for withdrawal test
 insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by)
 values ('30000000-0000-0000-0000-000000000017', 'stock_exception', 'Withdrawal test request', 'mentor',
         '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5');
@@ -375,31 +384,92 @@ select throws_ok(
 );
 
 -- ===========================================================================
--- Test 18: Approval routing authorization gap demonstration
--- Demonstrates that any staff role can create a budget approval with approver_role='mentor',
--- which another mentor can approve, creating a valid approved budget sign-off without finance/governance.
+-- Test 18: Unsafe Routing Containment & Downstream Financial Protection
+-- Demonstrates that if an unratified/unsafe request exists (e.g. kind=budget, approver_role=mentor),
+-- even if approved by a mentor, private.is_approved_request returns FALSE and downstream
+-- financial operations (budget_lines) REJECT it fail-closed.
 -- ===========================================================================
+reset role;
+insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by)
+values ('30000000-0000-0000-0000-000000000018', 'budget', 'Unsafe Mentor Budget Request', 'mentor',
+        '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5');
+
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a5", "role": "authenticated"}';
-
-select lives_ok(
-  $$ insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by)
-     values ('30000000-0000-0000-0000-000000000018', 'budget', 'Mentor Budget Bypass', 'mentor',
-             '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5') $$,
-  'Test 18a: Routing gap reproduction: Staff user can set approver_role=mentor for a budget request'
-);
-
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a6", "role": "authenticated"}';
 select lives_ok(
-  $$ select public.decide_approval_request('30000000-0000-0000-0000-000000000018', 1, 'approved', 'Mentor approves fellow mentor budget') $$,
-  'Test 18b: Fellow mentor can approve the budget request'
+  $$ select public.decide_approval_request('30000000-0000-0000-0000-000000000018', 1, 'approved', 'Mentor attempts to approve budget') $$,
+  'Test 18a: Mentor decision RPC executes on uncontained request row'
 );
 
 reset role;
 select is(
   (select private.is_approved_request('30000000-0000-0000-0000-000000000018', 'budget')),
+  false,
+  'Test 18b: Hardened is_approved_request returns FALSE for mentor-routed budget, containing the vulnerability'
+);
+
+-- Downstream financial operation test: budget_line referencing the unsafe approval fails!
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}';
+select throws_ok(
+  $$ insert into public.budget_lines (cohort_id, category, description, currency, proposed_amount, approved_amount, status, approval_request_id, created_by)
+     values ('20000000-0000-0000-0000-000000000001', 'operations', 'Unauthorized spend', 'USD', 1000, 1000, 'approved',
+             '30000000-0000-0000-0000-000000000018', '00000000-0000-0000-0000-0000000000a4') $$,
+  'P0001',
+  'Budget approval requires an approved budget request',
+  'Test 18c: Downstream budget line insertion rejects the mentor-approved request fail-closed'
+);
+
+-- ===========================================================================
+-- Test 19: Legitimate Financial Approval Flow
+-- Demonstrates that a legitimate budget request (approver_role=finance_lead)
+-- approved by an authorized finance lead satisfies is_approved_request and passes downstream checks.
+-- ===========================================================================
+reset role;
+insert into public.approval_requests (id, kind, title, approver_role, cohort_id, requested_by)
+values ('30000000-0000-0000-0000-000000000019', 'budget', 'Legitimate Finance Budget Request', 'finance_lead',
+        '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a5');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}';
+select lives_ok(
+  $$ select public.decide_approval_request('30000000-0000-0000-0000-000000000019', 1, 'approved', 'Finance lead approves budget') $$,
+  'Test 19a: Authorized finance lead approves the budget request'
+);
+
+reset role;
+select is(
+  (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'budget')),
   true,
-  'Test 18c: is_approved_request returns true for mentor-approved budget line, proving the authorization gap'
+  'Test 19b: is_approved_request returns TRUE for finance_lead-approved budget'
+);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}';
+select lives_ok(
+  $$ insert into public.budget_lines (cohort_id, category, description, currency, proposed_amount, approved_amount, status, approval_request_id, created_by)
+     values ('20000000-0000-0000-0000-000000000001', 'operations', 'Authorized spend', 'USD', 1000, 1000, 'approved',
+             '30000000-0000-0000-0000-000000000019', '00000000-0000-0000-0000-0000000000a4') $$,
+  'Test 19c: Downstream budget line insertion succeeds with legitimate finance approval'
+);
+
+-- ===========================================================================
+-- Test 20: Technical Invariants in is_approved_request
+-- ===========================================================================
+reset role;
+
+-- 20a: Non-existent request returns false
+select is(
+  (select private.is_approved_request('00000000-0000-0000-0000-999999999999', 'budget')),
+  false,
+  'Test 20a: Non-existent request returns false'
+);
+
+-- 20b: Kind mismatch returns false (valid budget request queried as quote)
+select is(
+  (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'quote')),
+  false,
+  'Test 20b: Kind mismatch returns false'
 );
 
 select * from finish();
