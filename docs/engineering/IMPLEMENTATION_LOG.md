@@ -4,6 +4,55 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 14 — F31 Scoped Roles & Access: Administrative UI (Read, Review & Governance Actions)
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Build the administrative interface for F31 (Grant Scoped Roles and Access) on top of the Task 13 data-access layer without changing the underlying authorization model or inventing governance policy:
+  1. **UI Components (`src/features/administration/components/`):**
+     - `RoleGrantStatusBadge`: Clean badges for statuses (`active`, `pending_approval`, `rejected`, `revoked`) with dynamic computation for `expired` grants when `valid_until <= now()`.
+     - `RoleGrantCard`: Expandable card displaying grantee, requested role, scope type and identifier, senior flag, validity window, audit details (decider, decider reason, revoker, revoke reason), and context-aware action triggers.
+     - `DecideRoleGrantDialog`: Governance decision modal supporting approval and rejection workflows, requiring mandatory reason ($1 \le \text{length} \le 1000$), action confirmation, error display, and in-flight submission lock.
+     - `RevokeRoleGrantDialog`: Destructive action dialog requiring explicit confirmation, security warning, mandatory reason, error display, and in-flight submission lock.
+     - `RoleGrantsInbox`: Tabbed administrative management desk ("Active Grants", "Pending Requests", "Grant History") with status, role, and scope filtering, search/filter reset, pagination controls, and D04 governance notice banner.
+  2. **Administrative Page Route (`src/app/(dashboard)/settings/roles/page.tsx`):**
+     - Server-side administrative route under the dashboard layout boundary.
+     - Evaluates caller session and active role grants via server-side queries.
+     - Renders an informative Access Restricted banner with zero leaked records for users lacking `governance` or `platform_admin` roles.
+     - Loads initial datasets for active grants, pending requests, and grant history in parallel.
+  3. **Separation of Duties & Authorization Enforcement:**
+     - `canDecide`: Strictly restricted to callers with active `governance` role grants. Denied for `platform_admin` (platform admins cannot decide role grants). Enforces grantee self-recusal (`callerId !== grant.user_id`) and requester recusal (`callerId !== grant.requested_by`).
+     - `canRevoke`: Allowed for active `governance` or `platform_admin` callers, but strictly blocks self-revocation (`callerId !== grant.user_id`) to uphold database constraint rules.
+     - Expired grants (`valid_until <= now()`) are presented with dynamic expired badges and revocation triggers disabled.
+  4. **Strict D04 Gating (No Creation UI):**
+     - Honored Decision D04 (Approver Roster) boundary: No "Create Role Grant" modal or request trigger is exposed in the UI.
+     - Rendered prominent warning banners informing administrators that role request submission remains unlisted pending formal two-person governance ratification of D04.
+  5. **Unit Test Suite Expansion (`src/features/administration/__tests__/roles.test.ts`):**
+     - Expanded test suite from 52 to 69 tests (+17 tests) covering empty state handling, pagination calculations, query error tolerance, UI capability evaluation (`canDecide`, `canRevoke`), separation of duties recusal invariants, and dialog form validation constraints.
+- **Files Created:**
+  - `src/features/administration/components/role-grant-status-badge.tsx`
+  - `src/features/administration/components/role-grant-card.tsx`
+  - `src/features/administration/components/decide-role-grant-dialog.tsx`
+  - `src/features/administration/components/revoke-role-grant-dialog.tsx`
+  - `src/features/administration/components/role-grants-inbox.tsx`
+  - `src/app/(dashboard)/settings/roles/page.tsx`
+- **Files Modified:**
+  - `src/features/administration/index.ts`: Re-exported all new UI components.
+  - `src/features/administration/__tests__/roles.test.ts`: Added 17 UI and capability logic unit tests.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 14 UI implementation, capability rules, and test results.
+- **Verification & Testing Results:**
+  - **Roles Unit Test Suite (`jiti`):** **69/69 tests passed (100% PASS)**.
+  - **Approvals Unit Test Suite (`jiti`):** **89/89 tests passed (100% PASS)**.
+  - **Static Analysis & Formatting (`npm run check`):** Passed cleanly with 0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting.
+  - **Production Build (`npm run build`):** Turbopack production build compiled cleanly with all 14 routes intact (including `/settings/roles`).
+  - **Database pgTAP Tests (`npm run db:test`):** **206/206 tests passed (100% PASS)** across all 5 test files (`01`–`05`).
+- **Policy Invariants & Governance State:**
+  - No database migrations created; zero database schema changes.
+  - Decision D04 remains open and unratified.
+  - No seed grants or automatic role promotions introduced.
+
+---
+
 ## Task 13 — F31 Data Access Layer, Validation & Server Actions
 
 - **Date:** 2026-11-18

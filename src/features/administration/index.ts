@@ -46,3 +46,8 @@ export { ApprovalRequestDetailView } from "./components/approval-request-detail"
 export { DecisionDesk } from "./components/decision-desk";
 export { JsonPayloadViewer } from "./components/json-payload-viewer";
 export { ApprovalHistoryList } from "./components/approval-history-list";
+export { RoleGrantStatusBadge } from "./components/role-grant-status-badge";
+export { RoleGrantCard } from "./components/role-grant-card";
+export { DecideRoleGrantDialog } from "./components/decide-role-grant-dialog";
+export { RevokeRoleGrantDialog } from "./components/revoke-role-grant-dialog";
+export { RoleGrantsInbox } from "./components/role-grants-inbox";

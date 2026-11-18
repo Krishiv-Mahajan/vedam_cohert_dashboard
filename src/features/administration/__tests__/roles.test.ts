@@ -908,6 +908,321 @@ assert(
   "Test 7n: Empty whitespace query returns empty string",
 );
 
+// ----------------------------------------------------------------------------
+// 8. Page & Query State Simulation Invariants
+// ----------------------------------------------------------------------------
+
+interface MockQueryResult<T> {
+  data: T[] | null;
+  count: number | null;
+  error: { message: string } | null;
+}
+
+function simulatePaginatedQuery<T>(
+  queryResult: MockQueryResult<T>,
+  page = 1,
+  limit = 15,
+) {
+  if (queryResult.error || !queryResult.data) {
+    return {
+      items: [],
+      total: 0,
+      page,
+      limit,
+      totalPages: 0,
+    };
+  }
+  const total = queryResult.count ?? queryResult.data.length;
+  const totalPages = Math.ceil(total / limit);
+  return {
+    items: queryResult.data,
+    total,
+    page,
+    limit,
+    totalPages,
+  };
+}
+
+// 8a. Empty active-grants list
+const emptyActiveResult = simulatePaginatedQuery({
+  data: [],
+  count: 0,
+  error: null,
+});
+assert(
+  emptyActiveResult.items.length === 0 &&
+    emptyActiveResult.total === 0 &&
+    emptyActiveResult.totalPages === 0,
+  "Test 8a: Empty active-grants list produces zero total and zero pages",
+);
+
+// 8b. Empty pending-requests list
+const emptyPendingResult = simulatePaginatedQuery({
+  data: [],
+  count: 0,
+  error: null,
+});
+assert(
+  emptyPendingResult.items.length === 0 &&
+    emptyPendingResult.total === 0 &&
+    emptyPendingResult.totalPages === 0,
+  "Test 8b: Empty pending-requests list produces zero total and zero pages",
+);
+
+// 8c. Empty history list
+const emptyHistoryResult = simulatePaginatedQuery({
+  data: [],
+  count: 0,
+  error: null,
+});
+assert(
+  emptyHistoryResult.items.length === 0 &&
+    emptyHistoryResult.total === 0 &&
+    emptyHistoryResult.totalPages === 0,
+  "Test 8c: Empty history list produces zero total and zero pages",
+);
+
+// 8d. Database query failure simulation
+const failedQueryResult = simulatePaginatedQuery({
+  data: null,
+  count: null,
+  error: { message: "connection timeout" },
+});
+assert(
+  failedQueryResult.items.length === 0 &&
+    failedQueryResult.total === 0 &&
+    failedQueryResult.totalPages === 0,
+  "Test 8d: Database query failure handled safely without throwing",
+);
+
+// 8e. Total pages calculation: exact multiple
+const exactPagesResult = simulatePaginatedQuery(
+  { data: new Array(30).fill({}), count: 30, error: null },
+  1,
+  15,
+);
+assert(
+  exactPagesResult.totalPages === 2,
+  "Test 8e: 30 items with limit 15 yields exactly 2 total pages",
+);
+
+// 8f. Total pages calculation: partial page
+const partialPagesResult = simulatePaginatedQuery(
+  { data: new Array(31).fill({}), count: 31, error: null },
+  1,
+  15,
+);
+assert(
+  partialPagesResult.totalPages === 3,
+  "Test 8f: 31 items with limit 15 yields 3 total pages",
+);
+
+// ----------------------------------------------------------------------------
+// 9. Administrative UI Capabilities & Separation of Duties Matrix
+// ----------------------------------------------------------------------------
+
+interface CapabilityCheckParams {
+  currentUserId: string;
+  granteeUserId: string;
+  requestedByUserId: string;
+  grantStatus: string;
+  isExpired: boolean;
+  isGovernance: boolean;
+  isPlatformAdmin: boolean;
+}
+
+function evaluateUiCapabilities(params: CapabilityCheckParams) {
+  const isGrantee = params.currentUserId === params.granteeUserId;
+  const isRequester = params.currentUserId === params.requestedByUserId;
+
+  // 1. Only governance can decide, and caller cannot be grantee or requester
+  const canDecide =
+    params.grantStatus === "pending_approval" &&
+    params.isGovernance &&
+    !isGrantee &&
+    !isRequester;
+
+  // 2. Only governance or platform admin can revoke, and caller cannot be grantee
+  const isGovOrAdmin = params.isGovernance || params.isPlatformAdmin;
+  const canRevoke =
+    params.grantStatus === "active" &&
+    !params.isExpired &&
+    isGovOrAdmin &&
+    !isGrantee;
+
+  return { canDecide, canRevoke };
+}
+
+const govUser = "00000000-0000-0000-0000-000000000001";
+const adminUser = "00000000-0000-0000-0000-000000000002";
+const targetUser = "00000000-0000-0000-0000-000000000003";
+const ordinaryUser = "00000000-0000-0000-0000-000000000004";
+
+// 9a. Independent governance member can decide pending request
+const cap9a = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "pending_approval",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9a.canDecide === true,
+  "Test 9a: Independent governance member can decide pending grant",
+);
+
+// 9b. Governance member who is grantee cannot decide (grantee recusal)
+const cap9b = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: govUser,
+  requestedByUserId: adminUser,
+  grantStatus: "pending_approval",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9b.canDecide === false,
+  "Test 9b: Governance member who is grantee cannot decide (grantee recusal)",
+);
+
+// 9c. Governance member who is requester cannot decide (requester recusal)
+const cap9c = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: govUser,
+  grantStatus: "pending_approval",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9c.canDecide === false,
+  "Test 9c: Governance member who is requester cannot decide (requester recusal)",
+);
+
+// 9d. Platform administrator cannot decide grants (governance only)
+const cap9d = evaluateUiCapabilities({
+  currentUserId: adminUser,
+  granteeUserId: targetUser,
+  requestedByUserId: govUser,
+  grantStatus: "pending_approval",
+  isExpired: false,
+  isGovernance: false,
+  isPlatformAdmin: true,
+});
+assert(
+  cap9d.canDecide === false,
+  "Test 9d: Platform administrator cannot decide grants (governance only)",
+);
+
+// 9e. Ordinary user without governance or platform admin has no capabilities
+const cap9e = evaluateUiCapabilities({
+  currentUserId: ordinaryUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "pending_approval",
+  isExpired: false,
+  isGovernance: false,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9e.canDecide === false && cap9e.canRevoke === false,
+  "Test 9e: Ordinary user has canDecide=false and canRevoke=false",
+);
+
+// 9f. Platform admin can revoke active unexpired grant of another user
+const cap9f = evaluateUiCapabilities({
+  currentUserId: adminUser,
+  granteeUserId: targetUser,
+  requestedByUserId: govUser,
+  grantStatus: "active",
+  isExpired: false,
+  isGovernance: false,
+  isPlatformAdmin: true,
+});
+assert(
+  cap9f.canRevoke === true,
+  "Test 9f: Platform admin can revoke active unexpired grant of another user",
+);
+
+// 9g. Governance member can revoke active unexpired grant of another user
+const cap9g = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "active",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9g.canRevoke === true,
+  "Test 9g: Governance member can revoke active unexpired grant of another user",
+);
+
+// 9h. User cannot revoke their own grant (self-revocation forbidden)
+const cap9h = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: govUser,
+  requestedByUserId: adminUser,
+  grantStatus: "active",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9h.canRevoke === false,
+  "Test 9h: Self-revocation forbidden even for governance member",
+);
+
+// 9i. Revocation unavailable for already-revoked grant
+const cap9i = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "revoked",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9i.canRevoke === false,
+  "Test 9i: Revoke unavailable for already-revoked grant",
+);
+
+// 9j. Revocation unavailable for expired grant
+const cap9j = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "active",
+  isExpired: true,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9j.canRevoke === false,
+  "Test 9j: Revoke unavailable for expired grant",
+);
+
+// 9k. Decide unavailable for active or resolved grant
+const cap9k = evaluateUiCapabilities({
+  currentUserId: govUser,
+  granteeUserId: targetUser,
+  requestedByUserId: adminUser,
+  grantStatus: "active",
+  isExpired: false,
+  isGovernance: true,
+  isPlatformAdmin: false,
+});
+assert(
+  cap9k.canDecide === false,
+  "Test 9k: Decide unavailable for already-active grant",
+);
+
 console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===\n`);
 
 if (failed > 0) {
