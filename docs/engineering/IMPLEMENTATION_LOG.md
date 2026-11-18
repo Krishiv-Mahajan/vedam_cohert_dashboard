@@ -4,6 +4,58 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 11 — F38 Approval Application Layer: Read & Decision Workflows
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement secure, production-grade application-layer read and decision workflows for **F38 (Shared Operational Approval Framework)** within Module 10 (`src/features/administration/` and dashboard routes `src/app/(dashboard)/approvals/`), strictly respecting database authorization boundaries, separation of duties, and optimistic concurrency contracts.
+- **Constraints & Governance Adherence:**
+  - **Fail-Closed Creation Boundary:** In accordance with Task 10 containment, direct creation of operational approval requests remains disabled fail-closed at the database boundary pending human governance ratification. The application layer introduces **zero** request creation Server Actions, RPCs, or forms.
+  - **Prominent Governance Disclosures:** The Approvals Inbox (`ApprovalsInbox` / A04) displays a clear banner informing operators that new request creation is paused awaiting formal governance policy ratification, and empty states clarify the policy status.
+  - **Module Ownership Preserved:** Module 10 (Krishiv) shared approval infrastructure implemented without modifying or preempting Anuruddha's F17–F21 procurement and inventory workflows.
+  - **Zero Unratified Decisions:** Unresolved launch decisions D01–D12 remain open; the unratified approval routing matrix is not speculatively hardcoded in application logic.
+- **Files Created:**
+  - `src/features/administration/types/approvals.ts`: TypeScript domain models (`ApprovalRequestItem`, `ApprovalDecisionItem`, `ApprovalRequestDetail`, `ApprovalFilterOptions`, `PaginatedResult`, `ActionResult`) and explicit runtime validators (`validateDecideInput`, `validateWithdrawInput`). Zod was not assumed or added, per repository rules.
+  - `src/features/administration/queries/get-pending-approvals.ts`: Server query with offset pagination and cohort/kind filtering, joining `cohorts` and `profiles` under RLS.
+  - `src/features/administration/queries/get-my-submitted-requests.ts`: Server query retrieving requests submitted by the authenticated caller under RLS.
+  - `src/features/administration/queries/get-approval-history.ts`: Server query retrieving historical decided requests (`approved`, `declined`, `withdrawn`) under RLS.
+  - `src/features/administration/queries/get-approval-request-detail.ts`: Detailed query retrieving complete request state, untrusted payload, append-only decision timeline, and evaluating caller capabilities (`canDecide`, `canWithdraw`, `isRequester`) against active role grants and separation of duties.
+  - `src/features/administration/actions/decide-approval.ts`: Server Action invoking `public.decide_approval_request(...)` RPC with comprehensive error mapping for separation of duties recusal, optimistic concurrency conflicts (stale request version), invalid status, and missing role grants (`42501`), followed by route revalidation.
+  - `src/features/administration/actions/withdraw-approval.ts`: Server Action invoking `public.withdraw_approval_request(...)` RPC with error mapping for non-requester callers and non-submitted states, followed by route revalidation.
+  - `src/features/administration/components/json-payload-viewer.tsx`: Safe collapsible JSON viewer for untrusted request payloads, rendering keys and values as raw text without HTML/script execution.
+  - `src/features/administration/components/approval-history-list.tsx`: Append-only decision timeline component rendering historical decisions, decider identities, and reason statements.
+  - `src/features/administration/components/decision-desk.tsx`: Interactive Decision Desk (W09) supporting decision selection (Approved, Declined, Changes Requested), mandatory rationale with 5,000-character counter, prominent separation-of-duties recusal banner, and withdrawal modal workflow for requesters.
+  - `src/features/administration/components/approval-request-detail.tsx`: Comprehensive Request Detail View (W11) assembling header metadata, subject reference, `DecisionDesk`, `JsonPayloadViewer`, and `ApprovalHistoryList`.
+  - `src/features/administration/components/approvals-inbox.tsx`: Approvals Inbox (A04) supporting tabbed views (`pending`, `mine`, `history`), request kind filtering, responsive status badges, empty states, pagination controls, and governance pause alert.
+  - `src/features/administration/index.ts`: Module barrel export.
+  - `src/app/(dashboard)/approvals/page.tsx`: Server Component route page for the Approvals Inbox (A04).
+  - `src/app/(dashboard)/approvals/[id]/page.tsx`: Server Component route page for Request Detail & Decision Desk (W11 / W09) with dynamic metadata generation and safe not-found fallbacks.
+  - `src/features/administration/__tests__/approvals.test.ts`: Comprehensive unit test suite with 45 assertions verifying input validation, character limits, separation of duties, version conflicts, permission rejections, and pagination boundaries.
+- **Verification & Testing Results:**
+  - **Database pgTAP Tests:** `npm run db:test` executed against local PostgreSQL 17 container:
+    - `01_access_control.test.sql`: 24/24 PASS
+    - `02_contributions_wallets_rewards.test.sql`: 68/68 PASS
+    - `03_security_hardening.test.sql`: 26/26 PASS
+    - `04_learning_diagnostics_pathways.test.sql`: 43/43 PASS
+    - `05_operational_approvals.test.sql`: 40/40 PASS
+    - **Total: 201/201 tests passed (100% PASS, 0 failures)**.
+  - **Runtime Unit Tests (`jiti`):**
+    - `src/features/administration/__tests__/approvals.test.ts`: **45/45 PASS**
+    - `src/features/identity/__tests__/application-draft.test.ts`: **31/31 PASS**
+    - `src/features/identity/__tests__/auth-verification.test.ts`: **22/22 PASS**
+    - `src/features/identity/__tests__/onboarding-diagnostic.test.ts`: **18/18 PASS**
+    - `src/features/identity/__tests__/profile-identity.test.ts`: **15/15 PASS**
+    - **Total: 131/131 tests passed (100% PASS, 0 failures)**.
+  - **Static Analysis & Formatting:**
+    - `npm run check` (ESLint + `next typegen && tsc --noEmit` + Prettier): **Passed cleanly with 0 errors, 0 warnings**.
+  - **Production Build:**
+    - `npm run build` (Next.js 16.4.6 with Turbopack): **Compiled successfully**; dynamic server-rendered routes `ƒ /approvals` and `ƒ /approvals/[id]` registered.
+- **Remaining Items & Blockers:**
+  - Direct operational approval request creation remains intentionally paused fail-closed awaiting human governance policy ratification of the operational routing matrix.
+  - Once ratified, creation workflows can be safely implemented via dedicated RPCs or typed Server Actions aligned with ratified role mappings.
+
+---
+
 ## Task 10 — F38 Routing Vulnerability Containment & Fail-Closed Authorization
 
 - **Date:** 2026-11-18
