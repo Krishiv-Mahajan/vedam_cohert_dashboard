@@ -7170,6 +7170,10 @@ export type Database = {
         };
         Returns: string;
       };
+      withdraw_approval_request: {
+        Args: { p_reason: string; p_request_id: string };
+        Returns: string;
+      };
       withdraw_content: {
         Args: { p_item_id: string; p_reason: string };
         Returns: undefined;

@@ -4,6 +4,76 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 09 — F38 Operational Approvals: Authorization Hardening & Database Regression Tests
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Investigate and harden the F38 Shared Operational Approval Framework (`approval_requests`, `approval_decisions`, `decide_approval_request`), reproduce the request-routing authorization vulnerability, enforce subject reference integrity, standardize withdrawal through a dedicated RPC with audit logging, establish dedicated pgTAP database regression coverage across 18 core scenarios (35 assertions), and document the unratified approval routing matrix for human governance decision.
+- **Vulnerability Analysis & Database Reproduction:**
+  1. **Request-Routing Authorization Vulnerability:**
+     - In `supabase/migrations/20261114183401_operations.sql`, the RLS policy `"approval requests: requesters manage own"` checks only `requested_by = auth.uid() AND private.holds_any_role(enum_range(null::public.app_role))`.
+     - Any staff member with any role (e.g. `mentor`, `scorer`, `curriculum_lead`) could insert an `approval_requests` row specifying `kind = 'budget'` (or `'commitment'`, `'quote'`) and arbitrary `approver_role = 'mentor'`.
+     - Another mentor could call `public.decide_approval_request(...)`, passing the separation-of-duties check and role check for `approver_role`.
+     - Downstream finance triggers (`budget_lines_guard_approval`, `quotes_guard_approval`, `expenditures_guard_approval`) call `private.is_approved_request(..., p_kind)`, which only checks `status = 'approved'` and `kind = p_kind`, without verifying whether the approving role was `finance_lead` or `governance`.
+     - **Reproduction:** Successfully reproduced in PostgreSQL transaction and codified in pgTAP Test 18: two mentors colluded to approve a budget escalation sign-off without finance or governance oversight.
+  2. **Authoritative Documentation Audit & Policy Boundaries:**
+     - Comprehensive search across `docs/featureBook.md`, `docs/TEAM_DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE_GUIDE.md`, and migrations confirms that while F21/F38 designate `finance_lead` and `governance` for financial signoffs, an exhaustive mapping across all `(kind, requester_role, approver_role, scope)` combinations has **not** been ratified in policy versions or codified in product rules.
+     - In strict accordance with user guidelines ("Do not invent one; do not silently choose governance as the approver for every request; document the missing decision clearly"), no speculative routing matrix was hardcoded at the DB trigger level. Instead, the gap is demonstrated via pgTAP Test 18, and a formal policy matrix is proposed for human sign-off.
+- **Database Hardening Implemented:**
+  - **Migration `20261118150000_operational_approvals_hardening.sql`:**
+    1. **Subject Reference Integrity (`approval_requests_subject_check`):** Added table check constraint `CHECK ((subject_table is null) = (subject_id is null))` ensuring subject references cannot have dangling tables without IDs or vice versa.
+    2. **Standardized Withdrawal RPC (`public.withdraw_approval_request`):**
+       - Security definer, `set search_path = ''`.
+       - Validates non-empty withdrawal reason.
+       - Locks target request row via `SELECT ... FOR UPDATE`.
+       - Validates request exists and is in `'submitted'` or `'changes_requested'` status.
+       - Enforces authorization: caller must be `requested_by` or hold `governance` / `platform_admin`.
+       - Transitions status to `'withdrawn'`.
+       - Emits audit event with action `'approval.withdrawn'`, target table `'approval_requests'`, cohort ID, reason, and metadata `{"kind": ..., "request_version": ...}`.
+       - Revokes execution from `public`, grants to `authenticated`.
+    3. **Enforce RPC Routing for Status Transitions (`private.guard_approval_request`):**
+       - Closed the audit bypass hole: direct API write UPDATE to `status = 'withdrawn'` is now rejected by the trigger (`'Use decide_approval_request to decide or withdraw_approval_request to withdraw'`), ensuring all withdrawals are audited.
+    4. **Type Synchronization:** Regenerated TypeScript definitions in `src/types/database.ts` via `npm run db:types`.
+- **Database Regression Coverage (`supabase/tests/database/05_operational_approvals.test.sql`):**
+  - Created dedicated pgTAP test suite with 35 assertions covering all 18 specified operational approval scenarios:
+    1. _Test 1:_ Non-staff request creation rejected by RLS (`42501`).
+    2. _Test 2 & 2b:_ Staff request creation allowed; dangling subject reference rejected (`23514`).
+    3. _Test 3a & 3b:_ Request ownership isolation (requester sees own request; unrelated cohort staff sees 0 rows).
+    4. _Test 4:_ Unauthorized non-staff learner reads 0 rows.
+    5. _Test 5a & 5b:_ In-scope approver reads request; governance reads cross-cohort.
+    6. _Test 6:_ Requester self-approval rejected (`42501`, separation of duties).
+    7. _Test 7:_ Direct API update to `approved` rejected by trigger (`P0001`).
+    8. _Test 8:_ Out-of-scope approver (Cohort 2 mentor deciding Cohort 1) rejected (`42501`).
+    9. _Test 9a–9c:_ Valid approval transitions status to `approved`, returns UUID, records `approval_decisions` row with actor ID.
+    10. _Test 10:_ Duplicate approval rejected (`P0001`, not awaiting decision).
+    11. _Test 11:_ Stale request version rejected (`P0001`).
+    12. _Test 12a–12d:_ Changes-requested lifecycle: decision transitions to `changes_requested`; editing payload auto-bumps `request_version` to 2 and resets status to `submitted`; approver approves version 2.
+    13. _Test 13:_ Decided request is immutable (`P0001`).
+    14. _Test 14a & 14b:_ Decision rows are append-only; UPDATE and DELETE rejected by `forbid_change` (`P0001`).
+    15. _Test 15a & 15b:_ Revoked role grant (`status = 'revoked'`) and expired role grant (`valid_until < now()`) rejected at decision time (`42501`).
+    16. _Test 16:_ Audit event generated for approval decision (`approval.approved`).
+    17. _Test 17a–17f:_ Withdrawal behavior: stranger rejected (`42501`); direct update rejected (`P0001`); requester calls RPC; status transitions to `withdrawn`; audit event generated (`approval.withdrawn`); already-withdrawn request cannot be withdrawn again.
+    18. _Test 18a–18c:_ Routing authorization gap demonstration: mentor creates budget request with `approver_role = 'mentor'`, second mentor approves, `is_approved_request` returns `true`.
+- **Validation Results:**
+  - `npm run db:test`: **196/196 tests passed** across all 5 suites (`01_access_control`: 24, `02_contributions_wallets_rewards`: 68, `03_security_hardening`: 26, `04_learning_diagnostics_pathways`: 43, `05_operational_approvals`: 35).
+  - Runtime Unit Tests: **86/86 passed** across 4 suites via jiti.
+  - `npm run check`: **Passed cleanly** (ESLint 0 errors, TypeScript 0 errors, Prettier 100% formatted).
+  - `npm run build`: **Passed** (Next.js 16.4.6 Turbopack build succeeded).
+- **Proposed Operational Approvals Routing Matrix (for Human Approval):**
+  | `kind`                | Allowed Requesters                                                  | Allowed `approver_role`           | Permitted Scope  |
+  | :-------------------- | :------------------------------------------------------------------ | :-------------------------------- | :--------------- |
+  | `budget`              | `finance_lead`, `event_operations`, `curriculum_lead`, `governance` | `finance_lead`, `governance`      | Cohort or Global |
+  | `quote`               | `finance_lead`, `event_operations`, `governance`                    | `finance_lead`, `governance`      | Cohort           |
+  | `commitment`          | `finance_lead`, `governance`                                        | `finance_lead`, `governance`      | Cohort           |
+  | `stock_exception`     | `rewards_custodian`, `mentor`, `governance`                         | `rewards_custodian`, `governance` | Cohort or Global |
+  | `policy_exception`    | Any staff role                                                      | `governance`                      | Cohort or Global |
+  | `emergency_exception` | Any staff role                                                      | `governance`, `platform_admin`    | Global           |
+- **Next Recommended Task:**
+  - Human review and ratification of the operational approvals routing matrix.
+  - Task 10: F38 Application-Layer Implementation (Approvals Inbox queries, Server Actions for request submission and decision-making, and UI components).
+
+---
+
 ## Task 07 — F03 Application Draft Engine: Reliability & Hardening
 
 - **Date:** 2026-11-18
