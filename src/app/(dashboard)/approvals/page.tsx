@@ -9,8 +9,9 @@ import {
   getMySubmittedRequests,
   getApprovalHistory,
   ApprovalsInbox,
+  VALID_STATUSES,
 } from "@/features/administration";
-import type { ApprovalKind } from "@/features/administration";
+import type { ApprovalKind, ApprovalStatus } from "@/features/administration";
 
 export const metadata: Metadata = {
   title: "Operational Approvals (F38) | Vedam School of Technology",
@@ -32,6 +33,7 @@ interface ApprovalsPageProps {
     tab?: string;
     page?: string;
     kind?: string;
+    status?: string;
     cohortId?: string;
   }>;
 }
@@ -61,12 +63,17 @@ export default async function ApprovalsPage({
   const rawKind = resolvedParams.kind as ApprovalKind | undefined;
   const kind = rawKind && VALID_KINDS.includes(rawKind) ? rawKind : undefined;
 
+  const rawStatus = resolvedParams.status as ApprovalStatus | undefined;
+  const status =
+    rawStatus && VALID_STATUSES.includes(rawStatus) ? rawStatus : undefined;
+
   const cohortId = resolvedParams.cohortId;
 
   const filterOptions = {
     page,
     limit: 15,
     kind,
+    status,
     cohortId,
   };
 
@@ -118,6 +125,7 @@ export default async function ApprovalsPage({
           activeTab={activeTab}
           result={result}
           selectedKind={kind}
+          selectedStatus={status}
         />
       </main>
     </div>

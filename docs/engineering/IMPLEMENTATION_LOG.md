@@ -4,6 +4,46 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 11.1 — F38 Approval Workflows: Security, Completeness & Zod Review
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a rigorous security, completeness, and standards audit of the F38 application layer:
+  1. **Zod Standard Validation:** Added `zod` explicitly to `package.json` `dependencies` and replaced manual custom validation in `src/features/administration/types/approvals.ts` with typed Zod schemas (`decideApprovalSchema`, `withdrawApprovalSchema`), enforcing UUID format, positive integer versions, allowed decision enums, trimmed non-empty reasons, and character limits (5,000 for decisions, 1,000 for withdrawals).
+  2. **Approval History Completeness:** Fixed query exclusion in `getApprovalHistory` to include requests with `status = 'changes_requested'` by default alongside `approved`, `declined`, and `withdrawn`. Added status filter dropdown support to `ApprovalsInbox` and route parameter parsing in `/approvals/page.tsx`.
+  3. **Authorization Mismatch Resolution:**
+     - In `getApprovalRequestDetail.ts`, `hasActiveGrant` previously allowed `grant.role === "governance"` to grant `canDecide = true` for requests where `approver_role` was not governance. In PostgreSQL's `decide_approval_request` RPC, `private.require_role(array[v_request.approver_role], v_request.cohort_id)` strictly requires the exact `approver_role`. Aligned `hasActiveGrant` to strictly require `grant.role === request.approver_role`.
+     - Added `revoked_at` verification and active time window verification (`valid_from <= now` and `valid_until > now`) for both `hasActiveGrant` and `isGovOrAdmin` in `getApprovalRequestDetail.ts`.
+  4. **Query & Data-Leak Audit:**
+     - Verified all 4 queries (`getPendingApprovals`, `getMySubmittedRequests`, `getApprovalHistory`, `getApprovalRequestDetail`) derive caller identity strictly from `auth.getUser()` and rely on RLS.
+     - Confirmed `payload` is strictly isolated to `getApprovalRequestDetail` and omitted from all list/inbox queries.
+     - Confirmed RLS policy `approval decisions: readers of the request` protects decision history from unauthorized callers.
+  5. **Expanded Test Suite:**
+     - Expanded `src/features/administration/__tests__/approvals.test.ts` from 45 to 89 assertions (+44 tests), covering direct Zod schema parsing, separation of duties recusal, role-grant scope/expiry edge cases, history query status filtering, and pagination clamps.
+- **Files Modified:**
+  - `package.json`: Added `"zod": "^4.6.7"` to `dependencies`.
+  - `src/features/administration/types/approvals.ts`: Implemented `decideApprovalSchema` and `withdrawApprovalSchema` with Zod, exporting types and validators.
+  - `src/features/administration/queries/get-approval-history.ts`: Included `changes_requested` in default history query; supported explicit status filtering.
+  - `src/features/administration/queries/get-approval-request-detail.ts`: Aligned capability checks with database RPCs (`require_role`, `revoked_at`, timestamp bounds).
+  - `src/features/administration/components/approvals-inbox.tsx`: Added status filter dropdown for history and my-requests tabs.
+  - `src/app/(dashboard)/approvals/page.tsx`: Added `status` query parameter parsing and forwarding.
+  - `src/features/administration/__tests__/approvals.test.ts`: Expanded unit test suite with 44 new assertions (89 total).
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 11.1 findings and fixes.
+- **Verification & Testing Results:**
+  - **Database pgTAP Tests (`npm run db:test`):** **201/201 tests passed (100% PASS)** across all 5 test files (`01`–`05`).
+  - **Runtime Unit Tests (`jiti`):**
+    - `src/features/administration/__tests__/approvals.test.ts`: **89/89 PASS**
+    - `src/features/identity/__tests__/*.ts`: **86/86 PASS** (31 application draft + 22 auth gate + 18 onboarding diagnostic + 15 profile identity)
+    - **Total Runtime Unit Tests: 175/175 PASS (100% PASS, 0 failures)**.
+  - **Static Analysis & Formatting (`npm run check`):** Passed cleanly with 0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting.
+  - **Production Build (`npm run build`):** Turbopack production build succeeded; `/approvals` and `/approvals/[id]` dynamic routes compiled cleanly.
+- **Governance Boundary Confirmation:**
+  - Approval request creation remains strictly disabled fail-closed at the database boundary (`approval_requests_guard_insert` trigger raising `42501`).
+  - No routing matrix was invented or hardcoded; D01–D12 and D07/D08 remain untouched.
+  - Anuruddha's procurement/inventory workflows remain untouched.
+
+---
+
 ## Task 11 — F38 Approval Application Layer: Read & Decision Workflows
 
 - **Date:** 2026-11-18

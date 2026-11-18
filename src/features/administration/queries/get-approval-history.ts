@@ -50,10 +50,8 @@ export async function getApprovalHistory(
       return { items: [], total: 0, page, limit, totalPages: 0 };
     }
 
-    let query = supabase
-      .from("approval_requests")
-      .select(
-        `
+    let query = supabase.from("approval_requests").select(
+      `
         id,
         kind,
         title,
@@ -70,15 +68,22 @@ export async function getApprovalHistory(
         cohorts ( name ),
         profiles:approval_requests_requested_by_fkey ( full_name, display_name )
       `,
-        { count: "exact" },
-      )
-      .in("status", ["approved", "declined", "withdrawn"])
-      .order("updated_at", { ascending: false })
-      .range(from, to);
+      { count: "exact" },
+    );
 
+    // Filter by specific status if requested, otherwise include all historical (non-pending) statuses
     if (options.status) {
       query = query.eq("status", options.status);
+    } else {
+      query = query.in("status", [
+        "approved",
+        "declined",
+        "withdrawn",
+        "changes_requested",
+      ]);
     }
+
+    query = query.order("updated_at", { ascending: false }).range(from, to);
 
     if (options.kind) {
       query = query.eq("kind", options.kind);

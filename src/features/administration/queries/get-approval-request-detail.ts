@@ -80,23 +80,29 @@ export async function getApprovalRequestDetail(
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
 
-    // 3. Fetch caller role grants to determine decision eligibility
+    // 3. Fetch caller role grants to determine decision eligibility (presentation hint)
     const { data: userGrants } = await supabase
       .from("role_grants")
-      .select("role, scope_type, scope_id, status, valid_from, valid_until")
+      .select(
+        "role, scope_type, scope_id, status, valid_from, valid_until, revoked_at",
+      )
       .eq("user_id", user.id)
       .eq("status", "active");
 
     const now = new Date();
     const hasActiveGrant = (userGrants ?? []).some((grant) => {
+      // Must not be revoked
+      if (grant.revoked_at) return false;
+      // Must be within valid time window
       if (grant.valid_from && new Date(grant.valid_from) > now) return false;
       if (grant.valid_until && new Date(grant.valid_until) <= now) return false;
 
-      const roleMatches =
-        grant.role === request.approver_role || grant.role === "governance";
+      // In PostgreSQL decide_approval_request RPC:
+      // v_actor := private.require_role(array[v_request.approver_role], v_request.cohort_id);
+      // Caller must hold the exact approver_role configured on the request.
+      if (grant.role !== request.approver_role) return false;
 
-      if (!roleMatches) return false;
-
+      // Scope verification: global grant satisfies any cohort; cohort grant must match request.cohort_id
       if (grant.scope_type === "global") return true;
       if (
         request.cohort_id &&
@@ -109,10 +115,17 @@ export async function getApprovalRequestDetail(
     });
 
     const isRequester = user.id === request.requested_by;
-    const isGovOrAdmin = (userGrants ?? []).some(
-      (g) => g.role === "governance" || g.role === "platform_admin",
-    );
 
+    // In PostgreSQL withdraw_approval_request RPC:
+    // Caller must be requester OR hold active governance or platform_admin role
+    const isGovOrAdmin = (userGrants ?? []).some((g) => {
+      if (g.revoked_at) return false;
+      if (g.valid_from && new Date(g.valid_from) > now) return false;
+      if (g.valid_until && new Date(g.valid_until) <= now) return false;
+      return g.role === "governance" || g.role === "platform_admin";
+    });
+
+    // Presentation hints only: RPCs enforce authoritative authorization on mutation
     const canWithdraw =
       (isRequester || isGovOrAdmin) &&
       ["submitted", "changes_requested"].includes(request.status);

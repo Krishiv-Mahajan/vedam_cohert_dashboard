@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Database } from "@/types/database";
 
 export type ApprovalKind = Database["public"]["Enums"]["approval_kind"];
@@ -59,35 +60,17 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-export interface DecideApprovalInput {
-  requestId: string;
-  requestVersion: number;
-  decision: ApprovalDecisionValue;
-  reason: string;
-}
+// ============================================================================
+// Zod Schemas for Approval Boundary Validation
+// ============================================================================
 
-export interface WithdrawApprovalInput {
-  requestId: string;
-  reason: string;
-}
-
-export interface ActionResult<T = { id: string }> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const VALID_DECISIONS: ApprovalDecisionValue[] = [
+export const VALID_DECISIONS: ApprovalDecisionValue[] = [
   "approved",
   "declined",
   "changes_requested",
 ];
 
-const VALID_KINDS: ApprovalKind[] = [
+export const VALID_KINDS: ApprovalKind[] = [
   "budget",
   "quote",
   "commitment",
@@ -96,8 +79,55 @@ const VALID_KINDS: ApprovalKind[] = [
   "emergency_exception",
 ];
 
+export const VALID_STATUSES: ApprovalStatus[] = [
+  "submitted",
+  "approved",
+  "declined",
+  "changes_requested",
+  "withdrawn",
+];
+
+export const decideApprovalSchema = z.object({
+  requestId: z
+    .string({ message: "A valid request ID is required." })
+    .uuid("A valid request ID is required."),
+  requestVersion: z
+    .number({ message: "A valid positive request version is required." })
+    .int("Request version must be an integer.")
+    .positive("A valid positive request version is required."),
+  decision: z.enum(["approved", "declined", "changes_requested"], {
+    message: "Decision must be 'approved', 'declined', or 'changes_requested'.",
+  }),
+  reason: z
+    .string({ message: "A decision reason is mandatory." })
+    .trim()
+    .min(1, "A decision reason is mandatory.")
+    .max(5000, "Reason cannot exceed 5,000 characters."),
+});
+
+export const withdrawApprovalSchema = z.object({
+  requestId: z
+    .string({ message: "A valid request ID is required." })
+    .uuid("A valid request ID is required."),
+  reason: z
+    .string({ message: "A withdrawal reason is required." })
+    .trim()
+    .min(1, "A withdrawal reason is required.")
+    .max(1000, "Reason cannot exceed 1,000 characters."),
+});
+
+export type DecideApprovalInput = z.infer<typeof decideApprovalSchema>;
+export type WithdrawApprovalInput = z.infer<typeof withdrawApprovalSchema>;
+
+export interface ActionResult<T = { id: string }> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
 /**
- * Validates input for decideApproval Server Action.
+ * Validates input for decideApproval Server Action using Zod schema.
  */
 export function validateDecideInput(input: unknown): {
   valid: boolean;
@@ -105,62 +135,32 @@ export function validateDecideInput(input: unknown): {
   error?: string;
   fieldErrors?: Record<string, string>;
 } {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return { valid: false, error: "Invalid submission payload." };
-  }
-
-  const raw = input as Record<string, unknown>;
-  const fieldErrors: Record<string, string> = {};
-
-  // 1. Validate requestId
-  if (typeof raw.requestId !== "string" || !UUID_REGEX.test(raw.requestId)) {
-    fieldErrors.requestId = "A valid request ID is required.";
-  }
-
-  // 2. Validate requestVersion
-  const version = Number(raw.requestVersion);
-  if (!Number.isInteger(version) || version <= 0) {
-    fieldErrors.requestVersion =
-      "A valid positive request version is required.";
-  }
-
-  // 3. Validate decision
-  if (
-    typeof raw.decision !== "string" ||
-    !VALID_DECISIONS.includes(raw.decision as ApprovalDecisionValue)
-  ) {
-    fieldErrors.decision =
-      "Decision must be 'approved', 'declined', or 'changes_requested'.";
-  }
-
-  // 4. Validate reason
-  if (typeof raw.reason !== "string" || raw.reason.trim().length === 0) {
-    fieldErrors.reason = "A decision reason is mandatory.";
-  } else if (raw.reason.trim().length > 5000) {
-    fieldErrors.reason = "Reason cannot exceed 5,000 characters.";
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  const result = decideApprovalSchema.safeParse(input);
+  if (!result.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "general";
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = issue.message;
+      }
+    }
     return {
       valid: false,
       fieldErrors,
-      error: "Please correct the highlighted validation errors.",
+      error:
+        Object.values(fieldErrors)[0] ||
+        "Please correct the highlighted validation errors.",
     };
   }
 
   return {
     valid: true,
-    data: {
-      requestId: raw.requestId as string,
-      requestVersion: version,
-      decision: raw.decision as ApprovalDecisionValue,
-      reason: (raw.reason as string).trim(),
-    },
+    data: result.data,
   };
 }
 
 /**
- * Validates input for withdrawApproval Server Action.
+ * Validates input for withdrawApproval Server Action using Zod schema.
  */
 export function validateWithdrawInput(input: unknown): {
   valid: boolean;
@@ -168,39 +168,27 @@ export function validateWithdrawInput(input: unknown): {
   error?: string;
   fieldErrors?: Record<string, string>;
 } {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return { valid: false, error: "Invalid submission payload." };
-  }
-
-  const raw = input as Record<string, unknown>;
-  const fieldErrors: Record<string, string> = {};
-
-  // 1. Validate requestId
-  if (typeof raw.requestId !== "string" || !UUID_REGEX.test(raw.requestId)) {
-    fieldErrors.requestId = "A valid request ID is required.";
-  }
-
-  // 2. Validate reason
-  if (typeof raw.reason !== "string" || raw.reason.trim().length === 0) {
-    fieldErrors.reason = "A withdrawal reason is required.";
-  } else if (raw.reason.trim().length > 1000) {
-    fieldErrors.reason = "Reason cannot exceed 1,000 characters.";
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
+  const result = withdrawApprovalSchema.safeParse(input);
+  if (!result.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "general";
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = issue.message;
+      }
+    }
     return {
       valid: false,
       fieldErrors,
-      error: "Please correct the highlighted validation errors.",
+      error:
+        Object.values(fieldErrors)[0] ||
+        "Please correct the highlighted validation errors.",
     };
   }
 
   return {
     valid: true,
-    data: {
-      requestId: raw.requestId as string,
-      reason: (raw.reason as string).trim(),
-    },
+    data: result.data,
   };
 }
 

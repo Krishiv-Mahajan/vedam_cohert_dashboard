@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import type {
   ApprovalKind,
   ApprovalRequestItem,
+  ApprovalStatus,
   PaginatedResult,
 } from "../types/approvals";
 
@@ -28,6 +29,7 @@ interface ApprovalsInboxProps {
   activeTab: "pending" | "mine" | "history";
   result: PaginatedResult<ApprovalRequestItem>;
   selectedKind?: ApprovalKind;
+  selectedStatus?: ApprovalStatus;
 }
 
 const TABS = [
@@ -46,10 +48,28 @@ const KINDS: { value: ApprovalKind | ""; label: string }[] = [
   { value: "emergency_exception", label: "Emergency Exception" },
 ];
 
+const HISTORY_STATUSES: { value: ApprovalStatus | ""; label: string }[] = [
+  { value: "", label: "All History Statuses" },
+  { value: "approved", label: "Approved" },
+  { value: "declined", label: "Declined" },
+  { value: "changes_requested", label: "Changes Requested" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+
+const MINE_STATUSES: { value: ApprovalStatus | ""; label: string }[] = [
+  { value: "", label: "All Statuses" },
+  { value: "submitted", label: "Pending Review" },
+  { value: "changes_requested", label: "Changes Requested" },
+  { value: "approved", label: "Approved" },
+  { value: "declined", label: "Declined" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+
 export function ApprovalsInbox({
   activeTab,
   result,
   selectedKind,
+  selectedStatus,
 }: ApprovalsInboxProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -72,6 +92,7 @@ export function ApprovalsInbox({
   const handleTabChange = (tabId: string) => {
     updateQueryParams({
       tab: tabId === "pending" ? null : tabId,
+      status: null, // reset status filter on tab change
       page: null, // reset page
     });
   };
@@ -80,6 +101,14 @@ export function ApprovalsInbox({
     const val = e.target.value;
     updateQueryParams({
       kind: val || null,
+      page: null, // reset page
+    });
+  };
+
+  const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    updateQueryParams({
+      status: val || null,
       page: null, // reset page
     });
   };
@@ -188,25 +217,53 @@ export function ApprovalsInbox({
           })}
         </div>
 
-        {/* Filter Dropdown */}
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <label htmlFor="kind-filter" className="sr-only">
-            Filter by request kind
-          </label>
-          <select
-            id="kind-filter"
-            value={selectedKind ?? ""}
-            onChange={handleKindChange}
-            disabled={isPending}
-            className="rounded-lg border border-input bg-background px-3 py-1.5 text-xs text-foreground shadow-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-          >
-            {KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </select>
+        {/* Filter Dropdowns */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status Filter (shown for history and mine tabs) */}
+          {(activeTab === "history" || activeTab === "mine") && (
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="status-filter" className="sr-only">
+                Filter by status
+              </label>
+              <select
+                id="status-filter"
+                value={selectedStatus ?? ""}
+                onChange={handleStatusChange}
+                disabled={isPending}
+                className="rounded-lg border border-input bg-background px-3 py-1.5 text-xs text-foreground shadow-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+              >
+                {(activeTab === "history"
+                  ? HISTORY_STATUSES
+                  : MINE_STATUSES
+                ).map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Kind Filter */}
+          <div className="flex items-center gap-1.5">
+            <Filter className="h-4 w-4 text-muted-foreground" />
+            <label htmlFor="kind-filter" className="sr-only">
+              Filter by request kind
+            </label>
+            <select
+              id="kind-filter"
+              value={selectedKind ?? ""}
+              onChange={handleKindChange}
+              disabled={isPending}
+              className="rounded-lg border border-input bg-background px-3 py-1.5 text-xs text-foreground shadow-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+            >
+              {KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
