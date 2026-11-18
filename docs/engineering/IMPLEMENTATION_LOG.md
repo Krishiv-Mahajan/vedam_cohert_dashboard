@@ -1,0 +1,565 @@
+# Vedam Dashboard — Engineering Implementation Log
+
+A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
+
+---
+
+## Task 07 — F03 Application Draft Engine: Reliability & Hardening
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Harden and complete the safe, currently implementable parts of F03 — Application Draft Engine:
+  1. **Autosave Request Races & Stale Overwrites:** Protect Client Component draft state against out-of-order autosave responses where older delayed network responses could overwrite newer in-memory keystrokes.
+  2. **Concurrent First-Time Draft Creation & Insert Races:** Handle unique constraint `applications_applicant_cohort_key` collisions gracefully when multiple tabs or rapid duplicate saves race to insert the initial draft, ensuring transparent recovery without user errors.
+  3. **Atomic Transition Protection:** Ensure draft updates use atomic condition `.in("status", ["draft", "needs_information"])` to prevent overwriting applications if an admissions reviewer or lead concurrently transitions status to `under_review`, `accepted`, `declined`, or `withdrawn`.
+  4. **Server-Side Validation & Field Allowlisting:** Prevent untrusted payload field injection (e.g. `status`, `decided_by`, `consent_policy_version_id`) by strictly validating against an allowed key set.
+  5. **Client-Side Navigation & Dirty State Protection:** Add `beforeunload` warning when in-flight unsaved edits exist; dynamically update UI to read-only state if the server reports the application was locked.
+- **Architectural Findings & Hardening Applied:**
+  1. **Strict Input Allowlisting (`validateDraftInput`):**
+     - Enforced allowed key set: `id`, `cohort_id`, `academic_year`, `institution_name`, `programme_of_study`, `statement`.
+     - Explicitly rejects unknown or injected fields with field error descriptions.
+     - Enforces non-object/array payload rejection.
+  2. **Race-Safe First-Time Draft Creation (`saveApplicationDraft`):**
+     - When `supabase.from("applications").insert(...)` triggers Postgres unique constraint violation `23505` (`applications_applicant_cohort_key`), the Server Action catches this race condition, queries the winning draft record, and transparently executes a status-guarded update.
+     - The user experiences a seamless save instead of an unhandled database collision error.
+  3. **Atomic Status Check on Update (`saveApplicationDraft`):**
+     - Added `.in("status", ["draft", "needs_information"])` directly into the Supabase `.update(...)` call.
+     - Uses `.maybeSingle()` to detect if 0 rows were updated due to a concurrent status transition.
+     - Returns `isLocked: true` and a user-friendly error message if the record is locked.
+  4. **Autosave Sequencing & Stale Response Drop (`ApplicationForm`):**
+     - Integrated `latestRequestIdRef` request counter. When an autosave response completes, the client verifies `requestId === latestRequestIdRef.current`. Stale delayed responses are dropped immediately without touching form state.
+     - Added `isLockedByServer` state that immediately switches the form to read-only when the server indicates an admissions reviewer locked the application.
+     - Added `hasUnsavedChanges` ref with window `beforeunload` event listener to prevent accidental loss of unsaved input.
+  5. **Regression Unit Test Coverage (`application-draft.test.ts`):**
+     - Expanded test suite from 20 to 25 tests (+5 tests):
+       - Test 21: Asserts validator strictly rejects disallowed injected fields (`status`, `decided_by`).
+       - Test 22: Asserts validator rejects non-object or array payloads cleanly.
+       - Test 23: Asserts application locked by reviewer returns `isLocked: true` and proper error.
+       - Test 24: Asserts concurrent insert race recovery transparently updates draft without duplicates.
+       - Test 25: Asserts stale out-of-order autosave responses cannot overwrite newer saved state.
+- **Files Modified:**
+  - `src/features/identity/types/application.ts`: Added `isLocked?: boolean` to `SaveDraftResult`; added strict field allowlisting in `validateDraftInput`.
+  - `src/features/identity/actions/save-application-draft.ts`: Added atomic status guard `.in("status", ["draft", "needs_information"])`, 23505 race recovery, and `isLocked` flag.
+  - `src/features/identity/components/application-form.tsx`: Added request counter sequencing, `beforeunload` unsaved changes warning, and server lock state reactivity.
+  - `src/features/identity/__tests__/application-draft.test.ts`: Expanded test suite from 20 to 25 tests.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 07 hardening and verification.
+- **Commit Details:**
+  - Commit Hash: `b9b082b`
+  - Commit Message: `feat(identity): harden F03 draft engine with field allowlisting, race recovery and autosave sequencing`
+- **Verification & Test Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 161 tests, 0 failures (100% PASS)**.
+  - Runtime Unit Test Suites (`jiti`): **4 test files, 80 tests (+5 new tests), 0 failures (100% PASS)**:
+    - `application-draft.test.ts`: 25/25 PASSED.
+    - `auth-verification.test.ts`: 22/22 PASSED.
+    - `profile-identity.test.ts`: 15/15 PASSED.
+    - `onboarding-diagnostic.test.ts`: 18/18 PASSED.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors)**.
+- **Policy Boundaries & Decision Confirmation:**
+  - Decisions D07 (Consent & Data Retention Policy) and D08 (Identity Providers) remain strictly untouched and `open`.
+  - Application submission remains locked pending two-person governance ratification of D07.
+  - Admissions operator workflows (`decide_application`) remain scoped to governance and curriculum leads.
+
+---
+
+## Task 06.6 — Shared Authorization Regression Review & Definer Helper Hardening
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform comprehensive regression verification following migrations `20261118130000` and `20261118140000`:
+  1. **A. Shared Authorization Regression:** Verify every usage of `private.can_supervise_membership(uuid)` across migrations, RLS policies, triggers, and RPCs. Ensure legitimate supervision works for Governance, Curriculum Leads, Track Leads, Assigned Pod Mentors, and Evaluators, while strictly enforcing that users cannot supervise their own membership (`m.user_id <> auth.uid()`).
+  2. **B. SECURITY DEFINER Helper Review:** Review `private.lock_cohort_membership(uuid)`: inspect function owner, SECURITY DEFINER properties, search_path, USAGE/EXECUTE grants, direct caller invocation safety, and unnecessary composite record exposure. Refactor to return a minimal record (`id uuid`, `status public.membership_status`, `user_id uuid`) with caller authorization guards (`auth.role()` checks).
+- **Architectural Findings & Security Hardening:**
+  1. **Minimal Return & Direct Caller Authorization (`private.lock_cohort_membership`):**
+     - Refactored function signature to explicit OUT parameters: `(out id uuid, out status public.membership_status, out user_id uuid)`. This eliminates leakage of internal composite record attributes (`application_id`, `academic_year`, `joined_at`, `graduated_at`, `created_at`, `updated_at`).
+     - Added direct caller authorization: inside `SECURITY DEFINER`, `current_user` is `postgres`, so `private.is_api_write()` evaluates to `false`. Instead, the guard inspects session claims via `coalesce(auth.role(), '') in ('authenticated', 'anon')`.
+     - Direct SQL queries by unauthorized authenticated callers (or anonymous callers) attempting to lock or inspect a peer's membership immediately return NULL across all fields (`id = NULL, status = NULL, user_id = NULL`), preventing metadata probing.
+     - Authorized callers (membership owners and supervisors satisfying `can_supervise_membership`) receive valid attributes. Internal contexts (e.g. migrations, service role) bypass the API check.
+  2. **Supervision Call Site Audit & Self-Exclusion Invariant:**
+     - Audited all 5 migration files referencing `private.can_supervise_membership()` (15+ referencing RLS policies and triggers across pods, mentorship, support cases, learning submissions, learning reviews, artefacts, diagnostics, and project assessments).
+     - Confirmed that legitimate supervision remains fully functional across all four supervisory paths:
+       - Governance: global or cohort-scoped (`role = 'governance'`).
+       - Curriculum Lead: cohort-scoped (`role = 'curriculum_lead'`).
+       - Track Lead: active track placement matching `cohort_track` grant (`role = 'track_lead'`).
+       - Pod Mentor: active pod membership matching `pod` grant (`role = 'mentor'`).
+     - Verified that self-exclusion (`m.user_id <> auth.uid()`) strictly holds for each of these 4 roles: dual-role students holding governance, track lead, curriculum lead, or mentor grants can never supervise their own membership row.
+- **Implementation Details:**
+  1. **Migration (`supabase/migrations/20261118140000_lock_cohort_membership_minimal_return.sql`):**
+     - Drops old composite-returning `lock_cohort_membership(uuid)` and replaces it with OUT parameters `(out id uuid, out status public.membership_status, out user_id uuid)`.
+     - Enforces `auth.role()` check returning immediately if caller is neither owner nor supervisor.
+     - Re-declares `private.guard_diagnostic_attempt()` to read into `v_membership record`.
+  2. **Expanded pgTAP Database Test Suite (`supabase/tests/database/04_learning_diagnostics_pathways.test.sql`):**
+     - Expanded test suite from 59 to 80 tests (+21 tests in Section 11):
+       - Tests 60–65: Assert legitimate supervision for Governance, Curriculum Lead, Track Lead (placed), and Pod Mentor (assigned), and denial for unplaced/unassigned peers.
+       - Tests 66–67: Assert non-supervisors (outsider, peer student) cannot supervise.
+       - Tests 68–71: Assert strict self-exclusion for all four supervisor roles (governance student, curriculum lead student, track lead student, pod mentor student).
+       - Test 72: Verifies `pg_proc.proargnames` confirms exactly `{p_membership_id, id, status, user_id}`.
+       - Tests 73–75: Assert unauthorized direct invocation on peer membership returns NULL for `id`, `status`, and `user_id`.
+       - Tests 76–78: Assert authorized direct invocation by membership owner returns valid `id`, `status`, and `user_id`.
+       - Tests 79–80: Assert authorized direct invocation by track lead and pod mentor supervisors returns valid attributes.
+- **Verification & Test Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 161 tests, 0 failures (100% PASS)**.
+  - Runtime Unit Test Suites (`jiti`): **4 test files, 75 tests, 0 failures (100% PASS)**.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors)**.
+
+---
+
+## Task 06.5 — Final F04 Security Edge-Case Review (Concurrency & Dual-Role Supervision)
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform two focused security reviews on F04 diagnostic authorization:
+  1. Evaluate concurrent membership status transitions (`active`/`paused` -> `graduated`/`withdrawn`/`exited`) racing with diagnostic writes.
+  2. Evaluate and eliminate dual-role supervisor self-assessment edge cases where an enrolled student holds a `curriculum_lead` role on the cohort.
+- **Root-Cause Analysis & Architectural Findings:**
+  1. **Concurrency Race Condition & RLS Locking Interaction (Part A):**
+     - Under PostgreSQL Read Committed isolation, non-locking `SELECT` statements inside triggers do not acquire row locks. A concurrent transaction executing `set_membership_status(...)` or `complete_graduation(...)` (which take `SELECT ... FOR UPDATE`) could update `status` and commit while an in-flight diagnostic write read an outdated snapshot.
+     - However, executing `SELECT ... FOR SHARE` directly in an `authenticated` INVOKER context on `cohort_memberships` caused PostgreSQL's RLS engine to silently filter out the membership row (returning 0 rows) because `cohort_memberships` has no direct `UPDATE` policy for authenticated users.
+     - _Safe Resolution:_ Introduced a small `SECURITY DEFINER` helper `private.lock_cohort_membership(uuid)` that acquires the `FOR SHARE` row lock as `postgres`, bypassing RLS locking filters while keeping `guard_diagnostic_attempt()` as an INVOKER trigger. Because `set_membership_status` and `complete_graduation` only touch `cohort_memberships` and never touch `diagnostic_attempts`, the lock hierarchy is strictly unidirectional (`cohort_memberships` -> `diagnostic_attempts`), eliminating race conditions without risk of deadlocks.
+  2. **Dual-Role Supervisor Self-Assessment Vulnerability (Part B):**
+     - `private.can_supervise_membership(uuid)` previously lacked a self-check (`m.user_id <> auth.uid()`). If an authenticated user held both a student membership and a `curriculum_lead` role on that cohort, `can_supervise_membership` returned TRUE for their own membership.
+     - If the dual-role user attempted self-assessment setting `assessed_by` to another supervisor's ID (e.g. `cur1`), the RLS policy `"diagnostics: members manage own drafts"` passed under `owns_membership`, and the previous trigger check only verified `new.assessed_by <> membership.user_id`, allowing a student to falsely attribute their own self-assessment to another supervisor.
+     - _Defense-in-Depth Fix:_
+       - Hardened `private.can_supervise_membership()`: added `and (auth.uid() is null or m.user_id <> (select auth.uid()))` to explicitly forbid self-supervision across all supervisory policies.
+       - Hardened `private.guard_diagnostic_attempt()`: added explicit check that unconditionally rejects any assessment write if `new.assessed_by = v_membership.user_id` OR `(private.is_api_write() and (select auth.uid()) = v_membership.user_id)`.
+- **Implementation Details:**
+  1. **New Versioned Migration (`supabase/migrations/20261118130000_diagnostic_concurrency_and_supervision_guard.sql`):**
+     - Created `private.lock_cohort_membership(uuid)` (`SECURITY DEFINER`, `SET search_path = ''`, granted to `authenticated` and `service_role`).
+     - Re-declared `private.can_supervise_membership(uuid)` with `and (auth.uid() is null or m.user_id <> (select auth.uid()))`.
+     - Re-declared `private.guard_diagnostic_attempt()` with `lock_cohort_membership()` call and bulletproof dual-role self-assessment blocks.
+     - Applied to local database via `docker exec -i supabase_db_vedam_cohert_dashboard psql`.
+  2. **Updated pgTAP Database Test Suite (`supabase/tests/database/04_learning_diagnostics_pathways.test.sql`):**
+     - Expanded test suite from 50 to 59 tests (+9 tests):
+       - Test 51: `private.lock_cohort_membership` acquires `FOR SHARE` lock and returns active membership.
+       - Test 52: `private.can_supervise_membership` returns `false` when called by `cur_student` for their own membership.
+       - Test 53: `private.can_supervise_membership` returns `true` when called by `cur_student` for a cohort peer's membership.
+       - Test 54: `private.can_supervise_membership` returns `true` when called by independent supervisor `cur1` for `cur_student`'s membership.
+       - Test 55: `cur_student` fails to self-assess using their own ID in `assessed_by` (blocked by trigger).
+       - Test 56: `cur_student` fails to assess own diagnostic even by spoofing another supervisor's ID in `assessed_by` (blocked by trigger).
+       - Test 57: Independent curriculum lead `cur1` successfully assesses `cur_student`'s submitted attempt.
+       - Test 58: Confirms `cur_student`'s attempt is now in `assessed` status with `assessed_by = cur1`.
+       - Test 59: Unauthorized student modifying another member's attempt affects 0 rows under RLS.
+- **Verification & Test Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 140 tests, 0 failures (100% PASS)**.
+  - Node-based Unit Test Suites (`jiti`): **4 test files, 75 tests, 0 failures (100% PASS)**.
+  - `npm run db:types`: Regenerated schema types; 0 diff in `src/types/database.ts`.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors)**.
+
+---
+
+## Task 06.4 — Fix Diagnostic Membership Status Authorization
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Enforce cohort membership status restriction (`active` or `paused` required for learner mutations) directly at the PostgreSQL trigger level to resolve the database authorization gap identified in Task 06.3, preserving submitted immutability, self-assessment rejection, historical read access, and supervisor assessment capabilities.
+- **Implementation Details:**
+  1. **New Versioned Migration (`supabase/migrations/20261118120000_diagnostic_membership_status_guard.sql`):**
+     - Updated `private.guard_diagnostic_attempt()` to verify that `new.membership_id` has `status in ('active', 'paused')` for learner API writes (`private.is_api_write() and private.owns_membership(new.membership_id) and not private.can_supervise_membership(new.membership_id)`).
+     - Preserved all existing security validations:
+       - Update immutability: `if tg_op = 'UPDATE' and old.status <> 'draft' then raise exception 'Submitted diagnostics cannot be edited'; end if;`
+       - Self-assessment rejection: `if new.status not in ('draft', 'submitted') or new.assessed_by is not null or new.feedback is not null or new.recommended_pathway is not null then raise exception 'Learners cannot assess their own diagnostic'; end if;`
+       - Dual-role self-assessment block: `if new.assessed_by is not null and new.assessed_by = (select user_id from public.cohort_memberships where id = new.membership_id) then raise exception 'Learners cannot assess their own diagnostic'; end if;`
+       - Automatic timestamping on submission: `if new.status = 'submitted' then new.submitted_at := now(); end if;`
+       - Signature and search path settings: `LANGUAGE plpgsql`, `SET search_path = ''`.
+       - Explicit execution grant: `grant execute on function private.guard_diagnostic_attempt() to authenticated;`.
+     - Did **not** modify `private.owns_membership()`, ensuring historical SELECT access across all dependent RLS policies remains intact for graduated alumni.
+     - Applied migration to the running local Supabase container via `supabase migration up`.
+  2. **Updated pgTAP Database Test Suite (`supabase/tests/database/04_learning_diagnostics_pathways.test.sql`):**
+     - Expanded test plan from 44 to 50 tests (+6 net tests):
+     - Converted vulnerability audit probes into strict negative security assertions (`throws_like '%Diagnostics can only be created or modified by active or paused cohort members%'`):
+       - Test 40: Graduated member CANNOT insert a new diagnostic attempt.
+       - Test 41: Graduated member CANNOT update an existing draft diagnostic attempt.
+       - Test 45: Withdrawn member CANNOT insert a new diagnostic attempt.
+       - Test 46: Withdrawn member CANNOT update an existing draft diagnostic attempt.
+       - Test 47: Exited member CANNOT insert a new diagnostic attempt.
+       - Test 48: Exited member CANNOT update an existing draft diagnostic attempt.
+     - Verified positive permitted operations:
+       - Test 42: Paused member can insert a draft diagnostic attempt.
+       - Test 43: Paused member can update their draft diagnostic attempt.
+       - Test 44: Paused member can transition draft diagnostic attempt to submitted status.
+       - Test 38: Graduated member retains permitted historical read access to diagnostic attempts via RLS.
+       - Test 39: Graduated member retains permitted historical read access to pathway assignments via RLS.
+     - Verified supervisor assessment capabilities:
+       - Test 49: Authorized curriculum lead CAN assess a submitted diagnostic attempt for a paused member.
+       - Test 50: Authorized curriculum lead CAN assign a pathway for a paused member following assessment.
+- **Verification & Test Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 131 tests, 0 failures (100% PASS)**.
+  - Node-based Unit Test Suites (`jiti`): **4 test files, 75 tests, 0 failures (100% PASS)**.
+  - `npm run db:types`: Regenerated schema types; 0 diff in `src/types/database.ts`.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors)**.
+
+---
+
+## Task 06.3 — Diagnostic Membership Status Security Verification
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a focused security review of membership status enforcement across `diagnostic_attempts` RLS policies, `private.owns_membership()`, `private.guard_diagnostic_attempt()`, and the Server Action `save-diagnostic-attempt.ts` across all five membership statuses (`active`, `paused`, `graduated`, `withdrawn`, and `exited`).
+- **Audit Findings (Database vs Application Enforcement):**
+  1. **Application-Level Rule (`save-diagnostic-attempt.ts`):**
+     - Line 74: `if (member.status !== "active" && member.status !== "paused")` explicitly permits mutations for `active` and `paused` memberships and rejects `graduated`, `withdrawn`, and `exited`.
+  2. **Database-Level RLS Policy (`learning.sql`):**
+     - `"diagnostics: members manage own drafts"` uses `private.owns_membership(membership_id)` for both `using` and `with check`.
+  3. **Database Helper `private.owns_membership()` (`memberships_and_placements.sql`):**
+     - Defined as: `select exists (select 1 from public.cohort_memberships m where m.id = p_membership_id and m.user_id = (select auth.uid()));`.
+     - Checks user ownership only; **does not check `m.status`**.
+  4. **Database Trigger `private.guard_diagnostic_attempt()` (`learning.sql`):**
+     - Validates API writes, immutability, self-assessment, and assessment fields; **does not check `cohort_memberships.status`**.
+  5. **Gap Identified:**
+     - Direct authenticated PostgREST API requests (bypassing the Server Action) currently succeed in creating or updating draft diagnostic attempts for memberships with `status in ('graduated', 'withdrawn', 'exited')`. The restriction currently relies solely on application-level enforcement.
+  6. **Historical Read Access Verified:**
+     - Graduated members retain permitted historical read access to their diagnostic attempts and pathway assignments under RLS policies `"diagnostics: members manage own drafts"` and `"pathways: members read own"` (verified via pgTAP tests 38 and 39).
+- **Smallest Secure Fix Proposed:**
+  - In a new versioned migration (or hardening update), add a membership status check to the learner write branch of `private.guard_diagnostic_attempt()`:
+    ```sql
+    if private.is_api_write() and private.owns_membership(new.membership_id)
+       and not private.can_supervise_membership(new.membership_id) then
+      if not exists (
+        select 1 from public.cohort_memberships m
+        where m.id = new.membership_id and m.status in ('active', 'paused')
+      ) then
+        raise exception 'Diagnostics can only be created or modified by active or paused cohort members';
+      end if;
+      ...
+    ```
+  - _Rationale:_ Modifying `private.owns_membership()` would break historical read access across 15+ policies and tables. Updating the trigger `guard_diagnostic_attempt()` enforces the rule strictly at the PostgreSQL layer for learner mutations while preserving historical read access for graduated alumni.
+- **pgTAP Tests Added (`04_learning_diagnostics_pathways.test.sql`):**
+  - Expanded test plan from 37 to 44 tests (+7 tests):
+    - Test 38: Graduated member retains permitted historical read access to diagnostic attempts via RLS.
+    - Test 39: Graduated member retains permitted historical read access to pathway assignments via RLS.
+    - Test 40: Paused member can insert a draft diagnostic attempt at the database layer.
+    - Test 41: Paused member can update their draft diagnostic attempt at the database layer.
+    - Tests 42–44: Direct database audit probes confirming that without trigger status checks, direct DB inserts currently succeed for `graduated`, `withdrawn`, and `exited` memberships.
+- **Tests Executed & Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 125 tests, 0 failures (100% PASS)**.
+  - Node-based Unit Test Suites (`jiti`): **4 test files, 75 tests, 0 failures (100% PASS)**.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Passed cleanly in 579ms**.
+- **Environmental & Policy Boundaries Observed:**
+  - Zero modifications to existing migrations, policies, triggers, or application code.
+  - Decisions D07 and D08 remain open. Zero commits or pushes.
+
+---
+
+## Task 06.2 — F04 PostgreSQL Integration Coverage Audit
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Audit existing pgTAP test suites (`01_access_control`, `02_contributions_wallets_rewards`, `03_security_hardening`), compare against actual F04 migration definitions, identify coverage gaps, and establish comprehensive live PostgreSQL pgTAP integration coverage for diagnostic attempts and pathway assignments without modifying existing migrations, policies, triggers, or application code.
+- **Audit Findings (Existing Coverage Analysis):**
+  - `01_access_control.test.sql` (24 tests): Tests deny-by-default, platform admin vs governance role grants, pod mentorship scoping, support case visibility, and launch decisions D03/D07. **Zero diagnostic or pathway assertions.**
+  - `02_contributions_wallets_rewards.test.sql` (40 tests): Tests contribution verification, two-evaluator B3/B4 rules, wallet ledgers, merchandise reservations, and appeal recusals. **Zero diagnostic or pathway assertions.**
+  - `03_security_hardening.test.sql` (17 tests): Tests private definer function lockdown, audit table immutability, and role grant separation. **Zero diagnostic or pathway assertions.**
+  - **Total Pre-Task F04 Coverage: 0 tests.** All previous F04 verification relied exclusively on userland in-memory simulation (`onboarding-diagnostic.test.ts`).
+- **New PostgreSQL Test Suite Created:**
+  - `supabase/tests/database/04_learning_diagnostics_pathways.test.sql` (37 tests):
+    1. **RLS Ownership & Cross-User Isolation (Tests 1–6):** Confirms `student1` inserts and selects own draft; rejects cross-user insert (`student1` targeting `student2` membership); verifies `student2` cannot select `student1`'s attempt; confirms un-enrolled outsider sees 0 rows and cannot insert.
+    2. **Draft Updates (Tests 7–9):** Confirms `student1` updates `code_evidence` and `debugging_evidence`; confirms persistence; verifies `student2` update affects 0 rows under RLS.
+    3. **Attempt Immutability (Tests 10–15):** Confirms draft transition to `submitted`; verifies trigger `guard_diagnostic_attempt()` automatically populates `submitted_at`; asserts learner edits on submitted attempts throw `'Submitted diagnostics cannot be edited'`; confirms `curriculum_lead` can read and assess (`status = 'assessed'`); asserts learner edits on assessed attempts throw exception.
+    4. **Learner Self-Assessment Rejection (Tests 16–18):** Asserts learners cannot insert attempts directly in `assessed` status; asserts learners cannot update drafts to `assessed`; asserts trigger rejects attempts with `assessed_by = user_id`.
+    5. **Protected Fields & Deletion Lock (Tests 19–22):** Asserts trigger throws `'Learners cannot assess their own diagnostic'` if `assessed_by`, `feedback`, or `recommended_pathway` are supplied by learner; verifies trigger `diagnostic_attempts_forbid_delete` blocks deletion (`P0001`).
+    6. **`assign_pathway` RPC Authorization (Tests 23–27):** Asserts unauthorized student call throws `42501`; asserts outsider call throws `42501`; confirms authorized `curriculum_lead` successfully executes assignment; asserts non-existent membership throws `'Membership ... not found'`; asserts separation of duties: dual-role `cur_student` (curriculum lead who is also a student) cannot assign their own pathway (`'Learners cannot assign their own pathway'`).
+    7. **Previous Pathway Expiry & Partial Unique Constraint (Tests 28–33):** Confirms first assignment leaves 1 active pathway; re-assignment automatically expires previous assignment (`ended_at is now set`); confirms active count remains 1; asserts direct client insert into `pathway_assignments` is blocked by RLS (`42501`); asserts database-level insert of duplicate active pathway violates partial unique index `pathway_assignments_one_active_idx` (`23505`); verifies trigger `pathway_assignments_forbid_delete` blocks deletion (`P0001`).
+    8. **Audit Events & Student Read Access (Tests 34–37):** Confirms `assign_pathway` records `learning.pathway.assigned` in `public.audit_events` with `entity_table = 'pathway_assignments'`; confirms `student1` can read own pathway history under RLS `"pathways: members read own"`; confirms `student1` cannot read other students' pathway assignments.
+- **Tests Executed & Results:**
+  - `npm run db:test` (`supabase test db`): **4 test files, 118 tests, 0 failures (100% PASS)** across all database suites.
+  - Node-based Unit Test Suites (`jiti`): **4 test files, 75 tests, 0 failures (100% PASS)**.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Passed cleanly in 638ms**.
+- **Environmental & Policy Boundaries Observed:**
+  - Zero modifications to existing migrations, RLS policies, triggers, or application code.
+  - Zero service-role usage (all probes run as `authenticated` with JWT claims or `postgres` database owner).
+  - Unresolved decisions D07 and D08 remain untouched and strictly `open`.
+
+---
+
+## Task 06.1 — F04 Security & Implementation Verification
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a focused, rigorous security and database contract audit of the completed Task 06 implementation (F04 Onboarding Checklist & Initial Diagnostics Practical), verifying membership authorization, attempt integrity, pathway assignment, autosave/submission concurrency, and test categorization.
+- **Verification Findings & Hardening Applied:**
+  1. **Membership Authorization:**
+     - Query (`get-student-onboarding.ts`) allows `status in ('active', 'paused', 'graduated')` to permit alumni/graduates to view their historical onboarding and diagnostic records under RLS `"cohort_memberships: users read own"`.
+     - Action (`save-diagnostic-attempt.ts`) strictly restricts mutations to `status in ('active', 'paused')`. `graduated` and `withdrawn` students are forbidden from creating or modifying diagnostics.
+     - Database triggers (`guard_diagnostic_attempt`) and RLS policies (`diagnostics: members manage own drafts`) enforce membership ownership directly in PostgreSQL via `private.owns_membership(membership_id)`. Client-side checks are never the sole line of defense.
+  2. **Diagnostic Attempt Integrity & Orphaned Draft Prevention:**
+     - In `public.diagnostic_attempts`, `attempt_number` is required on insert and validated by `check (attempt_number > 0)` and `diagnostic_attempts_number_key UNIQUE (membership_id, attempt_number)`. Trigger `guard_diagnostic_attempt` does not generate attempt numbers.
+     - **Hardening Applied:** If `attempt_id` is omitted in `saveDiagnosticAttempt` (e.g. concurrent first saves or page reload), the action now checks for an existing `status = 'draft'` attempt and updates it instead of creating a second orphaned draft.
+     - **Atomic Compare-and-Swap:** Added `.eq("status", "draft")` to the SQL `.update()` statement in `saveDiagnosticAttempt` so that concurrent submissions or updates cannot modify an already-submitted attempt.
+     - Immutability of submitted attempts is doubly guaranteed by the database trigger: `if tg_op = 'UPDATE' and old.status <> 'draft' then raise exception 'Submitted diagnostics cannot be edited'`.
+     - Privilege separation: Learners cannot inject `assessed_by`, `feedback`, `recommended_pathway`, or `reattempt_plan`. Enforced by `validateDiagnosticInput`, Server Action parameter whitelisting, and the database trigger.
+  3. **Pathway Assignment Verification:**
+     - Inspected `public.assign_pathway(p_membership_id, p_pathway, p_reason, p_diagnostic_attempt_id)` in migration `20261114183348_learning.sql`.
+     - Verified: Requires `governance` or `curriculum_lead` role via `private.require_role(...)`.
+     - Separation of duties: Explicitly rejects learner self-assignment (`v_actor <> v_membership.user_id`).
+     - Prior assignment expiry: Updates `ended_at = now()` for prior active pathway, backed by unique index `pathway_assignments_one_active_idx`.
+     - Audit logging: Records `learning.pathway.assigned` via `private.record_audit(...)`.
+     - Clarified that `assign_pathway` is exclusively a supervisor RPC; the identity module surface is read-only for students via RLS `"pathways: members read own"`.
+  4. **Autosave & Submission Races:**
+     - Verified that `diagnostic-practical-card.tsx` has NO background debounced autosave timer; all actions are explicit button clicks ("Save Draft Evidence" and "Submit for Supervisor Assessment").
+     - **Hardening Applied:** Added in-flight guard `if (saveState === "saving") return;` inside `handleSave` in addition to button `disabled={saveState === "saving"}`.
+     - Submission cannot race with an outstanding autosave.
+  5. **Testing Categorization & Integration Gaps:**
+     - Documented that all 18 tests in `onboarding-diagnostic.test.ts` are pure Node/TypeScript in-memory simulations running via `jiti`. They do NOT execute live against PostgreSQL.
+     - Inspection of `supabase status` revealed Docker Desktop is manually paused on the host machine, preventing pgTAP database test execution (`supabase test db`).
+- **Files Modified:**
+  - `src/features/identity/actions/save-diagnostic-attempt.ts`: Added existing-draft lookup when `attempt_id` is omitted and added atomic `.eq("status", "draft")` update condition.
+  - `src/features/identity/components/diagnostic-practical-card.tsx`: Added in-flight execution guard `if (saveState === "saving") return;`.
+  - `src/features/identity/__tests__/onboarding-diagnostic.test.ts`: Expanded test suite from 16 to 18 tests (added Test 17: omitted `attempt_id` draft update; Test 18: mock test harness simulation identification).
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 06.1 findings and fixes.
+- **Tests Executed & Results:**
+  - Onboarding & Diagnostic Test Suite (`onboarding-diagnostic.test.ts`): **18/18 PASSED**.
+  - Total repository unit tests: **75 PASSED, 0 FAILED** across 4 suites.
+  - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
+  - `npm run build`: **Passed (Next.js 16.4.6 compiled in 643ms)**.
+
+---
+
+## Task 06 — Module 2: F04 Onboarding Checklist & Diagnostics Scaffolding
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the F04 onboarding and diagnostic practical experience (`/onboarding` page, IA code `S06`), including the Days 0–14 developer workstation setup checklist with local persistence via `useSyncExternalStore`, evidence submission for the baseline practical (Git commits, code solution, debugging rationale), supervisor feedback and readiness pathway display (`public.pathway_assignments`), and strict enforcement of database trigger immutability and separation of duties.
+- **Files Created:**
+  - `src/features/identity/types/onboarding.ts`: Strict TypeScript definitions (`DiagnosticAttempt`, `PathwayAssignment`, `SetupChecklistItem`, `SaveDiagnosticInput`, `SaveDiagnosticResult`), standard static workstation checklist items (`ONBOARDING_SETUP_ITEMS`), and validation helper `validateDiagnosticInput`.
+  - `src/features/identity/queries/get-student-onboarding.ts`: Server query retrieving the caller's active cohort membership (`public.cohort_memberships`), previous diagnostic practical attempts (`public.diagnostic_attempts`), and active readiness pathway (`public.pathway_assignments`) under RLS.
+  - `src/features/identity/actions/save-diagnostic-attempt.ts`: Server Action creating or updating diagnostic attempts with active membership verification, trigger guard simulation, submission immutability, and database error masking.
+  - `src/features/identity/components/onboarding-checklist.tsx`: Interactive Client Component displaying 8 workstation setup checklist items across Environment, Git, Runtime, and Verification with progress tracking, bash snippets, and `useSyncExternalStore` local storage persistence.
+  - `src/features/identity/components/diagnostic-practical-card.tsx`: Interactive Client Component supporting evidence drafting and submission (Git commit hashes, code solution, debugging notes), status badges, supervisor feedback display, active pathway visualization, and transparent curriculum content disclosure.
+  - `src/app/(dashboard)/onboarding/page.tsx`: Server Component route page at `/onboarding` (IA page `S06`) with cohort membership banner, enrolment fallback notice, and sections for workstation setup and diagnostic practicals.
+  - `src/features/identity/__tests__/onboarding-diagnostic.test.ts`: 16 unit tests covering input validation, active membership requirements, draft saving, submission immutability, self-assessment rejection, unauthorized pathway assignment prevention, error masking, and checklist integrity.
+- **Files Modified:**
+  - `src/features/identity/index.ts`: Re-exported all onboarding types, queries, actions, and UI components.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 06 implementation and verification results.
+  - `docs/engineering/VEDAM_ENGINEERING_CONTEXT.md`: Updated feature readiness status and implementation roadmap.
+- **Database Changes:** None (zero migrations created; zero remote database modifications; D07 and D08 remain open).
+- **Security & Authorization Verification:**
+  - **Active Membership Requirement:** Only authenticated users with active, paused, or graduated cohort memberships can view or record diagnostic practicals (`cohort_memberships: users read own`). Applicants without membership are presented with enrolment guidance and a link to `/apply`.
+  - **RLS Boundary:** Diagnostic attempts are isolated strictly to the member's own cohort membership (`diagnostics: members manage own drafts`).
+  - **Database Trigger Enforcement (`private.guard_diagnostic_attempt()`):**
+    1. Submitted attempts cannot be edited by the learner (`old.status <> 'draft'`).
+    2. Learners cannot set `assessed_by`, `feedback`, or `recommended_pathway` ("Learners cannot assess their own diagnostic").
+    3. Self-assessment is strictly prohibited in the trigger and Server Action.
+  - **Pathway Assignment Boundary (`public.assign_pathway(...)`):**
+    - Requires scoped staff role (`governance` or `curriculum_lead`).
+    - Explicitly forbids learner self-assignment (`v_actor <> v_membership.user_id`).
+    - Automatically closes prior active pathway (`ended_at = now()`) and records audit event `learning.pathway.assigned`.
+  - **Service-Role Isolation:** Zero usage of the service-role client (`createAdminClient`).
+- **Tests Executed & Results:**
+  - Onboarding & Diagnostic Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/onboarding-diagnostic.test.ts`):
+    - 16/16 tests passed cleanly.
+  - Profile & Identity Test Suite (`profile-identity.test.ts`):
+    - 15/15 tests passed cleanly.
+  - Application Draft Test Suite (`application-draft.test.ts`):
+    - 20/20 tests passed cleanly.
+  - Auth Verification Test Suite (`auth-verification.test.ts`):
+    - 22/22 tests passed cleanly.
+  - Total repository unit tests: **73 PASSED, 0 FAILED**.
+  - `npm run check`: Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all 12 routes including `/onboarding` in Turbopack in 1073ms).
+- **Remaining Limitations & Missing Curriculum Content:**
+  - The actual practical problem description, repository template, and automated grading harness are external curriculum assets not defined in database migrations or `docs/featureBook.md`. The UI explicitly discloses this and directs learners to cohort leads for problem repository links.
+  - Official pathway assignment is restricted to authorized supervisors via `assign_pathway` RPC; learner self-assessment is blocked.
+- **Next Recommended Task:**
+  - Task 07: Module 10 — Two-Person Governance Bootstrap & Policy Resolution (Bootstrap governance approvers to ratify D07 and D08, unblocking live admissions submissions and identity linking).
+
+---
+
+## Task 05 — Module 2: F02 Identity Overview & Account Link Status Surface
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the F02 / X02 identity overview and account settings experience (`/settings/profile` page, editable profile form, and identity link cards for Google, Institutional, and GitHub affiliations) using the existing Supabase database schema and RLS policies, while keeping identity linking gated pending Decision D08.
+- **Files Created:**
+  - `src/features/identity/types/profile.ts`: Strict TypeScript definitions (`UserProfile`, `InstitutionalIdentity`, `GitHubAccount`, `UpdateProfileInput`, `UpdateProfileResult`) and validator `validateProfileInput` enforcing character length bounds.
+  - `src/features/identity/queries/get-user-profile.ts`: Server query retrieving caller's profile from `public.profiles` under RLS.
+  - `src/features/identity/queries/get-linked-identities.ts`: Server query retrieving caller's `institutional_identities`, `github_accounts`, and `github_login_history` under RLS.
+  - `src/features/identity/actions/update-profile.ts`: Server Action for updating `full_name`, `display_name`, and `bio` with session verification, input validation, and caller isolation.
+  - `src/features/identity/components/profile-form.tsx`: Interactive profile editing Client Component with character counters and status feedback.
+  - `src/features/identity/components/identity-link-cards.tsx`: Identity cards displaying Google OAuth active status, and explicit D08 governance notice banners for unlinked institutional SSO and GitHub accounts with locked actions.
+  - `src/app/(dashboard)/settings/profile/page.tsx`: Server Component route page at `/settings/profile` (IA page `X02`).
+  - `src/app/(dashboard)/settings/page.tsx`: Route redirecting `/settings` to `/settings/profile`.
+  - `src/features/identity/__tests__/profile-identity.test.ts`: 15 unit tests covering profile validation, RLS ownership, error masking, empty identity states, and D08 lock confirmation.
+- **Files Modified:**
+  - `src/features/identity/index.ts`: Re-exported all profile queries, actions, types, and UI components.
+  - `src/app/(dashboard)/welcome/page.tsx`: Added quick-action link to `/settings/profile` (`Manage Account & Identity (X02)`).
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 05 implementation and verification results.
+  - `docs/engineering/VEDAM_ENGINEERING_CONTEXT.md`: Updated feature readiness matrix and roadmap.
+- **Database Changes:** None (zero migrations created; zero remote database modifications; D07 and D08 remain open).
+- **Security & Authorization Verification:**
+  - All operations execute under caller JWT with Row Level Security (`auth.uid()`).
+  - Zero service-role usage (`createAdminClient` was neither imported nor called).
+  - Profile updates restricted strictly to caller's own record (`id = user.id`); email, created_at, and verified identity fields are immutable.
+  - Zero identity link insert endpoints exposed: `institutional_identities` and `github_accounts` remain read-only for authenticated callers until D08 ratification.
+- **Tests Executed & Results:**
+  - Profile & Identity Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/profile-identity.test.ts`):
+    - 15/15 tests passed cleanly.
+  - Application Draft Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/application-draft.test.ts`):
+    - 20/20 tests passed cleanly.
+  - Auth Verification Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`):
+    - 22/22 tests passed cleanly.
+  - Total repository unit tests: **57 PASSED, 0 FAILED**.
+  - `npm run check`: Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all 11 routes in Turbopack in 1050ms).
+- **Remaining Limitations:**
+  - Institutional SSO verification and GitHub account linking are disabled pending two-person governance ratification of Decision D08 (Authentication and GitHub Access Scopes).
+- **Next Recommended Task:**
+  - Task 06: Module 10 — Two-Person Governance Bootstrap & Policy Resolution (Ratify D07 and D08 to unblock live application submissions and account linkings).
+
+---
+
+## Task 04 — Module 2: F03 Application Draft Engine & UI
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the complete F03 admission application draft experience (`/apply` page, multi-section form, debounced autosaving, eligibility validation, and status tracking) using the existing Supabase database schema and RLS policies, while enforcing that live submission remains locked until Decision D07 is formally resolved.
+- **Files Created:**
+  - `src/features/identity/types/application.ts`: Strict TypeScript definitions (`ApplicationDraft`, `CohortOption`, `SaveDraftInput`, `SaveDraftResult`) and explicit validation function `validateDraftInput` enforcing character lengths and academic year ranges.
+  - `src/features/identity/queries/get-active-cohorts.ts`: Server query retrieving published and active cohorts (`public.cohorts`) with their admitted academic years.
+  - `src/features/identity/queries/get-applicant-application.ts`: Server query retrieving the caller's draft application and its status audit history (`public.applications`, `public.application_status_events`) under RLS.
+  - `src/features/identity/actions/save-application-draft.ts`: Server Action creating or updating application drafts with session verification, cohort eligibility validation, duplicate draft prevention, optimistic concurrency checks, and D07 submission lock enforcement.
+  - `src/features/identity/components/application-status-card.tsx`: Status badge component displaying current application state and an explicit D07 governance lock notice.
+  - `src/features/identity/components/application-form.tsx`: Interactive multi-section Client Component (Cohort Selection, Academic Details, Statement of Purpose, Review) with debounced autosaving, character counters, and real-time eligibility feedback.
+  - `src/app/(auth)/apply/page.tsx`: Server Component route page supporting guest sign-in CTA and authenticated application editing.
+  - `src/features/identity/__tests__/application-draft.test.ts`: 20 unit tests covering validation, drafting, updates, concurrency, and D07 gate.
+- **Files Modified:**
+  - `src/features/identity/index.ts`: Re-exported all application queries, actions, types, and UI components.
+  - `src/app/(auth)/access-denied/page.tsx`: Added direct link to `/apply` so un-admitted applicants can continue their application drafts.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 04 implementation and verification results.
+  - `docs/engineering/VEDAM_ENGINEERING_CONTEXT.md`: Updated feature readiness status and implementation log.
+- **Database Changes:** None (zero migrations created; zero remote database modifications; D07 and D08 remain open).
+- **Security & Authorization Verification:**
+  - All queries and mutations operate strictly under the caller's JWT with Row Level Security (`auth.uid()`).
+  - Zero service-role usage (`createAdminClient` was neither imported nor called).
+  - Draft editing is restricted to `draft` and `needs_information` statuses; submitted/accepted/declined applications cannot be edited.
+  - Submissions are locked: `saveApplicationDraft` rejects attempts to transition status to `submitted`.
+- **Tests Executed & Results:**
+  - Application Draft Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/application-draft.test.ts`):
+    - 20/20 tests passed cleanly.
+  - Auth Verification Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`):
+    - 22/22 tests passed cleanly (42 total passing unit tests).
+  - `npm run check`: Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all 7 routes including `/apply` in 502ms).
+- **Remaining Limitations:**
+  - Live application submission remains disabled pending two-person governance ratification of Decision D07 (Consent & Data Retention Policy) and creation of the approved `consent` policy version.
+- **Next Recommended Task:**
+  - Task 05: Module 2 — F02 Identity Overview & Account Link Status Surface (User profile management, institutional/GitHub link status cards with D08 notices).
+
+---
+
+## Task 03 — Module 2 Readiness & Safe Implementation Planning
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Establish implementation readiness for Module 2 (Identity, Applications & Onboarding), map database trigger dependencies against unresolved decisions D07 (Consent) and D08 (Identity Providers), classify operations by safety, and define an incremental implementation roadmap that respects all database authorization boundaries without bypassing RLS or policies.
+- **Files Created:** None (audit, architecture mapping, and planning task).
+- **Files Modified:**
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Module 2 readiness report, policy dependency matrix, and Task 04 target deliverables.
+  - `docs/engineering/VEDAM_ENGINEERING_CONTEXT.md`: Updated Module 2 readiness status, policy trigger mapping, and refined implementation roadmap.
+- **Database Changes:** None (0 migrations created; zero DB schema modifications; remote database untouched; D07/D08 left in `open` state).
+- **Key Architectural Findings & Discoveries:**
+  1. **Application Drafts Are Unblocked:** Database trigger `private.guard_application()` enforces `private.assert_decision_resolved('D07')` **only** when `new.status = 'submitted'`. Applications starting in `status = 'draft'` and updates while in `status in ('draft', 'needs_information')` **do not assert D07**. The entire application draft engine (saving, editing, eligibility validation) is safe to build immediately.
+  2. **Submissions Require D07:** Transitioning an application to `submitted` requires both D07 resolution and an approved version of the `'consent'` policy (`public.policy_versions`). The UI and server action will keep the submit button gated with transparent status badges.
+  3. **Identity Linking Gated by D08:** `private.guard_institutional_identity()` and `private.guard_github_account()` assert D08 on every `INSERT`. Identity link status views and profile management are safe in read-only mode, with linking actions gated until D08 ratification.
+  4. **Admissions Decision RPC Ready:** `public.decide_application(p_application_id, p_status, p_reason)` exists in PostgreSQL, enforces separation of duties and scoped roles (`governance`, `curriculum_lead`), and inserts memberships upon acceptance.
+- **Tests Executed & Results:**
+  - Unit Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`): 22/22 passed.
+  - `npm run check`: Passed cleanly (ESLint, TypeScript, Prettier all passed with 0 errors).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all dynamic routes in Turbopack).
+- **Next Recommended Task:**
+  - Task 04: Module 2 — F03 Application Draft Engine & UI Scaffolding (`/apply` page, draft autosave, academic year validation, and transparent D07 submission gating).
+
+---
+
+## Task 02.1 — Final Security and Change-Scope Review
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a rigorous, evidence-based security audit, test coverage assessment, and change-scope review for the authentication & authorization gate implementation (`src/proxy.ts`, `src/app/(dashboard)/layout.tsx`, `src/app/auth/callback/route.ts`, `src/app/(dashboard)/welcome/page.tsx`, and `src/features/identity/queries/get-user-authorization.ts`).
+- **Files Created:**
+  - `src/features/identity/utils/redirect.ts`: Extracted and hardened `sanitizeRedirectPath` to rigorously defend against open redirect vulnerabilities, backslash UNC/URL parser bypasses, protocol-relative attacks, and CRLF header injection.
+- **Files Modified:**
+  - `src/app/auth/callback/route.ts`: Integrated `sanitizeRedirectPath` on `next` and `returnTo` parameters to prevent open redirect vectors.
+  - `src/features/identity/index.ts`: Re-exported `sanitizeRedirectPath`.
+  - `src/features/identity/__tests__/auth-verification.test.ts`: Expanded test suite from 15 to 22 tests by adding 7 security unit tests verifying open redirect protections.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented review findings, test results, and change-scope assessments.
+- **Database Changes:** None (zero migrations created; 0 DB schema changes; remote DB untouched).
+- **Tests Executed & Results:**
+  - Runtime Unit Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`):
+    - 22/22 tests passed cleanly (including 9 authorization query logic tests, 6 dashboard gate decision tests, and 7 redirect sanitization security tests).
+  - `npm run check`: Passed cleanly (ESLint, TypeScript `next typegen && tsc --noEmit`, and Prettier all passed with 0 errors).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all dynamic routes in Turbopack with 0 warnings or errors).
+- **Security Audit Summary:**
+  - **Critical / High Findings:** 0. (SEC-01 and SEC-02 remain completely resolved).
+  - **Medium Findings (Mitigated):** Open redirect risk on OAuth callback parameters (`next` / `returnTo`) mitigated with strict `sanitizeRedirectPath` filter blocking external origins, `//`, `\`, and CRLF injection.
+  - **Low Findings / Defense-in-Depth:**
+    - Path matching in `src/proxy.ts` checks `/welcome` and `/dashboard/*`. Next.js route groups like `(dashboard)` strip the folder prefix from URLs. `src/app/(dashboard)/layout.tsx` provides complete defense-in-depth by enforcing server-side `getUserAuthorization()` on every subroute within the group regardless of the URL path.
+    - Zero service-role leakage: No route or layout imports or executes `createAdminClient()`.
+    - Internal errors are masked safely with `/login?error=not_registered` without exposing PostgreSQL codes or stack traces.
+- **Test Coverage Gaps Identified:**
+  - Unit tests execute actual query filtering and sanitization logic, but gate routing tests use simulated decision functions.
+  - Missing HTTP mock integration tests for `GET /auth/callback` NextRequest/NextResponse execution and `@supabase/ssr` cookie header mutations in proxy.
+- **Change-Scope Review:**
+  - All modified source and config files (`src/proxy.ts`, `src/app/(dashboard)/layout.tsx`, `src/app/auth/callback/route.ts`, `src/app/(dashboard)/welcome/page.tsx`, `src/app/(auth)/access-denied/page.tsx`, `src/features/identity/utils/redirect.ts`, `src/features/identity/index.ts`, `src/features/identity/__tests__/auth-verification.test.ts`, `.gitignore`, and `docs/engineering/`) are essential to Tasks 01, 02, and 02.1 and must be retained.
+  - The 8 formatted `docs/ui/*.md` files contain zero text changes (pure table/spacing alignment from Prettier) and should be retained so `npm run check` continues to pass cleanly repository-wide.
+- **Next Recommended Task:**
+  - Task 03: Two-Person Governance Bootstrap & Policy Resolution (bootstrap initial governance approvers and draft/approve policy versions to resolve D07 and D08).
+
+---
+
+## Task 02 — Establish Persistent Engineering Context
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Create authoritative, continuously maintained technical documentation (`VEDAM_ENGINEERING_CONTEXT.md` and `IMPLEMENTATION_LOG.md`) to establish persistent engineering context and eliminate repetitive repository-wide scanning for future AI agents and developers.
+- **Files Created:**
+  - `docs/engineering/VEDAM_ENGINEERING_CONTEXT.md`: Authoritative technical reference covering architecture, Supabase client setup, schema inventory for Modules 2 and 10, RLS, contracts, feature matrices, and instructions for future AI coding agents.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Chronological implementation log.
+- **Files Modified:**
+  - `.gitignore`: Ensured local scratch/audit artifacts are ignored while documentation files remain fully tracked by Git.
+  - `docs/ui/*.md`: Formatted 8 documentation files (`ACCESSIBILITY.md`, `COMPONENT_GUIDELINES.md`, etc.) via Prettier to resolve repository code style check failures.
+- **Database Changes:** None (read-only documentation task; 0 migrations created).
+- **Tests Executed & Results:**
+  - `git check-ignore`: Confirmed both engineering docs are Git-trackable (not ignored).
+  - `npm run lint`: Passed (0 errors, 0 warnings).
+  - `npm run typecheck`: Passed (0 errors).
+  - `npm run format:check`: Passed ("All matched files use Prettier code style!").
+  - `npm run check`: Passed cleanly (lint, typecheck, and format:check all passed).
+  - `npm run build`: Passed (Next.js 16.4.6 build completed successfully).
+  - Runtime Unit Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`): 15/15 passed.
+- **Remaining Issues:**
+  - Launch decisions D07 and D08 remain `open` in `public.policy_decisions`.
+- **Next Recommended Task:**
+  - Task 03: Two-Person Governance Bootstrap & Policy Resolution (bootstrap initial governance approvers and draft/approve policy versions to resolve D07 and D08).
+
+---
+
+## Task 01 — Module 2: Authentication & Authorization Gate
+
+- **Date:** 2026-11-17
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Fix Critical vulnerability SEC-01 (unprotected welcome route admitting any Google OAuth account) and High vulnerability SEC-02 (missing Next.js 16 Supabase session refresh proxy causing cookie update failures).
+- **Files Created:**
+  - `src/proxy.ts`: Next.js 16 Proxy for session handling, cookie forwarding via `@supabase/ssr`, and unauthenticated route pre-filtering.
+  - `src/app/(dashboard)/layout.tsx`: Shared protected server layout boundary enforcing server-side `auth.getUser()` and `getUserAuthorization()` before rendering any dashboard route.
+- **Files Modified:**
+  - `src/app/auth/callback/route.ts`: Integrated `getUserAuthorization()` evaluation immediately post-OAuth exchange. Redirects authorized students/staff to `/welcome`, unauthorized accounts to `/access-denied`, and handles DB/OAuth errors safely without exposing internal details.
+  - `src/app/(dashboard)/welcome/page.tsx`: Added defense-in-depth authorization check; added dynamic role/enrolment badge based on student vs. staff status.
+  - `src/app/(auth)/access-denied/page.tsx`: Redirects already-authorized users to `/welcome` if accessed directly; displays registered email and sign-out button for unauthorized users.
+  - `src/features/identity/__tests__/auth-verification.test.ts`: Expanded test suite from 9 to 15 tests, verifying proxy redirect logic, unauthorized access rejection, student/staff access grants, and error masking.
+- **Database Changes:** None (0 migrations created; zero database schema changes).
+- **Tests Executed & Results:**
+  - Runtime Unit Test Suite (`./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`):
+    - 15/15 tests passed cleanly (including unauthenticated redirect, unauthorized account rejection, active student grant, active staff grant, and database error masking).
+  - `npm run lint`: Passed (0 errors, 0 warnings).
+  - `npm run typecheck`: Passed (0 errors).
+  - `npm run build`: Passed (Next.js 16.4.6 compiled `Proxy (Middleware)` and all dynamic routes in 397ms).
+  - `npm run format:check`: 8 pre-existing markdown files in `docs/ui/` failed formatting check; newly created and modified code files are 100% formatted.
+- **Remaining Issues:**
+  - Database triggers on `institutional_identities`, `github_accounts`, and `applications` enforce `private.assert_decision_resolved('D08')` and `'D07'`. Because D07 and D08 are currently open, live records cannot yet be inserted into those tables.
+- **Next Recommended Task:**
+  - Task 02: Establish Persistent Engineering Context (Create `VEDAM_ENGINEERING_CONTEXT.md` and `IMPLEMENTATION_LOG.md`).
