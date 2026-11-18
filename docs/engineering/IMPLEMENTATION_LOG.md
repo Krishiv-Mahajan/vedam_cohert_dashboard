@@ -50,6 +50,7 @@ A chronological record of engineering implementation tasks, architectural decisi
        - Test 28: Asserts cohort switching auto-adjusts academic year to eligible intake year if incompatible.
        - Test 29: Asserts caller providing a nonexistent `id` when no draft exists is rejected with conflict.
        - Test 30: Asserts empty cohort list rejects save with descriptive field error.
+       - Test 31: Asserts cross-applicant queries under getApplicantApplication return 0 rows under RLS isolation.
 - **Files Modified:**
   - `src/features/identity/types/application.ts`: Added `isLocked?: boolean` to `SaveDraftResult`; added strict field allowlisting in `validateDraftInput`.
   - `src/features/identity/actions/save-application-draft.ts`: Added atomic status guard `.in("status", ["draft", "needs_information"])`, 23505 race recovery with lock detection, and strict `providedId` conflict rejection.
@@ -61,8 +62,8 @@ A chronological record of engineering implementation tasks, architectural decisi
   - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 07 hardening, skeptical review findings, and verification.
 - **Verification & Test Results:**
   - `npm run db:test` (`supabase test db`): **4 test files, 161 tests, 0 failures (100% PASS)**.
-  - Runtime Unit Test Suites (`jiti`): **4 test files, 85 tests (+10 new tests), 0 failures (100% PASS)**:
-    - `application-draft.test.ts`: 30/30 PASSED.
+  - Runtime Unit Test Suites (`jiti`): **4 test files, 86 tests (+11 new tests), 0 failures (100% PASS)**:
+    - `application-draft.test.ts`: 31/31 PASSED.
     - `auth-verification.test.ts`: 22/22 PASSED.
     - `profile-identity.test.ts`: 15/15 PASSED.
     - `onboarding-diagnostic.test.ts`: 18/18 PASSED.
