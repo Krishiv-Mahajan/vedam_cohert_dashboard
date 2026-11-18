@@ -23,24 +23,20 @@ export async function getApplicantApplication(
   try {
     const supabase = await createClient();
 
-    let targetUserId = userId;
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
 
-    if (!targetUserId) {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        return {
-          application: null,
-          history: [],
-          error: "You must be signed in to view your application.",
-        };
-      }
-
-      targetUserId = user.id;
+    if (userError || !user) {
+      return {
+        application: null,
+        history: [],
+        error: "You must be signed in to view your application.",
+      };
     }
+
+    const targetUserId = userId || user.id;
 
     let query = supabase
       .from("applications")

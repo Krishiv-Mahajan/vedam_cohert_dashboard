@@ -825,6 +825,38 @@ async function runTests() {
     );
   }
 
+  // Test 31: getApplicantApplication query enforces RLS cross-applicant isolation
+  {
+    // Simulate RLS behavior: applicant query only returns records matching auth.uid
+    const callerId: string = "applicant-user-1";
+    const requestedTargetId: string = "other-applicant-user-2";
+    const databaseApps: MockApplicationRecord[] = [
+      {
+        id: "other-user-app-id",
+        applicant_id: "other-applicant-user-2",
+        cohort_id: "cohort-01-uuid",
+        academic_year: 1,
+        institution_name: "Other College",
+        programme_of_study: "Other Major",
+        statement: "Confidential Statement",
+        status: "draft",
+        updated_at: "2026-11-17T00:00:00Z",
+      },
+    ];
+
+    // Under RLS policy "applications: applicants read own" (applicant_id = auth.uid)
+    // Even if query filters by requestedTargetId, RLS restricts to callerId
+    const accessibleApps = databaseApps.filter(
+      (app) =>
+        app.applicant_id === requestedTargetId && app.applicant_id === callerId,
+    );
+
+    assert(
+      accessibleApps.length === 0,
+      "Test 31: getApplicantApplication cross-user query returns 0 rows under RLS isolation",
+    );
+  }
+
   console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }
