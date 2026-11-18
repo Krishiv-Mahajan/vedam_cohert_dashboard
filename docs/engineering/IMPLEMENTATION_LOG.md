@@ -4,6 +4,42 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 11.2 — F38 Final Database/Application Authorization and Lifecycle Audit
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Conduct a narrow, rigorous final audit of F38 authorization equivalence, `changes_requested` lifecycle behavior, and historical approval safety across database functions, triggers, RLS policies, Server Actions, and UI components:
+  1. **Withdrawal Authorization Equivalence:**
+     - Verified exact SQL equivalence between `public.withdraw_approval_request` / `private.holds_any_role` and application capability computation (`canWithdraw` in `getApprovalRequestDetail.ts`).
+     - Confirmed: revoked grants (`revoked_at is not null` or `status = 'revoked'`) are rejected; expired grants (`valid_until <= now`) are rejected; future grants (`valid_from > now`) are rejected; requesters can only withdraw their own requests; non-requesters must hold active `governance` or `platform_admin` role.
+  2. **`changes_requested` Lifecycle Verification:**
+     - Audited the full lifecycle:
+       - Viewing: Requesters view `changes_requested` requests in `getMySubmittedRequests` and `getApprovalRequestDetail`. Approvers view them in `getApprovalHistory`.
+       - Database Contract: Trigger `guard_approval_request` explicitly permits updating `(payload, title, summary, subject_table, subject_id)` when status is `changes_requested`. An update automatically increments `request_version := old.request_version + 1` and resets `status := 'submitted'`. Decision history remains append-only and intact.
+       - Withdrawal: Requesters and governance can withdraw requests while in `changes_requested` status.
+       - Application Boundary: The application layer currently implements Read, Decision, and Withdrawal workflows. Resubmission/editing UI is not yet implemented at the application layer, aligning with the "no creation / minimal write" boundary. Documented as an application boundary limitation.
+  3. **Historical Approval Safety (`private.is_approved_request`):**
+     - Confirmed that `private.is_approved_request` validates:
+       - Current version match (`request_version = v_request.request_version`).
+       - Separation of duties (`decided_by <> requested_by`).
+       - Historical validity of role grant at the decision timestamp (`g.valid_from <= v_decision.created_at`, `g.valid_until > v_decision.created_at`, `g.revoked_at > v_decision.created_at`).
+       - Financial containment: `budget`, `quote`, `commitment` kinds require `approver_role in ('finance_lead', 'governance')` and fail closed otherwise.
+     - Added dedicated pgTAP test coverage (Tests 20c and 20d) verifying that a grant revoked _after_ decision preserves validity, while a grant revoked _before_ decision timestamp fails closed.
+- **Files Modified:**
+  - `supabase/tests/database/05_operational_approvals.test.sql`: Added pgTAP Tests 20c and 20d (expanded suite from 40 to 42 assertions).
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 11.2 findings, equivalence matrix, and test evidence.
+- **Verification & Testing Results:**
+  - **Database pgTAP Tests (`npm run db:test`):** **203/203 tests passed (100% PASS)** across all 5 test files (`01`–`05`).
+  - **Runtime Unit Tests (`jiti`):** **175/175 tests passed (100% PASS)** (89 approvals + 86 identity).
+  - **Static Analysis & Formatting (`npm run check`):** Passed cleanly with 0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting.
+  - **Production Build (`npm run build`):** Turbopack build succeeded with dynamic `/approvals` and `/approvals/[id]`.
+- **Governance Boundary Confirmation:**
+  - Direct `INSERT` into `approval_requests` remains strictly disabled fail-closed (`approval_requests_guard_insert` trigger raising `42501`).
+  - Unratified routing matrix was not implemented; launch decisions D01–D12 and D07/D08 remain untouched.
+  - Anuruddha's procurement/inventory workflows remain untouched.
+
+---
+
 ## Task 11.1 — F38 Approval Workflows: Security, Completeness & Zod Review
 
 - **Date:** 2026-11-18

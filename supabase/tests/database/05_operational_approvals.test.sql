@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(40);
+select plan(42);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (created as migration owner, bypassing RLS)
@@ -470,6 +470,31 @@ select is(
   (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'quote')),
   false,
   'Test 20b: Kind mismatch returns false'
+);
+
+-- 20c: Historical validity - grant revoked AFTER decision timestamp remains valid
+update public.role_grants
+set status = 'revoked',
+    revoked_by = '00000000-0000-0000-0000-0000000000a1',
+    revoke_reason = 'Routine rotation after approval',
+    revoked_at = (select created_at + interval '1 hour' from public.approval_decisions where request_id = '30000000-0000-0000-0000-000000000019' limit 1)
+where user_id = '00000000-0000-0000-0000-0000000000a4' and role = 'finance_lead';
+
+select is(
+  (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'budget')),
+  true,
+  'Test 20c: Role grant revoked AFTER decision timestamp preserves historical validity'
+);
+
+-- 20d: Historical validity - grant revoked BEFORE decision timestamp fails closed
+update public.role_grants
+set revoked_at = (select created_at - interval '1 hour' from public.approval_decisions where request_id = '30000000-0000-0000-0000-000000000019' limit 1)
+where user_id = '00000000-0000-0000-0000-0000000000a4' and role = 'finance_lead';
+
+select is(
+  (select private.is_approved_request('30000000-0000-0000-0000-000000000019', 'budget')),
+  false,
+  'Test 20d: Role grant revoked BEFORE decision timestamp fails closed'
 );
 
 select * from finish();
