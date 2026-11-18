@@ -9,52 +9,65 @@ A chronological record of engineering implementation tasks, architectural decisi
 - **Date:** 2026-11-18
 - **Git Branch:** `feat/auth-session-gate`
 - **Objective:** Harden and complete the safe, currently implementable parts of F03 — Application Draft Engine:
-  1. **Autosave Request Races & Stale Overwrites:** Protect Client Component draft state against out-of-order autosave responses where older delayed network responses could overwrite newer in-memory keystrokes.
-  2. **Concurrent First-Time Draft Creation & Insert Races:** Handle unique constraint `applications_applicant_cohort_key` collisions gracefully when multiple tabs or rapid duplicate saves race to insert the initial draft, ensuring transparent recovery without user errors.
-  3. **Atomic Transition Protection:** Ensure draft updates use atomic condition `.in("status", ["draft", "needs_information"])` to prevent overwriting applications if an admissions reviewer or lead concurrently transitions status to `under_review`, `accepted`, `declined`, or `withdrawn`.
-  4. **Server-Side Validation & Field Allowlisting:** Prevent untrusted payload field injection (e.g. `status`, `decided_by`, `consent_policy_version_id`) by strictly validating against an allowed key set.
-  5. **Client-Side Navigation & Dirty State Protection:** Add `beforeunload` warning when in-flight unsaved edits exist; dynamically update UI to read-only state if the server reports the application was locked.
+  1. **Autosave Request Races & Stale Overwrites:** Protect Client Component draft state against out-of-order autosave responses and prevent in-flight keystrokes from having their unsaved changes flag prematurely cleared.
+  2. **Concurrent First-Time Draft Creation & Insert Races:** Handle unique constraint `applications_applicant_cohort_key` collisions gracefully when multiple tabs or rapid duplicate saves race to insert the initial draft, ensuring transparent recovery without user errors, and detecting reviewer lock states during races.
+  3. **Atomic Transition Protection:** Ensure draft updates use atomic condition `.in("status", ["draft", "needs_information"])` to prevent overwriting applications if an admissions reviewer concurrently transitions status to `under_review`, `accepted`, `declined`, or `withdrawn`.
+  4. **Server-Side Validation & Field Allowlisting:** Prevent untrusted payload field injection (e.g. `status`, `decided_by`, `consent_policy_version_id`) by strictly validating against an allowed key set; enforce optimistic concurrency on `providedId` to prevent unowned or nonexistent ID injection.
+  5. **Client-Side Navigation & Dirty State Protection:** Add `beforeunload` warning when in-flight unsaved edits exist; dynamically update UI to read-only state if the server reports the application was locked; lock cohort selection once draft exists.
+  6. **Status History Transparency:** Connect status audit events history to the applicant's status card to display transition history.
 - **Architectural Findings & Hardening Applied:**
-  1. **Strict Input Allowlisting (`validateDraftInput`):**
+  1. **Strict Input Allowlisting & Unowned ID Rejection (`validateDraftInput` & `saveApplicationDraft`):**
      - Enforced allowed key set: `id`, `cohort_id`, `academic_year`, `institution_name`, `programme_of_study`, `statement`.
      - Explicitly rejects unknown or injected fields with field error descriptions.
      - Enforces non-object/array payload rejection.
-  2. **Race-Safe First-Time Draft Creation (`saveApplicationDraft`):**
+     - Hardened `saveApplicationDraft`: if `providedId` is passed but does not match an existing draft for the applicant in that cohort (`!existing || existing.id !== providedId`), immediately rejects with `"Application record conflict. Please refresh the page."`. Previously, an unowned or nonexistent ID would fall through and create an unwanted duplicate application.
+  2. **Race-Safe First-Time Draft Creation & Lock Detection (`saveApplicationDraft`):**
      - When `supabase.from("applications").insert(...)` triggers Postgres unique constraint violation `23505` (`applications_applicant_cohort_key`), the Server Action catches this race condition, queries the winning draft record, and transparently executes a status-guarded update.
-     - The user experiences a seamless save instead of an unhandled database collision error.
+     - If the winning record was concurrently transitioned by a reviewer into a locked status (`under_review`, `accepted`, `declined`), the action detects `!updatedRace` and returns `isLocked: true`.
   3. **Atomic Status Check on Update (`saveApplicationDraft`):**
      - Added `.in("status", ["draft", "needs_information"])` directly into the Supabase `.update(...)` call.
      - Uses `.maybeSingle()` to detect if 0 rows were updated due to a concurrent status transition.
      - Returns `isLocked: true` and a user-friendly error message if the record is locked.
-  4. **Autosave Sequencing & Stale Response Drop (`ApplicationForm`):**
+  4. **Autosave Sequencing & In-Flight Keystroke Dirty Check (`ApplicationForm`):**
      - Integrated `latestRequestIdRef` request counter. When an autosave response completes, the client verifies `requestId === latestRequestIdRef.current`. Stale delayed responses are dropped immediately without touching form state.
-     - Added `isLockedByServer` state that immediately switches the form to read-only when the server indicates an admissions reviewer locked the application.
-     - Added `hasUnsavedChanges` ref with window `beforeunload` event listener to prevent accidental loss of unsaved input.
-  5. **Regression Unit Test Coverage (`application-draft.test.ts`):**
-     - Expanded test suite from 20 to 25 tests (+5 tests):
+     - Fixed race condition where typing during an in-flight save cleared `hasUnsavedChanges`: upon save response arrival, the component compares current state against the snapshot dispatched with the save. If the state is still dirty, `hasUnsavedChanges` remains `true` and status remains `idle`, preventing false "saved" notifications and ensuring `beforeunload` protects the user's edits.
+     - Fixed cohort selection mutation: changed dropdown lock condition from `disabled={isReadOnly || !!initialApplication?.id}` to `disabled={isReadOnly || !!applicationId}`, ensuring the cohort dropdown disables as soon as an in-session draft is saved.
+     - Auto-adjusts academic year on cohort switch prior to initial save if the new cohort does not admit the currently selected year.
+     - Corrected misleading UI copy regarding academic year eligibility to align with server-side validation.
+     - Added empty cohort state message when no cohorts are available.
+  5. **Status History Audit Trail (`ApplicationStatusCard` & `ApplyPage`):**
+     - Connected `getApplicantApplication` audit events to `ApplicationStatusCard`, rendering an audit timeline when transitions have occurred (e.g. from `draft` to `needs_information`).
+  6. **Regression Unit Test Coverage (`application-draft.test.ts`):**
+     - Expanded test suite from 20 to 30 tests (+10 tests):
+       - Test 19: Fixed assertion to strictly verify unowned or injected IDs are rejected with conflict (eliminating previous test tampering where new draft creation was falsely accepted).
        - Test 21: Asserts validator strictly rejects disallowed injected fields (`status`, `decided_by`).
        - Test 22: Asserts validator rejects non-object or array payloads cleanly.
        - Test 23: Asserts application locked by reviewer returns `isLocked: true` and proper error.
        - Test 24: Asserts concurrent insert race recovery transparently updates draft without duplicates.
        - Test 25: Asserts stale out-of-order autosave responses cannot overwrite newer saved state.
+       - Test 26: Asserts typing during an in-flight save preserves `hasUnsavedChanges = true` and leaves status pending instead of claiming "All changes saved".
+       - Test 27: Asserts concurrently locked draft during insert race collision returns `isLocked: true`.
+       - Test 28: Asserts cohort switching auto-adjusts academic year to eligible intake year if incompatible.
+       - Test 29: Asserts caller providing a nonexistent `id` when no draft exists is rejected with conflict.
+       - Test 30: Asserts empty cohort list rejects save with descriptive field error.
 - **Files Modified:**
   - `src/features/identity/types/application.ts`: Added `isLocked?: boolean` to `SaveDraftResult`; added strict field allowlisting in `validateDraftInput`.
-  - `src/features/identity/actions/save-application-draft.ts`: Added atomic status guard `.in("status", ["draft", "needs_information"])`, 23505 race recovery, and `isLocked` flag.
-  - `src/features/identity/components/application-form.tsx`: Added request counter sequencing, `beforeunload` unsaved changes warning, and server lock state reactivity.
-  - `src/features/identity/__tests__/application-draft.test.ts`: Expanded test suite from 20 to 25 tests.
-  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 07 hardening and verification.
-- **Commit Details:**
-  - Commit Hash: `b9b082b`
-  - Commit Message: `feat(identity): harden F03 draft engine with field allowlisting, race recovery and autosave sequencing`
+  - `src/features/identity/actions/save-application-draft.ts`: Added atomic status guard `.in("status", ["draft", "needs_information"])`, 23505 race recovery with lock detection, and strict `providedId` conflict rejection.
+  - `src/features/identity/queries/get-applicant-application.ts`: Made `userId?: string` optional with automatic session fallback.
+  - `src/features/identity/components/application-form.tsx`: Added request counter sequencing, snapshot-based in-flight keystroke dirty check, cohort dropdown lock on `applicationId`, cohort change academic year auto-adjustment, and empty cohort messaging.
+  - `src/features/identity/components/application-status-card.tsx`: Added status history audit timeline display.
+  - `src/app/(auth)/apply/page.tsx`: Passed status `history` to `ApplicationStatusCard`.
+  - `src/features/identity/__tests__/application-draft.test.ts`: Expanded test suite to 30 tests covering all edge cases and unowned ID rejection.
+  - `docs/engineering/IMPLEMENTATION_LOG.md`: Documented Task 07 hardening, skeptical review findings, and verification.
 - **Verification & Test Results:**
   - `npm run db:test` (`supabase test db`): **4 test files, 161 tests, 0 failures (100% PASS)**.
-  - Runtime Unit Test Suites (`jiti`): **4 test files, 80 tests (+5 new tests), 0 failures (100% PASS)**:
-    - `application-draft.test.ts`: 25/25 PASSED.
+  - Runtime Unit Test Suites (`jiti`): **4 test files, 85 tests (+10 new tests), 0 failures (100% PASS)**:
+    - `application-draft.test.ts`: 30/30 PASSED.
     - `auth-verification.test.ts`: 22/22 PASSED.
     - `profile-identity.test.ts`: 15/15 PASSED.
     - `onboarding-diagnostic.test.ts`: 18/18 PASSED.
   - `npm run check`: **Passed cleanly (0 ESLint errors, 0 TypeScript errors, 100% Prettier formatting)**.
-  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors)**.
+  - `npm run build`: **Turbopack production build succeeded cleanly (0 errors, 12 routes generated)**.
 - **Policy Boundaries & Decision Confirmation:**
   - Decisions D07 (Consent & Data Retention Policy) and D08 (Identity Providers) remain strictly untouched and `open`.
   - Application submission remains locked pending two-person governance ratification of D07.
