@@ -4,6 +4,63 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 17 — F32 Policy Lifecycle: Database Hardening & pgTAP Regression Tests
+
+- **Date:** 2026-11-18
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Harden the F32 (Version Policies and Approvals) database infrastructure based on the Task 16 audit findings:
+  1. **Decision Code Validation:**
+     - Enforced decision code format validation (`^D[0-9]{2}$`) on `approve_policy_version` input arguments (SQLSTATE `22023`).
+     - Added existence verification in `public.policy_decisions` (`SELECT ... FOR UPDATE`), raising an explicit exception for nonexistent decision codes (SQLSTATE `22023`).
+     - Added duplicate decision code detection in array payloads (`COUNT(DISTINCT d) = CARDINALITY(...)`), failing closed (SQLSTATE `22023`).
+  2. **Protection of Resolved Decisions:**
+     - Prohibited re-resolving already-resolved decisions (`v_decision.status = 'resolved'`), preventing historical overwrite or policy reassignment (SQLSTATE `22023`).
+  3. **Policy-to-Decision Fail-Closed Association:**
+     - Enforced strict authorization boundaries mapping policies to open launch decisions:
+       - `contribution_awards` is permitted to resolve only `D01` and `D06`.
+       - `consent` is permitted to resolve only `D07`.
+       - `graduate_terms` is permitted to resolve only `D12`.
+       - Any other policy key or unassociated decision code raises SQLSTATE `42501` (fail closed), strictly preventing arbitrary decision resolution.
+  4. **Unresolved Configuration Safety:**
+     - Added machine-readable configuration inspection preventing decision resolution when required policy paths remain unresolved:
+       - For `D01`: throws SQLSTATE `22023` if `tiers.B1.xp` is present in `unresolved_keys` or missing from `config`.
+       - For `D06`: throws SQLSTATE `22023` if `first_merge_bonus.coauthors_eligible` is in `unresolved_keys` or missing from `config`.
+       - For `D07`: throws SQLSTATE `22023` if `consent` or `retention` is in `unresolved_keys`.
+       - For `D12`: throws SQLSTATE `22023` if `redemption_window` or `graduate_terms` is in `unresolved_keys`.
+  5. **Resolution Notes & Audit Integrity:**
+     - Added optional 4th parameter `p_resolution_notes text default null` to `public.approve_policy_version(uuid, timestamptz, text[], text)`.
+     - Validated that resolution notes cannot be provided without resolving at least one decision (SQLSTATE `22023`), and cannot exceed 2,000 characters (SQLSTATE `22023`).
+     - Stored trimmed resolution notes atomically on `public.policy_decisions.resolution_notes`.
+     - Automatically recorded an approval rationale comment in `public.policy_version_comments` (`Approval: <notes>`).
+     - Recorded audit event `policy.version.approved` with metadata.
+  6. **Separation of Duties & Non-Retroactivity:**
+     - Verified that drafters cannot approve their own policy versions (`drafted_by <> approved_by`, SQLSTATE `42501`).
+     - Enforced non-retroactivity: `effective_from` backdated by more than 5 minutes is rejected (SQLSTATE `P0001`).
+  7. **Comprehensive pgTAP Test Suite:**
+     - Created `supabase/tests/database/07_policy_versions_lifecycle.test.sql` containing 30 assertions across 14 test sections covering authorization, drafting lifecycle, separation of duties, non-retroactivity, decision validation, association fail-closed, unresolved config blocking, resolution notes, approval execution, protection of resolved decisions, immutability, supersession, append-only comments, and audit ledger integrity.
+     - 100% of test suites pass (7/7 suites, 260/260 tests).
+  8. **Strict Adherence to Baseline Decision Status:**
+     - Confirmed that baseline database tables `public.policies`, `public.policy_versions`, and `public.policy_decisions` remain untouched.
+     - All launch decisions D01–D12 remain open and unratified in the repository foundation.
+- **Files Created:**
+  - `supabase/migrations/20261118190000_policy_versions_hardening.sql`
+  - `supabase/tests/database/07_policy_versions_lifecycle.test.sql`
+- **Files Modified:**
+  - `src/types/database.ts` (regenerated from local database schema)
+  - `docs/engineering/IMPLEMENTATION_LOG.md`
+- **Database Changes:**
+  - Added migration `20261118190000_policy_versions_hardening.sql` replacing `public.approve_policy_version(uuid, timestamptz, text[])` with `public.approve_policy_version(uuid, timestamptz, text[], text)`.
+- **Tests Executed & Results:**
+  - `npm run db:reset`: Clean reset and migration application.
+  - `npm run db:test`: 7/7 test suites passed, 260/260 tests passed (100% PASS).
+  - `npm run db:types`: Generated updated types including `p_resolution_notes?: string`.
+  - `npm run check`: Passed cleanly (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier format check).
+  - `npm run build`: Next.js Turbopack production build compiled successfully in 578ms.
+- **Remaining Issues & Blockers:**
+  - Launch decisions D01–D12 remain open in accordance with Feature Book constraints. Live policy version ratification must be performed by authorized human governance actors.
+
+---
+
 ## Task 15 — F31 End-to-End Security, Authorization & Integration Audit
 
 - **Date:** 2026-11-18

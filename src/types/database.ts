@@ -6909,6 +6909,7 @@ export type Database = {
       approve_policy_version: {
         Args: {
           p_effective_from: string;
+          p_resolution_notes?: string;
           p_resolves_decisions?: string[];
           p_version_id: string;
         };
