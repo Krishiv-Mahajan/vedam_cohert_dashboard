@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowLeft, User, Shield, Layers } from "lucide-react";
+import { ArrowLeft, User, Shield, Layers, GraduationCap } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -152,6 +152,13 @@ export default async function SettingsPoliciesPage({
             >
               <Layers className="h-3.5 w-3.5 text-gray-500" />
               <span>Approvals</span>
+            </Link>
+            <Link
+              href="/settings/cohorts"
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-gray-500" />
+              <span>Cohorts</span>
             </Link>
           </div>
         </div>

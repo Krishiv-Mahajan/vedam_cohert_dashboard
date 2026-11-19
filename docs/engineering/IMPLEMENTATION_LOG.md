@@ -4,6 +4,61 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 21 — F30 Cohort Configuration & Management (A01 / S02)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement assigned F30 Cohort Configuration & Management scope based on the Feature Book (F30 / A01 / S02), covering cohort lifecycle settings, academic year intake rules, calendar schedules and day mappings, track enrollment capacities, administrative controls, and calendar pause management.
+- **Architectural & Design Principles Enforced:**
+  1. **Strict Module Ownership Split:**
+     - Module 10 (Krishiv): Administrative cohort settings, intake eligibility, calendar approvals, track capacity allocation, and desk surfaces (`src/features/administration/` under `A01` and `S02`).
+     - Module 3 & 4 (Arya): Student roadmap, session detail, daily missions, and mentorship UX (`src/features/learning/`, `src/features/mentorship/`) preserved untouched.
+  2. **Intake Eligibility Database Rule:**
+     - Cohort 01 permits a mixed Year 1 and Year 2 intake; later cohorts (intake > 1) admit first-year students only per database check constraint `cohorts_later_intakes_first_year_check`.
+  3. **Launch Gate D03 (Operational Timezone):**
+     - Decision D03 remains unratified and open. UI and server actions surface D03 status transparently and gate live calendar approvals / active transitions until Governance resolves D03 in the policy catalogue.
+  4. **Separation of Duties:**
+     - The drafter of a calendar version cannot approve their own calendar. Pre-checks in server action and UI enforce recusal with actionable guidance.
+  5. **Continuity & Append-Only Guarantees:**
+     - Pausing a cohort produces revised calendar dates and pause records without modifying or erasing any student submissions, milestone evidence, or earned contribution XP/VC balances.
+- **Components & Artifacts Implemented:**
+  - **Types & Zod Schemas:** `src/features/administration/types/cohorts.ts`
+  - **Data Access Queries:**
+    - `src/features/administration/queries/get-admin-cohorts.ts`
+    - `src/features/administration/queries/get-cohort-detail.ts`
+    - `src/features/administration/queries/get-cohort-schedule.ts`
+  - **Server Actions:**
+    - `src/features/administration/actions/create-cohort.ts`
+    - `src/features/administration/actions/update-cohort-settings.ts`
+    - `src/features/administration/actions/draft-calendar-version.ts`
+    - `src/features/administration/actions/add-calendar-pause.ts`
+    - `src/features/administration/actions/approve-cohort-calendar.ts`
+    - `src/features/administration/actions/update-cohort-track-capacity.ts`
+    - `src/features/administration/actions/transition-cohort-status.ts`
+  - **UI Components:**
+    - `src/features/administration/components/cohort-status-badge.tsx`
+    - `src/features/administration/components/cohort-card.tsx`
+    - `src/features/administration/components/create-cohort-dialog.tsx`
+    - `src/features/administration/components/draft-calendar-dialog.tsx`
+    - `src/features/administration/components/add-pause-dialog.tsx`
+    - `src/features/administration/components/approve-calendar-dialog.tsx`
+    - `src/features/administration/components/pause-cohort-dialog.tsx`
+    - `src/features/administration/components/cohorts-inbox.tsx`
+    - `src/features/administration/components/cohort-detail-view.tsx`
+  - **Pages & Navigation:**
+    - `src/app/(dashboard)/settings/cohorts/page.tsx`
+    - `src/app/(dashboard)/settings/cohorts/[id]/page.tsx`
+    - Subnav integration in `/settings/policies` and `/settings/roles`.
+- **Verification & Test Outcomes:**
+  - `src/features/administration/__tests__/cohorts.test.ts`: 33/33 tests passed (100%).
+  - `src/features/administration/__tests__/cohorts-ui.test.ts`: 18/18 tests passed (100%).
+  - Total Unit Test Suite: 9 test suites, 370/370 tests PASSED across all modules.
+  - Quality Pipeline:
+    - `npm run check` (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier): Passed with 0 errors and 0 warnings.
+    - `npm run build` (Next.js Turbopack): Production build completed successfully across all 20 routes.
+
+---
+
 ## Task 20 — F32 Policy Management UI (Design-Aligned Implementation)
 
 - **Date:** 2026-11-19

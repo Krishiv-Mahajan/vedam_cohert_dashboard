@@ -1,6 +1,7 @@
 // Types and Validators
 export * from "./types/approvals";
 export * from "./types/policies";
+export * from "./types/cohorts";
 export {
   type GrantScopeType,
   type RoleGrantStatus,
@@ -39,6 +40,9 @@ export { getPolicyVersionDetail } from "./queries/get-policy-version-detail";
 export { getPolicyVersionComments } from "./queries/get-policy-version-comments";
 export { getPolicyDecisions } from "./queries/get-policy-decisions";
 export { getActivePolicyVersions } from "./queries/get-active-policy-versions";
+export { getAdminCohorts } from "./queries/get-admin-cohorts";
+export { getCohortDetail } from "./queries/get-cohort-detail";
+export { getCohortSchedule } from "./queries/get-cohort-schedule";
 
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";
@@ -52,6 +56,13 @@ export { submitPolicyForReview } from "./actions/submit-policy-for-review";
 export { addPolicyVersionComment } from "./actions/add-policy-version-comment";
 export { approvePolicyVersion } from "./actions/approve-policy-version";
 export { withdrawPolicyVersion } from "./actions/withdraw-policy-version";
+export { createCohort } from "./actions/create-cohort";
+export { updateCohortSettings } from "./actions/update-cohort-settings";
+export { draftCalendarVersion } from "./actions/draft-calendar-version";
+export { addCalendarPause } from "./actions/add-calendar-pause";
+export { approveCohortCalendar } from "./actions/approve-cohort-calendar";
+export { updateCohortTrackCapacity } from "./actions/update-cohort-track-capacity";
+export { transitionCohortStatus } from "./actions/transition-cohort-status";
 
 // UI Components
 export { ApprovalsInbox } from "./components/approvals-inbox";
@@ -74,3 +85,12 @@ export { EditPolicyDraftDialog } from "./components/edit-policy-draft-dialog";
 export { SubmitForReviewDialog } from "./components/submit-for-review-dialog";
 export { ApprovePolicyVersionDialog } from "./components/approve-policy-version-dialog";
 export { WithdrawPolicyVersionDialog } from "./components/withdraw-policy-version-dialog";
+export { CohortStatusBadge } from "./components/cohort-status-badge";
+export { CohortCard } from "./components/cohort-card";
+export { CohortsInbox } from "./components/cohorts-inbox";
+export { CohortDetailView } from "./components/cohort-detail-view";
+export { CreateCohortDialog } from "./components/create-cohort-dialog";
+export { DraftCalendarDialog } from "./components/draft-calendar-dialog";
+export { AddPauseDialog } from "./components/add-pause-dialog";
+export { ApproveCalendarDialog } from "./components/approve-calendar-dialog";
+export { PauseCohortDialog } from "./components/pause-cohort-dialog";
