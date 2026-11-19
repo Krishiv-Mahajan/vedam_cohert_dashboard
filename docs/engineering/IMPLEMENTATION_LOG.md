@@ -4,6 +4,65 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 20 — F32 Policy Management UI (Design-Aligned Implementation)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the complete F32 Policy Management frontend UI, seamlessly integrating with the hardened F32 database and application layer while strictly maintaining design, typography, color tokens, and layout consistency with Arya's Module 1 public website and the established dashboard design system.
+- **Design Alignment & Components Implemented:**
+  1. **Policy Status & Decision Badges:**
+     - `src/features/administration/components/policy-status-badge.tsx`: Visual badge for all 5 lifecycle states (`draft`, `in_review`, `approved`, `superseded`, `withdrawn`) with dedicated icons, background, and ring tokens.
+     - `src/features/administration/components/policy-decision-badge.tsx`: Displays launch decision status (`open` / `resolved`) with alert and checkmark badges.
+  2. **Policy Card:**
+     - `src/features/administration/components/policy-card.tsx`: Catalogue card rendering policy title, key, description, active version badge, total version counts, authoritative decision mappings (`contribution_awards` $\rightarrow$ D01, D06; `consent` $\rightarrow$ D07; `graduate_terms` $\rightarrow$ D12), and governance action buttons.
+  3. **Interactive Dialogs:**
+     - `src/features/administration/components/create-policy-draft-dialog.tsx`: Modal for authoring versioned policy drafts with JSON config validation, template loader, unresolved keys input, public summary textarea, and server-side submission via `createPolicyDraft`.
+     - `src/features/administration/components/edit-policy-draft-dialog.tsx`: Modal for editing unapproved drafts/in-review versions via `updatePolicyDraft`, with immutability guards for approved/superseded/withdrawn versions.
+     - `src/features/administration/components/submit-for-review-dialog.tsx`: Modal for submitting drafts for governance review via `submitPolicyForReview`.
+     - `src/features/administration/components/approve-policy-version-dialog.tsx`: Modal for approving policy versions via `approvePolicyVersion`. Enforces Separation of Duties (drafter self-approval blocked), non-retroactive effective date picking, authorized launch decision resolution selection, and unresolved keys warnings.
+     - `src/features/administration/components/withdraw-policy-version-dialog.tsx`: Irreversible cancellation confirmation modal for draft and in-review versions via `withdrawPolicyVersion`.
+  4. **Desk & Detail Views:**
+     - `src/features/administration/components/policies-inbox.tsx`: Comprehensive desk with 3 tabs: "Catalogue" (grid of `PolicyCard`s), "All Versions" (paginated versions table with status filter pills), and "Launch Decisions" (Feature Book D01–D12 register with blocker descriptions).
+     - `src/features/administration/components/policy-detail-view.tsx`: Detailed policy inspector displaying version pills, metadata, public summary, unresolved keys warning, resolved decisions, collapsible JSON configuration viewer (`JsonPayloadViewer`), audit/comment timeline, add-comment form, and capability-aware lifecycle action controls.
+  5. **Pages & Routing:**
+     - `src/app/(dashboard)/settings/policies/page.tsx`: Server component at `/settings/policies` with authentication, governance authorization check, parallel data fetching, top navigation header, subnav links, and `PoliciesInbox`.
+     - `src/app/(dashboard)/settings/policies/[id]/page.tsx`: Server component at `/settings/policies/[id]` rendering `PolicyDetailView` with flexible identifier resolution (policy ID, policy key, or version ID).
+     - `src/app/(public)/policies/page.tsx`: Enhanced public policies surface (`P05`) fetching active approved policy versions dynamically via `getActivePolicyVersions()`, displaying public summaries and link to Governance Desk (`/settings/policies`).
+     - `src/app/(dashboard)/settings/roles/page.tsx`: Added navigation link to `/settings/policies` (`Policies & Governance`).
+- **Governance & Boundary Safety:**
+  - Launch decisions D01–D12 remain open and unratified; UI surfaces them transparently with blocker warnings.
+  - Zero hardcoding of assumed governance values.
+  - Separation of Duties strictly enforced: drafter self-approval is disabled with an actionable explanation banner.
+  - Approved versions are rendered immutable; mutations are blocked in UI and database.
+  - Read-only users view policies under RLS without administrative mutation controls.
+- **Verification & Test Outcomes:**
+  - New UI Test Suite (`src/features/administration/__tests__/policies-ui.test.ts`): 14/14 checks passed (100%).
+  - Total Unit Test Suite: 8 test suites, 319/319 tests PASSED across identity and administration modules.
+  - pgTAP Database Tests: 7/7 suites, 260/260 tests passed (`npm run db:test`).
+  - Quality Pipeline:
+    - `npm run check` (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier): Passed with 0 errors and 0 warnings.
+    - `npm run build` (Next.js Turbopack): Production build completed successfully across all 19 routes.
+- **Files Touched / Created:**
+  - `src/features/administration/components/policy-status-badge.tsx`
+  - `src/features/administration/components/policy-decision-badge.tsx`
+  - `src/features/administration/components/policy-card.tsx`
+  - `src/features/administration/components/create-policy-draft-dialog.tsx`
+  - `src/features/administration/components/edit-policy-draft-dialog.tsx`
+  - `src/features/administration/components/submit-for-review-dialog.tsx`
+  - `src/features/administration/components/approve-policy-version-dialog.tsx`
+  - `src/features/administration/components/withdraw-policy-version-dialog.tsx`
+  - `src/features/administration/components/policies-inbox.tsx`
+  - `src/features/administration/components/policy-detail-view.tsx`
+  - `src/features/administration/index.ts`
+  - `src/app/(dashboard)/settings/policies/page.tsx`
+  - `src/app/(dashboard)/settings/policies/[id]/page.tsx`
+  - `src/app/(public)/policies/page.tsx`
+  - `src/app/(dashboard)/settings/roles/page.tsx`
+  - `src/features/administration/__tests__/policies-ui.test.ts`
+  - `docs/engineering/IMPLEMENTATION_LOG.md`
+
+---
+
 ## Task 19B — F32 Policy Application Layer Audit Remediation
 
 - **Date:** 2026-11-19

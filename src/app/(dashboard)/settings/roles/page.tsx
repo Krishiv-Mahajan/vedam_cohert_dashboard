@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { User, ArrowLeft, Layers } from "lucide-react";
+import { User, ArrowLeft, Layers, Scale } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -157,6 +157,13 @@ export default async function SettingsRolesPage({
             >
               <User className="h-3.5 w-3.5 text-gray-500" />
               <span>Personal Profile</span>
+            </Link>
+            <Link
+              href="/settings/policies"
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Scale className="h-3.5 w-3.5 text-gray-500" />
+              <span>Policies &amp; Governance</span>
             </Link>
             <Link
               href="/approvals"
