@@ -4,6 +4,102 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 18C — Fix Applicant OAuth Callback Routing (SEC-M01)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Resolve SEC-M01 where un-enrolled prospective students signing in with Google from the `/apply` page were redirected to `/access-denied` because the post-OAuth callback gate strictly required active student cohort membership or staff role grants. Enable prospective students to return to `/apply` safely to draft and submit their admissions applications while strictly preserving dashboard authorization boundaries for all protected dashboard surfaces (`/welcome`, `/onboarding`, `/settings`, `/approvals`, `/app`, `/work`, `/admin`).
+- **Root Cause Analysis:**
+  - In `src/app/auth/callback/route.ts`, after exchanging Google OAuth authorization codes for an active Supabase session, `getUserAuthorization(supabase, user.id)` was called.
+  - If `!authResult.isAuthorized` (i.e. user has neither an active/graduated cohort membership nor a permitted staff role grant), the handler unconditionally redirected to `${origin}/access-denied`.
+  - On `/apply`, prospective applicants sign in via Google OAuth to create/edit their admission application draft (F03). Because prospective applicants are by definition not yet enrolled in a cohort, this unconditional redirect prevented them from ever accessing the admissions application form after Google authentication.
+- **Security & Implementation Architecture:**
+  1. **Strict Admissions Route Detection (`isAdmissionsRoute`):**
+     - Implemented in `src/features/identity/utils/redirect.ts`.
+     - Validates destination string using standard URL parser (`new URL(targetPath, "http://localhost")`).
+     - Normalizes trailing slashes and verifies `url.pathname.replace(/\/+$/, "") === "/apply"`.
+     - Preserves valid admissions query parameters (e.g. `/apply?cohort=c01&step=1`).
+     - Strictly rejects substring attacks (`/apply-evil`, `/application`, `/apply_extra`), path manipulations (`/apply/evil`, `/apply/../admin`), protocol-relative URLs (`//attacker.com/apply`), backslashes (`/apply\\evil`), and CRLF injection.
+  2. **Authoritative Callback Redirection (`determineCallbackRedirect`):**
+     - If user is authorized (`isAuthorized: true`), permits any sanitized destination path (defaults to `/welcome` if null/empty or external).
+     - If user is un-enrolled (`isAuthorized: false`), checks `isAdmissionsRoute(sanitized)`.
+       - If true: safely permits the redirect to `/apply` (with query parameters preserved).
+       - If false (e.g. attempting `/welcome`, `/settings`, `/admin`, or empty/tampered target): strictly redirects to `/access-denied`.
+  3. **Route Handler Integration:**
+     - Updated `src/app/auth/callback/route.ts` to call `determineCallbackRedirect({ isAuthorized, destination: next })`.
+  4. **Interactive Applicant Sign-In Client Component (`ApplicantSignInButton`):**
+     - Built `src/features/identity/components/applicant-sign-in-button.tsx` with `"use client"`.
+     - Initiates Google OAuth via `supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${origin}/auth/callback?next=/apply` } })`.
+     - Replaced static placeholder button in `src/app/(auth)/apply/page.tsx`.
+  5. **Parameter Forwarding in `LoginCard`:**
+     - Updated `src/features/identity/components/login-card.tsx` to inspect `window.location.search` and forward any existing `returnTo` or `next` parameters into the OAuth callback URL (`/auth/callback?next=...`).
+- **Verification & Testing:**
+  - Expanded `src/features/identity/__tests__/auth-verification.test.ts` with 13 comprehensive new test cases (Tests 23–35):
+    - Legitimate admissions paths (`/apply`, `/apply/`, `/apply?cohort=c01`) recognized.
+    - Substring bypasses, protocol-relative URLs, directory traversal, and backslash/CRLF injections rejected.
+    - Authorized students and staff redirected to requested destinations (`/welcome`, `/settings`, `/admin/policies`).
+    - Un-enrolled applicants signing in from `/apply` permitted to return to `/apply`.
+    - Un-enrolled users attempting `/welcome`, `/settings`, `/admin`, or empty targets strictly redirected to `/access-denied`.
+  - All test suites executed:
+    - Auth Verification: 35/35 PASSED (100%).
+    - Application Draft: 31/31 PASSED.
+    - Onboarding & Diagnostic: 18/18 PASSED.
+    - Profile & Identity: 15/15 PASSED.
+    - Administration Approvals: 89/89 PASSED.
+    - Administration Roles: 69/69 PASSED.
+    - Total Unit Tests: 257 PASSED, 0 FAILED.
+    - pgTAP Database Tests: 7/7 suites, 260/260 tests PASSED.
+  - Quality Pipeline:
+    - `npm run check` (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier) passed with 0 errors.
+    - `npm run build` (Next.js Turbopack) compiled successfully.
+- **Files Touched:**
+  - `src/features/identity/utils/redirect.ts`
+  - `src/features/identity/index.ts`
+  - `src/features/identity/components/applicant-sign-in-button.tsx`
+  - `src/features/identity/components/login-card.tsx`
+  - `src/app/(auth)/apply/page.tsx`
+  - `src/app/auth/callback/route.ts`
+  - `src/features/identity/__tests__/auth-verification.test.ts`
+  - `docs/engineering/IMPLEMENTATION_LOG.md`
+
+---
+
+## Task 18A — Safe Integration of Latest `development` (Module 01 Public Website)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Safely integrate Arya's recently merged Module 01 PR (`origin/development` at commit `0669d56`) into `feat/auth-session-gate` while preserving all local uncommitted changes, untracked files, and Module 02 / Module 10 feature work.
+- **Integration Summary:**
+  1. **Reconnaissance & Fetch:**
+     - Fetched remote `origin/development`, discovering Arya's commit `0669d56` (`feat(module-01): implement public programme website (F01)`).
+     - Inspected 30 incoming files spanning `src/app/(public)/*`, `src/app/globals.css`, `src/components/layout/*`, `src/components/shared/*`, `src/features/public-content/*`, and `src/proxy.ts`.
+     - Confirmed zero schema/migration changes in incoming commit.
+  2. **Conflict Analysis & Reconciliation:**
+     - **`src/proxy.ts` (Session Refresh Proxy):**
+       - Arya introduced a preliminary proxy implementation, which was owned by Krishiv under Module 02/10 (`TEAM_DEVELOPMENT.md`).
+       - Reconciled both implementations: preserved strict `Database` typing, server-validated `auth.getUser()`, cookie forwarding on redirects, robust protected route matcher (`/welcome`, `/onboarding`, `/settings`, `/approvals`, `/app`, `/work`, `/admin`), graceful missing-env handling, and static/brand asset exclusions.
+     - **`/apply` Route Group Collision:**
+       - Incoming commit introduced a placeholder page `src/app/(public)/apply/page.tsx`.
+       - Our branch contains Krishiv's complete, functional admissions application in `src/app/(auth)/apply/page.tsx` (F03).
+       - Next.js Turbopack threw: `You cannot have two parallel pages that resolve to the same path. Please check /(auth)/apply and /(public).`
+       - Removed the temporary public stub `src/app/(public)/apply/page.tsx` so all public links to `/apply` route cleanly to the real F03 application form.
+     - **Root Page Transition:**
+       - Arya deleted the scaffold `src/app/page.tsx` in favor of `src/app/(public)/page.tsx` as the public landing page.
+  3. **Verification & Testing:**
+     - `npm run db:test`: 7/7 test suites passed, 260/260 tests passed (100% PASS).
+     - Identity Unit Tests: 22/22 tests passed (`auth-verification.test.ts`).
+     - Administration Unit Tests: 89/89 tests passed (`approvals.test.ts`).
+     - Other Unit Tests: 47/47 passed (`roles.test.ts`), 31/31 passed (`application-draft.test.ts`), 25/25 passed (`onboarding-diagnostic.test.ts`), 15/15 passed (`profile-identity.test.ts`). Total unit tests: 229 passed, 0 failed.
+     - `npm run check`: lint, typecheck, format:check all passed cleanly with 0 errors.
+     - `npm run build`: Next.js Turbopack compiled production build successfully with 18 static/dynamic routes.
+- **Merge Commit:** `1a916a463869089fc40db6567bd0d3245728417b`
+- **Files Modified in Integration Commit:**
+  - `src/proxy.ts` (reconciled proxy)
+  - 28 new files from Module 01 (`src/app/(public)/*`, `src/components/*`, `src/features/public-content/*`)
+  - Deletion of `src/app/page.tsx` and conflicting stub `src/app/(public)/apply/page.tsx`
+
+---
+
 ## Task 17 — F32 Policy Lifecycle: Database Hardening & pgTAP Regression Tests
 
 - **Date:** 2026-11-18

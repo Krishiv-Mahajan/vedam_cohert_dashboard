@@ -8,7 +8,7 @@ import {
   getApplicantApplication,
   ApplicationForm,
   ApplicationStatusCard,
-  GoogleButton,
+  ApplicantSignInButton,
 } from "@/features/identity";
 
 export const metadata: Metadata = {
@@ -54,7 +54,7 @@ export default async function ApplyPage() {
           </p>
 
           <div className="mt-8 flex flex-col gap-3">
-            <GoogleButton />
+            <ApplicantSignInButton redirectTo="/apply" />
           </div>
 
           <div className="mt-6 border-t border-gray-100 pt-4">
