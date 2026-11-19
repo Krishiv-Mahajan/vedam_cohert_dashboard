@@ -3,7 +3,9 @@ export * from "./types/approvals";
 export * from "./types/policies";
 export * from "./types/cohorts";
 export * from "./types/imports";
+export * from "./types/audit";
 export * from "./utils/import-parser";
+export * from "./utils/audit-sanitizer";
 export {
   type GrantScopeType,
   type RoleGrantStatus,
@@ -47,6 +49,8 @@ export { getCohortDetail } from "./queries/get-cohort-detail";
 export { getCohortSchedule } from "./queries/get-cohort-schedule";
 export { getAdminImportJobs } from "./queries/get-admin-import-jobs";
 export { getImportJobDetail } from "./queries/get-import-job-detail";
+export { getAuditEvents } from "./queries/get-audit-events";
+export { getAuditEventDetail } from "./queries/get-audit-event-detail";
 
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";
@@ -71,6 +75,7 @@ export { createImportJob } from "./actions/create-import-job";
 export { approveImportJob } from "./actions/approve-import-job";
 export { executeImportJob } from "./actions/execute-import-job";
 export { cancelImportJob } from "./actions/cancel-import-job";
+export { exportAuditTrail } from "./actions/export-audit-trail";
 
 // UI Components
 export { ApprovalsInbox } from "./components/approvals-inbox";
@@ -114,3 +119,8 @@ export { ExecuteImportDialog } from "./components/execute-import-dialog";
 export { CancelImportDialog } from "./components/cancel-import-dialog";
 export { ImportDetailView } from "./components/import-detail-view";
 export { ImportsInbox } from "./components/imports-inbox";
+export { AuditFilterBar } from "./components/audit-filter-bar";
+export { AuditEventDetailDialog } from "./components/audit-event-detail-dialog";
+export { AuditExportDialog } from "./components/audit-export-dialog";
+export { AuditTimelineTable } from "./components/audit-timeline-table";
+export { AuditInbox } from "./components/audit-inbox";

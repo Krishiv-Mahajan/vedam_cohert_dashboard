@@ -4,6 +4,58 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 23 — F34 Audit Trail & Provenance Inspection (A07)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform an audit-first investigation into Feature Book F34 (A07) "Inspect the audit trail" requirements, evaluate existing DB audit infrastructure and residual concerns from F33 (approval payload binding and resumability semantics), close any gaps via a hardened database migration and full application layer (queries, actions, types, sanitization, export, UI inbox/timeline/dialogs), and add comprehensive pgTAP and unit test suites.
+- **Strict Module & Domain Boundaries:**
+  1. **Krishiv (Module 2 & 10):** Identity, Access Control, Governance, and Operations Audit Trail (`src/features/administration/` under `A07`).
+  2. **Dev (Module 5 & 8):** GitHub contributions and student portfolio items. Untouched.
+  3. **Arya (Module 1, 3, 4, 9):** Public showcase, learning curriculum, mentorship pods, and peer reviews. Untouched.
+  4. **Anuruddha (Module 6 & 7):** Wallets, XP/VC transactions, rewards inventory, and capstones. Untouched.
+- **F33 Residual Verification Outcomes:**
+  1. **Approval Payload Binding:** Verified that approval is structurally and cryptographically bound to the exact staged payload via `source_checksum` SHA-256 and `private.guard_import_job_rows_mutation()` trigger. Any modification to staged rows after validation demotes the job back to `draft`, and changes when `approved`, `running`, or `completed` are rejected with SQLSTATE `42501`.
+  2. **Resumable Execution Semantics:** Verified that `execute_import_job` selectively queries `status in ('pending', 'failed')`, executes target upserts idempotently, tracks granular row checkpoints in `import_jobs.checkpoint jsonb`, and preserves completed batches on partial failure.
+- **F34 Audit Findings & Closed Implementation Gaps:**
+  1. **Append-Only Immutability Invariant:**
+     - Verified `audit_events_forbid_change` before update or delete on `public.audit_events`.
+     - Confirmed there is no `INSERT` policy on `public.audit_events` for `authenticated` or `anon`. Application clients cannot forge or tamper with audit records directly.
+  2. **Actor & Timestamp Authenticity:**
+     - Verified that `private.record_audit()` uses `(select auth.uid())` and server `now()`. Clients cannot spoof `actor_id` or `occurred_at`.
+     - Trigger `private.audit_row_change()` reliably captures all changes on `role_grants`, `approval_decisions`, and other governance objects.
+  3. **Role Authorization & Cohort Boundary Isolation:**
+     - Updated RLS policy `audit events: governance and admin read audit scope` to permit `governance` and `platform_admin`.
+     - Enforced cohort boundary isolation via `private.has_role(array['governance', 'platform_admin'], cohort_id)`. Cohort-scoped auditors cannot access out-of-cohort events. Global governance members can inspect global events (`cohort_id is null`) and all cohorts.
+  4. **Deterministic Ordering & Query Performance:**
+     - Added composite indexes (`audit_events_scope_ordering_idx`, `audit_events_entity_ordering_idx`, `audit_events_actor_ordering_idx`, `audit_events_action_ordering_idx`) on `(cohort_id, occurred_at desc, id desc)`.
+     - Ensured deterministic pagination for events that share the same transaction timestamp.
+  5. **Data Sanitization & Credential Protection:**
+     - Implemented `sanitizeAuditMetadata` in `src/features/administration/utils/audit-sanitizer.ts`.
+     - Recursively redacts keys matching sensitive patterns (passwords, tokens, secret keys, hashes, auth cookies, session signatures).
+  6. **Provenance & Linked Correction Traversal:**
+     - Built `resolveSourceDecision` and `resolveLinkedCorrection` in `get-audit-event-detail.ts`.
+     - Provides bi-directional navigation between administrative decisions, ledger adjustments (`wallets`, `xp_transactions`, `vc_transactions`), and superseding/reversal records.
+  7. **Audited & Bounded Export:**
+     - Implemented server action `exportAuditTrail` supporting CSV and JSON formats.
+     - Strictly applies the caller's authorized scope and filters, bounds export size to a maximum of 1,000 records, sanitizes metadata, and records an audit log event (`audit_events.export`).
+  8. **Design-Aligned Management UI:**
+     - Built `AuditInbox`, `AuditFilterBar`, `AuditTimelineTable`, `AuditEventDetailDialog`, and `AuditExportDialog` in `src/features/administration/components/`.
+     - Added protected dashboard page at `/settings/audit` with role validation, breadcrumb navigation, and filter persistence.
+- **Database Hardening Migration Added:**
+  - `supabase/migrations/20261119200000_f34_audit_trail_hardening.sql`
+- **Database & Application Test Coverage:**
+  - `supabase/tests/database/09_f34_audit_trail.test.sql`: 15 pgTAP tests (immutability triggers, direct insert rejection, anon denial, student/mentor 0-row read denial, governance read scope, cohort isolation, trigger logging, DB timestamps, ledger immutability, deterministic ordering, and credential exclusion).
+  - All 9 database test suites (303 subtests total) passed with 100% success.
+  - `src/features/administration/__tests__/audit.test.ts`: 21 unit tests passing.
+  - `src/features/administration/__tests__/audit-ui.test.ts`: 27 unit tests passing.
+- **Verification Outcomes:**
+  - `npm run check`: ESLint, TypeScript, and Prettier checks passed with 0 errors.
+  - `npm run build`: Production Next.js Turbopack build succeeded with 0 errors.
+  - `npm run db:test`: All 9 pgTAP test suites passed with 0 failures.
+
+---
+
 ## Task 22A — F33 Acceptance Criteria Audit & Gap Closure
 
 - **Date:** 2026-11-19
@@ -11,17 +63,17 @@ A chronological record of engineering implementation tasks, architectural decisi
 - **Objective:** Perform a rigorous, evidence-driven acceptance criteria audit against the Feature Book F33 / A06 specification and close all confirmed architectural, database, and application layer gaps without modifying Dev's GitHub import pipeline or redesigning the feature.
 - **Audit Findings & Closed Gaps:**
   1. **Gap A (Gift & Merchandise Planning Proposals):**
-     - *Issue:* F33 requires planned gift quantities to import as draft proposals (`inventory_plans`) with the strict invariant that planned merchandise never becomes received or redeemable stock without physical receipt/fulfillment. `inventory_plan` was defined in the DB enum but was unimplemented in `execute_import_job`, parser, schema, and UI.
-     - *Resolution:* Added `inventoryPlanRowSchema` to `imports.ts`, parser branch to `import-parser.ts`, variant lookup to `create-import-job.ts`, and full execution logic in `execute_import_job(p_job_id)`. Inserts into `public.inventory_plans` with `on conflict (source_import_job_id, variant_id) do update`. Verified that `available_qty` and `received_qty` in `reward_variants` remain strictly 0.
+     - _Issue:_ F33 requires planned gift quantities to import as draft proposals (`inventory_plans`) with the strict invariant that planned merchandise never becomes received or redeemable stock without physical receipt/fulfillment. `inventory_plan` was defined in the DB enum but was unimplemented in `execute_import_job`, parser, schema, and UI.
+     - _Resolution:_ Added `inventoryPlanRowSchema` to `imports.ts`, parser branch to `import-parser.ts`, variant lookup to `create-import-job.ts`, and full execution logic in `execute_import_job(p_job_id)`. Inserts into `public.inventory_plans` with `on conflict (source_import_job_id, variant_id) do update`. Verified that `available_qty` and `received_qty` in `reward_variants` remain strictly 0.
   2. **Gap B (Resumable Partial Failure Execution):**
-     - *Issue:* F33 specifies that partial failures must record results and reconcile failures using a resumable job record. Previously, `execute_import_job` strictly rejected jobs unless `status = 'approved'`, making partially failed jobs un-resumable.
-     - *Resolution:* Upgraded `execute_import_job` to accept both `'approved'` and `'partially_failed'` states. Implemented a resumable loop processing only `status in ('pending', 'failed')` staged rows. Added real-time row progress checkpoints to `import_jobs.checkpoint jsonb` tracking `last_row_number`, `batch_applied`, `batch_failed`, `batch_skipped`, and `previously_applied`.
+     - _Issue:_ F33 specifies that partial failures must record results and reconcile failures using a resumable job record. Previously, `execute_import_job` strictly rejected jobs unless `status = 'approved'`, making partially failed jobs un-resumable.
+     - _Resolution:_ Upgraded `execute_import_job` to accept both `'approved'` and `'partially_failed'` states. Implemented a resumable loop processing only `status in ('pending', 'failed')` staged rows. Added real-time row progress checkpoints to `import_jobs.checkpoint jsonb` tracking `last_row_number`, `batch_applied`, `batch_failed`, `batch_skipped`, and `previously_applied`.
   3. **Gap C (Staged Row Tamper Guard Trigger):**
-     - *Issue:* Staged rows could theoretically be modified after validation or approval without invalidating the job state.
-     - *Resolution:* Created database trigger `private.guard_import_job_rows_mutation()` on `public.import_job_rows`. Strictly forbids any payload or structural mutation once an import job is `approved`, `running`, or `completed` (raises 42501). Automatically demotes `validated` jobs back to `draft` if staged rows are modified prior to approval.
+     - _Issue:_ Staged rows could theoretically be modified after validation or approval without invalidating the job state.
+     - _Resolution:_ Created database trigger `private.guard_import_job_rows_mutation()` on `public.import_job_rows`. Strictly forbids any payload or structural mutation once an import job is `approved`, `running`, or `completed` (raises 42501). Automatically demotes `validated` jobs back to `draft` if staged rows are modified prior to approval.
   4. **Gap D (Concurrency Protection & Separation of Duties):**
-     - *Issue:* Concurrent executions on the same job could conflict, and separation of duties required zero unresolved conflicts prior to approval.
-     - *Resolution:* Added row locking `FOR UPDATE` and explicit check raising an error if `status = 'running'`. Hardened `approve_import_job` to reject approval if unresolved conflicts (`action = 'conflict'`) or zero rows exist, while maintaining `approved_by <> requested_by`.
+     - _Issue:_ Concurrent executions on the same job could conflict, and separation of duties required zero unresolved conflicts prior to approval.
+     - _Resolution:_ Added row locking `FOR UPDATE` and explicit check raising an error if `status = 'running'`. Hardened `approve_import_job` to reject approval if unresolved conflicts (`action = 'conflict'`) or zero rows exist, while maintaining `approved_by <> requested_by`.
 - **Database Hardening Migration Added:**
   - `supabase/migrations/20261119190000_f33_resumable_and_gift_imports.sql`
 - **Database & Application Test Coverage:**
