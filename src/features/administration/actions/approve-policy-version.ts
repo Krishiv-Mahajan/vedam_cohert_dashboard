@@ -174,9 +174,18 @@ export async function approvePolicyVersion(
         };
       }
 
+      // Server-side diagnostic log for unmapped database failures
+      console.error("[POLICY_APPROVAL_UNEXPECTED_ERROR]", {
+        code,
+        message: msg,
+        details: rpcError.details,
+        versionId,
+      });
+
       return {
         success: false,
-        error: `Approval failed: ${msg}`,
+        error:
+          "Approval failed due to an unexpected system error. Please verify the policy configuration and launch decisions, or contact an administrator.",
       };
     }
 
@@ -187,7 +196,8 @@ export async function approvePolicyVersion(
       success: true,
       versionId,
     };
-  } catch {
+  } catch (err) {
+    console.error("[POLICY_APPROVAL_UNHANDLED_EXCEPTION]", err);
     return {
       success: false,
       error: "An unexpected error occurred while approving the policy version.",

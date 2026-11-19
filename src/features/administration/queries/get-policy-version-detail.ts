@@ -160,18 +160,31 @@ export async function getPolicyVersionDetail(
       }),
     );
 
-    // 4. Determine caller permissions
+    // 4. Determine caller permissions (fail-closed if query fails or grant is expired/revoked)
     let isGovernance = false;
     if (user) {
-      const { data: roleGrants } = await supabase
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      const { data: roleGrants, error: roleError } = await supabase
         .from("role_grants")
-        .select("role")
+        .select("role, valid_until, revoked_at")
         .eq("user_id", user.id)
         .eq("status", "active")
         .is("revoked_at", null)
-        .eq("role", "governance");
+        .eq("role", "governance")
+        .or(`valid_until.is.null,valid_until.gt.${nowIso}`);
 
-      isGovernance = (roleGrants && roleGrants.length > 0) || false;
+      if (!roleError && roleGrants && roleGrants.length > 0) {
+        // Double-check expiration and revocation in memory to guarantee fail-closed behavior
+        isGovernance = roleGrants.some((grant) => {
+          if (grant.revoked_at) return false;
+          if (grant.valid_until && new Date(grant.valid_until) <= now) {
+            return false;
+          }
+          return grant.role === "governance";
+        });
+      }
     }
 
     const isDrafter = user ? user.id === row.drafted_by : false;

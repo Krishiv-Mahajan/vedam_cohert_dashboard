@@ -4,6 +4,56 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 19B — F32 Policy Application Layer Audit Remediation
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Remediate the three findings identified in Task 19A's read-only security and contract audit of the F32 Policy Management application layer:
+  - **SEC-F32-01 (Medium):** Governance capability detection did not account for grant expiration (`valid_until`), potentially treating expired governance grants as active.
+  - **SEC-F32-02 (Low):** Fallback error handler in `approvePolicyVersion` leaked raw PostgreSQL error strings to the client for unmapped exceptions.
+  - **SEC-F32-03 (Low):** Version list pagination query relied solely on `created_at desc` without secondary tie-breaker, risking non-deterministic ordering across page boundaries when timestamps coincide.
+- **Audit Remediation Implementation:**
+  1. **Fix 1 — Expired Governance Capability Enforcement (`SEC-F32-01`):**
+     - Updated `src/features/administration/queries/get-policy-version-detail.ts` to strictly mirror database authorization semantics (`private.holds_any_role` in `foundation.sql`).
+     - Added PostgREST filter: `.or(\`valid_until.is.null,valid_until.gt.${nowIso}\`)`combined with`.is("revoked_at", null)`.
+     - Added defense-in-depth in-memory verification: `!grant.revoked_at && (!grant.valid_until || new Date(grant.valid_until) > now)`.
+     - Preserved fail-closed posture: on any database error or empty result, `isGovernance` defaults to `false`.
+  2. **Fix 2 — Sanitized Unexpected Approval Errors (`SEC-F32-02`):**
+     - Updated `src/features/administration/actions/approve-policy-version.ts`.
+     - Preserved all 12 explicit mappings for known database SQLSTATE codes and business rule constraints (Separation of Duties, non-retroactivity, awaiting approval, malformed codes, duplicate codes, already resolved, unassociated decision, unresolved keys, missing config paths, notes without decisions, permission denied).
+     - For unexpected/unmapped database errors, logged full diagnostics on the server (`console.error("[POLICY_APPROVAL_UNEXPECTED_ERROR]", ...)`) while returning a safe, generic message to the client: `"Approval failed due to an unexpected system error. Please verify the policy configuration and launch decisions, or contact an administrator."`.
+     - Handled unhandled exceptions in the outer catch block with server diagnostics (`console.error("[POLICY_APPROVAL_UNHANDLED_EXCEPTION]", err)`) and sanitized return.
+  3. **Fix 3 — Deterministic Pagination Ordering (`SEC-F32-03`):**
+     - Updated `src/features/administration/queries/get-policy-versions.ts`.
+     - Added secondary sort key: `.order("created_at", { ascending: false }).order("id", { ascending: false })`.
+     - Guarantees deterministic, stable pagination across page boundaries even when multiple versions are created within the same second.
+- **Test Suite Enhancements & Outcomes:**
+  - Expanded `src/features/administration/__tests__/policies.test.ts` from 40 to 48 tests (+8 new tests):
+    - Tests 41–45: Verified governance capability logic under null expiry (active), future expiry (active), past expiry (denied), revocation (denied), and query failure (fail closed).
+    - Test 46: Verified unexpected approval DB errors return sanitized generic message without leaking PostgreSQL internals (deadlocks, relation IDs, pg_catalog).
+    - Test 47: Verified all 12 known approval error contract mappings remain fully intact.
+    - Test 48: Verified secondary ordering (`id desc`) produces deterministic pagination when timestamps match.
+    - Explicitly documented in test suite that action and query testing is performed via a deterministic simulation/mock harness rather than live Server Action network invocations.
+  - All 48 tests in `policies.test.ts` passed (100%).
+  - All 7 application unit test suites passed (305/305 total tests).
+  - pgTAP Database Tests: 7/7 suites, 260/260 tests passed (`npm run db:test`).
+  - Quality Pipeline:
+    - `npm run check` (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier): Passed with 0 errors and 0 warnings.
+    - `npm run build` (Next.js Turbopack): Production build succeeded across all 18 routes.
+- **Scope Discipline & Governance:**
+  - Audit remediation only; no UI components created.
+  - No database migrations added or modified.
+  - D01–D12 launch decisions remain open and unratified in the database.
+  - No remote operations or environment modifications performed.
+- **Files Touched:**
+  - `src/features/administration/queries/get-policy-version-detail.ts`
+  - `src/features/administration/actions/approve-policy-version.ts`
+  - `src/features/administration/queries/get-policy-versions.ts`
+  - `src/features/administration/__tests__/policies.test.ts`
+  - `docs/engineering/IMPLEMENTATION_LOG.md`
+
+---
+
 ## Task 19 — F32 Policy Management Application Layer
 
 - **Date:** 2026-11-19

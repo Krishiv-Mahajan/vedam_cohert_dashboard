@@ -43,6 +43,10 @@ function assert(condition: boolean, message: string) {
 
 // ============================================================================
 // Simulation Harness for Server Actions & Capability Checks
+//
+// NOTE: Action and query testing in this unit test suite is performed via a
+// deterministic simulation/mock harness rather than live Server Action network
+// invocations, in strict accordance with the repository testing architecture.
 // ============================================================================
 
 interface MockDbError {
@@ -441,7 +445,8 @@ function simulateApprovePolicyVersion(
 
     return {
       success: false,
-      error: `Approval failed: ${msg}`,
+      error:
+        "Approval failed due to an unexpected system error. Please verify the policy configuration and launch decisions, or contact an administrator.",
     };
   }
 
@@ -545,6 +550,66 @@ function evaluatePolicyVersionCapabilities(params: {
     canWithdraw: params.isGovernance && isUnapproved,
     isDrafter,
   };
+}
+
+/**
+ * Mock representation of role_grants row for capability evaluation.
+ */
+interface MockRoleGrant {
+  id?: string;
+  role: string;
+  status: string;
+  revoked_at: string | null;
+  valid_until: string | null;
+}
+
+/**
+ * Simulates governance role check logic from getPolicyVersionDetail.
+ * Matches PostgREST filter:
+ *   .eq("role", "governance")
+ *   .eq("status", "active")
+ *   .is("revoked_at", null)
+ *   .or(`valid_until.is.null,valid_until.gt.${nowIso}`)
+ * with in-memory validation and fail-closed error handling.
+ */
+function evaluateGovernanceAuthority(params: {
+  grants?: MockRoleGrant[];
+  error?: MockDbError | null;
+  now?: Date;
+}): boolean {
+  if (params.error) {
+    // Fail closed on database error
+    return false;
+  }
+
+  const now = params.now ?? new Date();
+  const validGrants = (params.grants ?? []).filter((g) => {
+    if (g.role !== "governance" || g.status !== "active") return false;
+    if (g.revoked_at) return false;
+    if (g.valid_until && new Date(g.valid_until) <= now) return false;
+    return true;
+  });
+
+  return validGrants.length > 0;
+}
+
+/**
+ * Simulates deterministic policy version ordering from getPolicyVersions:
+ *   .order("created_at", { ascending: false })
+ *   .order("id", { ascending: false })
+ */
+interface VersionSortItem {
+  id: string;
+  created_at: string;
+}
+
+function sortPolicyVersions(items: VersionSortItem[]): VersionSortItem[] {
+  return [...items].sort((a, b) => {
+    const timeDiff =
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (timeDiff !== 0) return timeDiff;
+    return b.id.localeCompare(a.id);
+  });
 }
 
 // ============================================================================
@@ -1295,6 +1360,240 @@ async function runTests() {
         caps.canWithdraw === false &&
         caps.canApprove === false,
       "Test 40: Approved version freezes all mutation capabilities",
+    );
+  }
+
+  // ==========================================================================
+  // SECTION 9: Task 19B Audit Remediation Verification (SEC-F32-01..03)
+  // ==========================================================================
+
+  // Test 41 (SEC-F32-01): Governance grant with no expiry (valid_until = null) is active
+  {
+    const isGov = evaluateGovernanceAuthority({
+      grants: [
+        {
+          role: "governance",
+          status: "active",
+          revoked_at: null,
+          valid_until: null,
+        },
+      ],
+    });
+    assert(
+      isGov === true,
+      "Test 41: Governance grant with no expiry (null) is recognized as active",
+    );
+  }
+
+  // Test 42 (SEC-F32-01): Governance grant with future expiry is active
+  {
+    const future = new Date(Date.now() + 3600 * 1000).toISOString();
+    const isGov = evaluateGovernanceAuthority({
+      grants: [
+        {
+          role: "governance",
+          status: "active",
+          revoked_at: null,
+          valid_until: future,
+        },
+      ],
+    });
+    assert(
+      isGov === true,
+      "Test 42: Governance grant with future expiry date is recognized as active",
+    );
+  }
+
+  // Test 43 (SEC-F32-01): Expired governance grant (valid_until <= now) is denied
+  {
+    const past = new Date(Date.now() - 3600 * 1000).toISOString();
+    const isGov = evaluateGovernanceAuthority({
+      grants: [
+        {
+          role: "governance",
+          status: "active",
+          revoked_at: null,
+          valid_until: past,
+        },
+      ],
+    });
+    assert(
+      isGov === false,
+      "Test 43: Expired governance grant (valid_until in past) is denied authority",
+    );
+  }
+
+  // Test 44 (SEC-F32-01): Revoked governance grant (revoked_at is not null) is denied
+  {
+    const past = new Date(Date.now() - 3600 * 1000).toISOString();
+    const future = new Date(Date.now() + 3600 * 1000).toISOString();
+    const isGov = evaluateGovernanceAuthority({
+      grants: [
+        {
+          role: "governance",
+          status: "active",
+          revoked_at: past,
+          valid_until: future,
+        },
+      ],
+    });
+    assert(
+      isGov === false,
+      "Test 44: Revoked governance grant (revoked_at set) is denied authority even if valid_until is future",
+    );
+  }
+
+  // Test 45 (SEC-F32-01): Database error during governance check fails closed
+  {
+    const isGov = evaluateGovernanceAuthority({
+      error: { code: "50000", message: "Connection timeout to role_grants" },
+    });
+    assert(
+      isGov === false,
+      "Test 45: Database error during governance authority lookup fails closed",
+    );
+  }
+
+  // Test 46 (SEC-F32-02): Unexpected approval DB error returns sanitized message without leaking internal details
+  {
+    const futureDate = new Date(Date.now() + 60 * 1000).toISOString();
+    const rawPostgresError =
+      "INTERNAL ERROR: pg_catalog.pg_class relation 16402 deadlocked on lock relation 16408 during tuple update";
+    const res = simulateApprovePolicyVersion(
+      {
+        versionId: "22222222-2222-4222-8222-222222222222",
+        effectiveFrom: futureDate,
+        resolvesDecisions: [],
+      },
+      {
+        user: { id: "user-approver" },
+        rpcError: {
+          code: "XX000",
+          message: rawPostgresError,
+        },
+      },
+    );
+    assert(
+      res.success === false &&
+        !res.error?.includes("deadlock") &&
+        !res.error?.includes("16402") &&
+        !res.error?.includes("pg_catalog") &&
+        res.error ===
+          "Approval failed due to an unexpected system error. Please verify the policy configuration and launch decisions, or contact an administrator.",
+      "Test 46: Unexpected database error does not leak PostgreSQL internals and returns safe generic message",
+    );
+  }
+
+  // Test 47 (SEC-F32-02): All known approval error contract mappings remain intact
+  {
+    const futureDate = new Date(Date.now() + 60 * 1000).toISOString();
+    const testCases: Array<{
+      msg: string;
+      code?: string;
+      expectedFragment: string;
+    }> = [
+      {
+        msg: "Separation of duties: the drafter cannot approve this policy version",
+        expectedFragment: "Separation of duties violation",
+      },
+      {
+        msg: "Policies cannot take effect retroactively (must be now or future)",
+        expectedFragment: "Non-retroactivity constraint",
+      },
+      {
+        msg: "Policy version is not awaiting approval (status: approved)",
+        expectedFragment: "not awaiting approval",
+      },
+      {
+        msg: "Malformed policy decision code: DX9",
+        expectedFragment: "Malformed decision code format",
+      },
+      {
+        msg: "Unknown policy decision code: D99",
+        expectedFragment: "Unknown policy decision code",
+      },
+      {
+        msg: "Duplicate decision codes provided: D01",
+        expectedFragment: "Duplicate decision codes",
+      },
+      {
+        msg: "Decision D01 is already resolved by version ...",
+        expectedFragment: "already been resolved",
+      },
+      {
+        msg: "Policy consent cannot resolve decision D01: no authoritative association",
+        expectedFragment: "Policy association error",
+      },
+      {
+        msg: "Cannot resolve decision D01: marks tiers.B1.xp as unresolved",
+        expectedFragment: "marks required configuration keys as unresolved",
+      },
+      {
+        msg: "Cannot resolve decision D01: missing required path tiers.B1.xp",
+        expectedFragment: "missing required paths",
+      },
+      {
+        msg: "Resolution notes provided but no decisions were specified to resolve",
+        expectedFragment:
+          "Resolution notes provided without selecting any launch decisions",
+      },
+      {
+        msg: "Permission denied: governance role required",
+        code: "42501",
+        expectedFragment: "Permission denied: governance role is required",
+      },
+    ];
+
+    let allMapped = true;
+    for (const tc of testCases) {
+      const res = simulateApprovePolicyVersion(
+        {
+          versionId: "22222222-2222-4222-8222-222222222222",
+          effectiveFrom: futureDate,
+          resolvesDecisions: ["D01"],
+        },
+        {
+          user: { id: "user-approver" },
+          rpcError: { code: tc.code, message: tc.msg },
+        },
+      );
+      if (!res.error?.includes(tc.expectedFragment)) {
+        allMapped = false;
+        console.error(`Failed mapping for "${tc.msg}": got "${res.error}"`);
+      }
+    }
+    assert(
+      allMapped === true,
+      "Test 47: All 12 known approval SQLSTATE / contract mappings remain intact",
+    );
+  }
+
+  // Test 48 (SEC-F32-03): Deterministic pagination ordering with created_at desc, id desc
+  {
+    const items: VersionSortItem[] = [
+      { id: "uuid-1", created_at: "2026-11-19T10:00:00.000Z" },
+      { id: "uuid-3", created_at: "2026-11-19T12:00:00.000Z" },
+      { id: "uuid-2a", created_at: "2026-11-19T11:00:00.000Z" },
+      { id: "uuid-2b", created_at: "2026-11-19T11:00:00.000Z" }, // identical timestamp
+      { id: "uuid-2c", created_at: "2026-11-19T11:00:00.000Z" }, // identical timestamp
+    ];
+    const sorted = sortPolicyVersions(items);
+    // Expected order:
+    // 1. uuid-3 (12:00:00)
+    // 2. uuid-2c (11:00:00, id desc: "uuid-2c" > "uuid-2b" > "uuid-2a")
+    // 3. uuid-2b (11:00:00)
+    // 4. uuid-2a (11:00:00)
+    // 5. uuid-1 (10:00:00)
+    const isDeterministic =
+      sorted[0].id === "uuid-3" &&
+      sorted[1].id === "uuid-2c" &&
+      sorted[2].id === "uuid-2b" &&
+      sorted[3].id === "uuid-2a" &&
+      sorted[4].id === "uuid-1";
+
+    assert(
+      isDeterministic,
+      "Test 48: Secondary ordering (id desc) guarantees deterministic pagination when timestamps match",
     );
   }
 
