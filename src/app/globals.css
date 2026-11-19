@@ -50,72 +50,114 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  /* Brand Tokens per docs/ui/DESIGN_TOKENS.md */
+  --brand-violet: #8a18ff;
+  --brand-violet-deep: #2b135c;
+  --brand-orange: #f97d03;
+  --brand-dark2: #0c0931;
+  --brand-dark3: #1d1856;
+  --brand-pink: #e80074;
+  --brand-magenta: #c200db;
+  --brand-cyan: #00cfe5;
+  --brand-gradient: linear-gradient(135deg, #f97d03, #8a18ff);
+  --sidebar-violet: #530e99;
+
+  /* Semantic Tokens per docs/ui/DESIGN_TOKENS.md */
+  --success: #1f7a44;
+  --warning-bg: #fff3cd;
+  --warning-text: #5c4400;
+  --error: #c23a1e;
+  --info: #0b6b7e;
+  --info-bg: #e3f2f7;
+  --pending: #637179;
+  --pending-on-canvas: #57666e;
+
+  /* Surfaces & Neutrals per docs/ui/DESIGN_TOKENS.md */
+  --background: #f3f1f6; /* bg.canvas */
+  --foreground: #0d1b23; /* ink */
+  --card: #ffffff; /* surface */
+  --card-foreground: #0d1b23; /* ink */
+  --popover: #ffffff;
+  --popover-foreground: #0d1b23;
+  --primary: #8a18ff; /* brand.violet */
+  --primary-foreground: #ffffff;
+  --secondary: #f3e8ff; /* pastel lavender */
+  --secondary-foreground: #2b135c; /* brand.violet.deep */
+  --muted: #f9f9f9; /* bg.soft */
+  --muted-foreground: #637179; /* grey.600 */
+  --accent: #f3e8ff; /* lavender */
+  --accent-foreground: #2b135c;
+  --destructive: #c23a1e; /* error */
+  --border: #e4e0ee; /* border token */
+  --input: #e4e0ee;
+  --ring: #8a18ff; /* brand.violet focus ring */
+
+  /* Pastels & Surfaces */
+  --pastel-peach: #fedbb7;
+  --pastel-lavender: #f3e8ff;
+  --pastel-cream: #ffeac1;
+  --pastel-aqua: #a8f5f8;
+
+  /* Radius & Shadows */
+  --radius: 0.75rem; /* 12px default */
+  --shadow-card:
+    0 4px 20px -2px rgba(43, 19, 92, 0.05),
+    0 2px 6px -1px rgba(43, 19, 92, 0.03);
+  --shadow-card-hover:
+    0 12px 28px -4px rgba(43, 19, 92, 0.08),
+    0 4px 12px -2px rgba(43, 19, 92, 0.04);
+  --shadow-pop: 0 8px 24px rgba(43, 19, 92, 0.16);
+
+  /* Charts */
+  --chart-1: #8a18ff;
+  --chart-2: #f97d03;
+  --chart-3: #1f7a44;
+  --chart-4: #0b6b7e;
+  --chart-5: #2b135c;
+
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0d1b23;
+  --sidebar-primary: #530e99;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f3e8ff;
+  --sidebar-accent-foreground: #2b135c;
+  --sidebar-border: #e4e0ee;
+  --sidebar-ring: #8a18ff;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0c0931; /* brand.dark2 */
+  --foreground: #f3f1f6;
+  --card: #1d1856; /* brand.dark3 */
+  --card-foreground: #f3f1f6;
+  --popover: #1d1856;
+  --popover-foreground: #f3f1f6;
+  --primary: #8a18ff;
+  --primary-foreground: #ffffff;
+  --secondary: #2b135c;
+  --secondary-foreground: #f3e8ff;
+  --muted: #141040;
+  --muted-foreground: #a7a7a7;
+  --accent: #2b135c;
+  --accent-foreground: #f3e8ff;
+  --destructive: #c23a1e;
+  --border: rgba(228, 224, 238, 0.15);
+  --input: rgba(228, 224, 238, 0.2);
+  --ring: #8a18ff;
+  --chart-1: #8a18ff;
+  --chart-2: #f97d03;
+  --chart-3: #1f7a44;
+  --chart-4: #0b6b7e;
+  --chart-5: #2b135c;
+  --sidebar: #0c0931;
+  --sidebar-foreground: #f3f1f6;
+  --sidebar-primary: #8a18ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1d1856;
+  --sidebar-accent-foreground: #f3e8ff;
+  --sidebar-border: rgba(228, 224, 238, 0.15);
+  --sidebar-ring: #8a18ff;
 }
 
 @layer base {
@@ -123,9 +165,53 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased selection:bg-[#8A18FF]/20 selection:text-[#2B135C];
   }
   html {
     @apply font-sans;
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-heading tracking-tight;
+  }
+}
+
+/* Custom interactive elevation & background utilities */
+@utility shadow-card {
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    0 6px 18px -3px rgba(43, 19, 92, 0.06);
+}
+
+@utility shadow-card-hover {
+  box-shadow:
+    0 4px 6px -1px rgba(15, 23, 42, 0.05),
+    0 12px 28px -4px rgba(43, 19, 92, 0.1);
+}
+
+@utility shadow-pop {
+  box-shadow: var(--shadow-pop);
+}
+
+@utility brand-gradient-border {
+  border-image: linear-gradient(135deg, #f97d03, #8a18ff) 1;
+}
+
+@utility bg-grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(138, 24, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(138, 24, 255, 0.05) 1px, transparent 1px);
+}
+
+@utility hero-glow {
+  background: radial-gradient(
+    ellipse 80% 55% at 50% -10%,
+    rgba(138, 24, 255, 0.14),
+    transparent
+  );
 }
