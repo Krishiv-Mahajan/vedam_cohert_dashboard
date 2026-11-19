@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   getCohortDetail,
   getCohortSchedule,
+  getCohortMembers,
   CohortDetailView,
 } from "@/features/administration";
 
@@ -50,15 +51,37 @@ export default async function SettingsCohortDetailPage({
 
   const { id } = await params;
 
-  // Fetch cohort detail and schedule in parallel
-  const [cohort, schedule] = await Promise.all([
+  // Fetch cohort detail, schedule, members, roles, and D12 status in parallel
+  const [cohort, schedule, members, roleGrantsRes, d12Res] = await Promise.all([
     getCohortDetail(id),
     getCohortSchedule(id),
+    getCohortMembers(id),
+    supabase
+      .from("role_grants")
+      .select("role, scope_type, scope_id")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .in("role", ["governance", "curriculum_lead"]),
+    supabase
+      .from("policy_decisions")
+      .select("status")
+      .eq("code", "D12")
+      .maybeSingle(),
   ]);
 
   if (!cohort) {
     notFound();
   }
+
+  // Determine if user can graduate members in this cohort
+  const canManageGraduation = (roleGrantsRes.data || []).some(
+    (g) =>
+      g.role === "governance" ||
+      (g.role === "curriculum_lead" &&
+        (g.scope_type === "global" || g.scope_id === id)),
+  );
+
+  const isD12Resolved = d12Res.data?.status === "resolved";
 
   return (
     <div className="min-h-screen bg-[#FAF8FF]">
@@ -99,7 +122,10 @@ export default async function SettingsCohortDetailPage({
         <CohortDetailView
           cohort={cohort}
           schedule={schedule}
+          members={members}
           currentUserId={user.id}
+          canManageGraduation={canManageGraduation}
+          isD12Resolved={isD12Resolved}
         />
       </main>
     </div>

@@ -47,6 +47,7 @@ export { getActivePolicyVersions } from "./queries/get-active-policy-versions";
 export { getAdminCohorts } from "./queries/get-admin-cohorts";
 export { getCohortDetail } from "./queries/get-cohort-detail";
 export { getCohortSchedule } from "./queries/get-cohort-schedule";
+export { getCohortMembers } from "./queries/get-cohort-members";
 export { getAdminImportJobs } from "./queries/get-admin-import-jobs";
 export { getImportJobDetail } from "./queries/get-import-job-detail";
 export { getAuditEvents } from "./queries/get-audit-events";
@@ -76,6 +77,7 @@ export { approveImportJob } from "./actions/approve-import-job";
 export { executeImportJob } from "./actions/execute-import-job";
 export { cancelImportJob } from "./actions/cancel-import-job";
 export { exportAuditTrail } from "./actions/export-audit-trail";
+export { completeGraduation } from "./actions/complete-graduation";
 
 // UI Components
 export { ApprovalsInbox } from "./components/approvals-inbox";
@@ -124,3 +126,5 @@ export { AuditEventDetailDialog } from "./components/audit-event-detail-dialog";
 export { AuditExportDialog } from "./components/audit-export-dialog";
 export { AuditTimelineTable } from "./components/audit-timeline-table";
 export { AuditInbox } from "./components/audit-inbox";
+export { GraduateMemberDialog } from "./components/graduate-member-dialog";
+export { CohortMembersTab } from "./components/cohort-members-tab";

@@ -4,6 +4,72 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 24 — F35 Continue After Graduation & Alumni Desk (S16 / A01)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement Feature Book F35 "Continue after graduation" across Student / Graduate Desk (`S16`) and Programme Director / Cohort Configuration Desk (`A01`), using an audit-first, security-first approach to preserve contribution history and balances while moving graduates into the continuing community.
+- **Strict Module & Domain Boundaries:**
+  1. **Dev (Module 8 - Portfolio, Recognition, Alumni):** Student and graduate desk (`S16`), alumni status queries, directory opt-in actions, alumni dashboard (`src/features/portfolio/`, `/alumni`).
+  2. **Krishiv (Module 10 - Cohort Configuration & Governance):** Cohort membership lifecycle, graduation execution RPC and server action, cohort member inspection tab, graduation signing dialog (`src/features/administration/`, `/settings/cohorts/[id]`).
+  3. **Arya (Module 1, 3, 4, 9):** Public showcase, learning curriculum, mentorship pods. Untouched.
+  4. **Anuruddha (Module 6 & 7):** Wallets, XP/VC transactions, rewards inventory. Verified append-only preservation; untouched.
+- **F35 Acceptance Criteria Matrix & Invariant Verification:**
+  1. **Complete Learning Outcome & Handover:**
+     - `public.complete_graduation` RPC mandates substantive `p_learning_outcome` (10..2000 characters) and historical or current `p_handover_completed_at` (`<= now()` and `>= joined_at`).
+     - Future handover dates and backdates preceding cohort enrollment are strictly rejected (SQLSTATE `22023`).
+  2. **Transition Membership to `graduated` with Immutability Invariant:**
+     - Graduation transitions `cohort_memberships.status` to `'graduated'` and populates `graduated_at`.
+     - Database trigger `guard_membership()` strictly forbids reversing `'graduated'` status back to `'active'`, `'paused'`, or `'withdrawn'` (SQLSTATE `P0001`).
+     - Creates immutable `public.graduation_records` row and automatically triggers `public.alumni_memberships` row creation.
+  3. **Preserve Account, XP, and VC History (Zero Ledger Resets):**
+     - Each student has exactly one `public.wallets` record keyed to `user_id` for life, completely decoupled from cohort cycles.
+     - Lifetime XP is calculated from immutable `public.xp_transactions` and remains 100% persistent and non-spendable.
+     - Available VC equals posted VC minus active holds (`wallets.posted_vc - wallets.active_holds_vc`). Graduation never silently confiscates or zeroes balances.
+  4. **Apply Published Alumni Eligibility & D12 Governance Gate:**
+     - Verified that decision `D12` (`graduate_terms`) governs alumni eligibility and college-exit terms.
+     - If `D12` is unresolved (`open`), graduation execution fails closed (SQLSTATE `P0001`), preventing arbitrary or unapproved graduation terms.
+     - When resolved via an approved `graduate_terms` policy version, graduation binds the active `policy_version_id` to the graduation record.
+     - Published terms (`redemption_window_days`, `benefits`, `vc_retention`) are displayed transparently on the S16 Alumni Desk.
+  5. **Separate Admission of Subsequent Cohorts:**
+     - Admitting new first-year cohort students creates distinct `cohort_memberships` rows under new cohort IDs.
+     - Prior graduates' wallet IDs, lifetime XP, and VC balances are unaffected by subsequent admissions.
+  6. **Privilege Separation (Zero Automatic Mentor Roles):**
+     - Graduation creates an alumni membership only; it **never** grants `mentor` or `pod_mentor` roles in `public.role_grants`.
+     - Alumni wishing to mentor must undergo an independent role request and governance approval cycle (`request_role_grant` / `decide_role_grant`).
+  7. **Two-Person Separation of Duties:**
+     - `complete_graduation` RPC enforces `actor <> user_id` (SQLSTATE `42501`), preventing students from self-signing graduation.
+     - Requires `curriculum_lead` or `governance` authority scoped to the cohort.
+  8. **Alumni Directory Privacy & Consent:**
+     - Graduates control their visibility in the alumni directory via `updateDirectoryOptIn` (`alumni_memberships.directory_opt_in`).
+     - Enforced via RLS: only the alumni user can update their opt-in preference; non-graduates cannot access directory opt-in.
+- **Database Hardening Migration:**
+  - `supabase/migrations/20261119210000_f35_graduation_and_alumni_hardening.sql`:
+    - Hardened `public.complete_graduation` RPC with input validation, independent signer enforcement, D12 assertion, policy version binding, and `membership.graduated` audit logging.
+    - Updated RLS on `alumni_memberships` to allow curriculum leads and governance staff scoped read access while preserving graduate self-read/update.
+    - Added composite and unique indexes on `graduation_records` and `alumni_memberships`.
+- **Application & UI Deliverables:**
+  - `src/features/portfolio/types/alumni.ts`: Zod schemas and TypeScript models for alumni status, balances, published terms, and opt-in toggles.
+  - `src/features/portfolio/queries/get-alumni-status.ts`: Comprehensive server query resolving membership, credential, wallet balances, published terms, and mentor role presence.
+  - `src/features/portfolio/actions/update-directory-opt-in.ts`: RLS-enforced server action for directory opt-in.
+  - `src/features/portfolio/components/alumni-dashboard.tsx`: S16 Student/Graduate desk displaying credential, balances preservation metrics, published terms, opt-in toggle, and mentor separation notices.
+  - `src/app/(dashboard)/alumni/page.tsx`: Protected route for the S16 Alumni Desk.
+  - `src/features/administration/queries/get-cohort-members.ts`: Staff query retrieving cohort members, academic years, statuses, graduation credentials, and alumni links.
+  - `src/features/administration/actions/complete-graduation.ts`: Server action calling `complete_graduation` RPC with error sanitization.
+  - `src/features/administration/components/graduate-member-dialog.tsx`: Staff modal for signing graduation with learning outcome, handover date, and D12 status notice.
+  - `src/features/administration/components/cohort-members-tab.tsx`: Cohort member table with status filtering, search, graduation modal trigger, and credential inspection.
+  - `src/features/administration/components/cohort-detail-view.tsx`: Updated with new Members tab and member counter.
+  - `src/app/(dashboard)/settings/cohorts/[id]/page.tsx`: Integrated members data and graduation capabilities into cohort detail page.
+- **Testing & Verification:**
+  - `supabase/tests/database/10_f35_graduation_and_alumni.test.sql`: 22 pgTAP subtests covering D12 fail-closed protection, self-graduation denial, unauthorized actor denial, date/length validation, valid graduation execution, duplicate graduation prevention, status reversal immutability, wallet/XP preservation, mentor grant absence, subsequent cohort independence, and RLS isolation.
+  - **All 10 database test suites (325 tests total) passed with 100% success.**
+  - `src/features/portfolio/__tests__/alumni.test.ts`: 19 domain unit tests passing.
+  - `src/features/portfolio/__tests__/alumni-ui.test.ts`: 13 UI logic unit tests passing.
+  - `npm run check`: ESLint, TypeScript, and Prettier checks passed with 0 errors.
+  - `npm run build`: Production Next.js Turbopack build succeeded with 0 errors.
+
+---
+
 ## Task 23 — F34 Audit Trail & Provenance Inspection (A07)
 
 - **Date:** 2026-11-19

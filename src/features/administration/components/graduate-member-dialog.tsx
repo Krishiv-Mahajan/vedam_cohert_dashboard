@@ -1,0 +1,295 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  X,
+  GraduationCap,
+  Calendar,
+  AlertTriangle,
+  Loader2,
+  CheckCircle2,
+  ShieldAlert,
+  Info,
+} from "lucide-react";
+import type { CohortMemberItem } from "../queries/get-cohort-members";
+import { completeGraduation } from "../actions/complete-graduation";
+
+interface GraduateMemberDialogProps {
+  member: CohortMemberItem | null;
+  cohortId: string;
+  cohortCode: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  isD12Resolved?: boolean;
+}
+
+export function GraduateMemberDialog({
+  member,
+  cohortId,
+  cohortCode,
+  isOpen,
+  onClose,
+  onSuccess,
+  isD12Resolved = false,
+}: GraduateMemberDialogProps) {
+  const [learningOutcome, setLearningOutcome] = useState("");
+  const [handoverDate, setHandoverDate] = useState(
+    new Date().toISOString().split("T")[0],
+  );
+  const [transcriptSummary, setTranscriptSummary] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isOpen || !member) return null;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!member) return;
+
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      // Ensure ISO timestamp for handover date
+      const handoverTimestamp = new Date(
+        `${handoverDate}T12:00:00Z`,
+      ).toISOString();
+
+      const result = await completeGraduation(
+        {
+          membershipId: member.id,
+          learningOutcome: learningOutcome.trim(),
+          handoverCompletedAt: handoverTimestamp,
+          transcriptSummary: transcriptSummary.trim() || undefined,
+        },
+        cohortId,
+      );
+
+      if (!result.success) {
+        setError(result.error || "Failed to graduate member.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred during graduation.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="graduate-dialog-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+    >
+      <div className="relative w-full max-w-2xl rounded-2xl border border-gray-200 bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <div>
+              <h2
+                id="graduate-dialog-title"
+                className="text-base font-bold text-gray-900"
+              >
+                Graduate Member & Transition to Alumni
+              </h2>
+              <p className="text-xs text-gray-500">
+                Sign graduation for {member.displayName || member.fullName} (
+                {cohortCode})
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            aria-label="Close dialog"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Content / Form */}
+        <form onSubmit={handleSubmit} className="space-y-5 px-6 py-5">
+          {/* Unresolved D12 Warning */}
+          {!isD12Resolved && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">
+                  Launch Decision D12 (Graduate Terms) is Unresolved
+                </p>
+                <p className="mt-0.5 text-amber-800">
+                  Completing graduation requires an active, approved{" "}
+                  <strong>graduate_terms</strong> policy resolving decision D12.
+                  Submitting will fail closed at the database level if not
+                  resolved.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {error && (
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>{error}</p>
+            </div>
+          )}
+
+          {/* Member Details */}
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 text-xs">
+            <div>
+              <span className="text-gray-500">Student Name:</span>
+              <p className="font-semibold text-gray-900">
+                {member.fullName}{" "}
+                {member.displayName && (
+                  <span className="font-normal text-gray-500">
+                    ({member.displayName})
+                  </span>
+                )}
+              </p>
+            </div>
+            <div>
+              <span className="text-gray-500">Academic Year & Status:</span>
+              <p className="font-semibold text-gray-900">
+                Year {member.academicYear} ·{" "}
+                <span className="text-purple-700 capitalize">
+                  {member.status}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Learning Outcome (Required) */}
+          <div>
+            <label
+              htmlFor="learning-outcome-input"
+              className="block text-xs font-semibold text-gray-800"
+            >
+              Verified Learning Outcome & Competence Summary{" "}
+              <span className="text-rose-600">*</span>
+            </label>
+            <p className="text-2xs mt-0.5 text-gray-500">
+              Document completion of the 180-day curriculum, capstone milestone,
+              and technical defense (10 to 2000 characters).
+            </p>
+            <textarea
+              id="learning-outcome-input"
+              required
+              rows={3}
+              value={learningOutcome}
+              onChange={(e) => setLearningOutcome(e.target.value)}
+              placeholder="e.g. Demonstrated engineering competence in production distributed systems build, capstone defense, and independent code verification."
+              className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+            />
+            <div className="text-2xs mt-1 text-right text-gray-400">
+              {learningOutcome.length} / 2000 characters
+            </div>
+          </div>
+
+          {/* Handover Completed Date (Required) */}
+          <div>
+            <label
+              htmlFor="handover-date-input"
+              className="block text-xs font-semibold text-gray-800"
+            >
+              Handover Completion Date <span className="text-rose-600">*</span>
+            </label>
+            <p className="text-2xs mt-0.5 text-gray-500">
+              Date project handover, documentation, and repository handoff were
+              verified (cannot be in the future).
+            </p>
+            <div className="relative mt-1.5">
+              <Calendar className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                id="handover-date-input"
+                type="date"
+                required
+                max={new Date().toISOString().split("T")[0]}
+                value={handoverDate}
+                onChange={(e) => setHandoverDate(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 py-2.5 pr-3.5 pl-10 text-xs text-gray-900 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+              />
+            </div>
+          </div>
+
+          {/* Transcript Summary (Optional) */}
+          <div>
+            <label
+              htmlFor="transcript-summary-input"
+              className="block text-xs font-semibold text-gray-800"
+            >
+              Academic Transcript Notes & Commendations{" "}
+              <span className="font-normal text-gray-400">(Optional)</span>
+            </label>
+            <textarea
+              id="transcript-summary-input"
+              rows={2}
+              value={transcriptSummary}
+              onChange={(e) => setTranscriptSummary(e.target.value)}
+              placeholder="e.g. Completed with honors; commended for upstream open source contribution excellence."
+              className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+            />
+          </div>
+
+          {/* Invariant Boundaries Notice */}
+          <div className="text-2xs flex items-start gap-2.5 rounded-xl border border-purple-100 bg-purple-50/60 p-3 text-purple-900">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-600" />
+            <div>
+              <p className="font-medium">
+                <strong>Lifecycle Invariants:</strong> Graduation is permanent
+                and append-only. Wallets, lifetime XP, and VC balances belong to
+                the person and are 100% preserved. Graduation{" "}
+                <strong>never automatically grants mentor privileges</strong>;
+                mentor access requires a separate assessed role grant.
+              </p>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex items-center justify-end gap-3 border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting || learningOutcome.trim().length < 10}
+              className="flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Signing Graduation...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Confirm Graduation (Sign)</span>
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

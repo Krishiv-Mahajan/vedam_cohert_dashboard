@@ -12,6 +12,7 @@ import {
   Save,
   Loader2,
   CalendarDays,
+  GraduationCap,
 } from "lucide-react";
 import type {
   CohortDetail,
@@ -23,22 +24,30 @@ import { DraftCalendarDialog } from "./draft-calendar-dialog";
 import { AddPauseDialog } from "./add-pause-dialog";
 import { ApproveCalendarDialog } from "./approve-calendar-dialog";
 import { PauseCohortDialog } from "./pause-cohort-dialog";
+import { CohortMembersTab } from "./cohort-members-tab";
 import { updateCohortSettings } from "../actions/update-cohort-settings";
 import { updateCohortTrackCapacity } from "../actions/update-cohort-track-capacity";
+import type { CohortMemberItem } from "../queries/get-cohort-members";
 
 interface CohortDetailViewProps {
   cohort: CohortDetail;
   schedule: CohortDayItem[];
+  members?: CohortMemberItem[];
   currentUserId?: string | null;
+  canManageGraduation?: boolean;
+  isD12Resolved?: boolean;
 }
 
 export function CohortDetailView({
   cohort,
   schedule,
+  members = [],
   currentUserId,
+  canManageGraduation = false,
+  isD12Resolved = false,
 }: CohortDetailViewProps) {
   const [activeTab, setActiveTab] = useState<
-    "overview" | "calendar" | "tracks" | "schedule"
+    "overview" | "calendar" | "tracks" | "schedule" | "members"
   >("overview");
 
   // State for Settings Form
@@ -234,6 +243,21 @@ export function CohortDetailView({
           <span>Programme Schedule</span>
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
             {cohort.daysCount} / {cohort.plannedDays} Days
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("members")}
+          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+            activeTab === "members"
+              ? "border-purple-700 text-purple-900"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <GraduationCap className="h-4 w-4" />
+          <span>Members &amp; Graduation (F35)</span>
+          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+            {members.length}
           </span>
         </button>
       </div>
@@ -759,6 +783,17 @@ export function CohortDetailView({
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 5: MEMBERS & GRADUATION (F35) */}
+      {activeTab === "members" && (
+        <CohortMembersTab
+          cohortId={cohort.id}
+          cohortCode={cohort.code}
+          members={members}
+          canManageGraduation={canManageGraduation}
+          isD12Resolved={isD12Resolved}
+        />
       )}
     </div>
   );
