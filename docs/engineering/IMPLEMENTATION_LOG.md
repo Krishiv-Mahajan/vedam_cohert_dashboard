@@ -4,6 +4,71 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 19 — F32 Policy Management Application Layer
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement the application and data-access layer for F32 (Version Policies and Approvals) on top of the hardened PostgreSQL schema, lifecycle constraints, and RPC contracts (`approve_policy_version`). Strictly application/data layer only — no UI.
+- **Database Contract Audit:**
+  - Audited `public.policies`, `public.policy_versions`, `public.policy_version_comments`, `public.policy_decisions`, RLS policies, and triggers (`policies_set_updated_at`, `policy_versions_forbid_delete`, `policy_versions_guard_update`, `policy_version_comments_forbid_change`, `policy_decisions_forbid_delete`).
+  - Confirmed `public.approve_policy_version(uuid, timestamptz, text[], text)` enforces caller role `governance`, separation of duties (`drafted_by <> auth.uid()`), non-retroactivity (`effective_from >= now() - interval '5 minutes'`), decision format (`^D[0-9]{2}$`), existence, unicity, resolution status, and authoritative policy-to-decision associations (`contribution_awards` $\rightarrow$ `D01`, `D06`; `consent` $\rightarrow$ `D07`; `graduate_terms` $\rightarrow$ `D12`), blocking resolution if required paths are unresolved or missing.
+  - Confirmed DB contract permits transitions to `'withdrawn'` only from `'draft'` or `'in_review'`. Approved, superseded, or withdrawn versions are immutable under `guard_policy_version_update` and RLS.
+- **Application Architecture & Implemented Components:**
+  1. **Types & Zod Validation (`src/features/administration/types/policies.ts`):**
+     - Defined TypeScript types: `PolicyItem`, `PolicyVersionItem`, `PolicyVersionCommentItem`, `PolicyDecisionItem`, `PolicyVersionDetail`, `PolicyVersionFilterOptions`, `PolicyActionResult`.
+     - Built Zod boundary validators:
+       - `createPolicyDraftSchema` & `validateCreatePolicyDraftInput`: UUID policyId, object-type config, non-empty unresolved keys, <=2000 char public summary.
+       - `updatePolicyDraftSchema` & `validateUpdatePolicyDraftInput`: UUID versionId, object-type config, non-empty unresolved keys, <=2000 char public summary.
+       - `submitPolicyForReviewSchema` & `validateSubmitPolicyForReviewInput`: UUID versionId, <=1000 char notes.
+       - `addPolicyVersionCommentSchema` & `validateAddPolicyVersionCommentInput`: UUID versionId, 1..5000 char non-whitespace body.
+       - `approvePolicyVersionSchema` & `validateApprovePolicyVersionInput`: UUID versionId, valid ISO effective date >= now - 5m, array of valid unique D## decision codes, <=2000 char notes; cross-field refinement rejecting notes without decisions.
+       - `withdrawPolicyVersionSchema` & `validateWithdrawPolicyVersionInput`: UUID versionId, <=1000 char reason.
+  2. **Data Access Queries:**
+     - `getPolicies()`: Retrieves policy catalogue ordered by title.
+     - `getPolicyVersions(filters)`: Retrieves paginated policy versions joined with parent policy and drafter/approver profiles, ordered by `version_number desc, created_at desc`.
+     - `getPolicyVersionDetail(versionId)`: Retrieves full details including comments, resolved decisions, and caller capabilities (`canEdit`, `canSubmit`, `canApprove`, `canWithdraw`, `isDrafter`).
+     - `getPolicyVersionComments(versionId)`: Retrieves audit and discussion comments ordered chronologically.
+     - `getPolicyDecisions(status?)`: Retrieves launch decisions (D01-D12).
+     - `getActivePolicyVersions()`: Retrieves currently approved active versions.
+  3. **Server Actions:**
+     - `createPolicyDraft`: Strictly derives actor from session (`drafted_by = user.id`), calculates next version number atomically, writes to `policy_versions`.
+     - `updatePolicyDraft`: Checks status is `draft` or `in_review`; blocks mutation of approved/superseded/withdrawn versions.
+     - `submitPolicyForReview`: Transitions draft to `in_review`, appends optional submission comment.
+     - `addPolicyVersionComment`: Strictly derives author from session, writes to `policy_version_comments` (append-only).
+     - `approvePolicyVersion`: Calls hardened RPC `approve_policy_version`, mapping all database error codes and constraints to actionable user feedback.
+     - `withdrawPolicyVersion`: Enforces withdrawal of unapproved versions only; rejects withdrawal of approved versions.
+- **Verification & Test Outcomes:**
+  - Unit Tests (`src/features/administration/__tests__/policies.test.ts`): 40/40 PASSED (100%).
+  - Total Unit Test Suite: 297/297 PASSED across approvals, roles, policies, application drafts, auth verification, onboarding diagnostics, and profile identity.
+  - pgTAP Database Tests: 7/7 suites, 260/260 tests PASSED (`npm run db:test`).
+  - Quality Pipeline:
+    - `npm run check` (ESLint, TypeScript `next typegen && tsc --noEmit`, Prettier): Passed with 0 errors and 0 warnings.
+    - `npm run build` (Next.js Turbopack): Production build completed successfully across all 18 routes.
+- **Scope Discipline & Governance:**
+  - No UI components built.
+  - No database migrations added or modified.
+  - D01–D12 launch decisions remain open and unratified in the database.
+  - No remote operations or environment modifications performed.
+- **Files Touched:**
+  - `src/features/administration/types/policies.ts`
+  - `src/features/administration/queries/get-policies.ts`
+  - `src/features/administration/queries/get-policy-versions.ts`
+  - `src/features/administration/queries/get-policy-version-detail.ts`
+  - `src/features/administration/queries/get-policy-version-comments.ts`
+  - `src/features/administration/queries/get-policy-decisions.ts`
+  - `src/features/administration/queries/get-active-policy-versions.ts`
+  - `src/features/administration/actions/create-policy-draft.ts`
+  - `src/features/administration/actions/update-policy-draft.ts`
+  - `src/features/administration/actions/submit-policy-for-review.ts`
+  - `src/features/administration/actions/add-policy-version-comment.ts`
+  - `src/features/administration/actions/approve-policy-version.ts`
+  - `src/features/administration/actions/withdraw-policy-version.ts`
+  - `src/features/administration/index.ts`
+  - `src/features/administration/__tests__/policies.test.ts`
+  - `docs/engineering/IMPLEMENTATION_LOG.md`
+
+---
+
 ## Task 18C — Fix Applicant OAuth Callback Routing (SEC-M01)
 
 - **Date:** 2026-11-19

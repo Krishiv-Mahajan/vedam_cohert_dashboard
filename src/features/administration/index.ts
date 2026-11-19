@@ -1,5 +1,6 @@
 // Types and Validators
 export * from "./types/approvals";
+export * from "./types/policies";
 export {
   type GrantScopeType,
   type RoleGrantStatus,
@@ -32,6 +33,12 @@ export { getPendingRoleGrants } from "./queries/get-pending-role-grants";
 export { getActiveRoleGrants } from "./queries/get-active-role-grants";
 export { getRoleGrantHistory } from "./queries/get-role-grant-history";
 export { searchGrantMembers } from "./queries/search-grant-members";
+export { getPolicies } from "./queries/get-policies";
+export { getPolicyVersions } from "./queries/get-policy-versions";
+export { getPolicyVersionDetail } from "./queries/get-policy-version-detail";
+export { getPolicyVersionComments } from "./queries/get-policy-version-comments";
+export { getPolicyDecisions } from "./queries/get-policy-decisions";
+export { getActivePolicyVersions } from "./queries/get-active-policy-versions";
 
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";
@@ -39,6 +46,12 @@ export { withdrawApproval } from "./actions/withdraw-approval";
 export { requestRoleGrant } from "./actions/request-role-grant";
 export { decideRoleGrant } from "./actions/decide-role-grant";
 export { revokeRoleGrant } from "./actions/revoke-role-grant";
+export { createPolicyDraft } from "./actions/create-policy-draft";
+export { updatePolicyDraft } from "./actions/update-policy-draft";
+export { submitPolicyForReview } from "./actions/submit-policy-for-review";
+export { addPolicyVersionComment } from "./actions/add-policy-version-comment";
+export { approvePolicyVersion } from "./actions/approve-policy-version";
+export { withdrawPolicyVersion } from "./actions/withdraw-policy-version";
 
 // UI Components
 export { ApprovalsInbox } from "./components/approvals-inbox";
