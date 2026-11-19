@@ -6957,6 +6957,10 @@ export type Database = {
         Args: { p_assignee_id: string; p_case_id: string; p_reason: string };
         Returns: string;
       };
+      cancel_import_job: {
+        Args: { p_job_id: string; p_reason?: string };
+        Returns: undefined;
+      };
       claim_issue: {
         Args: { p_issue_id: string; p_membership_id: string; p_note?: string };
         Returns: string;
@@ -7039,6 +7043,7 @@ export type Database = {
         Args: { p_publication_id: string; p_reason: string };
         Returns: undefined;
       };
+      execute_import_job: { Args: { p_job_id: string }; Returns: Json };
       finalize_contribution_claim: {
         Args: {
           p_claim_id: string;

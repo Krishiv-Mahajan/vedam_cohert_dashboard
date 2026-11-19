@@ -4,6 +4,68 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 22 — F33 Programme and Cohort Import Pipeline (A06)
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement assigned F33 scope for structured programme and cohort data ingestion workflows (Desk A06 / Feature Book F33), covering source & type configuration, Zod input validation, dry-run diff previewing, two-person separation of duties approval, and idempotent atomic execution into target domain tables.
+- **Strict Module & Domain Boundaries:**
+  1. **Krishiv (Module 10):** Programme, curriculum, and cohort data ingestion (`cohort_days`, `cohort_phases`, `sessions`, admissions planning) and administrative control desk (`src/features/administration/` under `A06`).
+  2. **Dev (Module 5):** GitHub import and contribution sync pipelines (`F12`, `F33` repo/PR sync). Preserved untouched.
+  3. **Arya (Module 3 & 4):** Student roadmap and learning session UX (`src/features/learning/`, `src/features/mentorship/`). Preserved untouched.
+- **Architectural & Security Controls Enforced:**
+  1. **Two-Person Approval Rule (Separation of Duties):**
+     - Hardened command RPC `public.approve_import_job(p_job_id uuid)` enforces `approved_by <> requested_by`. The requester of an import job cannot approve their own job.
+     - Both requester and approver must possess active `governance` or `curriculum_lead` role grants.
+  2. **Atomic & Idempotent Live Execution:**
+     - Command RPC `public.execute_import_job(p_job_id uuid)` operates within an atomic transaction.
+     - Re-importing curriculum plans updates matching days/phases/sessions rather than duplicating them (`ON CONFLICT (cohort_id, day_number) DO UPDATE...`).
+     - Every inserted or updated record stores `source_import_job_id` for immutable provenance and audit trails.
+  3. **Row-Level Previews & Reconciliation:**
+     - Client and server parsers compute content SHA-256 checksums and diff the incoming batch against existing database records to classify each row as `create`, `update`, `skip`, or `conflict`.
+     - Internal batch duplicates (duplicate day numbers or session codes) fail closed before staging.
+  4. **Strict Text Sanitization & Privilege Safeguards:**
+     - Text payloads cannot grant roles or execute instructions.
+     - Planned inventory items never become received or redeemable stock without finance/ops fulfillment (preserving F21 boundary).
+- **Components & Artifacts Implemented:**
+  - **Database Hardening Migration:** `supabase/migrations/20261119180000_f33_import_pipeline_hardening.sql`
+    - RLS update policies on `public.import_jobs` for staging and validation.
+    - RLS insert/update/delete policies on `public.import_job_rows` for draft/validated jobs.
+    - Command RPC `public.cancel_import_job(p_job_id uuid, p_reason text)` with audit logging.
+    - Command RPC `public.execute_import_job(p_job_id uuid)` with atomic upserts, row-level status recording, and `private.record_audit('import.executed')`.
+  - **pgTAP Test Suite:** `supabase/tests/database/08_f33_import_pipeline.test.sql` (18 subtests covering unauthenticated rejection, student rejection, drafting, row staging, validation, separation of duties, idempotent re-importing, and cancellation).
+  - **Types & Validators:** `src/features/administration/types/imports.ts`
+  - **Parsing & Preview Utilities:** `src/features/administration/utils/import-parser.ts`
+  - **Data Access Queries:**
+    - `src/features/administration/queries/get-admin-import-jobs.ts`
+    - `src/features/administration/queries/get-import-job-detail.ts`
+  - **Server Actions:**
+    - `src/features/administration/actions/create-import-job.ts`
+    - `src/features/administration/actions/approve-import-job.ts`
+    - `src/features/administration/actions/execute-import-job.ts`
+    - `src/features/administration/actions/cancel-import-job.ts`
+  - **UI Components:**
+    - `src/features/administration/components/import-status-badge.tsx`
+    - `src/features/administration/components/import-job-card.tsx`
+    - `src/features/administration/components/create-import-dialog.tsx`
+    - `src/features/administration/components/approve-import-dialog.tsx`
+    - `src/features/administration/components/execute-import-dialog.tsx`
+    - `src/features/administration/components/cancel-import-dialog.tsx`
+    - `src/features/administration/components/import-detail-view.tsx`
+    - `src/features/administration/components/imports-inbox.tsx`
+  - **Pages & Navigation:**
+    - `src/app/(dashboard)/settings/imports/page.tsx` (Desk A06 main surface)
+    - `src/app/(dashboard)/settings/imports/[id]/page.tsx` (Single job inspector and reconciliation desk)
+    - Subnav cross-linking on `/settings/cohorts`, `/settings/policies`, `/settings/roles`, and `/approvals`.
+- **Verification Outcomes:**
+  - `npm run db:test`: All 8 pgTAP test suites (278 tests) PASS 100%.
+  - Unit tests: `imports.test.ts` (20 tests) and `imports-ui.test.ts` (18 tests) PASS.
+  - Regression unit tests: All test suites in `src/features/*/__tests__/*.test.ts` PASS.
+  - `npm run check` (ESLint, Prettier, TypeScript `next typegen && tsc --noEmit`): 0 errors, 0 warnings.
+  - `npm run build`: Production build completed cleanly with all 21 static/dynamic routes.
+
+---
+
 ## Task 21 — F30 Cohort Configuration & Management (A01 / S02)
 
 - **Date:** 2026-11-19

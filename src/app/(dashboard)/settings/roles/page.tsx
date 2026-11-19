@@ -3,7 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
-import { User, ArrowLeft, Layers, Scale, GraduationCap } from "lucide-react";
+import {
+  User,
+  ArrowLeft,
+  Layers,
+  Scale,
+  GraduationCap,
+  FileSpreadsheet,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -178,6 +185,13 @@ export default async function SettingsRolesPage({
             >
               <GraduationCap className="h-3.5 w-3.5 text-gray-500" />
               <span>Cohorts</span>
+            </Link>
+            <Link
+              href="/settings/imports"
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-gray-500" />
+              <span>Imports</span>
             </Link>
           </div>
         </div>

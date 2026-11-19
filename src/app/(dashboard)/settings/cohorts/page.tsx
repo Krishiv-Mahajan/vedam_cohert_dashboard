@@ -10,6 +10,7 @@ import {
   Layers,
   Scale,
   GraduationCap,
+  FileSpreadsheet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
@@ -125,6 +126,13 @@ export default async function SettingsCohortsPage() {
               <GraduationCap className="h-3.5 w-3.5 text-purple-700" />
               <span>Cohorts</span>
             </span>
+            <Link
+              href="/settings/imports"
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-gray-500" />
+              <span>Imports</span>
+            </Link>
           </div>
         </div>
 
