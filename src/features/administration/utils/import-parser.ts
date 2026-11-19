@@ -3,6 +3,7 @@ import {
   cohortDaysRowSchema,
   phasesRowSchema,
   sessionsRowSchema,
+  inventoryPlanRowSchema,
   type ImportRowAction,
   type ImportType,
   type ImportPreviewStats,
@@ -140,6 +141,12 @@ export function validateAndPreviewImport(params: {
       } else if (importType === "sessions") {
         const parsed = sessionsRowSchema.parse(raw);
         sourceKey = parsed.code;
+        validatedPayload = parsed as unknown as Record<string, unknown>;
+      } else if (importType === "inventory_plan") {
+        const parsed = inventoryPlanRowSchema.parse(raw);
+        sourceKey =
+          parsed.sku ||
+          (parsed.variant_id ? String(parsed.variant_id) : `row_${rowNumber}`);
         validatedPayload = parsed as unknown as Record<string, unknown>;
       } else {
         // Fallback for generic import types (missions, speakers, etc.)

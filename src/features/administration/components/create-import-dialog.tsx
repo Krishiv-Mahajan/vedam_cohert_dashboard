@@ -64,6 +64,15 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "track", "status": "scheduled" }
 ]`,
   },
+  inventory_plan: {
+    csv: `sku,proposed_quantity,proposed_unit_cost,notes
+"BAG-PRO-99",50,25.50,"Cohort welcome backpack proposal"
+"HOODIE-VEDAM-01",120,35.00,"Winter milestone gift proposal"`,
+    json: `[
+  { "sku": "BAG-PRO-99", "proposed_quantity": 50, "proposed_unit_cost": 25.50, "notes": "Welcome gift" },
+  { "sku": "HOODIE-VEDAM-01", "proposed_quantity": 120, "proposed_unit_cost": 35.00, "notes": "Milestone hoodie" }
+]`,
+  },
 };
 
 export function CreateImportDialog({
@@ -257,6 +266,9 @@ export function CreateImportDialog({
                     <option value="phases">Curriculum Phases</option>
                     <option value="sessions">
                       Session Schedule (S01, S02...)
+                    </option>
+                    <option value="inventory_plan">
+                      Gift & Merchandise Proposals (inventory_plan)
                     </option>
                     <option value="missions">Practical Missions</option>
                     <option value="speakers">Guest Speakers</option>

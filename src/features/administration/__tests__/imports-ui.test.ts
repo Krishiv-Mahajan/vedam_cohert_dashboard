@@ -131,13 +131,21 @@ function evaluateSeparationOfDuties(params: {
 }) {
   const isRequester = params.userId === params.requestedBy;
   const isGovernanceOrCurriculum = params.roles.some((r) =>
-    ["governance", "curriculum_lead", "platform_admin"].includes(r),
+    [
+      "governance",
+      "curriculum_lead",
+      "platform_admin",
+      "rewards_custodian",
+      "finance_lead",
+    ].includes(r),
   );
 
   const canApprove =
     isGovernanceOrCurriculum && params.status === "validated" && !isRequester;
 
-  const canExecute = isGovernanceOrCurriculum && params.status === "approved";
+  const canExecute =
+    isGovernanceOrCurriculum &&
+    (params.status === "approved" || params.status === "partially_failed");
 
   const canCancel =
     (isRequester || isGovernanceOrCurriculum) &&
@@ -193,6 +201,18 @@ const evalD = evaluateSeparationOfDuties({
 assert(
   evalD.canExecute,
   "Test 7: Approved status unlocks execute action for qualified staff",
+);
+
+// Case E: Partially Failed status unlocks resume execution for qualified staff
+const evalE = evaluateSeparationOfDuties({
+  userId: "user_2",
+  requestedBy: "user_1",
+  status: "partially_failed",
+  roles: ["rewards_custodian"],
+});
+assert(
+  evalE.canExecute,
+  "Test 7b: Partially failed status unlocks resume action for qualified staff",
 );
 
 // ---------------------------------------------------------------------------

@@ -164,7 +164,13 @@ export async function getImportJobDetail(
         .eq("user_id", user.id)
         .eq("status", "active")
         .is("revoked_at", null)
-        .in("role", ["governance", "curriculum_lead", "platform_admin"])
+        .in("role", [
+          "governance",
+          "curriculum_lead",
+          "platform_admin",
+          "rewards_custodian",
+          "finance_lead",
+        ])
         .or(`valid_until.is.null,valid_until.gt.${nowIso}`);
 
       if (!roleError && roleGrants && roleGrants.length > 0) {
@@ -189,7 +195,9 @@ export async function getImportJobDetail(
     // Separation of duties: requester CANNOT approve
     const canApprove =
       isGovernanceOrCurriculum && row.status === "validated" && !isRequester;
-    const canExecute = isGovernanceOrCurriculum && row.status === "approved";
+    const canExecute =
+      isGovernanceOrCurriculum &&
+      (row.status === "approved" || row.status === "partially_failed");
     const canCancel = (isRequester || isGovernanceOrCurriculum) && isUnapproved;
 
     const jobItem: ImportJobItem = {

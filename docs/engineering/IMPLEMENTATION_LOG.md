@@ -4,6 +4,37 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 22A — F33 Acceptance Criteria Audit & Gap Closure
+
+- **Date:** 2026-11-19
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Perform a rigorous, evidence-driven acceptance criteria audit against the Feature Book F33 / A06 specification and close all confirmed architectural, database, and application layer gaps without modifying Dev's GitHub import pipeline or redesigning the feature.
+- **Audit Findings & Closed Gaps:**
+  1. **Gap A (Gift & Merchandise Planning Proposals):**
+     - *Issue:* F33 requires planned gift quantities to import as draft proposals (`inventory_plans`) with the strict invariant that planned merchandise never becomes received or redeemable stock without physical receipt/fulfillment. `inventory_plan` was defined in the DB enum but was unimplemented in `execute_import_job`, parser, schema, and UI.
+     - *Resolution:* Added `inventoryPlanRowSchema` to `imports.ts`, parser branch to `import-parser.ts`, variant lookup to `create-import-job.ts`, and full execution logic in `execute_import_job(p_job_id)`. Inserts into `public.inventory_plans` with `on conflict (source_import_job_id, variant_id) do update`. Verified that `available_qty` and `received_qty` in `reward_variants` remain strictly 0.
+  2. **Gap B (Resumable Partial Failure Execution):**
+     - *Issue:* F33 specifies that partial failures must record results and reconcile failures using a resumable job record. Previously, `execute_import_job` strictly rejected jobs unless `status = 'approved'`, making partially failed jobs un-resumable.
+     - *Resolution:* Upgraded `execute_import_job` to accept both `'approved'` and `'partially_failed'` states. Implemented a resumable loop processing only `status in ('pending', 'failed')` staged rows. Added real-time row progress checkpoints to `import_jobs.checkpoint jsonb` tracking `last_row_number`, `batch_applied`, `batch_failed`, `batch_skipped`, and `previously_applied`.
+  3. **Gap C (Staged Row Tamper Guard Trigger):**
+     - *Issue:* Staged rows could theoretically be modified after validation or approval without invalidating the job state.
+     - *Resolution:* Created database trigger `private.guard_import_job_rows_mutation()` on `public.import_job_rows`. Strictly forbids any payload or structural mutation once an import job is `approved`, `running`, or `completed` (raises 42501). Automatically demotes `validated` jobs back to `draft` if staged rows are modified prior to approval.
+  4. **Gap D (Concurrency Protection & Separation of Duties):**
+     - *Issue:* Concurrent executions on the same job could conflict, and separation of duties required zero unresolved conflicts prior to approval.
+     - *Resolution:* Added row locking `FOR UPDATE` and explicit check raising an error if `status = 'running'`. Hardened `approve_import_job` to reject approval if unresolved conflicts (`action = 'conflict'`) or zero rows exist, while maintaining `approved_by <> requested_by`.
+- **Database Hardening Migration Added:**
+  - `supabase/migrations/20261119190000_f33_resumable_and_gift_imports.sql`
+- **Database & Application Test Coverage:**
+  - `supabase/tests/database/08_f33_import_pipeline.test.sql`: Expanded to 28 planned pgTAP tests (all 28 passed; all 288 tests across 8 suites pass 100%).
+  - `src/features/administration/__tests__/imports.test.ts`: 23 unit tests passing.
+  - `src/features/administration/__tests__/imports-ui.test.ts`: 19 unit tests passing.
+- **Verification Outcomes:**
+  - `npm run check`: ESLint, TypeScript, and Prettier checks passed with 0 errors.
+  - `npm run build`: Production Next.js Turbopack build succeeded with 0 errors.
+  - `npm run db:test`: All 8 pgTAP test suites passed with 0 failures.
+
+---
+
 ## Task 22 — F33 Programme and Cohort Import Pipeline (A06)
 
 - **Date:** 2026-11-19

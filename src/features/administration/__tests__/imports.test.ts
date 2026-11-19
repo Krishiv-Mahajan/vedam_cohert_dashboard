@@ -8,6 +8,7 @@ import {
   cohortDaysRowSchema,
   phasesRowSchema,
   sessionsRowSchema,
+  inventoryPlanRowSchema,
   createImportJobSchema,
 } from "../types/imports";
 
@@ -152,6 +153,30 @@ assert(
   "Test 12: sessionsRowSchema rejects non-SXX code format",
 );
 
+// Inventory Plan (Gift & Merchandise proposals): valid
+const validInventoryPlan = inventoryPlanRowSchema.safeParse({
+  sku: "BAG-PRO-99",
+  proposed_quantity: "50",
+  proposed_unit_cost: "25.50",
+  notes: "Batch 1 Forecast",
+});
+assert(
+  validInventoryPlan.success &&
+    validInventoryPlan.data.proposed_quantity === 50 &&
+    validInventoryPlan.data.proposed_unit_cost === 25.5,
+  "Test 13: inventoryPlanRowSchema coerces and validates gift proposals",
+);
+
+// Inventory Plan: invalid negative proposed_quantity
+const invalidInventoryPlan = inventoryPlanRowSchema.safeParse({
+  sku: "BAG-PRO-99",
+  proposed_quantity: -10,
+});
+assert(
+  !invalidInventoryPlan.success,
+  "Test 14: inventoryPlanRowSchema rejects negative proposed quantity",
+);
+
 // ---------------------------------------------------------------------------
 // 5. Batch Preview and Reconciliation (Create vs Update vs Conflicts)
 // ---------------------------------------------------------------------------
@@ -190,6 +215,28 @@ assert(
 assert(
   previewResult.preview.conflicts === 0,
   "Test 17: preview reports 0 conflicts",
+);
+
+// Inventory Plan Batch Preview (Diff against existing variant SKUs)
+const existingSkus = new Set(["BAG-PRO-99"]);
+const giftBatch = [
+  { sku: "BAG-PRO-99", proposed_quantity: 60, proposed_unit_cost: 26 }, // Update
+  { sku: "HOODIE-VEDAM-01", proposed_quantity: 100, proposed_unit_cost: 35 }, // Create
+];
+
+const giftPreview = validateAndPreviewImport({
+  importType: "inventory_plan",
+  rawRows: giftBatch,
+  existingKeys: existingSkus,
+  contentChecksum: checksum1,
+});
+
+assert(
+  giftPreview.success &&
+    giftPreview.preview.additions === 1 &&
+    giftPreview.preview.updates === 1 &&
+    giftPreview.preview.conflicts === 0,
+  "Test 17b: validateAndPreviewImport accurately previews inventory_plan proposals",
 );
 
 // ---------------------------------------------------------------------------

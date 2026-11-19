@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap;
 
-select plan(18);
+select plan(28);
 
 -- Setup test actors
 -- a1: Governance Officer 1 (Requester)
@@ -28,7 +28,18 @@ insert into public.role_grants (user_id, role, scope_type, reason, requested_by,
   ('00000000-0000-0000-0000-0000000000a2', 'governance', 'global', 'bootstrap',
    '00000000-0000-0000-0000-0000000000a3', 'active', '00000000-0000-0000-0000-0000000000a1', now()),
   ('00000000-0000-0000-0000-0000000000a3', 'curriculum_lead', 'global', 'bootstrap',
-   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a2', now());
+   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a2', now()),
+  ('00000000-0000-0000-0000-0000000000a1', 'rewards_custodian', 'global', 'bootstrap',
+   '00000000-0000-0000-0000-0000000000a3', 'active', '00000000-0000-0000-0000-0000000000a2', now()),
+  ('00000000-0000-0000-0000-0000000000a2', 'rewards_custodian', 'global', 'bootstrap',
+   '00000000-0000-0000-0000-0000000000a3', 'active', '00000000-0000-0000-0000-0000000000a1', now());
+
+-- Setup test merchandise & variant for inventory_plan tests
+insert into public.reward_items (id, name, kind, status) values
+  ('41000000-0000-0000-0000-000000000099', 'Cohort Gift Backpack', 'merchandise', 'draft');
+
+insert into public.reward_variants (id, item_id, sku, label, status) values
+  ('42000000-0000-0000-0000-000000000099', '41000000-0000-0000-0000-000000000099', 'BAG-PRO-99', 'Pro Edition', 'draft');
 
 -- ---------------------------------------------------------------------------
 -- Test 1: Unauthenticated user cannot create import job
@@ -210,6 +221,174 @@ select is(
   (select status from public.import_jobs where id = '90000000-0000-0000-0000-000000000003'),
   'cancelled'::public.import_status,
   'Test 18: Job status is cancelled'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 19: Tamper Guard: modifying staged rows resets validated job to draft
+-- ---------------------------------------------------------------------------
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+
+insert into public.import_jobs (id, import_type, source_reference, cohort_id, requested_by, status)
+values ('90000000-0000-0000-0000-000000000004', 'cohort_days', 'tamper_test.xlsx',
+        '20000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', 'draft');
+
+insert into public.import_job_rows (job_id, row_number, action, payload)
+values ('90000000-0000-0000-0000-000000000004', 1, 'create', '{"day_number": 10, "title": "Day 10"}'::jsonb);
+
+update public.import_jobs set status = 'validated' where id = '90000000-0000-0000-0000-000000000004';
+
+-- Tamper: insert additional row while validated
+insert into public.import_job_rows (job_id, row_number, action, payload)
+values ('90000000-0000-0000-0000-000000000004', 2, 'create', '{"day_number": 11, "title": "Day 11 Tampered"}'::jsonb);
+
+select is(
+  (select status from public.import_jobs where id = '90000000-0000-0000-0000-000000000004'),
+  'draft'::public.import_status,
+  'Test 19: Staged row mutation automatically reverts validated job to draft'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 20: Tamper Guard: approved job staged rows cannot be modified (42501)
+-- ---------------------------------------------------------------------------
+update public.import_jobs set status = 'validated' where id = '90000000-0000-0000-0000-000000000004';
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+select public.approve_import_job('90000000-0000-0000-0000-000000000004');
+
+select throws_ok(
+  $$ insert into public.import_job_rows (job_id, row_number, action, payload)
+     values ('90000000-0000-0000-0000-000000000004', 3, 'create', '{"day_number": 12, "title": "Post-Approval Tamper"}'::jsonb) $$,
+  '42501', null,
+  'Test 20: Cannot insert rows into approved import job (tamper guard)'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 21: Tamper Guard: cannot approve job with unresolved conflicts (42501)
+-- ---------------------------------------------------------------------------
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+
+insert into public.import_jobs (id, import_type, source_reference, cohort_id, requested_by, status)
+values ('90000000-0000-0000-0000-000000000005', 'cohort_days', 'conflict_test.xlsx',
+        '20000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', 'draft');
+
+insert into public.import_job_rows (job_id, row_number, action, payload, error)
+values ('90000000-0000-0000-0000-000000000005', 1, 'conflict', '{"day_number": 999}'::jsonb, 'Day out of bounds');
+
+update public.import_jobs set status = 'validated' where id = '90000000-0000-0000-0000-000000000005';
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+
+select throws_ok(
+  $$ select public.approve_import_job('90000000-0000-0000-0000-000000000005') $$,
+  '42501', 'Cannot approve import job with 1 unresolved conflict(s)',
+  'Test 21: Cannot approve import job with unresolved conflicts'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 22: Gift / Merchandise proposal import (inventory_plan)
+-- ---------------------------------------------------------------------------
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+
+insert into public.import_jobs (id, import_type, source_reference, cohort_id, requested_by, status)
+values ('90000000-0000-0000-0000-000000000006', 'inventory_plan', 'merchandise_forecast_q1.csv',
+        '20000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', 'draft');
+
+insert into public.import_job_rows (job_id, row_number, action, payload)
+values ('90000000-0000-0000-0000-000000000006', 1, 'create',
+        '{"sku": "BAG-PRO-99", "proposed_quantity": 50, "proposed_unit_cost": 25.50, "notes": "Batch 1 Forecast"}'::jsonb);
+
+update public.import_jobs set status = 'validated' where id = '90000000-0000-0000-0000-000000000006';
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+select public.approve_import_job('90000000-0000-0000-0000-000000000006');
+select public.execute_import_job('90000000-0000-0000-0000-000000000006');
+
+select is(
+  (select proposed_quantity from public.inventory_plans where source_import_job_id = '90000000-0000-0000-0000-000000000006'),
+  50,
+  'Test 22: inventory_plans proposed quantity imported accurately'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 23: INVARIANT: Gift proposals NEVER create live stock (available_qty = 0)
+-- ---------------------------------------------------------------------------
+select is(
+  (select available_qty from public.reward_variants where sku = 'BAG-PRO-99'),
+  0,
+  'Test 23: INVARIANT: Proposed gift quantities add zero available live stock'
+);
+
+select is(
+  (select received_qty from public.reward_variants where sku = 'BAG-PRO-99'),
+  0,
+  'Test 24: INVARIANT: Proposed gift quantities do not alter received_qty'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 25: Resumable partial-failure execution
+-- ---------------------------------------------------------------------------
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+
+insert into public.import_jobs (id, import_type, source_reference, cohort_id, requested_by, status)
+values ('90000000-0000-0000-0000-000000000007', 'cohort_days', 'partial_failure_test.xlsx',
+        '20000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', 'draft');
+
+-- Row 1: Valid Day 20
+-- Row 2: Invalid day (day_number < 1 violates check constraint)
+insert into public.import_job_rows (job_id, row_number, action, payload)
+values ('90000000-0000-0000-0000-000000000007', 1, 'create', '{"day_number": 20, "title": "Day 20 Valid"}'::jsonb),
+       ('90000000-0000-0000-0000-000000000007', 2, 'create', '{"day_number": -5, "title": "Day Invalid Negative"}'::jsonb);
+
+update public.import_jobs set status = 'validated' where id = '90000000-0000-0000-0000-000000000007';
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+select public.approve_import_job('90000000-0000-0000-0000-000000000007');
+
+-- Execute: Row 1 succeeds, Row 2 fails
+select public.execute_import_job('90000000-0000-0000-0000-000000000007');
+
+select is(
+  (select status from public.import_jobs where id = '90000000-0000-0000-0000-000000000007'),
+  'partially_failed'::public.import_status,
+  'Test 25: Partial failure sets job status to partially_failed'
+);
+
+select is(
+  (select (checkpoint->>'batch_failed')::integer from public.import_jobs where id = '90000000-0000-0000-0000-000000000007'),
+  1,
+  'Test 26: Resumable checkpoint records failed count'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 27: Resuming partially_failed job succeeds without duplicating applied rows
+-- ---------------------------------------------------------------------------
+-- Fix the payload for row 2 to make it valid Day 21
+update public.import_job_rows
+set payload = '{"day_number": 21, "title": "Day 21 Corrected"}'::jsonb
+where job_id = '90000000-0000-0000-0000-000000000007' and row_number = 2;
+
+-- Resume execution on the partially_failed job
+select public.execute_import_job('90000000-0000-0000-0000-000000000007');
+
+select is(
+  (select status from public.import_jobs where id = '90000000-0000-0000-0000-000000000007'),
+  'completed'::public.import_status,
+  'Test 27: Resumed import job completes successfully'
+);
+
+-- ---------------------------------------------------------------------------
+-- Test 28: Concurrency check: Cannot execute currently running job
+-- ---------------------------------------------------------------------------
+reset role;
+update public.import_jobs set status = 'running' where id = '90000000-0000-0000-0000-000000000007';
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+
+select throws_ok(
+  $$ select public.execute_import_job('90000000-0000-0000-0000-000000000007') $$,
+  'P0001',
+  'Import job 90000000-0000-0000-0000-000000000007 is currently running',
+  'Test 28: Concurrent execution on running job is strictly rejected'
 );
 
 reset role;

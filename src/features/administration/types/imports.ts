@@ -207,6 +207,36 @@ export const sessionsRowSchema = z.object({
 
 export type SessionsRowInput = z.infer<typeof sessionsRowSchema>;
 
+export const inventoryPlanRowSchema = z.object({
+  sku: z
+    .string()
+    .trim()
+    .min(1, "SKU is required")
+    .max(64, "SKU cannot exceed 64 characters"),
+  proposed_quantity: z.coerce
+    .number()
+    .int("Proposed quantity must be an integer")
+    .min(0, "Proposed quantity cannot be negative"),
+  proposed_unit_cost: z.coerce
+    .number()
+    .min(0, "Proposed unit cost cannot be negative")
+    .optional()
+    .nullable(),
+  notes: z
+    .string()
+    .trim()
+    .max(2000, "Notes cannot exceed 2000 characters")
+    .optional()
+    .nullable(),
+  variant_id: z
+    .string()
+    .uuid("Variant ID must be a valid UUID")
+    .optional()
+    .nullable(),
+});
+
+export type InventoryPlanRowInput = z.infer<typeof inventoryPlanRowSchema>;
+
 // Generic schema for creating an import job
 export const createImportJobSchema = z.object({
   cohortId: z.string().uuid("Cohort ID must be a valid UUID"),

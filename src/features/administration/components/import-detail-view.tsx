@@ -125,6 +125,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
               sourceReference={job.sourceReference}
               totalRows={rows.length}
               canExecute={canExecute}
+              status={job.status}
             />
           )}
         </div>

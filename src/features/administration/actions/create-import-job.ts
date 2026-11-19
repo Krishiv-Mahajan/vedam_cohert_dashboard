@@ -98,6 +98,16 @@ export async function createImportJob(
           existingKeys.add(s.code);
         }
       }
+    } else if (importType === "inventory_plan") {
+      const { data: variantsData } = await supabase
+        .from("reward_variants")
+        .select("sku, id");
+      if (variantsData) {
+        for (const v of variantsData) {
+          if (v.sku) existingKeys.add(v.sku);
+          if (v.id) existingKeys.add(v.id);
+        }
+      }
     }
 
     // 3. Compute checksum & validate preview

@@ -33,10 +33,10 @@ export async function executeImportJob(
       return { success: false, error: "Import job not found" };
     }
 
-    if (job.status !== "approved") {
+    if (job.status !== "approved" && job.status !== "partially_failed") {
       return {
         success: false,
-        error: `Import job must be approved before execution (current status: ${job.status})`,
+        error: `Import job must be approved or in partially_failed state to execute/resume (current status: ${job.status})`,
       };
     }
 
