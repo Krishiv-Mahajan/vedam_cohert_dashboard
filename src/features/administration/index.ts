@@ -56,6 +56,8 @@ export { getAuditEventDetail } from "./queries/get-audit-event-detail";
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";
 export { withdrawApproval } from "./actions/withdraw-approval";
+export { submitApprovalRequest } from "./actions/submit-approval-request";
+export { reviseApprovalRequest } from "./actions/revise-approval-request";
 export { requestRoleGrant } from "./actions/request-role-grant";
 export { decideRoleGrant } from "./actions/decide-role-grant";
 export { revokeRoleGrant } from "./actions/revoke-role-grant";
@@ -83,6 +85,8 @@ export { completeGraduation } from "./actions/complete-graduation";
 export { ApprovalsInbox } from "./components/approvals-inbox";
 export { ApprovalRequestDetailView } from "./components/approval-request-detail";
 export { DecisionDesk } from "./components/decision-desk";
+export { SubmitApprovalDialog } from "./components/submit-approval-dialog";
+export { ReviseApprovalDialog } from "./components/revise-approval-dialog";
 export { JsonPayloadViewer } from "./components/json-payload-viewer";
 export { ApprovalHistoryList } from "./components/approval-history-list";
 export { RoleGrantStatusBadge } from "./components/role-grant-status-badge";

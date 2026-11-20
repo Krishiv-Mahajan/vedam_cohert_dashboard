@@ -116,8 +116,100 @@ export const withdrawApprovalSchema = z.object({
     .max(1000, "Reason cannot exceed 1,000 characters."),
 });
 
+export const submitApprovalRequestSchema = z
+  .object({
+    kind: z.enum(
+      [
+        "budget",
+        "quote",
+        "commitment",
+        "stock_exception",
+        "policy_exception",
+        "emergency_exception",
+      ],
+      {
+        message: "Please select a valid operational approval kind.",
+      },
+    ),
+    title: z
+      .string({ message: "Title is mandatory." })
+      .trim()
+      .min(3, "Title must be at least 3 characters.")
+      .max(200, "Title cannot exceed 200 characters."),
+    summary: z
+      .string()
+      .trim()
+      .max(1000, "Summary cannot exceed 1,000 characters.")
+      .optional()
+      .or(z.literal("")),
+    cohortId: z
+      .string()
+      .uuid("Invalid cohort ID format.")
+      .nullable()
+      .optional()
+      .or(z.literal("")),
+    payload: z.record(z.string(), z.unknown()).default({}),
+    subjectTable: z
+      .string()
+      .trim()
+      .max(100, "Subject table name cannot exceed 100 characters.")
+      .nullable()
+      .optional()
+      .or(z.literal("")),
+    subjectId: z
+      .string()
+      .uuid("Invalid subject ID format.")
+      .nullable()
+      .optional()
+      .or(z.literal("")),
+  })
+  .superRefine((data, ctx) => {
+    const hasTable =
+      typeof data.subjectTable === "string" &&
+      data.subjectTable.trim().length > 0;
+    const hasId =
+      typeof data.subjectId === "string" && data.subjectId.trim().length > 0;
+    if (hasTable !== hasId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Subject table and subject ID must both be specified or both be empty.",
+        path: ["subjectId"],
+      });
+    }
+  });
+
+export const reviseApprovalRequestSchema = z.object({
+  requestId: z
+    .string({ message: "A valid request ID is required." })
+    .uuid("A valid request ID is required."),
+  title: z
+    .string({ message: "Title is mandatory." })
+    .trim()
+    .min(3, "Title must be at least 3 characters.")
+    .max(200, "Title cannot exceed 200 characters."),
+  summary: z
+    .string()
+    .trim()
+    .max(1000, "Summary cannot exceed 1,000 characters.")
+    .optional()
+    .or(z.literal("")),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason: z
+    .string({ message: "A revision reason is mandatory." })
+    .trim()
+    .min(1, "A revision reason is mandatory.")
+    .max(2000, "Reason cannot exceed 2,000 characters."),
+});
+
 export type DecideApprovalInput = z.infer<typeof decideApprovalSchema>;
 export type WithdrawApprovalInput = z.infer<typeof withdrawApprovalSchema>;
+export type SubmitApprovalRequestInput = z.infer<
+  typeof submitApprovalRequestSchema
+>;
+export type ReviseApprovalRequestInput = z.infer<
+  typeof reviseApprovalRequestSchema
+>;
 
 export interface ActionResult<T = { id: string }> {
   success: boolean;
@@ -169,6 +261,72 @@ export function validateWithdrawInput(input: unknown): {
   fieldErrors?: Record<string, string>;
 } {
   const result = withdrawApprovalSchema.safeParse(input);
+  if (!result.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "general";
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = issue.message;
+      }
+    }
+    return {
+      valid: false,
+      fieldErrors,
+      error:
+        Object.values(fieldErrors)[0] ||
+        "Please correct the highlighted validation errors.",
+    };
+  }
+
+  return {
+    valid: true,
+    data: result.data,
+  };
+}
+
+/**
+ * Validates input for submitApprovalRequest Server Action using Zod schema.
+ */
+export function validateSubmitInput(input: unknown): {
+  valid: boolean;
+  data?: SubmitApprovalRequestInput;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+} {
+  const result = submitApprovalRequestSchema.safeParse(input);
+  if (!result.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const field = issue.path[0] ? String(issue.path[0]) : "general";
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = issue.message;
+      }
+    }
+    return {
+      valid: false,
+      fieldErrors,
+      error:
+        Object.values(fieldErrors)[0] ||
+        "Please correct the highlighted validation errors.",
+    };
+  }
+
+  return {
+    valid: true,
+    data: result.data,
+  };
+}
+
+/**
+ * Validates input for reviseApprovalRequest Server Action using Zod schema.
+ */
+export function validateReviseInput(input: unknown): {
+  valid: boolean;
+  data?: ReviseApprovalRequestInput;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+} {
+  const result = reviseApprovalRequestSchema.safeParse(input);
   if (!result.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of result.error.issues) {

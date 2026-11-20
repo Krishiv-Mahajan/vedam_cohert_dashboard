@@ -7163,6 +7163,16 @@ export type Database = {
         Args: { p_request_id: string; p_variant_id: string };
         Returns: string;
       };
+      revise_approval_request: {
+        Args: {
+          p_payload?: Json;
+          p_reason?: string;
+          p_request_id: string;
+          p_summary?: string;
+          p_title: string;
+        };
+        Returns: string;
+      };
       revoke_role_grant: {
         Args: { p_grant_id: string; p_reason: string };
         Returns: undefined;
@@ -7183,6 +7193,18 @@ export type Database = {
           p_status: Database["public"]["Enums"]["membership_status"];
         };
         Returns: undefined;
+      };
+      submit_approval_request: {
+        Args: {
+          p_cohort_id?: string;
+          p_kind: Database["public"]["Enums"]["approval_kind"];
+          p_payload?: Json;
+          p_subject_id?: string;
+          p_subject_table?: string;
+          p_summary?: string;
+          p_title: string;
+        };
+        Returns: string;
       };
       submit_claim_review: {
         Args: {

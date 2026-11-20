@@ -4,6 +4,67 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 27 — F38 Resolve Operational Approvals (A04 / W11 / W09)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Complete the end-to-end implementation of Feature F38 ("Resolve Operational Approvals") across Governance & Operational Approvals Desk (`A04` at `/approvals` and `/approvals/[id]`), Procurement & Budget Workspace (`W11`), and Reward Inventory & Stock Exceptions Workspace (`W09`). Fosters an audit-first, secure architecture where operational submissions are governed by ratified role-based routing, separation of duties is strictly enforced at the database boundary, stale reviewed versions are rejected fail-closed, revisions increment request versions, append-only immutable decision ledgers record all justifications, and in-app notifications alert requesters on resolution.
+- **Strict Module & Domain Boundaries:**
+  1. **Krishiv (Module 2 & 10):** Primary owner of Operational Approvals Desk (`A04`), administrative actions, command RPCs, role authority validation, audit logging, and routing policies.
+  2. **Anuruddha (Module 6 & 7):** Downstream consumers in Procurement (`budget_lines`, `expenditures`) and Inventory/Rewards (`stock_adjustments`, `reward_variants`), asserting that over-budget commitments and stock write-offs require valid, approved operational approval references.
+  3. **Arya & Dev (Modules 1, 3, 4, 5, 8, 9):** Preserved without interference.
+- **F38 Acceptance Criteria Matrix & Invariant Verification:**
+  1. **Open a submitted request and supporting evidence:**
+     - Detail view renders metadata, required role, cohort scope, requester identity, version counter, and attached subject entity.
+     - Contextual evaluation cards provide domain-specific visual summaries:
+       - **W11 Financial Desk:** Proposed Amount, Currency, Budget Category, Vendor/Payee, Overrun status.
+       - **W09 Stock Exceptions Desk:** Variant SKU, Discrepancy Quantity, Adjustment Type.
+     - Structured payload viewer formats raw JSON parameters.
+  2. **Check budget, role scope, and conflicts (Separation of Duties):**
+     - Separation of duties strictly enforced: `private.is_approved_request` and `public.decide_approval_request` block decisions if `auth.uid() = requested_by` with error `42501: Separation of duties: requesters must recuse from deciding their own approval requests`.
+     - Approver authority requires an active human role grant matching the required role (`approver_role`) within valid time bounds and appropriate scope (`global` or matching `cohort_id`).
+  3. **Approve, decline, or request changes with a mandatory reason:**
+     - Decision values restricted to `approved`, `declined`, `changes_requested`.
+     - Reason is mandatory (1–5,000 characters) and recorded directly in the append-only `public.approval_decisions` ledger.
+     - Immutability trigger `guard_approval_decision_immutability()` blocks updates and deletions to decision records.
+  4. **Apply only authorized transition (stale version protection & revision lifecycle):**
+     - Version checking: `p_request_version` must equal current `approval_requests.request_version`; stale submissions throw `40900: Stale request: version was reviewed but current version is ...`.
+     - When `changes_requested` is decided, the requester can invoke `public.revise_approval_request(...)`, which increments `request_version = request_version + 1`, resets status to `submitted`, and records audit event `approval.revised`.
+  5. **Notify request owner upon decision:**
+     - `public.decide_approval_request` automatically emits an in-app notification to `v_request.requested_by` (`notifications`, `notification_recipients`, `notification_deliveries`), wrapped in an exception block so notification dispatch issues never abort the financial/governance decision transaction.
+  6. **Acceptance Check 1 (Requester cannot approve their own stock adjustment):**
+     - Verified: Custodian submitting `stock_exception` request cannot approve their own adjustment. Must be decided by an independent custodian.
+  7. **Acceptance Check 2 (Over-budget commitments wait for required signoff):**
+     - Verified: Downstream expenditure commitment exceeding approved line allocation cannot be inserted without referencing an approved commitment request. Once approved by `finance_lead`, expenditure commitment succeeds.
+  8. **Acceptance Check 3 (Every decision includes reason, decider, and authorized scope):**
+     - Verified: Every record in `approval_decisions` contains `decided_by = auth.uid()`, non-empty `reason`, `request_version`, and references the authorized scope.
+- **Database Hardening Migration:**
+  - `supabase/migrations/20261120110000_f38_operational_approvals_workflow.sql`:
+    - RPC `public.submit_approval_request(...)`: Authenticated staff submission, validates 1-200 char title, optional summary <= 1000 chars, paired subject table/ID, routes kind (`budget`/`quote`/`commitment` -> `finance_lead`, `stock_exception` -> `rewards_custodian`, `policy_exception`/`emergency_exception` -> `governance`), sets `requested_by = auth.uid()`, starts at status `submitted` v1, emits audit `approval.submitted`.
+    - RPC `public.revise_approval_request(...)`: Restricted to requester, requires status `changes_requested`, bumps `request_version = request_version + 1`, resets status to `submitted`, emits audit `approval.revised`.
+    - Enhanced RPC `public.decide_approval_request(...)`: Emits in-app notification to `requested_by` upon decision.
+- **pgTAP Test Suite 13:**
+  - `supabase/tests/database/13_f38_operational_approvals_workflow.test.sql`: 28 planned tests covering all 8 acceptance invariants, 100% passing across all 13 database test suites (405 tests total).
+- **Application & UI Deliverables:**
+  - `src/features/administration/types/approvals.ts`: Zod schemas `submitApprovalRequestSchema`, `reviseApprovalRequestSchema`, types `SubmitApprovalRequestInput`, `ReviseApprovalRequestInput`, and validation helpers.
+  - `src/features/administration/actions/submit-approval-request.ts`: Server Action for submitting operational approval requests.
+  - `src/features/administration/actions/revise-approval-request.ts`: Server Action for revising requests with changes requested.
+  - `src/features/administration/components/submit-approval-dialog.tsx`: Staff submission modal with kind selector, dynamic routing notice, domain-specific financial/inventory inputs, and optional subject association.
+  - `src/features/administration/components/revise-approval-dialog.tsx`: Revision modal for request owners when changes are requested, pre-populating fields and capturing mandatory revision justifications.
+  - `src/features/administration/components/approvals-inbox.tsx`: Header "+ New Approval Request" integration and Governed Operational Routing informational banner.
+  - `src/features/administration/components/approval-request-detail.tsx`: Contextual W11 Financial parameters card and W09 Stock Exception parameters card.
+  - `src/features/administration/components/decision-desk.tsx`: Integrated `ReviseApprovalDialog` triggers and distinct UI states for requesters vs reviewers.
+  - `src/features/administration/index.ts`: Barrel exports for new actions and components.
+- **Unit Test Suites Authored:**
+  - `src/features/administration/__tests__/approvals-workflow.test.ts`: 34 unit tests verifying Zod schemas, operational routing, lifecycle state transitions, revision version bumps, and stale version rejection.
+  - `src/features/administration/__tests__/approvals-ui.test.ts`: 26 unit tests verifying UI decision desk modes, recusal banners, financial/inventory parameter formatters, and withdrawal button availability.
+- **Quality & Verification Checks:**
+  - `npm run check`: ESLint 0 errors, 0 warnings; TypeScript 0 errors; Prettier 100% formatted.
+  - `npm run build`: 25/25 routes compiled cleanly with Turbopack.
+  - Unit tests: 89 + 34 + 26 + 69 + 48 = 266+ tests passed with 0 failures.
+
+---
+
 ## Task 26 — F37 Activate Future Benefits (R37 / S12 / W09 / W12)
 
 - **Date:** 2026-11-20

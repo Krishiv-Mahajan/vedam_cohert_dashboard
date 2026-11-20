@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { decideApproval } from "../actions/decide-approval";
 import { withdrawApproval } from "../actions/withdraw-approval";
+import { ReviseApprovalDialog } from "./revise-approval-dialog";
 import type {
   ApprovalDecisionValue,
   ApprovalRequestDetail,
@@ -321,6 +322,40 @@ export function DecisionDesk({ request }: DecisionDeskProps) {
               must review and resolve it.
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Mode C2: Requester Revision Allowed on Changes Requested */}
+      {request.isRequester && request.status === "changes_requested" && (
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="font-semibold text-amber-800 dark:text-amber-300">
+              Changes Requested by Reviewer
+            </p>
+            <p className="text-muted-foreground">
+              The reviewer requested adjustments before this operational request
+              can proceed. Review the feedback below and submit an updated
+              revision. Submitting increments the request to version{" "}
+              {request.request_version + 1}.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <ReviseApprovalDialog request={request} />
+          </div>
+        </div>
+      )}
+
+      {/* Mode C3: Non-requester Awaiting Revision */}
+      {!request.isRequester && request.status === "changes_requested" && (
+        <div className="mt-4 rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 text-xs text-muted-foreground">
+          <p className="font-semibold text-amber-800 dark:text-amber-300">
+            Awaiting Requester Revision
+          </p>
+          <p className="mt-0.5">
+            Changes were requested on this proposal. The requester has been
+            notified to provide an updated revision. Decisions are paused until
+            version {request.request_version + 1} is submitted.
+          </p>
         </div>
       )}
 

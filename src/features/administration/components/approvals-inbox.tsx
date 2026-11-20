@@ -4,7 +4,6 @@ import React, { useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
   Inbox,
   Filter,
   Clock,
@@ -18,6 +17,7 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SubmitApprovalDialog } from "./submit-approval-dialog";
 import type {
   ApprovalKind,
   ApprovalRequestItem,
@@ -166,29 +166,43 @@ export function ApprovalsInbox({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header */}
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Operational Approvals
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Operational review desk for governance, financial, and policy
-          exceptions under F38.
-        </p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Operational Approvals
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Operational review desk for governance, financial, and policy
+            exceptions under F38.
+          </p>
+        </div>
+        <SubmitApprovalDialog />
       </div>
 
-      {/* Governance Policy Pause Banner */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-amber-900 dark:text-amber-200">
+      {/* Governed Operational Routing Banner */}
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-primary">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+          <Shield className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary" />
           <div className="space-y-1 text-sm">
-            <p className="font-semibold text-amber-800 dark:text-amber-300">
-              Request Creation Paused Awaiting Ratification
+            <p className="font-semibold text-foreground">
+              Governed Operational Routing Active
             </p>
             <p className="leading-relaxed text-muted-foreground">
-              Operational request creation is currently paused fail-closed at
-              the database boundary awaiting formal governance routing policy
-              ratification. Existing submitted requests can be reviewed,
-              decided, or withdrawn below.
+              Requests are routed according to ratified operational policy:
+              Budgets, Quotes & Commitments route to{" "}
+              <span className="font-medium text-foreground">
+                Finance Lead (W11)
+              </span>
+              ; Stock Exceptions route to{" "}
+              <span className="font-medium text-foreground">
+                Rewards Custodian (W09)
+              </span>
+              ; Policy Exceptions route to{" "}
+              <span className="font-medium text-foreground">
+                Governance Council (A04)
+              </span>
+              . Separation of duties and append-only decision audit trails are
+              enforced at database boundary.
             </p>
           </div>
         </div>
