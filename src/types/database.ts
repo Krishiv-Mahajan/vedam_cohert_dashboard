@@ -7226,6 +7226,15 @@ export type Database = {
         };
         Returns: string;
       };
+      update_cohort_track_capacity: {
+        Args: {
+          p_capacity: number | null;
+          p_cohort_id: string;
+          p_cohort_track_id: string;
+          p_status: Database["public"]["Enums"]["cohort_track_status"];
+        };
+        Returns: Database["public"]["Tables"]["cohort_tracks"]["Row"];
+      };
       withdraw_approval_request: {
         Args: { p_reason: string; p_request_id: string };
         Returns: string;

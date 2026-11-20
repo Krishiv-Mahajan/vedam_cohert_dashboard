@@ -6,6 +6,8 @@ import {
   sanitizeRedirectPath,
   isAdmissionsRoute,
   determineCallbackRedirect,
+  isProtectedPath,
+  PROTECTED_ROUTE_PREFIXES,
 } from "../utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
@@ -71,14 +73,9 @@ function evaluateDashboardGate(params: {
   authResult?: { isAuthorized: boolean; error?: string };
   pathname: string;
 }): { action: "render" | "redirect"; destination?: string } {
-  const isProtectedPath =
-    params.pathname === "/welcome" ||
-    params.pathname.startsWith("/welcome/") ||
-    params.pathname.startsWith("/dashboard");
-
   // Step 1: Authentication Gate (Proxy & Layout)
   if (!params.user) {
-    if (isProtectedPath) {
+    if (isProtectedPath(params.pathname)) {
       return {
         action: "redirect",
         destination: `/login?returnTo=${encodeURIComponent(params.pathname)}`,
@@ -682,6 +679,118 @@ async function runTests() {
     assert(
       target1 === "/access-denied" && target2 === "/access-denied",
       "Test 35: CRLF or backslash injection attempts redirect un-enrolled users strictly to /access-denied",
+    );
+  }
+
+  // === Protected Routes Parity Tests (Fix 2: /rewards and /alumni) ===
+
+  // Test 36: Unauthenticated user visiting /rewards -> redirect to /login
+  {
+    const gateResult = evaluateDashboardGate({
+      user: null,
+      pathname: "/rewards",
+    });
+    assert(
+      gateResult.action === "redirect" &&
+        gateResult.destination === "/login?returnTo=%2Frewards",
+      "Test 36: Unauthenticated access to /rewards redirects to /login",
+    );
+  }
+
+  // Test 37: Unauthenticated user visiting nested /rewards/vouchers -> redirect to /login
+  {
+    const gateResult = evaluateDashboardGate({
+      user: null,
+      pathname: "/rewards/vouchers",
+    });
+    assert(
+      gateResult.action === "redirect" &&
+        gateResult.destination === "/login?returnTo=%2Frewards%2Fvouchers",
+      "Test 37: Unauthenticated access to nested /rewards/vouchers redirects to /login",
+    );
+  }
+
+  // Test 38: Unauthenticated user visiting /alumni -> redirect to /login
+  {
+    const gateResult = evaluateDashboardGate({
+      user: null,
+      pathname: "/alumni",
+    });
+    assert(
+      gateResult.action === "redirect" &&
+        gateResult.destination === "/login?returnTo=%2Falumni",
+      "Test 38: Unauthenticated access to /alumni redirects to /login",
+    );
+  }
+
+  // Test 39: Unauthenticated user visiting nested /alumni/directory -> redirect to /login
+  {
+    const gateResult = evaluateDashboardGate({
+      user: null,
+      pathname: "/alumni/directory",
+    });
+    assert(
+      gateResult.action === "redirect" &&
+        gateResult.destination === "/login?returnTo=%2Falumni%2Fdirectory",
+      "Test 39: Unauthenticated access to nested /alumni/directory redirects to /login",
+    );
+  }
+
+  // Test 40: Overmatching prevention on sibling route prefixes
+  {
+    const rewardsPublicMatch = isProtectedPath("/rewards-public");
+    const alumniShowcaseMatch = isProtectedPath("/alumni-showcase");
+    const welcomeHomeMatch = isProtectedPath("/welcome-home");
+    const adminPanelMatch = isProtectedPath("/administrator");
+
+    assert(
+      !rewardsPublicMatch &&
+        !alumniShowcaseMatch &&
+        !welcomeHomeMatch &&
+        !adminPanelMatch,
+      "Test 40: Overmatching prevention: sibling prefixes (/rewards-public, /alumni-showcase, /welcome-home, /administrator) are not protected",
+    );
+  }
+
+  // Test 41: All designated protected prefixes are validated
+  {
+    const allPrefixesCovered = PROTECTED_ROUTE_PREFIXES.every(
+      (prefix) =>
+        isProtectedPath(prefix) && isProtectedPath(`${prefix}/nested-child`),
+    );
+    assert(
+      allPrefixesCovered,
+      "Test 41: All defined protected prefixes are protected for exact and nested paths",
+    );
+  }
+
+  // Test 42: Public marketing and auth routes are not protected
+  {
+    const publicPaths = [
+      "/",
+      "/login",
+      "/apply",
+      "/policies",
+      "/programme",
+      "/events",
+      "/showcase",
+      "/access-denied",
+    ];
+    const noneProtected = publicPaths.every((p) => !isProtectedPath(p));
+    assert(
+      noneProtected,
+      "Test 42: Public routes (/login, /policies, /showcase, etc.) are strictly not protected",
+    );
+  }
+
+  // Test 43: Malformed or non-slash paths return false safely
+  {
+    assert(
+      !isProtectedPath("") &&
+        !isProtectedPath("rewards") &&
+        !isProtectedPath("///") &&
+        !isProtectedPath("null"),
+      "Test 43: Empty, non-slash, or invalid path strings return false safely",
     );
   }
 

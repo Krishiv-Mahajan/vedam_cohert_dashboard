@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
+import { isProtectedPath } from "@/features/identity/utils/redirect";
 
 /**
  * Next.js 16 Proxy for session handling and cookie refresh.
@@ -51,19 +52,9 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isProtectedPath =
-    pathname === "/welcome" ||
-    pathname.startsWith("/welcome/") ||
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/onboarding") ||
-    pathname.startsWith("/settings") ||
-    pathname.startsWith("/approvals") ||
-    pathname.startsWith("/app") ||
-    pathname.startsWith("/work") ||
-    pathname.startsWith("/admin");
 
   // If session is missing or invalid on a protected route, redirect to /login
-  if ((userError || !user) && isProtectedPath) {
+  if ((userError || !user) && isProtectedPath(pathname)) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("returnTo", pathname);

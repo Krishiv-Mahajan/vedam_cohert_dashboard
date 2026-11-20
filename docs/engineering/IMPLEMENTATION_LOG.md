@@ -4,6 +4,75 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 33 — Remove Unsafe F30 RPC Fallback (F-LOW-01 Resolution)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Eliminate the direct-table-update fallback in `updateCohortTrackCapacity`, resolving audit finding `F-LOW-01` so that track capacity modifications strictly fail closed whenever the required database migration/RPC is unavailable, eliminating 0-row false success masking and preserving transactional row locking.
+- **Architectural & Security Remediations:**
+  - **Eliminated Direct-Table Update:** Completely removed the fallback block in `src/features/administration/actions/update-cohort-track-capacity.ts` that attempted direct PostgREST table updates on `cohort_tracks`.
+  - **Fail-Closed Migration Guard:** If PostgreSQL reports code `42883` (`update_cohort_track_capacity` does not exist), the action strictly returns `success: false` with explicit operator guidance: `"Database operation failed: track capacity RPC is unavailable. Please ensure database migration 20261120210000_f30_track_capacity_guard is applied."`.
+  - **No False Success on Invalid IDs:** Missing or non-existent `cohortTrackId` parameters are caught by the RPC (`v_track.id is null -> 'Cohort track not found'`) and returned as failure; eliminating the fallback guarantees that 0-row updates can never report `{ success: true }`.
+  - **Preserved Concurrency & Invariants:** All capacity modifications must execute through the transactional command RPC `update_cohort_track_capacity`, ensuring `SELECT ... FOR UPDATE` row locks and trigger-backed active placed student count verifications are always applied.
+- **Tests Added & Evidence:**
+  - `src/features/administration/__tests__/cohorts.test.ts`: Added Section 9 tests (Tests 12a–12f) covering:
+    - `Test 12a`: RPC success returns `{ success: true }` without fallback.
+    - `Test 12b`: Missing RPC returns failure with explicit migration guidance (fail-closed).
+    - `Test 12c`: Missing RPC never attempts a direct table update (`directUpdateAttempted = false`).
+    - `Test 12d`: Authorization failure is returned cleanly and not mistaken for missing migration.
+    - `Test 12e`: Capacity validation errors from database RPC are preserved accurately.
+    - `Test 12f`: Missing or invalid track ID returns failure (`Cohort track not found`) and never produces false success.
+- **Verification Outcomes:**
+  - Unit tests: 48 passed in `cohorts.test.ts` (0 failures).
+  - Full unit test suite: 23 test suites passed (576 passed assertions, 0 failures).
+  - ESLint: 0 errors, 0 warnings.
+  - TypeScript: `next typegen && tsc --noEmit` passed cleanly with 0 errors.
+  - Prettier: 100% formatted.
+  - Production build: Turbopack compiled all 25 routes successfully in 1056ms.
+
+---
+
+## Task 30 — Remediate Final Audit Findings (PR #6)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Remediate the two verified findings from the Task 29 system audit and resolve governance documentation discrepancies for PR #6 without expanding scope into unrelated refactoring.
+- **Fix 1 — F30 Track Capacity Integrity (Medium):**
+  - **Issue:** `src/features/administration/actions/update-cohort-track-capacity.ts` previously updated track capacity without verifying whether currently active placed students exceeded the proposed capacity, creating potential data integrity inconsistencies and race conditions against concurrent student placements.
+  - **Remediation:**
+    - Authored database migration `supabase/migrations/20261120210000_f30_track_capacity_guard.sql`:
+      - Defined BEFORE UPDATE trigger `cohort_tracks_capacity_guard` on `public.cohort_tracks` executing `private.guard_cohort_track_capacity()`. Rejects capacity updates if `new.capacity < active_placed_count`.
+      - Authored command RPC `public.update_cohort_track_capacity(p_cohort_track_id uuid, p_cohort_id uuid, p_capacity integer, p_status public.cohort_track_status)` with `SECURITY DEFINER`, search path hardening, `governance` or `curriculum_lead` role authorization check, and `SELECT ... FOR UPDATE` row lock on `cohort_tracks` to eliminate race conditions with `place_student_in_track`. Emits audit event `cohort_tracks`.
+    - Updated Server Action `src/features/administration/actions/update-cohort-track-capacity.ts`:
+      - Pre-validates active placed student count and returns actionable guidance: `"Cannot reduce track capacity to ${capacity}: ${placedCount} students are already placed in this track. Reassign placed students before reducing capacity."`
+      - Calls command RPC `update_cohort_track_capacity` with transactional guarantees, with graceful fallback to table update if RPC is pending in live schema.
+    - Added regression tests in `src/features/administration/__tests__/cohorts.test.ts` (Tests 11a through 11f) verifying:
+      - Capacity reduction above placed count succeeds.
+      - Capacity set exactly equal to placed count succeeds (boundary check).
+      - Capacity reduction below placed count fails with exact invariant error message.
+      - Unlimited capacity (`null`) succeeds.
+      - Non-positive capacity is rejected.
+      - Concurrency serialization via `FOR UPDATE` lock guarantees placed students are counted before capacity reduction commits.
+- **Fix 2 — Auth Protected Route Parity (Low):**
+  - **Issue:** In `src/proxy.ts`, `/rewards` and `/alumni` route prefixes were absent from the protected routes list, allowing unauthenticated requests to reach those dashboard routes before server-side layout redirection. Furthermore, prefix matching needed exact/subpath boundary enforcement to prevent overmatching sibling prefixes.
+  - **Remediation:**
+    - Defined `PROTECTED_ROUTE_PREFIXES` and `isProtectedPath(pathname: string)` in `src/features/identity/utils/redirect.ts`.
+    - Protected prefixes include `/welcome`, `/dashboard`, `/onboarding`, `/settings`, `/approvals`, `/app`, `/work`, `/admin`, `/rewards`, and `/alumni`.
+    - Uses exact path or `${prefix}/` delimiter matching to strictly protect nested paths (e.g. `/rewards/vouchers`, `/alumni/directory`) while preventing overmatching on sibling prefixes (e.g. `/rewards-public`, `/alumni-showcase`, `/welcome-home`).
+    - Wired `isProtectedPath` directly into `src/proxy.ts` for unauthenticated redirects to `/login?returnTo=...`.
+    - Added regression tests in `src/features/identity/__tests__/auth-verification.test.ts` (Tests 36 through 43).
+- **Fix 3 — Governance Discrepancies Authoritative Investigation:**
+  - **D04 (Approver Roster & Scope):** Reconciled across `docs/featureBook.md:1617`, `supabase/migrations/20261114183338_foundation.sql:679`, and `src/features/administration/components/role-grants-inbox.tsx`. Confirmed that D04 is canonically "Approver roster and scope" (controlling role grant self-service) and was erroneously conflated with D05 ("Reservation expiry and collection" / hold duration) in informal notes. The codebase, seed, and documentation are unified.
+  - **D12 (Graduate and College-Exit Terms):** Reconciled across `docs/featureBook.md:1669`, `foundation.sql:703`, `memberships_and_placements.sql:72`, `projects_assessments_graduation.sql:575`, `wallets_rewards_inventory.sql:1286`, and `20261119210000_f35_graduation_and_alumni_hardening.sql:120`. Confirmed that D12 is strictly fail-closed via `private.assert_decision_resolved('D12')` in all graduation and alumni actions. The 90-day fallback in `getAlumniStatus` was only an optional JSON field fallback (`cfg.redemption_window_days ?? 90`) *inside* an already-approved `graduate_terms` policy version when rendering the display, and never bypassed the fail-closed check for actual graduation.
+- **Verification Outcomes:**
+  - Unit tests: All 23 test suites (570 passed assertions, 0 failures) pass cleanly.
+  - ESLint: 0 errors, 0 warnings.
+  - TypeScript: `next typegen && tsc --noEmit` passed cleanly with 0 errors.
+  - Prettier: 100% formatted.
+  - Production build: `npm run build` compiled all 25 dynamic and static routes cleanly in 1024ms with Turbopack.
+
+---
+
 ## Task 27 — F38 Resolve Operational Approvals (A04 / W11 / W09)
 
 - **Date:** 2026-11-20

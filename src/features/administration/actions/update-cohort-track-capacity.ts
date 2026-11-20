@@ -75,20 +75,54 @@ export async function updateCohortTrackCapacity(
       };
     }
 
-    const { error: updateError } = await supabase
-      .from("cohort_tracks")
-      .update({
-        capacity: capacity ?? null,
-        status,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", cohortTrackId)
-      .eq("cohort_id", cohortId);
+    // Capacity integrity check: capacity cannot be reduced below actively placed students
+    if (capacity !== null && capacity !== undefined) {
+      const { count: placedCount, error: countError } = await supabase
+        .from("track_placements")
+        .select("id", { count: "exact", head: true })
+        .eq("cohort_track_id", cohortTrackId)
+        .eq("status", "active");
 
-    if (updateError) {
+      if (
+        !countError &&
+        placedCount !== null &&
+        placedCount !== undefined &&
+        capacity < placedCount
+      ) {
+        return {
+          success: false,
+          error: `Cannot reduce track capacity to ${capacity}: ${placedCount} students are already placed in this track. Reassign placed students before reducing capacity.`,
+        };
+      }
+    }
+
+    // Call database command RPC for transactional lock and concurrency integrity
+    const { error: rpcError } = await supabase.rpc(
+      "update_cohort_track_capacity",
+      {
+        p_cohort_track_id: cohortTrackId,
+        p_cohort_id: cohortId,
+        p_capacity: capacity ?? null,
+        p_status: status,
+      },
+    );
+
+    if (rpcError) {
+      // Fail closed if the database migration/RPC has not been applied
+      if (
+        rpcError.message.includes("function") &&
+        rpcError.message.includes("does not exist")
+      ) {
+        return {
+          success: false,
+          error:
+            "Database operation failed: track capacity RPC is unavailable. Please ensure database migration 20261120210000_f30_track_capacity_guard is applied.",
+        };
+      }
+
       return {
         success: false,
-        error: updateError.message,
+        error: rpcError.message,
       };
     }
 
