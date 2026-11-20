@@ -4,6 +4,34 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 33 — Remove Unsafe F30 RPC Fallback (F-LOW-01 Resolution)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Eliminate the direct-table-update fallback in `updateCohortTrackCapacity`, resolving audit finding `F-LOW-01` so that track capacity modifications strictly fail closed whenever the required database migration/RPC is unavailable, eliminating 0-row false success masking and preserving transactional row locking.
+- **Architectural & Security Remediations:**
+  - **Eliminated Direct-Table Update:** Completely removed the fallback block in `src/features/administration/actions/update-cohort-track-capacity.ts` that attempted direct PostgREST table updates on `cohort_tracks`.
+  - **Fail-Closed Migration Guard:** If PostgreSQL reports code `42883` (`update_cohort_track_capacity` does not exist), the action strictly returns `success: false` with explicit operator guidance: `"Database operation failed: track capacity RPC is unavailable. Please ensure database migration 20261120210000_f30_track_capacity_guard is applied."`.
+  - **No False Success on Invalid IDs:** Missing or non-existent `cohortTrackId` parameters are caught by the RPC (`v_track.id is null -> 'Cohort track not found'`) and returned as failure; eliminating the fallback guarantees that 0-row updates can never report `{ success: true }`.
+  - **Preserved Concurrency & Invariants:** All capacity modifications must execute through the transactional command RPC `update_cohort_track_capacity`, ensuring `SELECT ... FOR UPDATE` row locks and trigger-backed active placed student count verifications are always applied.
+- **Tests Added & Evidence:**
+  - `src/features/administration/__tests__/cohorts.test.ts`: Added Section 9 tests (Tests 12a–12f) covering:
+    - `Test 12a`: RPC success returns `{ success: true }` without fallback.
+    - `Test 12b`: Missing RPC returns failure with explicit migration guidance (fail-closed).
+    - `Test 12c`: Missing RPC never attempts a direct table update (`directUpdateAttempted = false`).
+    - `Test 12d`: Authorization failure is returned cleanly and not mistaken for missing migration.
+    - `Test 12e`: Capacity validation errors from database RPC are preserved accurately.
+    - `Test 12f`: Missing or invalid track ID returns failure (`Cohort track not found`) and never produces false success.
+- **Verification Outcomes:**
+  - Unit tests: 48 passed in `cohorts.test.ts` (0 failures).
+  - Full unit test suite: 23 test suites passed (576 passed assertions, 0 failures).
+  - ESLint: 0 errors, 0 warnings.
+  - TypeScript: `next typegen && tsc --noEmit` passed cleanly with 0 errors.
+  - Prettier: 100% formatted.
+  - Production build: Turbopack compiled all 25 routes successfully in 1056ms.
+
+---
+
 ## Task 30 — Remediate Final Audit Findings (PR #6)
 
 - **Date:** 2026-11-20

@@ -108,33 +108,22 @@ export async function updateCohortTrackCapacity(
     );
 
     if (rpcError) {
-      // If RPC is pending execution in local/remote DB schema, fall back to table update
+      // Fail closed if the database migration/RPC has not been applied
       if (
         rpcError.message.includes("function") &&
         rpcError.message.includes("does not exist")
       ) {
-        const { error: updateError } = await supabase
-          .from("cohort_tracks")
-          .update({
-            capacity: capacity ?? null,
-            status,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", cohortTrackId)
-          .eq("cohort_id", cohortId);
-
-        if (updateError) {
-          return {
-            success: false,
-            error: updateError.message,
-          };
-        }
-      } else {
         return {
           success: false,
-          error: rpcError.message,
+          error:
+            "Database operation failed: track capacity RPC is unavailable. Please ensure database migration 20261120210000_f30_track_capacity_guard is applied.",
         };
       }
+
+      return {
+        success: false,
+        error: rpcError.message,
+      };
     }
 
     revalidatePath(`/settings/cohorts/${cohortId}`);
