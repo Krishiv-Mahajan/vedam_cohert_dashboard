@@ -72,3 +72,33 @@ export function determineCallbackRedirect(
 
   return "/access-denied";
 }
+
+/**
+ * Internal route prefixes requiring active authentication and membership/role verification.
+ */
+export const PROTECTED_ROUTE_PREFIXES = [
+  "/welcome",
+  "/dashboard",
+  "/onboarding",
+  "/settings",
+  "/approvals",
+  "/app",
+  "/work",
+  "/admin",
+  "/rewards",
+  "/alumni",
+] as const;
+
+/**
+ * Validates whether a given request pathname is a protected internal route
+ * requiring authenticated session validation.
+ *
+ * Matches exact path (e.g. `/rewards`, `/alumni`) or nested subpaths (`/rewards/vouchers`, `/alumni/directory`),
+ * while preventing overmatching on sibling prefixes (e.g. `/rewards-public`, `/alumni-showcase`).
+ */
+export function isProtectedPath(pathname: string): boolean {
+  if (!pathname || !pathname.startsWith("/")) return false;
+  return PROTECTED_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

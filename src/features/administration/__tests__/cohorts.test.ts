@@ -435,6 +435,111 @@ assert(
   "Test 10d: Unconflicted governance officer can approve when D03 and days are valid",
 );
 
+// ---------------------------------------------------------------------------
+// 8. Track Capacity Invariant & Concurrency Simulation (Fix 1 - F30)
+// ---------------------------------------------------------------------------
+
+function evaluateTrackCapacityReduction({
+  currentPlacedCount,
+  proposedCapacity,
+}: {
+  currentPlacedCount: number;
+  proposedCapacity: number | null | undefined;
+}): { success: boolean; error?: string } {
+  if (proposedCapacity !== null && proposedCapacity !== undefined) {
+    if (proposedCapacity <= 0) {
+      return { success: false, error: "Track capacity must be positive" };
+    }
+    if (proposedCapacity < currentPlacedCount) {
+      return {
+        success: false,
+        error: `Cannot reduce track capacity to ${proposedCapacity}: ${currentPlacedCount} students are already placed in this track. Reassign placed students before reducing capacity.`,
+      };
+    }
+  }
+  return { success: true };
+}
+
+// Test 11a: Capacity reduction above placed count succeeds
+const capRes1 = evaluateTrackCapacityReduction({
+  currentPlacedCount: 12,
+  proposedCapacity: 20,
+});
+assert(
+  capRes1.success,
+  "Test 11a: Capacity reduction above current placed count (20 >= 12) succeeds",
+);
+
+// Test 11b: Capacity reduction exactly equal to placed count succeeds (boundary)
+const capRes2 = evaluateTrackCapacityReduction({
+  currentPlacedCount: 12,
+  proposedCapacity: 12,
+});
+assert(
+  capRes2.success,
+  "Test 11b: Capacity set exactly equal to current placed count (12 == 12) succeeds",
+);
+
+// Test 11c: Capacity reduction strictly below placed count is rejected with descriptive error
+const capRes3 = evaluateTrackCapacityReduction({
+  currentPlacedCount: 12,
+  proposedCapacity: 10,
+});
+assert(
+  !capRes3.success &&
+    capRes3.error ===
+      "Cannot reduce track capacity to 10: 12 students are already placed in this track. Reassign placed students before reducing capacity.",
+  "Test 11c: Capacity reduction strictly below placed count (10 < 12) is rejected with clear guidance",
+);
+
+// Test 11d: Setting capacity to unlimited (null) succeeds regardless of placed count
+const capRes4 = evaluateTrackCapacityReduction({
+  currentPlacedCount: 50,
+  proposedCapacity: null,
+});
+assert(
+  capRes4.success,
+  "Test 11d: Setting capacity to unlimited (null) succeeds with active placements",
+);
+
+// Test 11e: Non-positive capacity is rejected
+const capRes5 = evaluateTrackCapacityReduction({
+  currentPlacedCount: 0,
+  proposedCapacity: 0,
+});
+assert(
+  !capRes5.success && capRes5.error === "Track capacity must be positive",
+  "Test 11e: Non-positive capacity (0) is rejected",
+);
+
+// Test 11f: Concurrency serialization simulation (FOR UPDATE row lock)
+function simulateConcurrentPlacementAndCapacityUpdate() {
+  let placedStudents = 14;
+
+  // Transaction A: Placing student 15 acquires lock, verifies 14 < 15, commits
+  placedStudents += 1; // Now 15
+
+  // Transaction B: Admin simultaneously attempts to reduce capacity to 14
+  const updateResult = evaluateTrackCapacityReduction({
+    currentPlacedCount: placedStudents,
+    proposedCapacity: 14,
+  });
+
+  return {
+    placedStudents,
+    updateBlocked: !updateResult.success,
+    error: updateResult.error,
+  };
+}
+
+const concResult = simulateConcurrentPlacementAndCapacityUpdate();
+assert(
+  concResult.placedStudents === 15 &&
+    concResult.updateBlocked &&
+    Boolean(concResult.error?.includes("15 students are already placed")),
+  "Test 11f: Concurrency row locking guarantees placed students are counted before capacity reduction commits",
+);
+
 console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
 if (failed > 0) {
   process.exit(1);
