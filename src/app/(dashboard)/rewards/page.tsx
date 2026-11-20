@@ -1,0 +1,82 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import {
+  RewardsHub,
+  getPublishedBenefits,
+  getFutureBenefitsAdmin,
+  getBenefitTerms,
+  getMemberBenefitReservations,
+  getMemberWallet,
+} from "@/features/rewards";
+
+export const metadata = {
+  title: "Future Benefits & Rewards | Vedam Cohort",
+  description:
+    "Browse and reserve confirmed future passes, workshop vouchers, and sponsored benefits.",
+};
+
+export default async function RewardsPage() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  // Check user authorization and staff roles
+  const auth = await getUserAuthorization(supabase, user.id);
+  const isMember = auth.isStudent || auth.cohortMemberships.length > 0;
+
+  const staffRoles = new Set<string>([
+    "rewards_custodian",
+    "finance_lead",
+    "governance",
+    "platform_admin",
+  ]);
+  const userRoles = auth.activeRoles.map((r) => r.role);
+  const canManage = userRoles.some((r) => staffRoles.has(r));
+
+  // Parallel data fetching
+  const [
+    walletRes,
+    publishedRes,
+    adminBenefitsRes,
+    termsRes,
+    myReservationsRes,
+    allReservationsRes,
+  ] = await Promise.all([
+    getMemberWallet(),
+    getPublishedBenefits(),
+    canManage ? getFutureBenefitsAdmin() : Promise.resolve({ data: [] }),
+    canManage
+      ? getBenefitTerms()
+      : Promise.resolve({
+          approvedTerms: [],
+          allTerms: [],
+          isD05Resolved: false,
+        }),
+    getMemberBenefitReservations(user.id),
+    canManage ? getMemberBenefitReservations() : Promise.resolve({ data: [] }),
+  ]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <RewardsHub
+        wallet={walletRes.data}
+        publishedBenefits={publishedRes.data}
+        allBenefits={adminBenefitsRes.data}
+        approvedTerms={termsRes.approvedTerms}
+        memberReservations={myReservationsRes.data}
+        allReservations={allReservationsRes.data}
+        isD05Resolved={termsRes.isD05Resolved}
+        canManage={canManage}
+        isMember={isMember}
+        userRoleLabels={userRoles}
+      />
+    </div>
+  );
+}

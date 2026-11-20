@@ -4,6 +4,72 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 26 — F37 Activate Future Benefits (R37 / S12 / W09 / W12)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement Feature Book F37 "Activate future benefits" across Member Benefit Reservation Desk (`S12` at `/rewards`), Staff Reward Inventory & Future Offers Management Workspace (`W09`), and Logistics Reference Desk (`W12`) using an audit-first, security-first approach that ensures future digital passes and sponsored benefits are activated into inventory only when provider rights and capacity allotments are confirmed, published offers fail closed when Decision D05 is unresolved or terms unapproved, and provider failures produce traceable append-only refunds.
+- **Strict Module & Domain Boundaries:**
+  1. **Anuruddha (Module 6 & 7):** Primary owner of Wallets, Rewards, Inventory, and Procurement (`src/features/rewards/` and `/rewards`).
+  2. **Krishiv (Module 2 & 10):** Integration with Module 10 governance policies (asserting Decision D05 resolution), role-based permissions (`rewards_custodian`, `finance_lead`, `governance`), and audit event emission (`rewards.benefit.proposed`, `rewards.benefit.confirmed`, `rewards.benefit.published`, `rewards.reservation.cancelled`, `rewards.redemption.refunded`).
+  3. **Arya (Module 1, 3, 4, 9):** Preserved without interference.
+  4. **Dev (Module 5 & 8):** Preserved without interference. Sponsor involvement never changes contribution scoring independence.
+- **F37 Acceptance Criteria Matrix & Invariant Verification:**
+  1. **Create Proposed Benefit (starts disabled in draft/proposed status):**
+     - Proposed benefits start with status `proposed` and initial variant status `draft` with 0 stock (`received_qty = 0`).
+     - Check constraint `reward_items_benefit_confirmation_check` strictly prevents items with `kind = 'benefit'` from entering status `confirmed` or `published` unless `provider_confirmed_by` and `provider_confirmed_at` are populated.
+     - Ordinary students and unauthorized users cannot propose benefits (enforced with error 42501).
+     - Database RPC: `public.propose_future_benefit(name, description, sku, label, vc_price, notes)`. Logs audit event `rewards.benefit.proposed`.
+  2. **Confirm Provider Rights & Allotment into Inventory:**
+     - Requires authorized staff (`rewards_custodian`, `finance_lead`, or `governance`).
+     - Verifies provider rights and sets `provider_confirmed_by = auth.uid()`, `provider_confirmed_at = now()`, and item status to `confirmed`.
+     - Increments variant allotment: adds confirmed capacity to `received_qty` via `SECURITY DEFINER` function (satisfying `guard_reward_variant()` which blocks direct API writes to stock counters).
+     - Inserts stock movement record `stock_movements` with `movement_type = 'receipt'`.
+     - Logs audit event `rewards.benefit.confirmed`.
+     - Database RPC: `public.confirm_future_benefit(item_id, variant_id, allotment_qty, notes)`.
+  3. **Approve Terms, VC Price, Hold Duration, and Cancellation Policy:**
+     - Terms defined in `public.reward_offer_terms` with versioning, hold duration, cancellation rules, and exchange policies.
+     - Zero free passes check: check constraint `reward_variants_published_price_check` ensures variants cannot be published without a strictly positive `vc_price`.
+  4. **Publish Confirmed Offer (Decision D05 Gate):**
+     - Publication asserts Decision `D05` ("Reward offer publication without terms") is resolved in `policy_decisions`.
+     - Asserts `offer_terms_id` references an approved terms record (`status = 'approved'`).
+     - Trigger `guard_reward_publication()` and RPC `publish_future_benefit` fail closed if D05 is unresolved.
+     - UI surfaces clear amber warning when D05 is open, preventing deceptive reservation attempts.
+     - When prerequisites are met, sets item status to `published` and variant status to `published`.
+     - Logs audit event `rewards.benefit.published`.
+     - Database RPC: `public.publish_future_benefit(item_id, offer_terms_id)`.
+  5. **Fulfill or Refund Through Normal Request Flow:**
+     - Active students reserve passes via existing `public.reserve_reward(p_variant_id, p_request_id)`.
+     - Idempotent: duplicate reservations with identical `request_id` return the original reservation without double-holding VC.
+     - Acceptance Check 1: Unconfirmed passes (`status != 'published'`) cannot be reserved.
+     - Acceptance Check 2: Available seat count strictly equals `received_qty - reserved_qty - fulfilled_qty`. Once capacity reaches 0, variant is sold out and reservation is blocked.
+     - Acceptance Check 3: Provider failure produces a traceable append-only refund:
+       - Unfulfilled reservations: releases active VC hold (`vc_holds.status = 'released'`), marks reservation status `failed`, logs audit event `rewards.reservation.cancelled`.
+       - Fulfilled redemptions: invokes `public.refund_redemption()`, which creates an append-only reversal in `public.vc_transactions` referencing the original redemption debit, marks reservation status `refunded`, and logs audit event `rewards.redemption.refunded`.
+     - Database RPC: `public.process_benefit_provider_failure(reservation_id, reason)`.
+- **Database Hardening Migration:**
+  - `supabase/migrations/20261120100000_f37_future_benefits_activation.sql`:
+    - Performance indexes: `reward_items_kind_status_idx`, `reward_reservations_variant_status_idx`.
+    - RLS read policies: enabled `governance` role select access on `reward_items`, `reward_variants`, and `reward_reservations`.
+    - Command RPCs: `propose_future_benefit`, `confirm_future_benefit`, `publish_future_benefit`, `process_benefit_provider_failure`.
+- **Application & UI Deliverables:**
+  - `src/features/rewards/types/benefits.ts`: Zod schemas and TypeScript models.
+  - `src/features/rewards/queries/`: `getPublishedBenefits`, `getFutureBenefitsAdmin`, `getBenefitTerms`, `getMemberBenefitReservations`, `getMemberWallet`.
+  - `src/features/rewards/actions/`: `proposeFutureBenefit`, `confirmFutureBenefit`, `publishFutureBenefit`, `reserveFutureBenefit`, `processBenefitProviderFailure`.
+  - `src/features/rewards/components/`: `BenefitCard`, `BenefitDetailModal`, `ReserveBenefitDialog`, `FutureBenefitsTable`, `ProposeBenefitDialog`, `ConfirmBenefitDialog`, `PublishBenefitDialog`, `ProviderFailureDialog`, `MemberReservationsList`, `RewardsHub`.
+  - `src/app/(dashboard)/rewards/page.tsx`: Protected `/rewards` dashboard route.
+  - `src/features/rewards/index.ts`: Barrel exports.
+- **Testing & Verification:**
+  - `supabase/tests/database/12_f37_future_benefits_activation.test.sql`: 28 pgTAP subtests covering all roles, constraints, triggers, and failure modes.
+  - **All 12 database test suites (377 tests total) passed with 100% success.**
+  - `src/features/rewards/__tests__/benefits.test.ts`: 15 unit tests passed.
+  - `src/features/rewards/__tests__/benefits-ui.test.ts`: 5 unit tests passed.
+  - Full feature unit test suite: 61 tests passing across 5 suites.
+  - `npm run check`: Lint (0 warnings, 0 errors), TypeScript (`next typegen && tsc --noEmit` 0 errors), Prettier format check (0 errors).
+  - `npm run build`: Production build succeeded in 1.5s with all 25 routes generated.
+
+---
+
 ## Task 25 — F36 Manage Personal & System Settings (X02 / A08)
 
 - **Date:** 2026-11-20

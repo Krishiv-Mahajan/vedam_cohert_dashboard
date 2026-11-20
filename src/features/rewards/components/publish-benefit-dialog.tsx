@@ -1,0 +1,194 @@
+"use client";
+
+import React, { useState } from "react";
+import type { FutureBenefitItem, BenefitOfferTerms } from "../types/benefits";
+import { publishFutureBenefit } from "../actions/publish-future-benefit";
+
+interface PublishBenefitDialogProps {
+  item: FutureBenefitItem;
+  approvedTerms: BenefitOfferTerms[];
+  isD05Resolved: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function PublishBenefitDialog({
+  item,
+  approvedTerms,
+  isD05Resolved,
+  onClose,
+  onSuccess,
+}: PublishBenefitDialogProps) {
+  const [selectedTermsId, setSelectedTermsId] = useState<string>(
+    item.offerTermsId || approvedTerms[0]?.id || "",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const selectedTerms = approvedTerms.find((t) => t.id === selectedTermsId);
+
+  async function handlePublish(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedTermsId) {
+      setError("Please select an approved set of offer terms");
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    const res = await publishFutureBenefit({
+      itemId: item.id,
+      offerTermsId: selectedTermsId,
+    });
+
+    setSubmitting(false);
+
+    if (!res.success) {
+      setError(res.error || "Failed to publish offer");
+      return;
+    }
+
+    onSuccess();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+        <div className="flex items-start justify-between">
+          <div>
+            <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
+              Feature F37 • Step 3 & 4
+            </span>
+            <h2 className="mt-2 text-lg font-bold text-gray-900">
+              Publish Confirmed Benefit Offer
+            </h2>
+            <p className="text-xs text-gray-500">{item.name}</p>
+          </div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={onClose}
+            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* Decision D05 Governance Gate Banner */}
+        {!isD05Resolved ? (
+          <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
+            <div className="flex items-center gap-2 font-bold text-amber-950">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+              Governance Decision D05 is Open
+            </div>
+            <p className="mt-1 text-[11px] text-amber-800">
+              Decision D05 (Reward offer publication without terms) is currently
+              unresolved in governance. Publishing is blocked at the database
+              layer until a ratified policy version resolving D05 is approved.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+            <span className="font-semibold text-emerald-950">
+              ✓ Governance Ratified:
+            </span>{" "}
+            Decision D05 is resolved. Offers with approved terms can publish
+            live.
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handlePublish} className="mt-5 space-y-4">
+          <div>
+            <label className="text-xs font-semibold text-gray-700">
+              Select Approved Offer Terms *
+            </label>
+            {approvedTerms.length === 0 ? (
+              <div className="mt-1 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                No approved offer terms found. Offer terms must be drafted and
+                independently approved before publishing.
+              </div>
+            ) : (
+              <select
+                required
+                value={selectedTermsId}
+                onChange={(e) => setSelectedTermsId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+              >
+                {approvedTerms.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Version {t.versionNumber} (Hold: {t.holdDuration}) —
+                    Collection: {t.collectionWindow}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {selectedTerms && (
+            <div className="space-y-1.5 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+              <div>
+                <span className="font-semibold text-gray-900">
+                  Hold Duration:
+                </span>{" "}
+                {selectedTerms.holdDuration}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-900">
+                  Collection Window:
+                </span>{" "}
+                {selectedTerms.collectionWindow}
+              </div>
+              <div>
+                <span className="font-semibold text-gray-900">
+                  Cancellation Policy:
+                </span>{" "}
+                {selectedTerms.cancellationTerms}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-gray-100 p-3 text-[11px] text-gray-600">
+            <span className="font-semibold">Publication Result:</span>
+            <p className="mt-0.5">
+              Publishing activates this benefit in the Member Reward Catalogue
+              (S12) for active cohort members to reserve using their confirmed
+              available VC balance.
+            </p>
+          </div>
+
+          <div className="mt-6 flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={onClose}
+              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || approvedTerms.length === 0}
+              className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800 disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  Publishing...
+                </>
+              ) : (
+                "Publish Confirmed Offer"
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

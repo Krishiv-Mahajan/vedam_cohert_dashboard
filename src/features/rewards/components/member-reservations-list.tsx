@@ -1,0 +1,159 @@
+"use client";
+
+import React, { useState } from "react";
+import type { BenefitReservationItem } from "../types/benefits";
+import { ProviderFailureDialog } from "./provider-failure-dialog";
+
+interface MemberReservationsListProps {
+  reservations: BenefitReservationItem[];
+  canManage: boolean;
+  onRefresh?: () => void;
+}
+
+export function MemberReservationsList({
+  reservations,
+  canManage,
+  onRefresh,
+}: MemberReservationsListProps) {
+  const [refundTarget, setRefundTarget] =
+    useState<BenefitReservationItem | null>(null);
+
+  if (reservations.length === 0) {
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-xs text-gray-500 shadow-2xs">
+        No benefit reservations found. Browse available passes above to reserve.
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-gray-200 bg-gray-50/75 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+              <tr>
+                <th className="px-5 py-3.5">Benefit Pass</th>
+                {canManage && <th className="px-4 py-3.5">Member</th>}
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5 text-right">VC Cost</th>
+                <th className="px-4 py-3.5">Date Reserved</th>
+                <th className="px-4 py-3.5">Resolution Notes</th>
+                {canManage && (
+                  <th className="px-5 py-3.5 text-right">Staff Action</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {reservations.map((r) => {
+                const canRefund =
+                  canManage &&
+                  (r.status === "reserved" ||
+                    r.status === "ready_for_collection" ||
+                    r.status === "fulfilled");
+
+                return (
+                  <tr
+                    key={r.id}
+                    className="transition-colors hover:bg-gray-50/50"
+                  >
+                    <td className="px-5 py-4">
+                      <div className="font-bold text-gray-900">
+                        {r.itemName}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-gray-500">
+                        {r.variantLabel} • Request:{" "}
+                        <span className="font-mono">{r.requestId}</span>
+                      </div>
+                    </td>
+
+                    {canManage && (
+                      <td className="px-4 py-4 font-medium text-gray-900">
+                        {r.userName || "Cohort Student"}
+                      </td>
+                    )}
+
+                    <td className="px-4 py-4">
+                      {r.status === "reserved" && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                          VC Held (Reserved)
+                        </span>
+                      )}
+                      {r.status === "ready_for_collection" && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 ring-1 ring-purple-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
+                          Ready for Issuance
+                        </span>
+                      )}
+                      {r.status === "fulfilled" && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Fulfilled (Issued)
+                        </span>
+                      )}
+                      {r.status === "cancelled" && (
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                          Cancelled
+                        </span>
+                      )}
+                      {r.status === "failed" && (
+                        <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                          Provider Failed
+                        </span>
+                      )}
+                      {r.status === "refunded" && (
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
+                          Refunded
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-4 text-right font-semibold text-gray-900">
+                      {r.vcPrice} VC
+                    </td>
+
+                    <td className="px-4 py-4 text-gray-500">
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </td>
+
+                    <td className="max-w-xs truncate px-4 py-4 text-gray-600">
+                      {r.closeReason || (
+                        <span className="text-gray-400">--</span>
+                      )}
+                    </td>
+
+                    {canManage && (
+                      <td className="px-5 py-4 text-right">
+                        {canRefund && (
+                          <button
+                            type="button"
+                            onClick={() => setRefundTarget(r)}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                          >
+                            Reconcile Failure
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {refundTarget && (
+        <ProviderFailureDialog
+          reservation={refundTarget}
+          onClose={() => setRefundTarget(null)}
+          onSuccess={() => {
+            setRefundTarget(null);
+            if (onRefresh) onRefresh();
+          }}
+        />
+      )}
+    </>
+  );
+}

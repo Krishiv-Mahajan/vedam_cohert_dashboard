@@ -6988,6 +6988,15 @@ export type Database = {
         };
         Returns: string;
       };
+      confirm_future_benefit: {
+        Args: {
+          p_allotment_qty: number;
+          p_item_id: string;
+          p_notes: string;
+          p_variant_id: string;
+        };
+        Returns: Json;
+      };
       confirm_inventory_receipt: {
         Args: { p_confirm: boolean; p_notes?: string; p_receipt_id: string };
         Returns: undefined;
@@ -7087,9 +7096,28 @@ export type Database = {
         };
         Returns: string;
       };
+      process_benefit_provider_failure: {
+        Args: { p_reason: string; p_reservation_id: string };
+        Returns: Json;
+      };
+      propose_future_benefit: {
+        Args: {
+          p_description: string;
+          p_label: string;
+          p_name: string;
+          p_notes?: string;
+          p_sku: string;
+          p_vc_price: number;
+        };
+        Returns: Json;
+      };
       publish_content_version: {
         Args: { p_version_id: string };
         Returns: undefined;
+      };
+      publish_future_benefit: {
+        Args: { p_item_id: string; p_offer_terms_id: string };
+        Returns: Json;
       };
       publish_mission_version: {
         Args: { p_version_id: string };
