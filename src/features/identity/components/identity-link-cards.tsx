@@ -1,0 +1,259 @@
+import React from "react";
+import type { InstitutionalIdentity, GitHubAccount } from "../types/profile";
+
+interface IdentityLinkCardsProps {
+  userEmail: string;
+  institutionalIdentity: InstitutionalIdentity | null;
+  githubAccount: GitHubAccount | null;
+}
+
+export function IdentityLinkCards({
+  userEmail,
+  institutionalIdentity,
+  githubAccount,
+}: IdentityLinkCardsProps) {
+  const isInstitutionalVerified = institutionalIdentity?.status === "verified";
+  const isGitHubLinked = githubAccount?.status === "active";
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg font-bold text-gray-900">
+          Linked Accounts & Identities
+        </h3>
+        <p className="mt-1 text-xs text-gray-500">
+          Manage your verified external identities. Feature F02 connects your
+          institutional affiliation and open-source contributions to your cohort
+          record.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5">
+        {/* Card 1: Google Authentication (Primary) */}
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 font-bold text-purple-600">
+                G
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900">
+                  Google Account
+                </h4>
+                <p className="text-xs text-gray-500">
+                  Primary Authentication Provider
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Connected
+            </span>
+          </div>
+
+          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <span className="font-medium text-gray-500">Logged in as: </span>
+            <strong className="text-gray-900">{userEmail}</strong>
+          </div>
+        </div>
+
+        {/* Card 2: Institutional Affiliation */}
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-bold text-blue-600">
+                🏛️
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900">
+                  Institutional Identity
+                </h4>
+                <p className="text-xs text-gray-500">
+                  College or University Single Sign-On
+                </p>
+              </div>
+            </div>
+
+            {isInstitutionalVerified ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Verified
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Unlinked · Decision D08
+              </span>
+            )}
+          </div>
+
+          {isInstitutionalVerified && institutionalIdentity ? (
+            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+              <div>
+                <span className="font-medium text-gray-500">Institution: </span>
+                <strong className="text-gray-900">
+                  {institutionalIdentity.institution_name ||
+                    "Verified University"}
+                </strong>
+              </div>
+              <div>
+                <span className="font-medium text-gray-500">Email: </span>
+                <span className="text-gray-900">
+                  {institutionalIdentity.email}
+                </span>
+              </div>
+              {institutionalIdentity.verified_at && (
+                <div className="text-[11px] text-gray-400">
+                  Verified on{" "}
+                  {new Date(
+                    institutionalIdentity.verified_at,
+                  ).toLocaleDateString()}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
+              <p className="text-xs leading-relaxed text-amber-800">
+                <strong>Pending Governance Ratification (Decision D08):</strong>{" "}
+                Institutional single sign-on provider options (Google Workspace
+                or SAML) and institutional email domain whitelists are awaiting
+                governance ratification.
+              </p>
+              <p className="text-[11px] text-amber-700">
+                Institutional verification is temporarily disabled to prevent
+                unverified record creation. No action is required from you at
+                this time.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              disabled
+              title="Verification disabled pending Decision D08 ratification."
+              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="h-3.5 w-3.5"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              Verify Institution (Gated)
+            </button>
+          </div>
+        </div>
+
+        {/* Card 3: GitHub Account Linking */}
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+          <div className="flex items-start justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-900 font-bold text-white">
+                <svg
+                  className="h-5 w-5"
+                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+                  />
+                </svg>
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-gray-900">
+                  GitHub Profile
+                </h4>
+                <p className="text-xs text-gray-500">
+                  Open Source Contribution Identity
+                </p>
+              </div>
+            </div>
+
+            {isGitHubLinked ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Active
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                Unlinked · Decision D08
+              </span>
+            )}
+          </div>
+
+          {isGitHubLinked && githubAccount ? (
+            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+              <div>
+                <span className="font-medium text-gray-500">Username: </span>
+                <strong className="text-gray-900">
+                  @{githubAccount.login}
+                </strong>
+              </div>
+              <div>
+                <span className="font-medium text-gray-500">
+                  Immutable ID:{" "}
+                </span>
+                <span className="font-mono text-gray-700">
+                  {githubAccount.github_user_id}
+                </span>
+              </div>
+              {githubAccount.linked_at && (
+                <div className="text-[11px] text-gray-400">
+                  Linked on{" "}
+                  {new Date(githubAccount.linked_at).toLocaleDateString()}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
+              <p className="text-xs leading-relaxed text-amber-800">
+                <strong>Pending Scope Approval (Decision D08):</strong> GitHub
+                OAuth minimum required scopes (read-only email vs. repository
+                contribution access) are awaiting governance ratification.
+              </p>
+              <p className="text-[11px] text-amber-700">
+                Per Feature Book rules, contribution award attribution relies on
+                immutable GitHub User IDs. Account linking will open once
+                approved OAuth scopes are published.
+              </p>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              disabled
+              title="GitHub linking disabled pending Decision D08 ratification."
+              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="h-3.5 w-3.5"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              Connect GitHub (Gated)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

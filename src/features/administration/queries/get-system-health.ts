@@ -1,0 +1,84 @@
+import { createClient } from "@/lib/supabase/server";
+import type { SystemHealthReport } from "../types/system";
+
+/**
+ * Performs a live health check across database, authentication, storage, and policy governance.
+ */
+export async function getSystemHealth(): Promise<SystemHealthReport> {
+  const startTime = Date.now();
+  let isDatabaseConnected = false;
+  let databaseLatencyMs = 0;
+  let isAuthHealthy = false;
+  let storageBucketsStatus: "healthy" | "degraded" | "unavailable" = "healthy";
+
+  const supabase = await createClient();
+
+  // 1. Check database connectivity & latency
+  try {
+    const { count, error: dbError } = await supabase
+      .from("policy_decisions")
+      .select("*", { count: "exact", head: true });
+
+    if (!dbError && count !== null) {
+      isDatabaseConnected = true;
+      databaseLatencyMs = Date.now() - startTime;
+    }
+  } catch (err) {
+    console.error("[HEALTH_CHECK_DB_ERROR]", err);
+    isDatabaseConnected = false;
+  }
+
+  // 2. Check Auth service reachability
+  try {
+    const { error: authError } = await supabase.auth.getSession();
+    isAuthHealthy = !authError;
+  } catch (err) {
+    console.error("[HEALTH_CHECK_AUTH_ERROR]", err);
+    isAuthHealthy = false;
+  }
+
+  // 3. Check Storage buckets
+  try {
+    const { data: buckets, error: storageError } =
+      await supabase.storage.listBuckets();
+    if (storageError) {
+      storageBucketsStatus = "degraded";
+    } else if (buckets && buckets.length > 0) {
+      storageBucketsStatus = "healthy";
+    }
+  } catch {
+    storageBucketsStatus = "unavailable";
+  }
+
+  // 4. Check Governance decisions D01-D12
+  let totalDecisions = 12;
+  let resolvedCount = 0;
+  let openCount = 12;
+
+  try {
+    const { data: decisions } = await supabase
+      .from("policy_decisions")
+      .select("code, status");
+
+    if (decisions) {
+      totalDecisions = decisions.length;
+      resolvedCount = decisions.filter((d) => d.status === "resolved").length;
+      openCount = decisions.filter((d) => d.status !== "resolved").length;
+    }
+  } catch (err) {
+    console.error("[HEALTH_CHECK_GOVERNANCE_ERROR]", err);
+  }
+
+  return {
+    isDatabaseConnected,
+    databaseLatencyMs,
+    isAuthHealthy,
+    storageBucketsStatus,
+    governanceStatus: {
+      totalDecisions,
+      resolvedCount,
+      openCount,
+    },
+    timestamp: new Date().toISOString(),
+  };
+}

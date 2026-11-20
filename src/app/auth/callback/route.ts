@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  getUserAuthorization,
+  determineCallbackRedirect,
+} from "@/features/identity";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -28,6 +32,30 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/login?error=not_registered`);
   }
 
-  // Authenticated session established successfully
-  return NextResponse.redirect(`${origin}/welcome`);
+  // Verify user authorization against cohort memberships and staff role grants
+  try {
+    const authResult = await getUserAuthorization(supabase, user.id);
+
+    if (authResult.error) {
+      // Internal database query failure: log safely and redirect without exposing internal details
+      console.error(
+        "[AUTH_CALLBACK_ERROR] Database error verifying user authorization",
+      );
+      return NextResponse.redirect(`${origin}/login?error=not_registered`);
+    }
+
+    const next =
+      requestUrl.searchParams.get("next") ||
+      requestUrl.searchParams.get("returnTo");
+
+    const destination = determineCallbackRedirect({
+      isAuthorized: authResult.isAuthorized,
+      destination: next,
+    });
+
+    return NextResponse.redirect(`${origin}${destination}`);
+  } catch (err) {
+    console.error("[AUTH_CALLBACK_UNHANDLED_ERROR]", err);
+    return NextResponse.redirect(`${origin}/login?error=not_registered`);
+  }
 }

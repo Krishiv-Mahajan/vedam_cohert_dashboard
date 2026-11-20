@@ -34,10 +34,19 @@ export function LoginCard({
       const origin =
         typeof window !== "undefined" ? window.location.origin : "";
 
+      let callbackUrl = `${origin}/auth/callback`;
+      if (typeof window !== "undefined") {
+        const searchParams = new URLSearchParams(window.location.search);
+        const target = searchParams.get("returnTo") || searchParams.get("next");
+        if (target) {
+          callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(target)}`;
+        }
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${origin}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       });
 
