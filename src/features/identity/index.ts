@@ -56,3 +56,18 @@ export {
   type SaveDiagnosticInput,
   type SaveDiagnosticResult,
 } from "./types/onboarding";
+export { getNotificationPreferences } from "./queries/get-notification-preferences";
+export { updateNotificationPreferences } from "./actions/update-notification-preferences";
+export { getUserSessions } from "./queries/get-user-sessions";
+export { revokeSessions } from "./actions/revoke-sessions";
+export { NotificationPreferencesForm } from "./components/notification-preferences-form";
+export { ActiveSessionsCard } from "./components/active-sessions-card";
+export {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_METAS,
+  type NotificationCategory,
+  type NotificationPreferenceItem,
+  type NotificationPreferencesResponse,
+  type UpdateNotificationPreferencesInput,
+  type SessionInfo,
+} from "./types/preferences";

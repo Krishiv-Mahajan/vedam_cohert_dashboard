@@ -1,0 +1,168 @@
+import type { Database } from "@/types/database";
+
+export type IdentityLinkStatus =
+  Database["public"]["Enums"]["identity_link_status"];
+export type GitHubAccountStatus =
+  Database["public"]["Enums"]["github_account_status"];
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  full_name: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstitutionalIdentity {
+  id: string;
+  user_id: string;
+  provider: string;
+  subject: string;
+  email: string;
+  institution_name: string | null;
+  status: IdentityLinkStatus;
+  verified_at: string | null;
+  revoked_at: string | null;
+  revoke_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GitHubAccount {
+  id: string;
+  user_id: string;
+  github_user_id: number;
+  login: string;
+  status: GitHubAccountStatus;
+  linked_at: string;
+  unlinked_at: string | null;
+  unlink_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  login_history?: Array<{
+    login: string;
+    observed_at: string;
+  }>;
+}
+
+export interface UpdateProfileInput {
+  full_name: string;
+  display_name?: string | null;
+  bio?: string | null;
+  avatar_url?: string | null;
+}
+
+export interface UpdateProfileResult {
+  success: boolean;
+  data?: UserProfile;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+/**
+ * Validates user-controlled profile inputs against schema constraints.
+ * - full_name: max 200 chars (required, defaults to '')
+ * - display_name: between 1 and 80 chars if provided
+ * - avatar_url: max 2048 chars if provided
+ * - bio: max 2000 chars if provided
+ */
+export function validateProfileInput(input: unknown): {
+  valid: boolean;
+  data?: UpdateProfileInput;
+  fieldErrors?: Record<string, string>;
+} {
+  const fieldErrors: Record<string, string> = {};
+
+  if (!input || typeof input !== "object") {
+    return {
+      valid: false,
+      fieldErrors: { form: "Invalid profile update payload." },
+    };
+  }
+
+  const raw = input as Record<string, unknown>;
+
+  // 1. Full name validation (max 200 chars)
+  let full_name = "";
+  if (raw.full_name !== undefined && raw.full_name !== null) {
+    if (typeof raw.full_name !== "string") {
+      fieldErrors.full_name = "Full name must be text.";
+    } else {
+      full_name = raw.full_name.trim();
+      if (full_name.length > 200) {
+        fieldErrors.full_name = "Full name cannot exceed 200 characters.";
+      }
+    }
+  }
+
+  // 2. Display name validation (between 1 and 80 chars if provided)
+  let display_name: string | null = null;
+  if (raw.display_name !== undefined && raw.display_name !== null) {
+    if (typeof raw.display_name !== "string") {
+      fieldErrors.display_name = "Display name must be text.";
+    } else {
+      const trimmed = raw.display_name.trim();
+      if (trimmed.length > 80) {
+        fieldErrors.display_name = "Display name cannot exceed 80 characters.";
+      } else if (trimmed.length > 0) {
+        display_name = trimmed;
+      }
+    }
+  }
+
+  // 3. Bio validation (max 2000 chars if provided)
+  let bio: string | null = null;
+  if (raw.bio !== undefined && raw.bio !== null) {
+    if (typeof raw.bio !== "string") {
+      fieldErrors.bio = "Bio must be text.";
+    } else {
+      const trimmed = raw.bio.trim();
+      if (trimmed.length > 2000) {
+        fieldErrors.bio = "Bio cannot exceed 2,000 characters.";
+      } else if (trimmed.length > 0) {
+        bio = trimmed;
+      }
+    }
+  }
+
+  // 4. Avatar URL validation (max 2048 chars if provided)
+  let avatar_url: string | null = null;
+  if (raw.avatar_url !== undefined && raw.avatar_url !== null) {
+    if (typeof raw.avatar_url !== "string") {
+      fieldErrors.avatar_url = "Avatar URL must be text.";
+    } else {
+      const trimmed = raw.avatar_url.trim();
+      if (trimmed.length > 2048) {
+        fieldErrors.avatar_url = "Avatar URL cannot exceed 2,048 characters.";
+      } else if (trimmed.length > 0) {
+        // Enforce safe http/https protocol
+        if (
+          !trimmed.startsWith("http://") &&
+          !trimmed.startsWith("https://") &&
+          !trimmed.startsWith("/")
+        ) {
+          fieldErrors.avatar_url = "Avatar URL must use http:// or https://.";
+        } else {
+          avatar_url = trimmed;
+        }
+      }
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { valid: false, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    data: {
+      full_name,
+      display_name,
+      bio,
+      avatar_url,
+    },
+  };
+}

@@ -4,6 +4,79 @@ A chronological record of engineering implementation tasks, architectural decisi
 
 ---
 
+## Task 25 — F36 Manage Personal & System Settings (X02 / A08)
+
+- **Date:** 2026-11-20
+- **Git Branch:** `feat/auth-session-gate`
+- **Objective:** Implement Feature Book F36 "Manage personal and system settings" across Personal Settings Desk (`X02` at `/settings/profile`) and Platform Admin / System Settings Desk (`A08` at `/settings/system`) using an audit-first, security-first approach that separates individual user preferences from system infrastructure configuration.
+- **Strict Module & Domain Boundaries:**
+  1. **Arya (Module 1, 3, 4, 9):** User-facing personal settings (profile display fields, notification category preferences, linked identity cards, active sessions overview) under `src/features/identity/` and `/settings/profile`.
+  2. **Krishiv (Module 2 & 10):** System/governance settings portion of F36 (platform settings table, technical configuration, system health diagnostics, secret redaction, revision history, export) under `src/features/administration/` and `/settings/system`.
+  3. **Dev (Module 5 & 8):** Untouched.
+  4. **Anuruddha (Module 6 & 7):** Untouched.
+- **F36 Acceptance Criteria Matrix & Invariant Verification:**
+  1. **Edit Own Profile & Notification Preferences (X02):**
+     - Display profile edits (`full_name`, `display_name`, `avatar_url`, `bio`) are strictly decoupled from verified identity (`institutional_identities`, `github_accounts`) and membership (`cohort_memberships`, `role_grants`). Users cannot alter their email, verification status, institutional affiliation, or roles via the profile form.
+     - Cross-user profile modifications are blocked at the RLS layer (`profiles.id = auth.uid()`).
+     - Notification preferences: Configurable across 5 standard categories (`announcements`, `learning_progress`, `mentorship`, `reviews`, `rewards`).
+     - **Decision D09 Governance Gate:** Decision `D09` (`Notification channels`) is currently `open`. In-app notification preferences are fully configurable; toggling email notifications fails closed with a clear explanation until D09 is resolved. Fixed underlying database function `private.guard_external_channel()` to cleanly separate table triggers (`notification_deliveries` vs `notification_preferences`).
+  2. **Review Identity Links & Active Sessions (X02):**
+     - **Identity Links:** Read-only inspection cards for institutional identity (roll number, domain, student/staff type, verification timestamp) and GitHub account (username, immutable GitHub user ID). Explicit notice explaining that identity changes require formal re-verification; direct in-place editing is completely forbidden.
+     - **Active Sessions:** Audited provider capabilities. Supabase Auth (GoTrue) does not expose remote hardware device registries or per-device IP logs to client applications. Documented this limitation transparently without fabricating session or device lists. Implemented `signOut({ scope: 'others' })` for revoking all other active device sessions and `signOut({ scope: 'global' })` for terminating all sessions across all devices.
+  3. **Admin Reviews Technical Configuration & Health (A08):**
+     - **System Health Diagnostics:** Live status monitoring across Database (connection latency query), Auth (GoTrue connectivity and session policy), Storage (bucket availability and privacy checks), and Governance (D01–D12 decision resolution status).
+     - **Settings Inventory:** Grouped into 5 namespaces (`app`, `features`, `integrations`, `notifications`, `security`) with search, namespace filtering, and pagination.
+     - **Secret Redaction Invariant:** Key-level regex (`system_settings_no_secrets_check`) and value-level regex (`system_settings_value_no_secrets_check`) check constraints guarantee that passwords, tokens, API keys, service role keys, and private keys can never be stored in `system_settings`. Secrets live exclusively in server environment variables.
+  4. **Apply Authorized Changes with Audit Record & Integration Pre-Flight (A08):**
+     - Authorization: Restricted to `platform_admin`; governance auditors have read-only inspection access; ordinary members have zero access.
+     - **Pre-Flight Integration Testing:** Config validation runs pre-flight tests before applying changes. If pre-flight validation fails, the mutation is aborted and the previous configuration is strictly preserved.
+     - **Revision History:** Every setting update automatically creates a historical record in `public.system_setting_revisions` capturing `changed_by`, `previous_value`, and `new_value`. Revisions are immutable (updates forbidden by trigger).
+     - **Audit Logging:** Database trigger `private.audit_row_change()` logs all setting mutations to `public.audit_events` with actor ID and state diff.
+     - **Sanitized Export:** Export modal provides sanitized JSON and CSV exports with explicit credential protection and actor attribution.
+- **Database Hardening Migration:**
+  - `supabase/migrations/20261120090000_f36_settings_and_system_configuration.sql`:
+    - Fixed `private.guard_external_channel()` branching so `notification_deliveries` evaluates `new.channel` and `notification_preferences` evaluates `new.email_enabled`.
+    - Added check constraint `system_settings_value_no_secrets_check` ensuring `value::text !~* '(service_role|bearer\s+[a-z0-9_-]{20,}|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY)'`.
+    - Added trigger `system_settings_set_updated_at` before update on `public.system_settings`.
+    - Added trigger `system_settings_audit` after insert or update on `public.system_settings` executing `private.audit_row_change()`.
+    - Added RLS read policies for `governance` on `system_settings` and `system_setting_revisions`.
+    - Created lookup index `system_setting_revisions_lookup_idx`.
+    - Seeded standard non-secret configuration keys: `app.maintenance_mode`, `app.session_policy`, `features.public_registration_open`, `features.showcase_public_visibility`, `integrations.github_api_config`, `integrations.email_gateway_config`, `notifications.digest_policy`.
+- **Application & UI Deliverables:**
+  - `src/features/identity/types/preferences.ts`: Zod schemas and TypeScript models for `NotificationPreferenceItem`, `SessionInfo`.
+  - `src/features/identity/queries/get-notification-preferences.ts`: Server query resolving 5 categories with defaults and D09 resolution status.
+  - `src/features/identity/queries/get-user-sessions.ts`: Resolves current session info and transparent provider architecture notice.
+  - `src/features/identity/actions/update-notification-preferences.ts`: Server action validating inputs, asserting D09 for email, and updating preferences under user JWT.
+  - `src/features/identity/actions/revoke-sessions.ts`: Server action calling `signOut({ scope: 'others' })` and `signOut({ scope: 'global' })`.
+  - `src/features/identity/components/notification-preferences-form.tsx`: Category toggles with Decision D09 hold indicators and clear explanations.
+  - `src/features/identity/components/active-sessions-card.tsx`: Session overview card, provider capability notice, and revocation modal triggers.
+  - `src/app/(dashboard)/settings/profile/page.tsx`: Updated with sub-navigation, profile form, identity cards, notification preferences form, and active sessions card.
+  - `src/features/administration/types/system.ts`: Zod schemas and models for `SystemSettingItem`, `SystemSettingRevisionItem`, `SystemHealthReport`, `IntegrationTestResult`.
+  - `src/features/administration/queries/get-system-settings.ts`: Retrieves non-secret system settings with updater names and revision counts.
+  - `src/features/administration/queries/get-system-health.ts`: Live health checks across database (latency), auth, storage, and governance status (D01–D12).
+  - `src/features/administration/actions/test-system-integration.ts`: Pre-flight integration test validator.
+  - `src/features/administration/actions/update-system-setting.ts`: Enforces secret rejection, pre-flight test failure abort (preserving previous config), and updates `system_settings`.
+  - `src/features/administration/actions/get-system-setting-revisions.ts`: Server action returning full revision history.
+  - `src/features/administration/actions/export-system-settings.ts`: Sanitized JSON and CSV export without secret credentials.
+  - `src/features/administration/components/system-health-card.tsx`: Status panel for DB latency, Auth, Storage, and Governance.
+  - `src/features/administration/components/setting-edit-dialog.tsx`: Modal for editing JSON configuration with "Test Integration Pre-flight" button.
+  - `src/features/administration/components/setting-revisions-dialog.tsx`: Modal inspecting historical revisions and value diffs.
+  - `src/features/administration/components/system-export-dialog.tsx`: Safe configuration export modal.
+  - `src/features/administration/components/system-settings-view.tsx`: Platform Admin / System Settings desk (A08) view with search, namespace tabs, health card, and action modals.
+  - `src/app/(dashboard)/settings/system/page.tsx`: Protected A08 page checking `platform_admin` / `governance` roles.
+  - `src/features/identity/index.ts` & `src/features/administration/index.ts`: Updated barrel exports.
+- **Testing & Verification:**
+  - `supabase/tests/database/11_f36_settings_and_system_configuration.test.sql`: 24 pgTAP subtests covering secret rejection, value secret rejection, ordinary student read/write denial, platform admin permissions, governance read permissions and mutation blocking, revision tracking, audit event generation, delete/update immutability triggers, notification preferences isolation, D09 fail-closed protection, display profile updates and isolation, and identity link read-only protection.
+  - **All 11 database test suites (349 tests total) passed with 100% success.**
+  - `src/features/identity/__tests__/preferences.test.ts`: 11 unit tests passing.
+  - `src/features/administration/__tests__/system.test.ts`: 10 unit tests passing.
+  - `src/features/administration/__tests__/system-ui.test.ts`: 4 unit tests passing.
+  - Total: 25 unit tests passing.
+  - `npm run check`: ESLint, TypeScript, and Prettier checks passed with 0 errors.
+  - `npm run build`: Production Next.js Turbopack build succeeded with 0 errors across all 24 routes.
+
+---
+
 ## Task 24 — F35 Continue After Graduation & Alumni Desk (S16 / A01)
 
 - **Date:** 2026-11-20

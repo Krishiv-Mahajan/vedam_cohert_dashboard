@@ -128,3 +128,17 @@ export { AuditTimelineTable } from "./components/audit-timeline-table";
 export { AuditInbox } from "./components/audit-inbox";
 export { GraduateMemberDialog } from "./components/graduate-member-dialog";
 export { CohortMembersTab } from "./components/cohort-members-tab";
+
+// System Settings & Health (F36 / A08)
+export * from "./types/system";
+export { getSystemSettings } from "./queries/get-system-settings";
+export { getSystemSettingRevisions } from "./actions/get-system-setting-revisions";
+export { getSystemHealth } from "./queries/get-system-health";
+export { testSystemIntegration } from "./actions/test-system-integration";
+export { updateSystemSetting } from "./actions/update-system-setting";
+export { exportSystemSettings } from "./actions/export-system-settings";
+export { SystemHealthCard } from "./components/system-health-card";
+export { SettingEditDialog } from "./components/setting-edit-dialog";
+export { SettingRevisionsDialog } from "./components/setting-revisions-dialog";
+export { SystemExportDialog } from "./components/system-export-dialog";
+export { SystemSettingsView } from "./components/system-settings-view";
