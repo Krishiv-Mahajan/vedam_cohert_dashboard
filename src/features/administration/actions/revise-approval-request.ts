@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { isAuthorizedForApprovals } from "../utils/approvals-authorization";
 import {
   validateReviseInput,
   type ActionResult,
@@ -47,6 +49,15 @@ export async function reviseApprovalRequest(
         success: false,
         error:
           "Authentication required. Please sign in to revise this request.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only authorized staff members can revise operational approval requests.",
       };
     }
 

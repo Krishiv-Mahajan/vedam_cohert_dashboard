@@ -1,4 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import {
+  isAuthorizedForApprovals,
+  canDecideApprovalRequest,
+} from "../utils/approvals-authorization";
 import type {
   ApprovalDecisionItem,
   ApprovalRequestDetail,
@@ -29,6 +34,11 @@ export async function getApprovalRequestDetail(
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
+      return null;
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
       return null;
     }
 
@@ -80,59 +90,30 @@ export async function getApprovalRequestDetail(
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
 
-    // 3. Fetch caller role grants to determine decision eligibility (presentation hint)
-    const { data: userGrants } = await supabase
-      .from("role_grants")
-      .select(
-        "role, scope_type, scope_id, status, valid_from, valid_until, revoked_at",
-      )
-      .eq("user_id", user.id)
-      .eq("status", "active");
-
-    const now = new Date();
-    const hasActiveGrant = (userGrants ?? []).some((grant) => {
-      // Must not be revoked
-      if (grant.revoked_at) return false;
-      // Must be within valid time window
-      if (grant.valid_from && new Date(grant.valid_from) > now) return false;
-      if (grant.valid_until && new Date(grant.valid_until) <= now) return false;
-
-      // In PostgreSQL decide_approval_request RPC:
-      // v_actor := private.require_role(array[v_request.approver_role], v_request.cohort_id);
-      // Caller must hold the exact approver_role configured on the request.
-      if (grant.role !== request.approver_role) return false;
-
-      // Scope verification: global grant satisfies any cohort; cohort grant must match request.cohort_id
-      if (grant.scope_type === "global") return true;
-      if (
-        request.cohort_id &&
-        grant.scope_type === "cohort" &&
-        grant.scope_id === request.cohort_id
-      ) {
-        return true;
-      }
-      return false;
-    });
-
+    // 3. Compute decision and withdrawal eligibility based on authResult & scope invariants
     const isRequester = user.id === request.requested_by;
+
+    const isGovOrAdmin = (authResult.activeRoles ?? []).some(
+      (g) => g.role === "governance" || g.role === "platform_admin",
+    );
 
     // In PostgreSQL withdraw_approval_request RPC:
     // Caller must be requester OR hold active governance or platform_admin role
-    const isGovOrAdmin = (userGrants ?? []).some((g) => {
-      if (g.revoked_at) return false;
-      if (g.valid_from && new Date(g.valid_from) > now) return false;
-      if (g.valid_until && new Date(g.valid_until) <= now) return false;
-      return g.role === "governance" || g.role === "platform_admin";
-    });
-
-    // Presentation hints only: RPCs enforce authoritative authorization on mutation
     const canWithdraw =
       (isRequester || isGovOrAdmin) &&
       ["submitted", "changes_requested"].includes(request.status);
 
-    // Separation of duties: requesters must recuse from deciding their own request
-    const canDecide =
-      !isRequester && request.status === "submitted" && hasActiveGrant;
+    // Separation of duties & scope checks enforced via canDecideApprovalRequest
+    const decisionCheck = canDecideApprovalRequest(
+      authResult,
+      {
+        requested_by: request.requested_by,
+        approver_role: request.approver_role,
+        cohort_id: request.cohort_id,
+      },
+      user.id,
+    );
+    const canDecide = request.status === "submitted" && decisionCheck.canDecide;
 
     const cohort = Array.isArray(request.cohorts)
       ? request.cohorts[0]

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canReserveRewards } from "@/features/administration/utils/admin-authorization";
 import {
   ReserveBenefitSchema,
   type ReserveBenefitInput,
@@ -33,6 +35,15 @@ export async function reserveFutureBenefit(
 
     if (!user) {
       return { success: false, error: "Authentication required" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canReserveRewards(authResult)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only active or graduated cohort members can reserve rewards.",
+      };
     }
 
     const { data, error } = await supabase.rpc("reserve_reward", {

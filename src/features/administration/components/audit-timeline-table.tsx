@@ -12,6 +12,7 @@ import {
 import type { AuditEventItem } from "../types/audit";
 import { formatActionBadge } from "../utils/audit-sanitizer";
 import { AuditEventDetailDialog } from "./audit-event-detail-dialog";
+import { EmptyState } from "@/components/shared/EmptyState";
 
 interface AuditTimelineTableProps {
   events: AuditEventItem[];
@@ -38,18 +39,11 @@ export function AuditTimelineTable({
 
   if (events.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center shadow-xs">
-        <div className="rounded-full bg-purple-50 p-3 text-purple-700">
-          <SearchX className="h-6 w-6" />
-        </div>
-        <h3 className="mt-4 text-sm font-semibold text-zinc-900">
-          No Audit Events Match the Filters
-        </h3>
-        <p className="mt-1 max-w-sm text-xs text-zinc-500">
-          No business decisions, balance adjustments, permission changes, or
-          import actions were found matching your current filter criteria.
-        </p>
-      </div>
+      <EmptyState
+        icon={SearchX}
+        title="No Audit Events Match the Filters"
+        description="No business decisions, balance adjustments, permission changes, or import actions were found matching your current filter criteria."
+      />
     );
   }
 

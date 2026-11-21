@@ -7,6 +7,23 @@ export * from "./types/audit";
 export * from "./utils/import-parser";
 export * from "./utils/audit-sanitizer";
 export {
+  isAuthorizedForApprovals,
+  canDecideApprovalRequest,
+} from "./utils/approvals-authorization";
+export {
+  hasGlobalAdmin,
+  canAccessCohortAdmin,
+  canAccessRolesAdmin,
+  canAccessPoliciesAdmin,
+  canAccessImportsAdmin,
+  canAccessAuditAdmin,
+  canAccessSystemAdmin,
+  canAccessOnboarding,
+  canAccessAlumni,
+  canAccessRewards,
+  getAdminSubNavCapabilities,
+} from "./utils/admin-authorization";
+export {
   type GrantScopeType,
   type RoleGrantStatus,
   type RequestRoleGrantInput,

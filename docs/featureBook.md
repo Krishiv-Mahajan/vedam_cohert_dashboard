@@ -95,6 +95,41 @@ The source workbook contains planning assumptions. The dashboard must not turn p
 
 The sheet supplies approved learning plans and policy references. The dashboard owns live evidence, decisions, wallet entries, stock events and role grants. GitHub supplies identity and merge evidence. Integration workers cannot authorize awards or change policy.
 
+## **Cross-Module Critical Workflows**
+
+The following lifecycle chains span across multiple features and developer modules. Each chain represents cross-module data flow and operational dependencies; **they do not change underlying developer module ownership** (as defined in [`docs/TEAM_DEVELOPMENT.md`](TEAM_DEVELOPMENT.md)).
+
+> [!WARNING]
+> **Anti-Simplification Notice:** None of these critical flows may be simplified into naive CRUD or unverified happy paths. Verification, independent sign-offs, recusal checks, ledger holds, and append-only audits are mandatory throughout.
+
+1. **Admissions and Placement (Modules 2, 3, 4, 10)**  
+   `Application (F03) → Onboarding (F04) → Readiness / Diagnostics (F04) → Track Placement (F08 / F30) → Pod Assignment (F08 / F09)`  
+   *Applicant verified, baseline workstation setup completed, diagnostic practical assessed, authoritative placement recorded, and mentor pod assigned.*
+
+2. **Learning (Modules 3, 4)**  
+   `Mission / Session (F05 / F06) → Learning Submission (F07) → Review / Feedback (F07 / F09) → Revision / Resubmission (F07) → Acceptance (F07)`  
+   *Milestones and missions guide learning; mentors review evidence and unblock learners. Acceptance validates learning progress but never directly issues contribution awards.*
+
+3. **Contribution and Awards (Modules 5, 6, 10)**  
+   `GitHub Evidence (F12) → Unique Contribution Claim (F13) → Eligibility Evaluation (F14) → Independent Verification (F15) → Quality Scoring (F15) → Required Reviews (F15 / F38) → Award Decision (F15) → XP / VC Ledger Entry (F17)`  
+   *Pull requests from eligible repositories are verified against quality rubrics. B3/B4 require two independent reviews (plus senior signoff for B4). Idempotent decision issues non-spendable XP and redeemable VC to append-only ledgers.*
+
+4. **Appeals and Corrections (Modules 5, 6, 10)**  
+   `Original Decision (F15 / F18) → Appeal (F16) → Independent Review (recusal when applicable) (F16) → Final Decision (F16) → Correction / Reversal (if needed) (F15 / F17) → Audit Record (F34)`  
+   *Original reviewers and decision makers strictly recuse. Corrections create linked reversal rows in append-only ledgers rather than mutating historic rows.*
+
+5. **Rewards and Fulfillment (Modules 6, 10)**  
+   `Catalogue (F18) → Inventory Eligibility (F19) → Reservation + VC Hold (F20) → Fulfillment Confirmation (F20) → Final VC Debit (F17 / F20)`  
+   *Available VC = posted VC − active holds. Holds lock both VC and physical/digital stock at reservation. VC is permanently debited only upon confirmed fulfillment. Cancellation or expiration releases holds back to available balance and stock.*
+
+6. **Inventory and Finance (Modules 6, 10)**  
+   `Stock Proposal (F19) → Approval (F21 / F38) → Procurement / Commitment (F21) → Receipt Verification (F19) → Actual / Reconciliation (F21)`  
+   *Proposed merchandise quantities are never redeemable stock. Independent receiving and reconciliation verify physical stock before items become available in the catalogue.*
+
+7. **Graduation and Alumni (Modules 7, 8, 2, 4)**  
+   `Graduation Assessment (F24) → Graduation (F24 / F35) → Portfolio / Consent (F25 / F26) → Alumni Continuity (F35)`  
+   *Day 179 technical defense and Day 180 milestone verify graduation. Graduation preserves complete lifetime XP and portfolio history, respects item-level publication consent, and must never automatically grant mentor or staff permissions.*
+
 # **Roles and visibility 1**
 
 Permissions combine a capability with a record scope. A role name alone does not grant access to every student, cohort, wallet or support case. One person may hold several approved grants, with conflict checks for each action.

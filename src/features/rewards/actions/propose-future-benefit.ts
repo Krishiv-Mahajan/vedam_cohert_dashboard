@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRewardsAdmin } from "@/features/administration/utils/admin-authorization";
 import {
   ProposeFutureBenefitSchema,
   type ProposeFutureBenefitInput,
@@ -34,6 +36,15 @@ export async function proposeFutureBenefit(
 
     if (!user) {
       return { success: false, error: "Authentication required" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessRewardsAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only rewards custodians or finance leads can propose future benefits.",
+      };
     }
 
     const { data, error } = await supabase.rpc("propose_future_benefit", {

@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessAuditAdmin } from "../utils/admin-authorization";
 import {
   auditExportSchema,
   type AuditExportInput,
@@ -60,6 +62,17 @@ export async function exportAuditTrail(
         format: filters.format,
         fileName: "",
         error: "Authentication required",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessAuditAdmin(authResult)) {
+      return {
+        success: false,
+        format: filters.format,
+        fileName: "",
+        error:
+          "Permission denied: Only governance or platform admin members can export the audit trail.",
       };
     }
 

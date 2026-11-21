@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { isAuthorizedForApprovals } from "../utils/approvals-authorization";
 import {
   validateWithdrawInput,
   type ActionResult,
@@ -47,6 +49,15 @@ export async function withdrawApproval(
         success: false,
         error:
           "Authentication required. Please sign in to withdraw this request.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only authorized staff members can withdraw operational approval requests.",
       };
     }
 

@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessAuditAdmin } from "../utils/admin-authorization";
 import {
   auditFilterSchema,
   type AuditFilterInput,
@@ -44,6 +46,31 @@ export async function getAuditEvents(
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
+    if (!user) {
+      return {
+        events: [],
+        totalCount: 0,
+        page,
+        pageSize,
+        totalPages: 0,
+        canExport: false,
+        currentUserRole: null,
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessAuditAdmin(authResult)) {
+      return {
+        events: [],
+        totalCount: 0,
+        page,
+        pageSize,
+        totalPages: 0,
+        canExport: false,
+        currentUserRole: null,
+      };
+    }
 
     if (!user) {
       return {

@@ -2,7 +2,9 @@ import React from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
 
 export const metadata: Metadata = {
@@ -15,6 +17,14 @@ export default async function AccessDeniedPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // If the user is already authenticated and authorized, redirect to dashboard
+  if (user) {
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (authResult.isAuthorized) {
+      redirect("/welcome");
+    }
+  }
 
   const userEmail = user?.email;
 
@@ -68,8 +78,17 @@ export default async function AccessDeniedPage() {
 
         {/* Actions */}
         <div className="mt-8 flex flex-col gap-3">
+          {user && (
+            <Link
+              href="/apply"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-[#7C3AED] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all duration-200 hover:bg-[#6D28D9] active:scale-[0.98]"
+            >
+              Continue Application Draft &rarr;
+            </Link>
+          )}
+
           {user ? (
-            <SignOutButton className="w-full" variant="solid" />
+            <SignOutButton className="w-full" variant="outline" />
           ) : (
             <Link
               href="/login"

@@ -91,7 +91,7 @@ Also owns wiring **`src/proxy.ts`** (session refresh) and auth route group `(aut
 
 ## Confirmed ownership decisions
 
-These eight boundaries are **agreed**. Treat them as authoritative when planning work and reviews.
+These eight boundaries are **agreed**. Treat them as authoritative when planning work and reviews. Full cross-module operational lifecycles are documented in [`featureBook.md`](featureBook.md#cross-module-critical-workflows); they represent runtime dependency chains and do not alter module ownership.
 
 ### 1. F25 Portfolio and F26 Recognition
 

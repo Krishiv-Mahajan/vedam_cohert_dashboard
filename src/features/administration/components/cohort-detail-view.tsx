@@ -71,6 +71,10 @@ export function CohortDetailView({
     ),
   );
   const [savingTrackId, setSavingTrackId] = useState<string | null>(null);
+  const [trackCapacityMessage, setTrackCapacityMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Schedule Filter
   const [selectedPhase, setSelectedPhase] = useState<string>("all");
@@ -108,9 +112,10 @@ export function CohortDetailView({
   // Handle Track Capacity Save
   const handleSaveTrackCapacity = async (cohortTrackId: string) => {
     setSavingTrackId(cohortTrackId);
+    setTrackCapacityMessage(null);
     const trackConfig = trackCapacities[cohortTrackId];
 
-    await updateCohortTrackCapacity({
+    const res = await updateCohortTrackCapacity({
       cohortTrackId,
       cohortId: cohort.id,
       capacity: trackConfig?.capacity ?? null,
@@ -118,6 +123,18 @@ export function CohortDetailView({
     });
 
     setSavingTrackId(null);
+
+    if (res.success) {
+      setTrackCapacityMessage({
+        type: "success",
+        text: "Track capacity and status updated successfully.",
+      });
+    } else {
+      setTrackCapacityMessage({
+        type: "error",
+        text: res.error ?? "Failed to update track capacity.",
+      });
+    }
   };
 
   // Filter Schedule Days
@@ -580,6 +597,18 @@ export function CohortDetailView({
               Total Allocation: {cohort.totalCapacity} Seats
             </div>
           </div>
+
+          {trackCapacityMessage && (
+            <div
+              className={`mt-4 rounded-xl border p-3 text-xs ${
+                trackCapacityMessage.type === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+              }`}
+            >
+              {trackCapacityMessage.text}
+            </div>
+          )}
 
           <div className="mt-4 divide-y divide-gray-100">
             {cohort.tracks.map((track) => {

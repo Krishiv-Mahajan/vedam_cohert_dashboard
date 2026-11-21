@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 
 export interface CohortMemberItem {
   id: string;
@@ -28,6 +30,19 @@ export async function getCohortMembers(
   cohortId: string,
 ): Promise<CohortMemberItem[]> {
   const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return [];
+  }
+
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessCohortAdmin(authResult, cohortId)) {
+    return [];
+  }
 
   const { data, error } = await supabase
     .from("cohort_memberships")

@@ -1,11 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import { getAlumniStatus, AlumniDashboard } from "@/features/portfolio";
+import { canAccessAlumni } from "@/features/administration";
 
 export const metadata: Metadata = {
   title: "Alumni & Continuing Community (F35) | Vedam School of Technology",
@@ -24,44 +23,18 @@ export default async function AlumniPage() {
     redirect("/login");
   }
 
+  // Enforce learner / alumni eligibility: requires student cohort membership
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessAlumni(authResult)) {
+    redirect("/access-denied");
+  }
+
   const alumniData = await getAlumniStatus(user.id);
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Alumni Desk (S16)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/welcome"
-              className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-purple-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Dashboard</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Container */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <AlumniDashboard
           initialData={alumniData}
           userEmail={user.email || ""}

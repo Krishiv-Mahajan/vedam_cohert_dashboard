@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import { getSystemSettings } from "../queries/get-system-settings";
 
 export interface SystemSettingsExportResult {
@@ -37,6 +39,17 @@ export async function exportSystemSettings(
         format,
         filename: "",
         error: "Authentication required to export system settings.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessSystemAdmin(authResult)) {
+      return {
+        success: false,
+        format,
+        filename: "",
+        error:
+          "Unauthorized: only platform administrators and governance can export system settings.",
       };
     }
 

@@ -1,15 +1,15 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ShieldAlert } from "lucide-react";
+import { AdminSubNav } from "@/components/layout";
 import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization, SignOutButton } from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity";
 import {
   getSystemSettings,
   getSystemHealth,
   SystemSettingsView,
+  canAccessSystemAdmin,
+  getAdminSubNavCapabilities,
 } from "@/features/administration";
 
 export const metadata: Metadata = {
@@ -32,60 +32,11 @@ export default async function SettingsSystemPage() {
 
   // 1. Evaluate user authorization & roles
   const authResult = await getUserAuthorization(supabase, user.id);
-  const isPlatformAdmin = authResult.activeRoles.some(
-    (r) => r.role === "platform_admin",
-  );
-  const isGovernance = authResult.activeRoles.some(
-    (r) => r.role === "governance",
-  );
-
-  const canInspect = isPlatformAdmin || isGovernance;
-
-  if (!canInspect) {
-    return (
-      <div className="min-h-screen bg-[#FAF8FF]">
-        <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
-              <Link href="/welcome">
-                <Image
-                  src="/brand/vedam-logo.png"
-                  alt="Vedam School of Technology"
-                  width={140}
-                  height={40}
-                  className="h-8 w-auto object-contain"
-                  priority
-                />
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-xs">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-              <ShieldAlert className="h-6 w-6" />
-            </div>
-            <h2 className="mt-4 text-lg font-bold text-gray-900">
-              Access Restricted to Platform Administrators (A08)
-            </h2>
-            <p className="mt-2 text-xs text-gray-600">
-              Technical infrastructure settings and system health reports
-              require an active Platform Administrator or Governance role grant.
-            </p>
-            <div className="mt-6 flex justify-center gap-4">
-              <Link
-                href="/settings/profile"
-                className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-              >
-                &larr; Return to Personal Settings
-              </Link>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+  if (!canAccessSystemAdmin(authResult)) {
+    redirect("/access-denied");
   }
+
+  const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Fetch system settings and health
   const { settings, canManageSettings, canInspectSettings } =
@@ -93,44 +44,22 @@ export default async function SettingsSystemPage() {
   const health = await getSystemHealth();
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              System Settings &amp; Health (A08)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/welcome"
-              className="text-xs font-medium text-purple-600 hover:text-purple-700"
-            >
-              &larr; Back to Dashboard
-            </Link>
-            <SignOutButton
-              variant="outline"
-              className="px-3.5 py-1.5 text-xs"
-            />
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+
+        {/* Title */}
+        <div className="mb-6">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            System Settings &amp; Health (A08)
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Review technical infrastructure configuration, integration
+            parameters, and live system health.
+          </p>
+        </div>
+
         <SystemSettingsView
           settings={settings}
           health={health}
