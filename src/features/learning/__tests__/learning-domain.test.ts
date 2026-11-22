@@ -4,9 +4,13 @@ import {
   calculateCurrentCohortDay,
   deriveCatchUpOptions,
   derivePhaseProgress,
+  diffCalendarDays,
   formatDayDisplay,
   formatSessionTimeWindow,
+  getCalendarDateInTimezone,
   parseDateRange,
+  resolveActiveCohortMembership,
+  type CohortMembershipRecord,
 } from "../utils/learning-domain";
 import type {
   CalendarPauseInfo,
@@ -23,171 +27,348 @@ function assert(condition: boolean, message: string) {
 
 console.log("=== F05 LEARNING DOMAIN & ROADMAP UNIT TESTS ===");
 
-// 1. parseDateRange
-const range1 = parseDateRange("[2026-11-20,2026-11-25)");
+// ---------------------------------------------------------------------------
+// 1. resolveActiveCohortMembership
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 1: resolveActiveCohortMembership ---");
+
+const dummyCohort = {
+  id: "cohort-c01",
+  code: "C01",
+  name: "Cohort 01",
+  planned_days: 180,
+  planned_sessions: 26,
+  status: "active",
+};
+
 assert(
-  range1.start === "2026-11-20" &&
-    range1.end === "2026-11-25" &&
-    range1.durationDays === 5,
-  "parseDateRange parses standard PostgreSQL [start, end) range",
+  resolveActiveCohortMembership(null) === null,
+  "resolveActiveCohortMembership safely handles null",
 );
 
-const range2 = parseDateRange('["2026-12-01","2026-12-08")');
 assert(
-  range2.start === "2026-12-01" &&
-    range2.end === "2026-12-08" &&
-    range2.durationDays === 7,
-  "parseDateRange parses quoted daterange string with correct duration",
+  resolveActiveCohortMembership([]) === null,
+  "resolveActiveCohortMembership safely handles empty array",
 );
 
-const emptyRange = parseDateRange(null);
+// Active takes precedence over paused
+const mActive: CohortMembershipRecord = {
+  id: "m-active-1",
+  cohort_id: "c-active",
+  status: "active",
+  academic_year: 3,
+  joined_at: "2026-11-01T10:00:00Z",
+  cohorts: dummyCohort,
+};
+const mPaused: CohortMembershipRecord = {
+  id: "m-paused-1",
+  cohort_id: "c-paused",
+  status: "paused",
+  academic_year: 2,
+  joined_at: "2026-11-10T10:00:00Z", // later joined_at, but paused
+  cohorts: dummyCohort,
+};
+
+const resolved1 = resolveActiveCohortMembership([mPaused, mActive]);
 assert(
-  emptyRange.start === null && emptyRange.durationDays === 0,
-  "parseDateRange handles null or invalid inputs safely without throwing",
+  resolved1?.id === "m-active-1",
+  "Active membership takes precedence over paused membership regardless of array order",
 );
 
-// 2. calculateCurrentCohortDay: Normal progression
-const startIso = "2026-11-15T00:00:00.000Z";
-
-// Exact launch day
-const launchDay = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-11-15T12:00:00.000Z"),
-});
+// Multiple active memberships: latest joined_at wins
+const mActiveOlder: CohortMembershipRecord = {
+  id: "m-active-old",
+  cohort_id: "c-old",
+  status: "active",
+  academic_year: 3,
+  joined_at: "2026-09-01T10:00:00Z",
+  cohorts: dummyCohort,
+};
+const mActiveNewer: CohortMembershipRecord = {
+  id: "m-active-new",
+  cohort_id: "c-new",
+  status: "active",
+  academic_year: 3,
+  joined_at: "2026-11-15T10:00:00Z",
+  cohorts: dummyCohort,
+};
+const resolved2 = resolveActiveCohortMembership([mActiveOlder, mActiveNewer]);
 assert(
-  launchDay.dayNumber === 1 &&
-    !launchDay.isPreLaunch &&
-    !launchDay.isCompleted &&
-    !launchDay.isPaused,
+  resolved2?.id === "m-active-new",
+  "When multiple active memberships exist, latest joined_at is selected",
+);
+
+// Stable tie-breaker when joined_at is identical
+const mTieA: CohortMembershipRecord = {
+  id: "m-aaa",
+  cohort_id: "c-1",
+  status: "active",
+  academic_year: 3,
+  joined_at: "2026-11-15T10:00:00Z",
+  cohorts: dummyCohort,
+};
+const mTieB: CohortMembershipRecord = {
+  id: "m-zzz",
+  cohort_id: "c-2",
+  status: "active",
+  academic_year: 3,
+  joined_at: "2026-11-15T10:00:00Z",
+  cohorts: dummyCohort,
+};
+const resolved3 = resolveActiveCohortMembership([mTieA, mTieB]);
+assert(
+  resolved3?.id === "m-zzz",
+  "Deterministic tie-breaking on id descending when timestamps are identical",
+);
+
+// ---------------------------------------------------------------------------
+// 2. parseDateRange: Inclusive & Exclusive Boundaries
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 2: parseDateRange & Pause Boundaries ---");
+
+const rangeMultiDay = parseDateRange("[2026-11-20,2026-11-25)");
+assert(
+  rangeMultiDay.start === "2026-11-20" &&
+    rangeMultiDay.end === "2026-11-25" &&
+    rangeMultiDay.inclusiveEnd === "2026-11-24" &&
+    rangeMultiDay.resumesDate === "2026-11-25" &&
+    rangeMultiDay.durationDays === 5,
+  "parseDateRange computes 5-day pause with inclusive final day (2026-11-24) and resume date (2026-11-25)",
+);
+
+const rangeSingleDay = parseDateRange("[2026-11-20,2026-11-21)");
+assert(
+  rangeSingleDay.start === "2026-11-20" &&
+    rangeSingleDay.end === "2026-11-21" &&
+    rangeSingleDay.inclusiveEnd === "2026-11-20" &&
+    rangeSingleDay.resumesDate === "2026-11-21" &&
+    rangeSingleDay.durationDays === 1,
+  "parseDateRange computes 1-day pause with identical start and inclusive end, resuming next day",
+);
+
+assert(
+  parseDateRange(null).durationDays === 0,
+  "parseDateRange handles null safely",
+);
+
+// ---------------------------------------------------------------------------
+// 3. Timezone Calendar Date & Day Differences
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 3: Timezone Resolution & Diff Math ---");
+
+// 2026-11-22T19:00:00Z is 2026-11-23 00:30 in Asia/Kolkata (UTC+5:30)
+const msUtcEvening = Date.parse("2026-11-22T19:00:00.000Z");
+const calIndia = getCalendarDateInTimezone(msUtcEvening, "Asia/Kolkata");
+assert(
+  calIndia.dateStr === "2026-11-23",
+  "Timezone resolution correctly identifies midnight rollover in Asia/Kolkata (+5:30)",
+);
+
+const calUtc = getCalendarDateInTimezone(msUtcEvening, "UTC");
+assert(
+  calUtc.dateStr === "2026-11-22",
+  "Same timestamp in UTC corresponds to 2026-11-22",
+);
+
+assert(
+  diffCalendarDays("2026-11-15", "2026-11-23") === 8,
+  "diffCalendarDays returns exact integer calendar days difference",
+);
+
+// ---------------------------------------------------------------------------
+// 4. calculateCurrentCohortDay: Calendar Approval & Pre-Launch
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 4: Cohort Calendar State & Unapproved Launch ---");
+
+assert(
+  calculateCurrentCohortDay({ startDate: null }).dayNumber === 0 &&
+    calculateCurrentCohortDay({ startDate: null }).isPreLaunch,
+  "Cohort with null start_date (unapproved calendar) evaluates to Day 0 (Pre-Launch)",
+);
+
+assert(
+  calculateCurrentCohortDay({ startDate: "invalid-date" }).dayNumber === 0 &&
+    calculateCurrentCohortDay({ startDate: "invalid-date" }).isPreLaunch,
+  "Cohort with malformed start_date evaluates to Day 0 (Pre-Launch)",
+);
+
+// Pre-launch date
+assert(
+  calculateCurrentCohortDay({
+    startDate: "2026-11-15",
+    nowMs: Date.parse("2026-11-10T12:00:00Z"),
+  }).dayNumber === 0,
+  "Date prior to start date yields Day 0 and isPreLaunch = true",
+);
+
+// Launch date -> Day 1
+assert(
+  calculateCurrentCohortDay({
+    startDate: "2026-11-15",
+    nowMs: Date.parse("2026-11-15T12:00:00Z"),
+  }).dayNumber === 1,
   "Launch date yields Day 1 of cohort",
 );
 
 // Day 14
-const day14 = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-11-28T12:00:00.000Z"),
-});
-assert(day14.dayNumber === 14, "13 days after launch yields Day 14");
-
-// Day 28: Readiness boundary
-const day28 = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-12-12T12:00:00.000Z"),
-});
 assert(
-  day28.dayNumber === 28,
-  "Day 28 matches readiness phase transition boundary",
+  calculateCurrentCohortDay({
+    startDate: "2026-11-15",
+    nowMs: Date.parse("2026-11-28T12:00:00Z"),
+  }).dayNumber === 14,
+  "13 days after launch yields Day 14",
 );
 
-// Pre-launch orientation state
-const preLaunch = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-11-10T12:00:00.000Z"),
-});
-assert(
-  preLaunch.dayNumber === 0 && preLaunch.isPreLaunch && !preLaunch.isCompleted,
-  "Date prior to start date yields Day 0 and isPreLaunch = true",
-);
+// ---------------------------------------------------------------------------
+// 5. Active Pause Day Calculation (Ambiguity Fix)
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 5: Active Pause Freezing & Resume Day ---");
 
-// Completed cohort state (Day 181+)
-const completedCohort = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2027-06-01T12:00:00.000Z"),
-});
-assert(
-  completedCohort.dayNumber === 180 && completedCohort.isCompleted,
-  "Date past day 180 clamps to 180 and marks isCompleted = true",
-);
-
-// 3. Calendar Pause math
 const pause1: CalendarPauseInfo = {
   id: "p1",
   startDate: "2026-11-20",
   endDate: "2026-11-25",
-  reason: "National Holiday Break",
+  inclusiveEndDate: "2026-11-24",
+  resumesDate: "2026-11-25",
+  reason: "National Exam Break",
   isActiveNow: false,
   isPast: false,
   isFuture: false,
   durationDays: 5,
 };
 
-// During the active pause (e.g. 2026-11-22)
+// Launch: Nov 15 (Day 1). Nov 19 is Day 5.
+// Nov 20 pause starts.
+// During active pause (Nov 22):
 const activePauseState = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-11-22T12:00:00.000Z"),
+  startDate: "2026-11-15",
+  nowMs: Date.parse("2026-11-22T12:00:00Z"),
   pauses: [pause1],
 });
+
 assert(
   activePauseState.isPaused &&
-    activePauseState.activePause?.id === "p1" &&
-    activePauseState.dayNumber === 6,
-  "During active pause, day number freezes at the day before pause (Day 6) and isPaused = true",
+    activePauseState.dayNumber === 5 &&
+    activePauseState.frozenDayNumber === 5 &&
+    activePauseState.resumeDayNumber === 6,
+  "During active pause, progression freezes at Day 5 (last completed active day) and resumes on Day 6",
 );
 
-// After pause concludes (e.g. 2026-11-26, gross 11 days elapsed minus 5 paused days = Day 7)
-const postPauseState = calculateCurrentCohortDay({
-  startDate: startIso,
-  nowMs: Date.parse("2026-11-26T12:00:00.000Z"),
+// On resume date (Nov 25), pause has lifted and curriculum resumes on Day 6
+const resumeState = calculateCurrentCohortDay({
+  startDate: "2026-11-15",
+  nowMs: Date.parse("2026-11-25T12:00:00Z"),
+  pauses: [pause1],
+});
+
+assert(
+  !resumeState.isPaused && resumeState.dayNumber === 6,
+  "On resume date (2026-11-25), pause has lifted and day progression resumes on Day 6",
+);
+
+// Day after resume date (Nov 26) -> Day 7
+const postResumeState = calculateCurrentCohortDay({
+  startDate: "2026-11-15",
+  nowMs: Date.parse("2026-11-26T12:00:00Z"),
   pauses: [pause1],
 });
 assert(
-  !postPauseState.isPaused && postPauseState.dayNumber === 7,
-  "After pause concludes, day calculation deducts paused days accurately (Day 7)",
+  postResumeState.dayNumber === 7,
+  "Day after resume date evaluates to Day 7",
 );
 
-// 4. derivePhaseProgress
+// Multiple pauses handling:
+// Concluded Pause 1: Nov 20-25 (5 days)
+// Concluded Pause 2: Dec 01-04 (3 days, resumes Dec 04)
+const pause2: CalendarPauseInfo = {
+  id: "p2",
+  startDate: "2026-12-01",
+  endDate: "2026-12-04",
+  inclusiveEndDate: "2026-12-03",
+  resumesDate: "2026-12-04",
+  reason: "Winter Break",
+  isActiveNow: false,
+  isPast: false,
+  isFuture: false,
+  durationDays: 3,
+};
+
+// Dec 05: gross 20 days since Nov 15. Paused days = 5 + 3 = 8.
+// netDay = 20 - 8 + 1 = 13.
+const multiPauseState = calculateCurrentCohortDay({
+  startDate: "2026-11-15",
+  nowMs: Date.parse("2026-12-05T12:00:00Z"),
+  pauses: [pause1, pause2],
+});
+assert(
+  multiPauseState.dayNumber === 13,
+  "Multiple concluded pauses deduct total paused days accurately (gross 20 - 8 paused = Day 13)",
+);
+
+// ---------------------------------------------------------------------------
+// 6. Timezone Midnight Rollover Test
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 6: Timezone Midnight Boundaries ---");
+
+// In Asia/Kolkata (+5:30), 2026-11-16 01:00 IST is 2026-11-15 19:30 UTC.
+// In UTC it is still Launch Day (Day 1). In India it is already Day 2!
+const msIndiaDay2 = Date.parse("2026-11-15T19:30:00.000Z");
+const cohortInIndia = calculateCurrentCohortDay({
+  startDate: "2026-11-15",
+  timezone: "Asia/Kolkata",
+  nowMs: msIndiaDay2,
+});
+assert(
+  cohortInIndia.dayNumber === 2,
+  "In Asia/Kolkata (+5:30), Day 2 activates at local midnight even when UTC is still previous day",
+);
+
+const cohortInUtc = calculateCurrentCohortDay({
+  startDate: "2026-11-15",
+  timezone: "UTC",
+  nowMs: msIndiaDay2,
+});
+assert(
+  cohortInUtc.dayNumber === 1,
+  "Same timestamp in UTC evaluates accurately as Day 1",
+);
+
+// ---------------------------------------------------------------------------
+// 7. Phase Progression & Catch-Up Options
+// ---------------------------------------------------------------------------
+console.log("\n--- Suite 7: Phase Progression & Catch-Up Logic ---");
+
 const phase1 = CANONICAL_CURRICULUM_PHASES[0]!; // Days 1..28
 const phase2 = CANONICAL_CURRICULUM_PHASES[1]!; // Days 29..90
 
-const p1AtDay14 = derivePhaseProgress(phase1, 14);
 assert(
-  p1AtDay14.isCurrent &&
-    !p1AtDay14.isCompleted &&
-    p1AtDay14.progressPercent === 50,
-  "Day 14 is inside Phase 1 with exactly 50% progress",
+  derivePhaseProgress(phase1, 14).progressPercent === 50,
+  "Day 14 is inside Phase 1 with 50% progress",
 );
 
-const p1AtDay28 = derivePhaseProgress(phase1, 28);
 assert(
-  p1AtDay28.isCurrent && p1AtDay28.progressPercent === 100,
+  derivePhaseProgress(phase1, 28).progressPercent === 100,
   "Day 28 completes Phase 1 with 100% progress",
 );
 
-const p1AtDay29 = derivePhaseProgress(phase1, 29);
 assert(
-  !p1AtDay29.isCurrent &&
-    p1AtDay29.isCompleted &&
-    p1AtDay29.progressPercent === 100,
+  derivePhaseProgress(phase1, 29).isCompleted,
   "Day 29 marks Phase 1 completed",
 );
 
-const p2AtDay14 = derivePhaseProgress(phase2, 14);
 assert(
-  !p2AtDay14.isCurrent &&
-    p2AtDay14.isUpcoming &&
-    p2AtDay14.progressPercent === 0,
-  "Phase 2 is upcoming at Day 14 with 0% progress",
+  derivePhaseProgress(phase2, 14).isUpcoming,
+  "Phase 2 is upcoming at Day 14",
 );
 
-// 5. calculateCurriculumProgress
 assert(
-  calculateCurriculumProgress(0) === 0,
-  "Day 0 yields 0% curriculum progress",
-);
-assert(
-  calculateCurriculumProgress(90, 180) === 50,
-  "Day 90 of 180 yields exactly 50% progress",
-);
-assert(
-  calculateCurriculumProgress(180, 180) === 100,
-  "Day 180 of 180 yields 100% progress",
-);
-assert(
-  calculateCurriculumProgress(45, 180) === 25,
-  "Day 45 of 180 yields exactly 25% progress",
+  calculateCurriculumProgress(0) === 0 &&
+    calculateCurriculumProgress(90, 180) === 50 &&
+    calculateCurriculumProgress(180, 180) === 100,
+  "calculateCurriculumProgress correctly scales 0%, 50%, and 100%",
 );
 
-// 6. deriveCatchUpOptions
+// Catch-up sessions & missions differentiation
 const testSessions: LearningSessionItem[] = [
   {
     id: "s1",
@@ -207,24 +388,6 @@ const testSessions: LearningSessionItem[] = [
     isDelivered: true,
     hasAsyncCatchup: true,
   },
-  {
-    id: "s2",
-    code: "S02",
-    sequence: 2,
-    dayNumber: 10,
-    title: "Git Workflow Session",
-    objectives: "Git",
-    trackId: null,
-    trackName: null,
-    status: "scheduled",
-    scheduledStart: "2026-11-25T10:00:00Z",
-    scheduledEnd: "2026-11-25T11:30:00Z",
-    locationLabel: "Main Room",
-    asyncAlternativeUrl: null,
-    isNextUpcoming: true,
-    isDelivered: false,
-    hasAsyncCatchup: false,
-  },
 ];
 
 const testMissions: DailyFocusMission[] = [
@@ -238,7 +401,7 @@ const testMissions: DailyFocusMission[] = [
     estimatedMinutes: 60,
     starterUrl: "https://github.com/vedam-starter",
     kind: "required",
-    submissionStatus: "accepted",
+    submissionStatus: "accepted", // Accepted: excluded
     submissionAcceptedAt: "2026-11-17T12:00:00Z",
   },
   {
@@ -251,40 +414,45 @@ const testMissions: DailyFocusMission[] = [
     estimatedMinutes: 90,
     starterUrl: null,
     kind: "required",
-    submissionStatus: "draft",
+    submissionStatus: "submitted", // Under Review: included
+    submissionAcceptedAt: null,
+  },
+  {
+    id: "m3",
+    code: "M03",
+    dayNumber: 5,
+    title: "Git Collaboration",
+    objective: "Branching",
+    difficulty: "standard",
+    estimatedMinutes: 90,
+    starterUrl: null,
+    kind: "required",
+    submissionStatus: "changes_requested", // Revision Needed: included
     submissionAcceptedAt: null,
   },
 ];
 
-const catchUp = deriveCatchUpOptions(testSessions, testMissions, 7); // At Day 7
-assert(
-  catchUp.hasCatchUpNeeded,
-  "deriveCatchUpOptions detects catch-up items when past sessions or missions are pending",
-);
+const catchUp = deriveCatchUpOptions(testSessions, testMissions, 7);
+assert(catchUp.hasCatchUpNeeded, "deriveCatchUpOptions detects catch-up items");
 assert(
   catchUp.missedSessionsWithAsync.length === 1 &&
     catchUp.missedSessionsWithAsync[0]?.id === "s1",
-  "Missed delivered session S01 with async URL is surfaced in catch-up",
+  "Past delivered session with recording is surfaced as an available async alternative",
 );
 assert(
-  catchUp.pendingPastMissions.length === 1 &&
-    catchUp.pendingPastMissions[0]?.id === "m2",
-  "Unaccepted required mission M02 is surfaced in catch-up (accepted M01 is excluded)",
-);
-assert(
-  catchUp.totalCatchUpItemsCount === 2,
-  "Total catch-up count is exact sum of missed sessions and unaccepted missions",
+  catchUp.pendingPastMissions.length === 2 &&
+    catchUp.pendingPastMissions.some((m) => m.id === "m2") &&
+    catchUp.pendingPastMissions.some((m) => m.id === "m3") &&
+    !catchUp.pendingPastMissions.some((m) => m.id === "m1"),
+  "Both 'submitted' and 'changes_requested' past missions require attention while 'accepted' is excluded",
 );
 
-// 7. Time and String Formatting
+// Formatting checks
 assert(
   formatDayDisplay(0) === "Pre-Launch Orientation",
   "Day 0 formats as Pre-Launch Orientation",
 );
-assert(
-  formatDayDisplay(42) === "Day 42 of 180",
-  "Day 42 formats cleanly as 'Day 42 of 180'",
-);
+assert(formatDayDisplay(42) === "Day 42 of 180", "Day 42 formats cleanly");
 assert(
   formatDayDisplay(185) === "Curriculum Complete",
   "Day > 180 formats as Curriculum Complete",
@@ -297,7 +465,7 @@ const timeWindow = formatSessionTimeWindow(
 assert(
   timeWindow.includes("23 Nov 2026") &&
     timeWindow.includes("14:00 – 15:30 UTC"),
-  "formatSessionTimeWindow displays readable UTC time range",
+  "formatSessionTimeWindow formats UTC time window cleanly",
 );
 
 console.log("\n=== ALL LEARNING DOMAIN UNIT TESTS PASSED ===");

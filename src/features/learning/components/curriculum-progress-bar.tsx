@@ -37,7 +37,9 @@ export function CurriculumProgressBar({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800">
               <Calendar className="h-3.5 w-3.5 text-slate-600" />
-              Day {currentDay} of {totalDays}
+              {currentDay <= 0
+                ? "Pre-Launch Orientation"
+                : `Day ${currentDay} of ${totalDays}`}
             </span>
             {isPaused && (
               <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-600/20 ring-inset">

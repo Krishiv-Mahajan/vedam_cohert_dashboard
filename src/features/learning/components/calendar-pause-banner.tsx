@@ -23,6 +23,8 @@ export function CalendarPauseBanner({
 }: CalendarPauseBannerProps) {
   if (isPreLaunch) {
     const formattedStart = formatDateClean(startDate);
+    const hasApprovedDate = Boolean(startDate && formattedStart !== "TBD");
+
     return (
       <aside
         aria-label="Pre-launch Orientation"
@@ -35,13 +37,26 @@ export function CalendarPauseBanner({
           <Compass className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
           <div className="space-y-1">
             <h4 className="text-sm font-semibold text-indigo-950">
-              Pre-Launch Orientation & Readiness
+              {hasApprovedDate
+                ? "Pre-Launch Orientation & Readiness"
+                : "Pre-Launch Orientation (Calendar Approval Pending)"}
             </h4>
             <p className="text-xs leading-relaxed text-indigo-800 sm:text-sm">
-              Cohort 01 launches on <strong>{formattedStart}</strong>. Use this
-              orientation period to verify your development environment, connect
-              your GitHub identity, and review the 180-day curriculum roadmap
-              below.
+              {hasApprovedDate ? (
+                <>
+                  Cohort launches on <strong>{formattedStart}</strong>. Use this
+                  orientation period to verify your development environment,
+                  connect your GitHub identity, and review the 180-day
+                  curriculum roadmap below.
+                </>
+              ) : (
+                <>
+                  The cohort calendar is currently awaiting formal
+                  administrative approval. Use this orientation period to verify
+                  your development environment, connect your GitHub identity,
+                  and review the curriculum roadmap below.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -51,7 +66,8 @@ export function CalendarPauseBanner({
 
   if (activePause) {
     const startStr = formatDateClean(activePause.startDate);
-    const endStr = formatDateClean(activePause.endDate);
+    const inclusiveEndStr = formatDateClean(activePause.inclusiveEndDate);
+    const resumeStr = formatDateClean(activePause.resumesDate);
 
     return (
       <aside
@@ -66,7 +82,8 @@ export function CalendarPauseBanner({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-sm font-semibold text-amber-950">
-                Cohort Calendar Paused ({startStr} – {endStr})
+                Cohort Calendar Paused: {startStr} – {inclusiveEndStr} (Resumes{" "}
+                {resumeStr})
               </h4>
               <span className="rounded-full bg-amber-200/60 px-2 py-0.5 text-xs font-medium text-amber-900">
                 {activePause.durationDays}{" "}
@@ -75,8 +92,8 @@ export function CalendarPauseBanner({
             </div>
             <p className="text-xs leading-relaxed text-amber-800 sm:text-sm">
               <strong>Reason:</strong> {activePause.reason}. Curriculum day
-              progression is frozen. Daily mission deadlines and session dates
-              have been adjusted automatically in your approved calendar.
+              progression is frozen at Day {currentDay}. Instruction and
+              scheduled milestones resume on Day {currentDay + 1} ({resumeStr}).
             </p>
           </div>
         </div>

@@ -16,7 +16,9 @@ import {
   calculateCurriculumProgress,
   calculateCurrentCohortDay,
   derivePhaseProgress,
+  getCalendarDateInTimezone,
   parseDateRange,
+  resolveActiveCohortMembership,
 } from "../utils/learning-domain";
 
 export type StudentRoadmapError =
@@ -31,8 +33,8 @@ export async function getStudentRoadmap(
   error: StudentRoadmapError | null;
 }> {
   try {
-    // 1. Resolve user's active membership and cohort
-    const { data: membership, error: memErr } = await supabase
+    // 1. Resolve user's active membership and cohort deterministically
+    const { data: rawMemberships, error: memErr } = await supabase
       .from("cohort_memberships")
       .select(
         `
@@ -52,10 +54,14 @@ export async function getStudentRoadmap(
       `,
       )
       .eq("user_id", userId)
-      .in("status", ["active", "paused"])
-      .maybeSingle();
+      .in("status", ["active", "paused"]);
 
-    if (memErr || !membership) {
+    if (memErr || !rawMemberships || rawMemberships.length === 0) {
+      return { data: null, error: "no_active_membership" };
+    }
+
+    const membership = resolveActiveCohortMembership(rawMemberships);
+    if (!membership) {
       return { data: null, error: "no_active_membership" };
     }
 
@@ -114,6 +120,8 @@ export async function getStudentRoadmap(
       .maybeSingle();
 
     const pauses: CalendarPauseInfo[] = [];
+    const cohortTz = calendar?.timezone ?? "UTC";
+
     if (calendar?.id) {
       const { data: pausesRaw } = await supabase
         .from("cohort_calendar_pauses")
@@ -122,17 +130,21 @@ export async function getStudentRoadmap(
 
       for (const p of pausesRaw ?? []) {
         const parsed = parseDateRange(p.paused_dates);
-        if (parsed.start && parsed.end) {
-          const pauseStartMs = Date.parse(parsed.start);
-          const pauseEndMs = Date.parse(parsed.end);
-          const isActiveNow = nowMs >= pauseStartMs && nowMs < pauseEndMs;
-          const isPast = nowMs >= pauseEndMs;
-          const isFuture = nowMs < pauseStartMs;
+        if (parsed.start && parsed.end && parsed.inclusiveEnd) {
+          const currentCal = getCalendarDateInTimezone(nowMs, cohortTz);
+          const currentDateStr = currentCal.dateStr;
+
+          const isActiveNow =
+            currentDateStr >= parsed.start && currentDateStr < parsed.end;
+          const isPast = currentDateStr >= parsed.end;
+          const isFuture = currentDateStr < parsed.start;
 
           pauses.push({
             id: p.id,
             startDate: parsed.start,
             endDate: parsed.end,
+            inclusiveEndDate: parsed.inclusiveEnd,
+            resumesDate: parsed.resumesDate ?? parsed.end,
             reason: p.reason,
             isActiveNow,
             isPast,

@@ -33,8 +33,10 @@ export interface PrimaryTrackInfo {
 
 export interface CalendarPauseInfo {
   id: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
+  startDate: string; // YYYY-MM-DD (first day paused)
+  endDate: string; // YYYY-MM-DD (exclusive upper bound from Postgres daterange)
+  inclusiveEndDate: string; // YYYY-MM-DD (final inclusive day paused)
+  resumesDate: string; // YYYY-MM-DD (date curriculum instruction resumes)
   reason: string;
   isActiveNow: boolean;
   isPast: boolean;

@@ -50,9 +50,9 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
             </h4>
             <p className="text-xs text-slate-600">
               {missedSessionsWithAsync.length > 0 &&
-                `${missedSessionsWithAsync.length} missed ${missedSessionsWithAsync.length === 1 ? "session has" : "sessions have"} async recordings available.`}
+                `${missedSessionsWithAsync.length} past ${missedSessionsWithAsync.length === 1 ? "session has" : "sessions have"} async recordings available.`}
               {pendingPastMissions.length > 0 &&
-                ` ${pendingPastMissions.length} past ${pendingPastMissions.length === 1 ? "mission is" : "missions are"} pending submission.`}
+                ` ${pendingPastMissions.length} past ${pendingPastMissions.length === 1 ? "mission requires" : "missions require"} attention.`}
             </p>
           </div>
         </div>
@@ -78,7 +78,7 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
 
       {isOpen && (
         <div className="mt-4 space-y-4 border-t border-indigo-100 pt-4 text-xs sm:text-sm">
-          {/* Missed sessions with async links */}
+          {/* Past sessions with async links */}
           {missedSessionsWithAsync.length > 0 && (
             <div>
               <h5 className="mb-2 flex items-center gap-1.5 font-semibold text-slate-800">
@@ -121,7 +121,7 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
             <div>
               <h5 className="mb-2 flex items-center gap-1.5 font-semibold text-slate-800">
                 <FileText className="h-4 w-4 text-amber-600" />
-                Pending Past Mission Submissions
+                Past Missions Requiring Attention
               </h5>
               <ul className="space-y-2">
                 {pendingPastMissions.map((mission) => (
@@ -129,13 +129,28 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
                     key={mission.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs"
                   >
-                    <div>
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-slate-900">
                         Day {mission.dayNumber} · {mission.title}
                       </span>
-                      <span className="ml-2 text-slate-500">
-                        ({mission.code})
-                      </span>
+                      <span className="text-slate-500">({mission.code})</span>
+                      {mission.submissionStatus === "submitted" ? (
+                        <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-600/20 ring-inset">
+                          Under Review
+                        </span>
+                      ) : mission.submissionStatus === "changes_requested" ? (
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/20 ring-inset">
+                          Revision Needed
+                        </span>
+                      ) : mission.submissionStatus === "draft" ? (
+                        <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-600/20 ring-inset">
+                          Draft Saved
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                          Pending Submission
+                        </span>
+                      )}
                     </div>
                     <Button
                       size="sm"
@@ -144,7 +159,11 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
                       className="h-7 text-xs"
                     >
                       <Link href={`/app/missions/${mission.id}`}>
-                        Open Task
+                        {mission.submissionStatus === "submitted"
+                          ? "View Submission"
+                          : mission.submissionStatus === "changes_requested"
+                            ? "Revise Mission"
+                            : "Open Task"}
                       </Link>
                     </Button>
                   </li>
