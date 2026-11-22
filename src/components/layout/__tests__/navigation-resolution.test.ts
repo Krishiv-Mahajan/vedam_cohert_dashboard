@@ -7,6 +7,7 @@ import {
   hasMentorCapability,
   hasMentorScope,
   canAccessMentor,
+  canAccessCohortAdmin,
   hasApprovalsAccess,
 } from "@/features/administration";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
@@ -295,11 +296,13 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
     "/settings/profile",
   ]);
 
-  // Capabilities
+  // Capabilities (serializable booleans)
   assert.strictEqual(nav.capabilities.canAccessMentor, true);
-  assert.strictEqual(nav.capabilities.hasMentorScope("pod-101"), true);
-  assert.strictEqual(nav.capabilities.hasMentorScope("pod-999"), false);
   assert.strictEqual(nav.capabilities.hasGlobalAdmin, false);
+
+  // Server-side scoped authorization
+  assert.strictEqual(hasMentorScope(auth, "pod-101"), true);
+  assert.strictEqual(hasMentorScope(auth, "pod-999"), false);
 
   // Role badge is additive
   assert.strictEqual(nav.roleBadge.label, "Student + Mentor");
@@ -349,8 +352,8 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
 
   // Scope enforcement
   assert.strictEqual(nav.capabilities.canAccessCohortLead, true);
-  assert.strictEqual(nav.capabilities.hasCohortScope("c-live"), true);
-  assert.strictEqual(nav.capabilities.hasCohortScope("c-other"), false);
+  assert.strictEqual(canAccessCohortAdmin(auth, "c-live"), true);
+  assert.strictEqual(canAccessCohortAdmin(auth, "c-other"), false);
 
   // Role badge is additive
   assert.strictEqual(nav.roleBadge.label, "Student + Cohort Lead");
@@ -541,8 +544,8 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.strictEqual(nav.capabilities.hasApprovalsAccess, false);
   assert.strictEqual(nav.capabilities.canAccessRewards, false);
   assert.strictEqual(nav.capabilities.canAccessMentor, true);
-  assert.strictEqual(nav.capabilities.hasMentorScope("pod-99"), true);
-  assert.strictEqual(nav.capabilities.hasMentorScope("pod-other"), false);
+  assert.strictEqual(hasMentorScope(auth, "pod-99"), true);
+  assert.strictEqual(hasMentorScope(auth, "pod-other"), false);
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, ["/welcome", "/settings/profile"]);
@@ -996,6 +999,66 @@ test("Test 16: Scoped Approvals Access Navigation Invariant", () => {
     hasApprovalsAccess(peerMentorAuth),
     false,
     "Peer mentor does not have approvals desk in navigation",
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 17. Client Component Boundary Serialization Invariant
+// ---------------------------------------------------------------------------
+test("Test 17: NavigationModel is 100% JSON-serializable across Server->Client boundary without functions", () => {
+  const multiRoleAuth: UserAuthorizationResult = {
+    isAuthorized: true,
+    isStudent: true,
+    isStaff: true,
+    cohortMemberships: [
+      {
+        id: "m-1",
+        cohort_id: "c-1",
+        status: "active",
+        academic_year: 2026,
+      },
+    ],
+    activeRoles: [
+      {
+        id: "r-admin",
+        role: "platform_admin",
+        scope_type: "global",
+        scope_id: null,
+      },
+      {
+        id: "r-mentor",
+        role: "mentor",
+        scope_type: "pod",
+        scope_id: "pod-1",
+      },
+    ],
+  };
+
+  const nav = resolveNavigation(multiRoleAuth);
+
+  // Recursively verify that NO function exists anywhere in the navigationModel
+  function assertNoFunctions(value: unknown, path = "nav"): void {
+    if (typeof value === "function") {
+      throw new Error(
+        `Serialization violation: non-serializable function found at ${path}`,
+      );
+    }
+    if (value && typeof value === "object") {
+      for (const [k, v] of Object.entries(value)) {
+        assertNoFunctions(v, `${path}.${k}`);
+      }
+    }
+  }
+
+  assertNoFunctions(nav);
+
+  // Verify round-trip JSON serialization
+  const serialized = JSON.stringify(nav);
+  const parsed = JSON.parse(serialized);
+  assert.deepStrictEqual(
+    parsed,
+    nav,
+    "NavigationModel survives JSON round-trip identically",
   );
 });
 
