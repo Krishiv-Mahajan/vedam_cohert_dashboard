@@ -243,41 +243,115 @@ async function main() {
     !page1.error &&
       page1.data?.items.length === 20 &&
       page1.data.totalCount === 1201 &&
+      page1.data.offset === 0 &&
+      page1.data.remainingOlderCount === 1181 &&
       page1.data.hasMore === true &&
       page1.data.nextOffset === 20 &&
       page1.data.items[0]?.category === "practice" &&
-      page1.data.items[0]?.lifecycleStatus === "current",
+      page1.data.items[0]?.lifecycleStatus === "current" &&
+      page1.data.offset +
+        page1.data.items.length +
+        page1.data.remainingOlderCount ===
+        page1.data.totalCount &&
+      page1.data.nextOffset + page1.data.remainingOlderCount ===
+        page1.data.totalCount,
     "Repo B history page 1 returns 20 items, totalCount = 1201, hasMore = true, starting with current practice",
   );
   assert(
     !page2.error &&
       page2.data?.items.length === 20 &&
+      page2.data.totalCount === 1201 &&
+      page2.data.offset === 20 &&
+      page2.data.remainingOlderCount === 1161 &&
       page2.data.hasMore === true &&
       page2.data.nextOffset === 40 &&
       !overlap &&
-      p1LastStart > p2FirstStart,
+      p1LastStart > p2FirstStart &&
+      page2.data.offset +
+        page2.data.items.length +
+        page2.data.remainingOlderCount ===
+        page2.data.totalCount &&
+      page2.data.nextOffset + page2.data.remainingOlderCount ===
+        page2.data.totalCount,
     "Repo B history page 2 has zero overlap with page 1 and strictly descending effectiveStart ordering",
   );
   assert(
     !deepPage.error &&
       deepPage.data?.items.length === 11 &&
       deepPage.data.totalCount === 1201 &&
+      deepPage.data.offset === 1190 &&
+      deepPage.data.remainingOlderCount === 0 &&
       deepPage.data.hasMore === false &&
       deepPage.data.nextOffset === null &&
-      deepPage.data.nextBeforeEffectivePeriod === null,
+      deepPage.data.nextBeforeEffectivePeriod === null &&
+      deepPage.data.offset +
+        deepPage.data.items.length +
+        deepPage.data.remainingOlderCount ===
+        deepPage.data.totalCount,
     "Repo B deep pagination past row 1,000 (offset 1190) returns exact final 11 items and hasMore = false",
   );
 
-  // 6b. Keyset cursor pagination consistency when a new record is appended mid-pagination
+  // 6b. Issue #17 regression tests: cursor-only pagination, stale-offset drift,
+  // multiple concurrent appends, terminal cursor, empty repo, invalid cursor,
+  // and limit = 1 open-ended cursor stability.
   const expectedPage2Ids = (page2.data?.items ?? []).map((item) => item.id);
+  const expectedPage3Preview = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      offset: 40,
+      nowMs,
+    },
+  );
+  const expectedPage3Ids = (expectedPage3Preview.data?.items ?? []).map(
+    (item) => item.id,
+  );
+  assert(
+    !expectedPage3Preview.error && expectedPage3Ids.length === 20,
+    "Repo B baseline offset page 3 resolves 20 expected items for continuity verification",
+  );
+
+  // Test 1: Cursor-only pagination (offset omitted -> schema default 0)
+  const cursorOnlyPage2 = await getRepositoryClassificationHistory(authClient, {
+    repositoryId: REPO_B_HIGH_VOLUME,
+    limit: 20,
+    beforeEffectivePeriod: page1.data?.nextBeforeEffectivePeriod ?? null,
+    nowMs,
+  });
+  const cursorOnlyPage2Ids = (cursorOnlyPage2.data?.items ?? []).map(
+    (item) => item.id,
+  );
+  assert(
+    !cursorOnlyPage2.error &&
+      cursorOnlyPage2Ids.length === 20 &&
+      cursorOnlyPage2Ids.every((id, idx) => id === expectedPage2Ids[idx]) &&
+      !cursorOnlyPage2Ids.some((id) => p1Ids.has(id)) &&
+      cursorOnlyPage2.data?.totalCount === 1201 &&
+      cursorOnlyPage2.data?.offset === 20 &&
+      cursorOnlyPage2.data?.nextOffset === 40 &&
+      cursorOnlyPage2.data?.remainingOlderCount === 1161 &&
+      cursorOnlyPage2.data?.hasMore === true &&
+      cursorOnlyPage2.data.offset +
+        cursorOnlyPage2.data.items.length +
+        cursorOnlyPage2.data.remainingOlderCount ===
+        cursorOnlyPage2.data.totalCount &&
+      cursorOnlyPage2.data.nextOffset +
+        cursorOnlyPage2.data.remainingOlderCount ===
+        cursorOnlyPage2.data.totalCount,
+    "Test 1 (Issue #17): Cursor-only history request (offset omitted) returns exact page 2 items with totalCount=1201, offset=20, nextOffset=40, remainingOlderCount=1161",
+  );
+
+  // Test 2: Append 1 new classification concurrently, then request page 2 with stale offset=20
   const appendRes = await authClient.rpc("classify_repository", {
     p_repository_id: REPO_B_HIGH_VOLUME,
     p_category: "listed",
-    p_reason: "Concurrent reclassification while viewing page 1",
+    p_reason: "Concurrent reclassification #1 while viewing page 1",
+    p_effective_from: new Date(nowMs + 5_000).toISOString(),
   });
   assert(
     !appendRes.error && Boolean(appendRes.data),
-    `Appended new classification to Repo B mid-pagination (${appendRes.error?.message ?? "ok"})`,
+    `Appended new classification #1 to Repo B mid-pagination (${appendRes.error?.message ?? "ok"})`,
   );
 
   const cursorPage2 = await getRepositoryClassificationHistory(authClient, {
@@ -294,8 +368,207 @@ async function main() {
       cursorPage2Ids.length === 20 &&
       cursorPage2Ids.every((id, idx) => id === expectedPage2Ids[idx]) &&
       !cursorPage2Ids.some((id) => p1Ids.has(id)) &&
-      cursorPage2.data?.remainingOlderCount === 1161,
-    "Keyset cursor pagination (beforeEffectivePeriod) returns the exact next 20 historical items with zero duplicates or skips after a concurrent append",
+      cursorPage2.data?.totalCount === 1202 &&
+      cursorPage2.data?.offset === 21 &&
+      cursorPage2.data?.nextOffset === 41 &&
+      cursorPage2.data?.remainingOlderCount === 1161 &&
+      cursorPage2.data?.hasMore === true &&
+      cursorPage2.data.offset +
+        cursorPage2.data.items.length +
+        cursorPage2.data.remainingOlderCount ===
+        cursorPage2.data.totalCount &&
+      cursorPage2.data.nextOffset + cursorPage2.data.remainingOlderCount ===
+        cursorPage2.data.totalCount,
+    "Test 2 (Issue #17): Stale offset (20) after concurrent append returns exact next 20 items and updated DB counts (totalCount=1202, offset=21, nextOffset=41, remainingOlderCount=1161)",
+  );
+
+  const offsetFollowupAfterDrift = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      offset: cursorPage2.data?.nextOffset ?? 0,
+      nowMs,
+    },
+  );
+  const followupPage3Ids = (offsetFollowupAfterDrift.data?.items ?? []).map(
+    (item) => item.id,
+  );
+  assert(
+    !offsetFollowupAfterDrift.error &&
+      followupPage3Ids.length === 20 &&
+      followupPage3Ids.every((id, idx) => id === expectedPage3Ids[idx]) &&
+      !followupPage3Ids.some((id) => cursorPage2Ids.includes(id)),
+    "Test 2b (Issue #17): Offset continuation using updated nextOffset=41 lands on page 3 with zero duplicates or skips",
+  );
+
+  // Test 3: Append a second classification and issue a cursor-only request (offset omitted)
+  const appendRes2 = await authClient.rpc("classify_repository", {
+    p_repository_id: REPO_B_HIGH_VOLUME,
+    p_category: "verified",
+    p_reason: "Concurrent reclassification #2 while viewing page 1",
+    p_effective_from: new Date(nowMs + 10_000).toISOString(),
+  });
+  assert(
+    !appendRes2.error && Boolean(appendRes2.data),
+    `Appended new classification #2 to Repo B mid-pagination (${appendRes2.error?.message ?? "ok"})`,
+  );
+
+  const cursorOnlyAfterAppends = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      beforeEffectivePeriod: page1.data?.nextBeforeEffectivePeriod ?? null,
+      nowMs,
+    },
+  );
+  const cursorOnlyAfterAppendsIds = (
+    cursorOnlyAfterAppends.data?.items ?? []
+  ).map((item) => item.id);
+  assert(
+    !cursorOnlyAfterAppends.error &&
+      cursorOnlyAfterAppendsIds.length === 20 &&
+      cursorOnlyAfterAppendsIds.every(
+        (id, idx) => id === expectedPage2Ids[idx],
+      ) &&
+      cursorOnlyAfterAppends.data?.totalCount === 1203 &&
+      cursorOnlyAfterAppends.data?.offset === 22 &&
+      cursorOnlyAfterAppends.data?.nextOffset === 42 &&
+      cursorOnlyAfterAppends.data?.remainingOlderCount === 1161 &&
+      cursorOnlyAfterAppends.data?.hasMore === true &&
+      cursorOnlyAfterAppends.data.offset +
+        cursorOnlyAfterAppends.data.items.length +
+        cursorOnlyAfterAppends.data.remainingOlderCount ===
+        cursorOnlyAfterAppends.data.totalCount &&
+      cursorOnlyAfterAppends.data.nextOffset +
+        cursorOnlyAfterAppends.data.remainingOlderCount ===
+        cursorOnlyAfterAppends.data.totalCount,
+    "Test 3 (Issue #17): Cursor-only request after multiple concurrent appends preserves exact items and derives totalCount=1203, offset=22, nextOffset=42",
+  );
+
+  // Test 4: Terminal cursor older than all existing records on Repo A (1 row)
+  const terminalCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_A_OLD_VERIFIED,
+      limit: 20,
+      beforeEffectivePeriod:
+        '["2020-01-01 00:00:00+00","2020-01-02 00:00:00+00")',
+      nowMs,
+    },
+  );
+  assert(
+    !terminalCursorRes.error &&
+      terminalCursorRes.data?.items.length === 0 &&
+      terminalCursorRes.data.totalCount === 1 &&
+      terminalCursorRes.data.offset === 1 &&
+      terminalCursorRes.data.remainingOlderCount === 0 &&
+      terminalCursorRes.data.hasMore === false &&
+      terminalCursorRes.data.nextOffset === null &&
+      terminalCursorRes.data.nextBeforeEffectivePeriod === null,
+    "Test 4 (Issue #17): Terminal cursor older than all Repo A rows returns 0 items, totalCount=1, offset=1, hasMore=false, nextOffset=null",
+  );
+
+  // Test 5: Empty repository with valid cursor
+  const emptyRepoCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_F_EMPTY_HISTORY,
+      limit: 20,
+      beforeEffectivePeriod: page1.data?.nextBeforeEffectivePeriod ?? null,
+      nowMs,
+    },
+  );
+  assert(
+    !emptyRepoCursorRes.error &&
+      emptyRepoCursorRes.data?.items.length === 0 &&
+      emptyRepoCursorRes.data.totalCount === 0 &&
+      emptyRepoCursorRes.data.offset === 0 &&
+      emptyRepoCursorRes.data.remainingOlderCount === 0 &&
+      emptyRepoCursorRes.data.hasMore === false &&
+      emptyRepoCursorRes.data.nextOffset === null &&
+      emptyRepoCursorRes.data.nextBeforeEffectivePeriod === null,
+    "Test 5 (Issue #17): Empty repository with valid cursor returns 0 items and all-zero metadata cleanly",
+  );
+
+  // Test 8: limit = 1 with an open-ended period cursor, before and after closing it
+  const limit1Page1 = await getRepositoryClassificationHistory(authClient, {
+    repositoryId: REPO_B_HIGH_VOLUME,
+    limit: 1,
+    offset: 0,
+    nowMs,
+  });
+  const limit1Cursor = limit1Page1.data?.nextBeforeEffectivePeriod ?? null;
+  const limit1Item1 = limit1Page1.data?.items[0] ?? null;
+  assert(
+    !limit1Page1.error &&
+      limit1Page1.data?.items.length === 1 &&
+      limit1Item1?.effectiveEnd === null &&
+      limit1Page1.data.totalCount === 1203 &&
+      limit1Page1.data.offset === 0 &&
+      limit1Page1.data.nextOffset === 1 &&
+      limit1Page1.data.remainingOlderCount === 1202 &&
+      limit1Page1.data.hasMore === true &&
+      Boolean(limit1Cursor && limit1Cursor.endsWith(",)")),
+    "Test 8a (Issue #17): limit=1 page 1 returns the open-ended row with exact metadata and open-ended cursor",
+  );
+
+  const limit1Page2NoWrite = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 1,
+      beforeEffectivePeriod: limit1Cursor,
+      nowMs,
+    },
+  );
+  const limit1Item2 = limit1Page2NoWrite.data?.items[0] ?? null;
+  assert(
+    !limit1Page2NoWrite.error &&
+      limit1Page2NoWrite.data?.items.length === 1 &&
+      Boolean(limit1Item2 && limit1Item2.id !== limit1Item1?.id) &&
+      limit1Page2NoWrite.data.totalCount === 1203 &&
+      limit1Page2NoWrite.data.offset === 1 &&
+      limit1Page2NoWrite.data.nextOffset === 2 &&
+      limit1Page2NoWrite.data.remainingOlderCount === 1201 &&
+      limit1Page2NoWrite.data.hasMore === true,
+    "Test 8b (Issue #17): limit=1 cursor-only page 2 without concurrent writes returns item 2 cleanly",
+  );
+
+  const closeOpenAppendRes = await authClient.rpc("classify_repository", {
+    p_repository_id: REPO_B_HIGH_VOLUME,
+    p_category: "practice",
+    p_reason:
+      "Concurrent reclassification closing open-ended limit=1 cursor row",
+    p_effective_from: new Date(nowMs + 15_000).toISOString(),
+  });
+  assert(
+    !closeOpenAppendRes.error && Boolean(closeOpenAppendRes.data),
+    `Closed open-ended row via classify_repository (${closeOpenAppendRes.error?.message ?? "ok"})`,
+  );
+
+  const limit1Page2AfterClose = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 1,
+      beforeEffectivePeriod: limit1Cursor,
+      nowMs,
+    },
+  );
+  const limit1Item2AfterClose = limit1Page2AfterClose.data?.items[0] ?? null;
+  assert(
+    !limit1Page2AfterClose.error &&
+      limit1Page2AfterClose.data?.items.length === 1 &&
+      limit1Item2AfterClose?.id === limit1Item2?.id &&
+      limit1Item2AfterClose?.id !== limit1Item1?.id &&
+      limit1Page2AfterClose.data.totalCount === 1204 &&
+      limit1Page2AfterClose.data.offset === 2 &&
+      limit1Page2AfterClose.data.nextOffset === 3 &&
+      limit1Page2AfterClose.data.remainingOlderCount === 1201 &&
+      limit1Page2AfterClose.data.hasMore === true,
+    "Test 8c (Issue #17): limit=1 cursor-only page 2 after open-ended cursor row closes returns item 2 without duplicating closed item 1 (totalCount=1204, offset=2, nextOffset=3)",
   );
 
   // 6c. Malformed cursor and cross-repository cursor isolation checks
@@ -311,6 +584,21 @@ async function main() {
   assert(
     Boolean(malformedCursorRes.error) && malformedCursorRes.data === null,
     `Malformed keyset cursor fails safely without throwing (${malformedCursorRes.error?.code ?? "err"})`,
+  );
+
+  const malformedRangeTimestampRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      beforeEffectivePeriod: '["not-a-timestamp",)',
+      nowMs,
+    },
+  );
+  assert(
+    malformedRangeTimestampRes.error?.code === "22P02" &&
+      malformedRangeTimestampRes.data === null,
+    `Test 7 (Issue #17): Unparseable timestamp inside tstzrange brackets is rejected upfront with 22P02 (${malformedRangeTimestampRes.error?.code ?? "err"})`,
   );
 
   const crossRepoCursorRes = await getRepositoryClassificationHistory(

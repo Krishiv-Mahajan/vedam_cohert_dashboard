@@ -1,3 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
+import { getRepositoryClassificationHistory } from "../queries/get-repository-classifications";
 import {
   REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
   REPOSITORY_HISTORY_MAX_PAGE_SIZE,
@@ -18,6 +21,7 @@ import {
   releaseIssueClaimInputSchema,
   repositoryClassificationHistoryInputSchema,
   resolveClassificationTimeline,
+  resolveEffectivePeriodCursorAnchor,
   safeGitHubUrl,
   takeBounded,
   upsertCuratedIssueInputSchema,
@@ -899,6 +903,32 @@ assert(
   "repositoryClassificationHistoryInputSchema accepts valid explicit pagination and keyset cursor beyond row 1,000",
 );
 
+const cursorOnlyHistoryInput =
+  repositoryClassificationHistoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    beforeEffectivePeriod:
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
+  });
+assert(
+  cursorOnlyHistoryInput.success &&
+    cursorOnlyHistoryInput.data.limit ===
+      REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE &&
+    cursorOnlyHistoryInput.data.offset === 0 &&
+    cursorOnlyHistoryInput.data.beforeEffectivePeriod ===
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
+  "repositoryClassificationHistoryInputSchema accepts cursor-only input without offset",
+);
+
+const openEndedCursorInput =
+  repositoryClassificationHistoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    beforeEffectivePeriod: '["2026-11-22 10:00:00.123456+00",)',
+  });
+assert(
+  openEndedCursorInput.success,
+  "repositoryClassificationHistoryInputSchema accepts open-ended microsecond tstzrange cursors",
+);
+
 assert(
   !repositoryClassificationHistoryInputSchema.safeParse({
     repositoryId: VALID_UUID_1,
@@ -918,14 +948,508 @@ assert(
     }).success &&
     !repositoryClassificationHistoryInputSchema.safeParse({
       repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod: '["not-a-timestamp",)',
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod:
+        '["2026-11-22 12:00:00+00","2026-11-22 11:00:00+00")',
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
       unknownField: true,
     }).success,
-  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed cursors, and unknown fields",
+  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed/unparseable/inverted cursors, and unknown fields",
 );
 
-console.log(
-  `\n=== F11 UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
-);
-if (failed > 0) {
-  process.exit(1);
+// ---------------------------------------------------------------------------
+// 12. Issue #17: getRepositoryClassificationHistory Query & Failure Unit Tests
+// ---------------------------------------------------------------------------
+
+interface MockClassificationRow {
+  id: string;
+  repository_id: string;
+  category: "practice" | "listed" | "verified";
+  effective_period: string;
+  reason: string;
+  end_reason: string | null;
+  is_revocation: boolean;
+  policy_version_id: string | null;
+  created_at: string;
 }
+
+interface RecordedHistoryQuery {
+  table: string;
+  columns: string;
+  countMode: string | undefined;
+  head: boolean | undefined;
+  eqFilters: Array<{ column: string; value: string }>;
+  ltFilter: { column: string; value: string } | null;
+  gteFilter: { column: string; value: string } | null;
+  range: { from: number; to: number } | null;
+}
+
+interface MockHistoryQueryResponse {
+  data: MockClassificationRow[] | null;
+  error: {
+    code?: string | null;
+    message?: string | null;
+    details?: string | null;
+    hint?: string | null;
+  } | null;
+  count: number | null;
+}
+
+function makeMockClassificationRow(
+  idx: number,
+  repositoryId: string = VALID_UUID_1,
+): MockClassificationRow {
+  const sec = String(idx % 60).padStart(2, "0");
+  const nextSec = String((idx % 60) + 1).padStart(2, "0");
+  return {
+    id: `30000000-0000-4000-8000-${String(idx).padStart(12, "0")}`,
+    repository_id: repositoryId,
+    category: idx % 2 === 0 ? "listed" : "practice",
+    effective_period: `["2026-11-22 10:00:${sec}+00","2026-11-22 10:00:${nextSec}+00")`,
+    reason: `Classification #${idx}`,
+    end_reason: "Superseded",
+    is_revocation: false,
+    policy_version_id: null,
+    created_at: `2026-11-22T10:00:${sec}.000Z`,
+  };
+}
+
+function createMockHistorySupabase(handlers: {
+  pageQuery: MockHistoryQueryResponse;
+  precedingCountQuery?: MockHistoryQueryResponse;
+}): {
+  client: SupabaseClient<Database>;
+  recorded: RecordedHistoryQuery[];
+} {
+  const recorded: RecordedHistoryQuery[] = [];
+
+  const from = (table: string) => {
+    const state: RecordedHistoryQuery = {
+      table,
+      columns: "",
+      countMode: undefined,
+      head: undefined,
+      eqFilters: [],
+      ltFilter: null,
+      gteFilter: null,
+      range: null,
+    };
+
+    const resolveResponse = (): MockHistoryQueryResponse => {
+      recorded.push(state);
+      if (state.gteFilter !== null || state.head === true) {
+        return (
+          handlers.precedingCountQuery ?? {
+            data: null,
+            error: {
+              code: "XX000",
+              message: "Unexpected preceding count query",
+            },
+            count: null,
+          }
+        );
+      }
+      return handlers.pageQuery;
+    };
+
+    const builder = {
+      select(
+        columns: string,
+        opts?: { count?: "exact" | "planned" | "estimated"; head?: boolean },
+      ) {
+        state.columns = columns;
+        state.countMode = opts?.count;
+        state.head = opts?.head;
+        return builder;
+      },
+      eq(column: string, value: string) {
+        state.eqFilters.push({ column, value });
+        return builder;
+      },
+      lt(column: string, value: string) {
+        state.ltFilter = { column, value };
+        return builder;
+      },
+      gte(column: string, value: string) {
+        state.gteFilter = { column, value };
+        return builder;
+      },
+      order() {
+        return builder;
+      },
+      range(fromIdx: number, toIdx: number) {
+        state.range = { from: fromIdx, to: toIdx };
+        return builder;
+      },
+      then<TResult1 = MockHistoryQueryResponse, TResult2 = never>(
+        onfulfilled?:
+          | ((
+              value: MockHistoryQueryResponse,
+            ) => TResult1 | PromiseLike<TResult1>)
+          | null,
+        onrejected?:
+          ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+      ) {
+        return Promise.resolve(resolveResponse()).then(
+          onfulfilled ?? undefined,
+          onrejected ?? undefined,
+        );
+      },
+    };
+
+    return builder;
+  };
+
+  return {
+    client: { from } as unknown as SupabaseClient<Database>,
+    recorded,
+  };
+}
+
+async function runHistoryQueryUnitTests() {
+  // Test 9a: Page query error fails closed even when preceding count query succeeds
+  {
+    const { client } = createMockHistorySupabase({
+      pageQuery: {
+        data: null,
+        error: { code: "57014", message: "statement timeout" },
+        count: null,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: null,
+        count: 20,
+      },
+    });
+
+    const res = await getRepositoryClassificationHistory(client, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      beforeEffectivePeriod: '["2026-11-22 11:00:00+00",)',
+    });
+
+    assert(
+      res.data === null && res.error?.code === "57014",
+      "Test 9a (Issue #17): page query failure returns error and null data even when preceding count succeeds",
+    );
+  }
+
+  // Test 9b: Preceding count query error fails closed and never substitutes zero
+  {
+    const rows = Array.from({ length: 21 }, (_, idx) =>
+      makeMockClassificationRow(idx + 1),
+    );
+    const { client } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows,
+        error: null,
+        count: 100,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: { code: "42501", message: "permission denied" },
+        count: null,
+      },
+    });
+
+    const res = await getRepositoryClassificationHistory(client, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      beforeEffectivePeriod: '["2026-11-22 11:00:00+00",)',
+    });
+
+    assert(
+      res.data === null && res.error?.code === "42501",
+      "Test 9b (Issue #17): preceding count query error fails closed without returning partial/zeroed totalCount",
+    );
+  }
+
+  // Test 9c: Missing count header on preceding count query fails closed
+  {
+    const rows = [makeMockClassificationRow(1)];
+    const { client } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows,
+        error: null,
+        count: 1,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: null,
+        count: null,
+      },
+    });
+
+    const res = await getRepositoryClassificationHistory(client, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      beforeEffectivePeriod: '["2026-11-22 11:00:00+00",)',
+    });
+
+    assert(
+      res.data === null && res.error !== null,
+      "Test 9c (Issue #17): null count on preceding count query fails closed (never defaults to 0)",
+    );
+  }
+
+  // Test 9d: Missing count header on page query fails closed in both cursor and offset modes
+  {
+    const rows = [makeMockClassificationRow(1)];
+    const { client: cursorClient } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows,
+        error: null,
+        count: null,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: null,
+        count: 5,
+      },
+    });
+
+    const cursorRes = await getRepositoryClassificationHistory(cursorClient, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      beforeEffectivePeriod: '["2026-11-22 11:00:00+00",)',
+    });
+
+    const { client: offsetClient } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows,
+        error: null,
+        count: null,
+      },
+    });
+
+    const offsetRes = await getRepositoryClassificationHistory(offsetClient, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      offset: 0,
+    });
+
+    assert(
+      cursorRes.data === null &&
+        cursorRes.error !== null &&
+        offsetRes.data === null &&
+        offsetRes.error !== null,
+      "Test 9d (Issue #17): null count on page query fails closed in both cursor and offset modes",
+    );
+  }
+
+  // Test 9e: Microsecond open-ended cursor anchoring, repo scoping, drifted-offset immunity,
+  // terminal cursor page, offset-only single query, and upfront invalid cursor rejection.
+  {
+    const rows = Array.from({ length: 21 }, (_, idx) =>
+      makeMockClassificationRow(idx + 1),
+    );
+    const { client, recorded } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows,
+        error: null,
+        count: 1181,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: null,
+        count: 21,
+      },
+    });
+
+    const openCursor = '["2026-11-22 11:00:00.123456+00",)';
+    const expectedAnchor =
+      '["2026-11-22 11:00:00.123456+00","2026-11-22 11:00:00.123456+00"]';
+
+    const res = await getRepositoryClassificationHistory(client, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      offset: 999,
+      beforeEffectivePeriod: openCursor,
+    });
+
+    const ltQuery = recorded.find((q) => q.ltFilter !== null);
+    const gteQuery = recorded.find((q) => q.gteFilter !== null);
+
+    assert(
+      res.error === null &&
+        res.data !== null &&
+        res.data.totalCount === 1202 &&
+        res.data.offset === 21 &&
+        res.data.nextOffset === 41 &&
+        res.data.remainingOlderCount === 1161 &&
+        res.data.hasMore === true &&
+        recorded.length === 2 &&
+        ltQuery?.ltFilter?.value === expectedAnchor &&
+        gteQuery?.gteFilter?.value === expectedAnchor &&
+        gteQuery?.head === true &&
+        recorded.every((q) =>
+          q.eqFilters.some(
+            (f) => f.column === "repository_id" && f.value === VALID_UUID_1,
+          ),
+        ),
+      "Test 9e (Issue #17): open-ended cursor anchors with full microsecond precision on both .lt and .gte, scopes both queries by repository_id, and ignores drifted offset=999",
+    );
+
+    // Terminal cursor page (hasMore=false) must yield nextOffset=null even when precedingCount > 0
+    const { client: termClient } = createMockHistorySupabase({
+      pageQuery: {
+        data: rows.slice(0, 11),
+        error: null,
+        count: 11,
+      },
+      precedingCountQuery: {
+        data: null,
+        error: null,
+        count: 1190,
+      },
+    });
+
+    const termRes = await getRepositoryClassificationHistory(termClient, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      beforeEffectivePeriod:
+        '["2026-11-22 10:00:00+00","2026-11-22 10:01:00+00")',
+    });
+
+    assert(
+      termRes.error === null &&
+        termRes.data?.items.length === 11 &&
+        termRes.data.totalCount === 1201 &&
+        termRes.data.offset === 1190 &&
+        termRes.data.remainingOlderCount === 0 &&
+        termRes.data.hasMore === false &&
+        termRes.data.nextOffset === null &&
+        termRes.data.nextBeforeEffectivePeriod === null,
+      "Test 9f (Issue #17): terminal cursor page returns authoritative totalCount/offset and null nextOffset",
+    );
+
+    // Offset-only request executes only one query (never runs a preceding count query)
+    const { client: offsetClient, recorded: offsetRecorded } =
+      createMockHistorySupabase({
+        pageQuery: {
+          data: rows.slice(0, 5),
+          error: null,
+          count: 5,
+        },
+      });
+
+    const offsetRes = await getRepositoryClassificationHistory(offsetClient, {
+      repositoryId: VALID_UUID_1,
+      limit: 20,
+      offset: 0,
+    });
+
+    assert(
+      offsetRes.error === null &&
+        offsetRes.data?.totalCount === 5 &&
+        offsetRes.data.offset === 0 &&
+        offsetRes.data.nextOffset === null &&
+        offsetRecorded.length === 1 &&
+        offsetRecorded[0]?.gteFilter === null,
+      "Test 9g (Issue #17): offset-only mode executes single query with zero extra round-trips",
+    );
+
+    // Malformed / unparseable / inverted cursors fail upfront without DB queries
+    const { client: badClient, recorded: badRecorded } =
+      createMockHistorySupabase({
+        pageQuery: { data: [], error: null, count: 0 },
+      });
+
+    const badResults = await Promise.all([
+      getRepositoryClassificationHistory(badClient, {
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod: "not-a-tstzrange",
+      }),
+      getRepositoryClassificationHistory(badClient, {
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod: '["not-a-timestamp",)',
+      }),
+      getRepositoryClassificationHistory(badClient, {
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod:
+          '["2026-11-22 12:00:00+00","2026-11-22 11:00:00+00")',
+      }),
+    ]);
+
+    assert(
+      badResults.every((r) => r.data === null && r.error?.code === "22P02") &&
+        badRecorded.length === 0,
+      "Test 9h (Issue #17): malformed, unparseable, and inverted cursors fail upfront with 22P02 and zero DB queries",
+    );
+
+    // Cursor anchor normalization & safety edge cases (Caveats #3, #6)
+    assert(
+      resolveEffectivePeriodCursorAnchor("[2026-11-22 10:00:00+00,)") ===
+        '["2026-11-22 10:00:00+00","2026-11-22 10:00:00+00"]' &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00",infinity)',
+        ) === '["2026-11-22 10:00:00+00","2026-11-22 10:00:00+00"]' &&
+        resolveEffectivePeriodCursorAnchor(
+          "[2026-11-22 10:00:00+00,2026-11-22 11:00:00+00)",
+        ) === "[2026-11-22 10:00:00+00,2026-11-22 11:00:00+00)" &&
+        resolveEffectivePeriodCursorAnchor('("2026-11-22 10:00:00+00",)') ===
+          '("2026-11-22 10:00:00+00",)' &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00.123001+00","2026-11-22 10:00:00.123002+00")',
+        ) ===
+          '["2026-11-22 10:00:00.123001+00","2026-11-22 10:00:00.123002+00")' &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00","2026-11-22 10:00:00+00"]',
+        ) === '["2026-11-22 10:00:00+00","2026-11-22 10:00:00+00"]' &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00","2026-11-22 10:00:00+00")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor('["2026-11-22 10:00:00+00","")') ===
+          null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["-infinity","2026-11-22 10:00:00+00")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00","-infinity")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor('["2026-11-22\\"10:00:00+00",)') ===
+          null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00","2026-11-22 11:00:00+00","extra")',
+        ) === null,
+      "Test 9i (Issue #17): resolveEffectivePeriodCursorAnchor handles unquoted/infinity/exclusive/sub-ms ranges and rejects degenerate/empty/quote-injection inputs",
+    );
+
+    // Non-finite limit/offset fallback for direct TS callers (Caveat #5)
+    const { client: nanClient, recorded: nanRecorded } =
+      createMockHistorySupabase({
+        pageQuery: { data: rows.slice(0, 2), error: null, count: 2 },
+      });
+    const nanRes = await getRepositoryClassificationHistory(nanClient, {
+      repositoryId: VALID_UUID_1,
+      limit: Number.NaN,
+      offset: Number.NaN,
+    });
+    assert(
+      nanRes.error === null &&
+        nanRes.data?.limit === REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE &&
+        nanRes.data.offset === 0 &&
+        nanRecorded[0]?.range?.from === 0 &&
+        nanRecorded[0]?.range?.to === REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+      "Test 9j (Issue #17): non-finite limit/offset parameters safely normalize to defaults instead of producing NaN ranges",
+    );
+  }
+}
+
+async function main() {
+  await runHistoryQueryUnitTests();
+
+  console.log(
+    `\n=== F11 UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
+  );
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+void main();

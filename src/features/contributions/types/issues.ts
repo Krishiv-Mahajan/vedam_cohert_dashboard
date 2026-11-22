@@ -173,6 +173,116 @@ export function parseEffectivePeriod(value: unknown): ParsedEffectivePeriod {
   };
 }
 
+function unwrapTstzRangeSegment(segment: string): string | null {
+  const segmentTrimmed = segment.trim();
+  if (segmentTrimmed === "") {
+    return "";
+  }
+
+  let unquoted = segmentTrimmed;
+  if (segmentTrimmed.startsWith('"') || segmentTrimmed.endsWith('"')) {
+    if (
+      segmentTrimmed.length < 2 ||
+      !segmentTrimmed.startsWith('"') ||
+      !segmentTrimmed.endsWith('"')
+    ) {
+      return null;
+    }
+    unquoted = segmentTrimmed.slice(1, -1).trim();
+    if (!unquoted) {
+      return null;
+    }
+  }
+
+  if (unquoted.includes('"') || unquoted.includes("\\")) {
+    return null;
+  }
+
+  return unquoted;
+}
+
+/**
+ * Validates a PostgreSQL `tstzrange` pagination cursor and returns the exact
+ * PostgREST filter literal for keyset comparisons (`<` and `>=`).
+ *
+ * For open-ended periods with an inclusive lower bound (`[t,)`), anchors the
+ * comparison to the point range `["t","t"]` preserving raw sub-millisecond
+ * precision. Otherwise, when a concurrent reclassification closes `[t,)` to
+ * `[t, t_end)`, PostgreSQL range ordering evaluates `[t, t_end) < [t,)` as
+ * true and shifts the cursor row across the boundary.
+ */
+export function resolveEffectivePeriodCursorAnchor(
+  value: unknown,
+): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === "empty" || trimmed.length < 3) {
+    return null;
+  }
+
+  const openBracket = trimmed[0];
+  const closeBracket = trimmed[trimmed.length - 1];
+  if (
+    (openBracket !== "[" && openBracket !== "(") ||
+    (closeBracket !== "]" && closeBracket !== ")")
+  ) {
+    return null;
+  }
+
+  const inner = trimmed.slice(1, -1);
+  const commaIdx = inner.indexOf(",");
+  if (commaIdx === -1 || commaIdx !== inner.lastIndexOf(",")) {
+    return null;
+  }
+
+  const rawLower = unwrapTstzRangeSegment(inner.slice(0, commaIdx));
+  const rawUpper = unwrapTstzRangeSegment(inner.slice(commaIdx + 1));
+  if (rawLower === null || rawUpper === null) {
+    return null;
+  }
+
+  const lowerLowerCase = rawLower.toLowerCase();
+  if (
+    !rawLower ||
+    lowerLowerCase === "infinity" ||
+    lowerLowerCase === "-infinity"
+  ) {
+    return null;
+  }
+
+  const lowerMs = parseTimestampMs(rawLower);
+  if (lowerMs === null) {
+    return null;
+  }
+
+  const upperLowerCase = rawUpper.toLowerCase();
+  if (!rawUpper || upperLowerCase === "infinity") {
+    return openBracket === "[" ? `["${rawLower}","${rawLower}"]` : trimmed;
+  }
+
+  if (upperLowerCase === "-infinity") {
+    return null;
+  }
+
+  const upperMs = parseTimestampMs(rawUpper);
+  if (upperMs === null || upperMs < lowerMs) {
+    return null;
+  }
+
+  if (
+    upperMs === lowerMs &&
+    rawLower === rawUpper &&
+    (openBracket === "(" || closeBracket === ")")
+  ) {
+    return null;
+  }
+
+  return trimmed;
+}
+
 export interface RepositoryEligibilityMeta {
   category: RepositoryCategory | null;
   label: string;
@@ -546,6 +656,7 @@ export const repositoryClassificationHistoryInputSchema = z
       )
       .optional()
       .default(REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE),
+    /** Ignored when `beforeEffectivePeriod` is supplied; cursor metadata derives from DB counts. */
     offset: z
       .number()
       .int("History offset must be a whole number.")
@@ -556,7 +667,7 @@ export const repositoryClassificationHistoryInputSchema = z
     beforeEffectivePeriod: z
       .string()
       .trim()
-      .refine((val) => parseEffectivePeriod(val).start !== null, {
+      .refine((val) => resolveEffectivePeriodCursorAnchor(val) !== null, {
         message: "Invalid effective period pagination cursor.",
       })
       .optional()
