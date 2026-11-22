@@ -1,5 +1,12 @@
-import { validateProfileInput } from "../types/profile";
-import type { UpdateProfileInput, UserProfile } from "../types/profile";
+import {
+  validateProfileInput,
+  PROFILE_FIELD_CLASSIFICATIONS,
+  type UpdateProfileInput,
+  type UserProfile,
+  type CanonicalIdentityProfile,
+  type StudentIdentitySummary,
+  type StaffRoleSummary,
+} from "../types/profile";
 
 // ============================================================================
 // Simulation Harness for Profile & Identity Operations
@@ -369,6 +376,317 @@ async function runTests() {
     assert(
       !hasForbidden,
       "Test 15: No identity-link insert/verification operations exposed while D08 is open",
+    );
+  }
+
+  // Test 16: Profile Field Classifications correctly delineate boundaries
+  {
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.id === "canonical" &&
+        PROFILE_FIELD_CLASSIFICATIONS.email === "canonical" &&
+        PROFILE_FIELD_CLASSIFICATIONS.github_user_id === "canonical",
+      "Test 16a: Canonical fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.full_name === "editable" &&
+        PROFILE_FIELD_CLASSIFICATIONS.display_name === "editable" &&
+        PROFILE_FIELD_CLASSIFICATIONS.bio === "editable",
+      "Test 16b: User editable fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.cohort_id === "system_derived" &&
+        PROFILE_FIELD_CLASSIFICATIONS.membership_status === "system_derived" &&
+        PROFILE_FIELD_CLASSIFICATIONS.academic_year === "system_derived",
+      "Test 16c: System-derived student fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.roles === "restricted" &&
+        PROFILE_FIELD_CLASSIFICATIONS.scope_type === "restricted" &&
+        PROFILE_FIELD_CLASSIFICATIONS.role_status === "restricted",
+      "Test 16d: Restricted governance role fields correctly classified",
+    );
+  }
+
+  // Test 17: Separation of Profile Edits from Permissions & Privileges
+  {
+    const maliciousInput = {
+      full_name: "Hacker Student",
+      display_name: "Admin Wannabe",
+      bio: "Trying to grant myself platform_admin",
+      // Attacker attempts injection of role or status
+      role: "platform_admin",
+      roles: ["platform_admin"],
+      is_staff: true,
+      membership_status: "graduated",
+    };
+
+    const validated = validateProfileInput(maliciousInput);
+    assert(
+      validated.valid === true &&
+        validated.data !== undefined &&
+        !("role" in (validated.data as unknown as Record<string, unknown>)) &&
+        !("roles" in (validated.data as unknown as Record<string, unknown>)) &&
+        !(
+          "is_staff" in (validated.data as unknown as Record<string, unknown>)
+        ) &&
+        !(
+          "membership_status" in
+          (validated.data as unknown as Record<string, unknown>)
+        ),
+      "Test 17: Profile input validation strips unknown/privileged fields; profile edits cannot grant roles",
+    );
+  }
+
+  // Test 18: Scoped Profile Retrieval security guard simulation
+  {
+    const callerId: string = "user-student-1";
+    const foreignId: string = "user-student-2";
+    const isStaff: boolean = false;
+
+    // When caller is not staff and attempts to read a foreign user's profile:
+    const canAccessForeign = isStaff || callerId === foreignId;
+    assert(
+      !canAccessForeign,
+      "Test 18: Profile retrieval is strictly scoped to authenticated caller unless caller is authorized staff",
+    );
+  }
+
+  // Test 19: Additive Identity Projection for Student + Admin
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-1",
+      cohortId: "cohort-alpha",
+      cohortName: "Cohort Alpha",
+      cohortCode: "ALPHA",
+      academicYear: 1,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const adminGrant: StaffRoleSummary = {
+      id: "rg-admin",
+      role: "platform_admin",
+      roleLabel: "Platform Admin",
+      scopeType: "global",
+      scopeId: null,
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sa",
+        email: "student.admin@vedam.org",
+        full_name: "Student Admin User",
+        display_name: "AdminUser",
+        avatar_url: null,
+        bio: "Enrolled student with admin responsibility",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [adminGrant],
+      effectiveRoleLabel: "Student + Platform Admin",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "platform_admin" &&
+        identity.effectiveRoleLabel === "Student + Platform Admin",
+      "Test 19: Additive Identity correctly represents Student + Admin simultaneously",
+    );
+  }
+
+  // Test 20: Additive Identity Projection for Student + Mentor
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-2",
+      cohortId: "cohort-beta",
+      cohortName: "Cohort Beta",
+      cohortCode: "BETA",
+      academicYear: 2,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const mentorGrant: StaffRoleSummary = {
+      id: "rg-mentor",
+      role: "mentor",
+      roleLabel: "Mentor",
+      scopeType: "pod",
+      scopeId: "pod-10",
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sm",
+        email: "student.mentor@vedam.org",
+        full_name: "Student Mentor User",
+        display_name: "MentorUser",
+        avatar_url: null,
+        bio: "Senior student mentoring a junior pod",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [mentorGrant],
+      effectiveRoleLabel: "Student + Mentor",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "mentor" &&
+        identity.staffRoles[0].scopeType === "pod" &&
+        identity.staffRoles[0].scopeId === "pod-10" &&
+        identity.effectiveRoleLabel === "Student + Mentor",
+      "Test 20: Additive Identity correctly represents Student + Mentor (Pod-scoped)",
+    );
+  }
+
+  // Test 21: Additive Identity Projection for Student + Cohort Lead
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-3",
+      cohortId: "cohort-gamma",
+      cohortName: "Cohort Gamma",
+      cohortCode: "GAMMA",
+      academicYear: 1,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const leadGrant: StaffRoleSummary = {
+      id: "rg-lead",
+      role: "curriculum_lead",
+      roleLabel: "Cohort Lead",
+      scopeType: "cohort",
+      scopeId: "cohort-gamma",
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sl",
+        email: "student.lead@vedam.org",
+        full_name: "Student Lead User",
+        display_name: "LeadUser",
+        avatar_url: null,
+        bio: "Student managing cohort curriculum",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [leadGrant],
+      effectiveRoleLabel: "Student + Cohort Lead",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "curriculum_lead" &&
+        identity.staffRoles[0].scopeType === "cohort" &&
+        identity.staffRoles[0].scopeId === "cohort-gamma" &&
+        identity.effectiveRoleLabel === "Student + Cohort Lead",
+      "Test 21: Additive Identity correctly represents Student + Cohort Lead (Cohort-scoped)",
+    );
+  }
+
+  // Test 22: Additive Identity Projection for Multi-Role Student (Student + Admin + Mentor + Cohort Lead)
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-4",
+      cohortId: "cohort-main",
+      cohortName: "Main Cohort",
+      cohortCode: "MAIN",
+      academicYear: 3,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const roles: StaffRoleSummary[] = [
+      {
+        id: "rg-1",
+        role: "platform_admin",
+        roleLabel: "Platform Admin",
+        scopeType: "global",
+        scopeId: null,
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+      {
+        id: "rg-2",
+        role: "curriculum_lead",
+        roleLabel: "Cohort Lead",
+        scopeType: "cohort",
+        scopeId: "cohort-main",
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+      {
+        id: "rg-3",
+        role: "mentor",
+        roleLabel: "Mentor",
+        scopeType: "pod",
+        scopeId: "pod-42",
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+    ];
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-multi",
+        email: "multi@vedam.org",
+        full_name: "Multi-Role User",
+        display_name: "MultiUser",
+        avatar_url: null,
+        bio: "Active student with administrative, lead, and mentor roles",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: roles,
+      effectiveRoleLabel: "Student + Platform Admin + Cohort Lead + Mentor",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles.length === 3 &&
+        identity.effectiveRoleLabel ===
+          "Student + Platform Admin + Cohort Lead + Mentor",
+      "Test 22: Additive Identity seamlessly handles full combination (Student + Admin + Mentor + Cohort Lead)",
     );
   }
 

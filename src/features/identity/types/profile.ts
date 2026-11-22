@@ -4,6 +4,52 @@ export type IdentityLinkStatus =
   Database["public"]["Enums"]["identity_link_status"];
 export type GitHubAccountStatus =
   Database["public"]["Enums"]["github_account_status"];
+export type MembershipStatus = Database["public"]["Enums"]["membership_status"];
+export type AppRole = Database["public"]["Enums"]["app_role"];
+export type GrantScopeType = Database["public"]["Enums"]["grant_scope_type"];
+
+/**
+ * Categorization of profile and identity attributes for security boundaries:
+ * - canonical: Unique identity anchors issued by authentication providers (immutable)
+ * - editable: User-managed presentation attributes (self-service updates)
+ * - system_derived: Student cohort enrolment and academic progress (managed by admissions/curriculum)
+ * - restricted: Privileged governance and staff authority (managed exclusively by role grants/approvals)
+ */
+export type ProfileFieldCategory =
+  "canonical" | "editable" | "system_derived" | "restricted";
+
+export const PROFILE_FIELD_CLASSIFICATIONS: Record<
+  string,
+  ProfileFieldCategory
+> = {
+  // Canonical Identity Anchors
+  id: "canonical",
+  email: "canonical",
+  github_user_id: "canonical",
+  institutional_subject: "canonical",
+
+  // User-Editable Profile Information
+  full_name: "editable",
+  display_name: "editable",
+  avatar_url: "editable",
+  bio: "editable",
+  phone: "editable",
+  personal_email: "editable",
+  share_with_pod: "editable",
+
+  // System-Derived Student Enrolment
+  cohort_id: "system_derived",
+  academic_year: "system_derived",
+  membership_status: "system_derived",
+  joined_at: "system_derived",
+  graduated_at: "system_derived",
+
+  // Restricted Operational & Governance Role Grants
+  roles: "restricted",
+  scope_type: "restricted",
+  scope_id: "restricted",
+  role_status: "restricted",
+};
 
 export interface UserProfile {
   id: string;
@@ -14,6 +60,52 @@ export interface UserProfile {
   bio: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProfileContactDetails {
+  user_id: string;
+  phone: string | null;
+  personal_email: string | null;
+  share_with_pod: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StudentIdentitySummary {
+  membershipId: string;
+  cohortId: string;
+  cohortName: string;
+  cohortCode: string;
+  academicYear: number;
+  status: MembershipStatus;
+  joinedAt: string;
+  graduatedAt: string | null;
+}
+
+export interface StaffRoleSummary {
+  id: string;
+  role: AppRole;
+  roleLabel: string;
+  scopeType: GrantScopeType;
+  scopeId: string | null;
+  status: string;
+  isSenior?: boolean;
+  validFrom: string;
+  validUntil: string | null;
+}
+
+/**
+ * Composite projection of a person's complete identity under the approved invariant:
+ * "One identity. One student profile. Multiple additive roles."
+ */
+export interface CanonicalIdentityProfile {
+  profile: UserProfile;
+  contactDetails: ProfileContactDetails | null;
+  studentIdentity: StudentIdentitySummary | null;
+  staffRoles: StaffRoleSummary[];
+  effectiveRoleLabel: string;
+  isStudent: boolean;
+  isStaff: boolean;
 }
 
 export interface InstitutionalIdentity {
