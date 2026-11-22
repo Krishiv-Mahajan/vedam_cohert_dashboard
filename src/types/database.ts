@@ -7083,6 +7083,13 @@ export type Database = {
         };
         Returns: string;
       };
+      get_programme_health_reporting_data: {
+        Args: {
+          p_cohort_id: string;
+          p_track_id?: string | null;
+        };
+        Returns: Json;
+      };
       mark_reservation_ready: {
         Args: { p_reservation_id: string };
         Returns: undefined;
