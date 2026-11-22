@@ -67,6 +67,7 @@ export default async function DashboardLayout({
         }}
         navigationModel={navigationModel}
         isStaff={authResult.isStaff}
+        isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
       />
       <div className="flex-1">{children}</div>
