@@ -74,6 +74,7 @@ export async function getRepositoryClassificationHistoryAction(
       repositoryId: parsed.data.repositoryId,
       limit: parsed.data.limit,
       offset: parsed.data.offset,
+      beforeEffectivePeriod: parsed.data.beforeEffectivePeriod ?? null,
     });
 
     if (error || !data) {

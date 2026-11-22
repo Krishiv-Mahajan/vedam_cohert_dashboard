@@ -47,6 +47,7 @@ function buildClassificationRecord(params: {
     category: params.category,
     effectiveStart: parsed.start,
     effectiveEnd: parsed.end,
+    rawEffectivePeriod: parsed.raw,
     periodState,
     lifecycleStatus,
     isRevocation: params.isRevocation,
@@ -160,8 +161,12 @@ export async function getRepositoryClassificationStates(
  * to one repository under caller RLS, ordered deterministically by
  * `(effective_period DESC, created_at DESC, id DESC)`.
  *
- * Uses `limit + 1` fetching via `takeBounded` alongside exact count so callers
- * can render accurate pagination without silently truncating older records.
+ * Supports both:
+ * - Keyset cursor pagination via `beforeEffectivePeriod` (immune to concurrent
+ *   newly appended classifications shifting row offsets). Because
+ *   `repository_classifications_no_overlap` forbids overlapping non-empty
+ *   ranges per repository, `effective_period` is strictly unique per repo.
+ * - Standard `offset` pagination when `beforeEffectivePeriod` is omitted.
  */
 export async function getRepositoryClassificationHistory(
   supabase: SupabaseClient<Database>,
@@ -169,6 +174,7 @@ export async function getRepositoryClassificationHistory(
     repositoryId: string;
     limit?: number;
     offset?: number;
+    beforeEffectivePeriod?: string | null;
     nowMs?: number;
   },
 ): Promise<{
@@ -183,19 +189,43 @@ export async function getRepositoryClassificationHistory(
     REPOSITORY_HISTORY_MAX_PAGE_SIZE,
   );
   const safeOffset = Math.max(Math.trunc(params.offset ?? 0), 0);
+  const cursorPeriod = params.beforeEffectivePeriod?.trim() || null;
   const nowMs = params.nowMs ?? Date.now();
 
-  const { data, error, count } = await supabase
+  if (cursorPeriod && parseEffectivePeriod(cursorPeriod).start === null) {
+    return {
+      data: null,
+      error: {
+        code: "22P02",
+        message: "Invalid effective period pagination cursor.",
+      },
+    };
+  }
+
+  let query = supabase
     .from("repository_classifications")
     .select(
       "id, repository_id, category, effective_period, reason, end_reason, is_revocation, policy_version_id, created_at",
       { count: "exact" },
     )
-    .eq("repository_id", params.repositoryId)
-    .order("effective_period", { ascending: false })
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(safeOffset, safeOffset + safeLimit);
+    .eq("repository_id", params.repositoryId);
+
+  if (cursorPeriod) {
+    query = query
+      .lt("effective_period", cursorPeriod)
+      .order("effective_period", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(0, safeLimit);
+  } else {
+    query = query
+      .order("effective_period", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(safeOffset, safeOffset + safeLimit);
+  }
+
+  const { data, error, count } = await query;
 
   if (error) {
     return { data: null, error };
@@ -217,18 +247,28 @@ export async function getRepositoryClassificationHistory(
     }),
   );
 
-  const totalCount =
-    typeof count === "number" ? count : safeOffset + items.length;
+  // When using keyset cursor pagination, `count` is the exact number of rows
+  // strictly older than the cursor (`safeOffset` holds the caller's loaded count).
+  const matchedCount = typeof count === "number" ? count : items.length;
+  const remainingOlderCount = Math.max(
+    matchedCount - (cursorPeriod ? 0 : safeOffset) - items.length,
+    0,
+  );
+  const totalCount = cursorPeriod ? safeOffset + matchedCount : matchedCount;
+  const lastItem = items[items.length - 1] ?? null;
 
   return {
     data: {
       repositoryId: params.repositoryId,
       items,
       totalCount,
+      remainingOlderCount,
       offset: safeOffset,
       limit: safeLimit,
       hasMore: bounded.hasMore,
       nextOffset: bounded.hasMore ? safeOffset + items.length : null,
+      nextBeforeEffectivePeriod:
+        bounded.hasMore && lastItem ? lastItem.rawEffectivePeriod : null,
     },
     error: null,
   };

@@ -44,8 +44,10 @@ interface RepositoryGovernanceWorkspaceProps {
 interface RepoHistoryViewState {
   items: RepositoryClassificationRecord[];
   totalCount: number;
+  remainingOlderCount: number;
   hasMore: boolean;
   nextOffset: number | null;
+  nextBeforeEffectivePeriod: string | null;
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
@@ -159,6 +161,7 @@ export function RepositoryGovernanceWorkspace({
     repositoryId: string,
     offset: number,
     append: boolean,
+    beforeEffectivePeriod: string | null = null,
   ) => {
     setHistoryByRepo((prev) => {
       const existing = prev[repositoryId];
@@ -167,8 +170,11 @@ export function RepositoryGovernanceWorkspace({
         [repositoryId]: {
           items: append ? (existing?.items ?? []) : [],
           totalCount: existing?.totalCount ?? 0,
+          remainingOlderCount: existing?.remainingOlderCount ?? 0,
           hasMore: existing?.hasMore ?? false,
           nextOffset: existing?.nextOffset ?? null,
+          nextBeforeEffectivePeriod:
+            existing?.nextBeforeEffectivePeriod ?? null,
           loading: !append,
           loadingMore: append,
           error: null,
@@ -181,6 +187,7 @@ export function RepositoryGovernanceWorkspace({
       repositoryId,
       limit: REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
       offset,
+      beforeEffectivePeriod,
     });
 
     if (result.ok) {
@@ -198,9 +205,11 @@ export function RepositoryGovernanceWorkspace({
           ...prev,
           [repositoryId]: {
             items: mergedItems,
-            totalCount: result.data.totalCount,
+            totalCount: mergedItems.length + result.data.remainingOlderCount,
+            remainingOlderCount: result.data.remainingOlderCount,
             hasMore: result.data.hasMore,
             nextOffset: result.data.nextOffset,
+            nextBeforeEffectivePeriod: result.data.nextBeforeEffectivePeriod,
             loading: false,
             loadingMore: false,
             error: null,
@@ -216,8 +225,11 @@ export function RepositoryGovernanceWorkspace({
           [repositoryId]: {
             items: existing?.items ?? [],
             totalCount: existing?.totalCount ?? 0,
+            remainingOlderCount: existing?.remainingOlderCount ?? 0,
             hasMore: existing?.hasMore ?? false,
             nextOffset: existing?.nextOffset ?? null,
+            nextBeforeEffectivePeriod:
+              existing?.nextBeforeEffectivePeriod ?? null,
             loading: false,
             loadingMore: false,
             error: result.message,
@@ -371,10 +383,7 @@ export function RepositoryGovernanceWorkspace({
                 ? historyState.totalCount
                 : repo.historyCount;
               const remainingHistoryCount = historyState?.loaded
-                ? Math.max(
-                    historyState.totalCount - historyState.items.length,
-                    0,
-                  )
+                ? historyState.remainingOlderCount
                 : 0;
 
               return (
@@ -556,6 +565,7 @@ export function RepositoryGovernanceWorkspace({
                                     repo.id,
                                     historyState.items.length,
                                     historyState.items.length > 0,
+                                    historyState.nextBeforeEffectivePeriod,
                                   )
                                 }
                               >
@@ -632,8 +642,9 @@ export function RepositoryGovernanceWorkspace({
                                   onClick={() =>
                                     void loadRepoHistoryPage(
                                       repo.id,
-                                      historyState.nextOffset!,
+                                      historyState.items.length,
                                       true,
+                                      historyState.nextBeforeEffectivePeriod,
                                     )
                                   }
                                 >

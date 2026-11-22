@@ -289,6 +289,7 @@ export interface RepositoryClassificationRecord {
   category: RepositoryCategory;
   effectiveStart: string | null;
   effectiveEnd: string | null;
+  rawEffectivePeriod: string;
   periodState: PeriodState;
   lifecycleStatus: ClassificationLifecycleStatus;
   isRevocation: boolean;
@@ -310,10 +311,12 @@ export interface RepositoryClassificationHistoryPage {
   repositoryId: string;
   items: RepositoryClassificationRecord[];
   totalCount: number;
+  remainingOlderCount: number;
   offset: number;
   limit: number;
   hasMore: boolean;
   nextOffset: number | null;
+  nextBeforeEffectivePeriod: string | null;
 }
 
 export interface RepositorySummary {
@@ -550,6 +553,14 @@ export const repositoryClassificationHistoryInputSchema = z
       .max(100000, "History offset exceeds supported pagination range.")
       .optional()
       .default(0),
+    beforeEffectivePeriod: z
+      .string()
+      .trim()
+      .refine((val) => parseEffectivePeriod(val).start !== null, {
+        message: "Invalid effective period pagination cursor.",
+      })
+      .optional()
+      .nullable(),
   })
   .strict();
 
@@ -568,7 +579,7 @@ export const upsertCuratedIssueInputSchema = z
     title: z
       .string()
       .trim()
-      .min(3, "Title must be at least 3 characters.")
+      .min(1, "Title is required.")
       .max(300, "Title cannot exceed 300 characters."),
     htmlUrl: z.string().trim().refine(isValidGitHubIssueUrl, {
       message:
@@ -639,6 +650,16 @@ export function mapContributionDbError(error: DbErrorLike): {
       code: "validation_error",
       message:
         "Repository and issue number cannot change for an existing curated issue.",
+    };
+  }
+
+  if (
+    pgCode === "22P02" ||
+    lower.includes("invalid effective period pagination cursor")
+  ) {
+    return {
+      code: "validation_error",
+      message: "Invalid pagination cursor.",
     };
   }
 

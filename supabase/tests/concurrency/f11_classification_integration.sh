@@ -57,7 +57,7 @@ SIGNUP_STATUS="$(curl -s -o "$TMP_DIR/signup.json" -w '%{http_code}' \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"$TEST_EMAIL\",\"password\":\"$TEST_PASSWORD\"}")"
 
-if [ "$SIGNUP_STATUS" -lt 200 ] || [ "$SIGNUP_STATUS" -ge 300 ]; then
+if { [ "$SIGNUP_STATUS" -lt 200 ] || [ "$SIGNUP_STATUS" -ge 300 ]; } && ! grep -q "user_already_exists" "$TMP_DIR/signup.json"; then
   echo "ERROR: GoTrue signup failed (HTTP $SIGNUP_STATUS): $(cat "$TMP_DIR/signup.json")"
   exit 2
 fi
@@ -67,7 +67,24 @@ run_psql >/dev/null <<'SQL'
 begin;
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000022a1', 'techlead-int-f11@test.local');
+  ('00000000-0000-0000-0000-0000000022a1', 'techlead-int-f11@test.local'),
+  ('00000000-0000-0000-0000-0000000022a2', 'gov-int-f11@test.local');
+
+insert into public.role_grants (
+  user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at
+)
+select
+  u.id,
+  'technical_lead'::public.app_role,
+  'global'::public.grant_scope_type,
+  null,
+  'F11 live integration test grant',
+  '00000000-0000-0000-0000-0000000022a1',
+  'active',
+  '00000000-0000-0000-0000-0000000022a2',
+  now()
+from auth.users u
+where u.email = 'f11-class-int@test.local';
 
 insert into public.repositories (id, github_repo_id, full_name, html_url) values
   ('22000000-0000-0000-0000-000000002201', 922001, 'vedam-int/repo-a-older-verified', 'https://github.com/vedam-int/repo-a-older-verified'),

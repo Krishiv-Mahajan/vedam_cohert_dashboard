@@ -247,6 +247,24 @@ assert(
 );
 
 assert(
+  upsertCuratedIssueInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    githubIssueNumber: 42,
+    title: "A",
+    htmlUrl: "https://github.com/vedam-org/cohort-app/issues/42",
+    status: "open",
+  }).success &&
+    !upsertCuratedIssueInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      githubIssueNumber: 42,
+      title: "   ",
+      htmlUrl: "https://github.com/vedam-org/cohort-app/issues/42",
+      status: "open",
+    }).success,
+  "upsertCuratedIssueInputSchema accepts 1-character titles matching DB check (1..300) and rejects empty/whitespace titles",
+);
+
+assert(
   !upsertCuratedIssueInputSchema.safeParse({
     repositoryId: VALID_UUID_1,
     githubIssueNumber: 0,
@@ -726,6 +744,14 @@ assert(
 
 assert(
   mapContributionDbError({
+    code: "22P02",
+    message: "Invalid effective period pagination cursor.",
+  }).code === "validation_error",
+  "invalid effective period pagination cursor maps to validation_error",
+);
+
+assert(
+  mapContributionDbError({
     code: "23505",
     message:
       'duplicate key value violates unique constraint "issue_claims_one_active_idx"',
@@ -861,12 +887,16 @@ const explicitHistoryInput =
     repositoryId: VALID_UUID_1,
     limit: REPOSITORY_HISTORY_MAX_PAGE_SIZE,
     offset: 1200,
+    beforeEffectivePeriod:
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
   });
 assert(
   explicitHistoryInput.success &&
     explicitHistoryInput.data.limit === REPOSITORY_HISTORY_MAX_PAGE_SIZE &&
-    explicitHistoryInput.data.offset === 1200,
-  "repositoryClassificationHistoryInputSchema accepts valid explicit pagination beyond row 1,000",
+    explicitHistoryInput.data.offset === 1200 &&
+    explicitHistoryInput.data.beforeEffectivePeriod ===
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
+  "repositoryClassificationHistoryInputSchema accepts valid explicit pagination and keyset cursor beyond row 1,000",
 );
 
 assert(
@@ -884,9 +914,13 @@ assert(
     }).success &&
     !repositoryClassificationHistoryInputSchema.safeParse({
       repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod: "not-a-tstzrange",
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
       unknownField: true,
     }).success,
-  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, and unknown fields",
+  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed cursors, and unknown fields",
 );
 
 console.log(

@@ -263,8 +263,71 @@ async function main() {
       deepPage.data?.items.length === 11 &&
       deepPage.data.totalCount === 1201 &&
       deepPage.data.hasMore === false &&
-      deepPage.data.nextOffset === null,
+      deepPage.data.nextOffset === null &&
+      deepPage.data.nextBeforeEffectivePeriod === null,
     "Repo B deep pagination past row 1,000 (offset 1190) returns exact final 11 items and hasMore = false",
+  );
+
+  // 6b. Keyset cursor pagination consistency when a new record is appended mid-pagination
+  const expectedPage2Ids = (page2.data?.items ?? []).map((item) => item.id);
+  const appendRes = await authClient.rpc("classify_repository", {
+    p_repository_id: REPO_B_HIGH_VOLUME,
+    p_category: "listed",
+    p_reason: "Concurrent reclassification while viewing page 1",
+  });
+  assert(
+    !appendRes.error && Boolean(appendRes.data),
+    `Appended new classification to Repo B mid-pagination (${appendRes.error?.message ?? "ok"})`,
+  );
+
+  const cursorPage2 = await getRepositoryClassificationHistory(authClient, {
+    repositoryId: REPO_B_HIGH_VOLUME,
+    limit: 20,
+    offset: page1.data?.items.length ?? 20,
+    beforeEffectivePeriod: page1.data?.nextBeforeEffectivePeriod ?? null,
+    nowMs,
+  });
+  const cursorPage2Ids = (cursorPage2.data?.items ?? []).map((item) => item.id);
+
+  assert(
+    !cursorPage2.error &&
+      cursorPage2Ids.length === 20 &&
+      cursorPage2Ids.every((id, idx) => id === expectedPage2Ids[idx]) &&
+      !cursorPage2Ids.some((id) => p1Ids.has(id)) &&
+      cursorPage2.data?.remainingOlderCount === 1161,
+    "Keyset cursor pagination (beforeEffectivePeriod) returns the exact next 20 historical items with zero duplicates or skips after a concurrent append",
+  );
+
+  // 6c. Malformed cursor and cross-repository cursor isolation checks
+  const malformedCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      beforeEffectivePeriod: "not-a-valid-tstzrange",
+      nowMs,
+    },
+  );
+  assert(
+    Boolean(malformedCursorRes.error) && malformedCursorRes.data === null,
+    `Malformed keyset cursor fails safely without throwing (${malformedCursorRes.error?.code ?? "err"})`,
+  );
+
+  const crossRepoCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_A_OLD_VERIFIED,
+      limit: 20,
+      beforeEffectivePeriod: page1.data?.nextBeforeEffectivePeriod ?? null,
+      nowMs,
+    },
+  );
+  assert(
+    !crossRepoCursorRes.error &&
+      (crossRepoCursorRes.data?.items ?? []).every(
+        (item) => item.repositoryId === REPO_A_OLD_VERIFIED,
+      ),
+    "A cursor from Repo B can never leak or return records belonging to another repository",
   );
 
   // 7. Single-repo history lifecycle checks (revoked, expired, empty, multi-future)
