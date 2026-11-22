@@ -10,7 +10,6 @@ import {
   ExternalLink,
   ShieldCheck,
   User as UserIcon,
-  GraduationCap,
   ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +23,7 @@ interface DashboardHeaderProps {
   };
   navigationModel?: NavigationModel;
   isStaff?: boolean;
+  isStudent?: boolean;
   roleDescription?: string;
 }
 
@@ -31,21 +31,22 @@ export function DashboardHeader({
   user,
   navigationModel,
   isStaff = false,
+  isStudent = true,
   roleDescription,
 }: DashboardHeaderProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [learnerMenuOpen, setLearnerMenuOpen] = useState(false);
-  const learnerMenuRef = useRef<HTMLDivElement>(null);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const adminMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close learner dropdown when clicking outside
+  // Close admin dropdown when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
-        learnerMenuRef.current &&
-        !learnerMenuRef.current.contains(event.target as Node)
+        adminMenuRef.current &&
+        !adminMenuRef.current.contains(event.target as Node)
       ) {
-        setLearnerMenuOpen(false);
+        setAdminMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -58,7 +59,7 @@ export function DashboardHeader({
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    setLearnerMenuOpen(false);
+    setAdminMenuOpen(false);
     setMobileMenuOpen(false);
   }
 
@@ -68,17 +69,12 @@ export function DashboardHeader({
     : [
         { href: "/welcome", label: "Overview" },
         { href: "/onboarding", label: "Onboarding" },
-        ...(isStaff
-          ? [
-              { href: "/settings/roles", label: "Admin Desks" },
-              { href: "/approvals", label: "Approvals" },
-            ]
-          : [{ href: "/settings/profile", label: "My Settings" }]),
         { href: "/rewards", label: "Rewards" },
         { href: "/alumni", label: "Alumni" },
+        { href: "/settings/profile", label: "My Settings" },
       ];
 
-  const learnerWorkspaceItems = navigationModel?.learnerWorkspaceItems ?? [];
+  const adminWorkspaceItems = navigationModel?.adminWorkspaceItems ?? [];
   const effectiveRoleLabel =
     navigationModel?.roleBadge.label ??
     roleDescription ??
@@ -86,8 +82,11 @@ export function DashboardHeader({
   const effectiveIsStaff = navigationModel
     ? navigationModel.roleBadge.isStaff
     : isStaff;
+  const effectiveIsStudent = navigationModel
+    ? navigationModel.roleBadge.isStudent
+    : isStudent;
 
-  const isAnyLearnerActive = learnerWorkspaceItems.some((item) =>
+  const isAnyAdminActive = adminWorkspaceItems.some((item) =>
     pathname?.startsWith(item.href),
   );
 
@@ -137,60 +136,60 @@ export function DashboardHeader({
               );
             })}
 
-            {/* Additive Multi-Role Learner Workspace Dropdown */}
-            {learnerWorkspaceItems.length > 0 && (
-              <div className="relative ml-2" ref={learnerMenuRef}>
+            {/* Additive Administrative Desks Grouped Dropdown */}
+            {adminWorkspaceItems.length > 0 && (
+              <div className="relative ml-2" ref={adminMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setLearnerMenuOpen(!learnerMenuOpen)}
+                  onClick={() => setAdminMenuOpen(!adminMenuOpen)}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-xs font-semibold transition-all duration-150",
-                    isAnyLearnerActive
-                      ? "border-emerald-500/50 bg-emerald-50 text-emerald-800 shadow-2xs"
-                      : "border-border/80 text-muted-foreground hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-900",
+                    isAnyAdminActive
+                      ? "border-primary/50 bg-primary/10 font-bold text-primary shadow-2xs"
+                      : "border-border/80 text-muted-foreground hover:border-primary/40 hover:bg-muted/80 hover:text-foreground",
                   )}
-                  aria-expanded={learnerMenuOpen}
+                  aria-expanded={adminMenuOpen}
                   aria-haspopup="true"
-                  aria-label="Learner Workspace Menu"
+                  aria-label="Administration Desks"
                 >
-                  <GraduationCap
-                    className="size-3.5 text-emerald-600"
+                  <ShieldCheck
+                    className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  <span>Learner Desk</span>
+                  <span>Administration</span>
                   <ChevronDown
                     className={cn(
                       "size-3 text-muted-foreground transition-transform duration-150",
-                      learnerMenuOpen && "rotate-180",
+                      adminMenuOpen && "rotate-180",
                     )}
                     aria-hidden="true"
                   />
                 </button>
 
-                {learnerMenuOpen && (
+                {adminMenuOpen && (
                   <div
                     className="absolute left-0 z-50 mt-2 w-64 animate-in rounded-xl border border-border bg-popover p-1.5 shadow-lg fade-in-0 zoom-in-95"
                     role="menu"
                   >
                     <div className="mb-1 border-b border-border/60 px-3 py-1.5">
                       <p className="text-2xs font-bold tracking-wider text-muted-foreground uppercase">
-                        Enrolled Cohort Tools
+                        Administrative Desks
                       </p>
                       <p className="text-2xs text-muted-foreground">
-                        Additive learner workspace
+                        Staff &amp; Governance Workspaces
                       </p>
                     </div>
-                    {learnerWorkspaceItems.map((item) => {
+                    {adminWorkspaceItems.map((item) => {
                       const isActive = pathname?.startsWith(item.href);
                       return (
                         <Link
                           key={item.href}
                           href={item.href}
-                          onClick={() => setLearnerMenuOpen(false)}
+                          onClick={() => setAdminMenuOpen(false)}
                           className={cn(
                             "flex flex-col gap-0.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
                             isActive
-                              ? "bg-emerald-50 font-bold text-emerald-900"
+                              ? "bg-primary/10 font-bold text-primary"
                               : "text-foreground hover:bg-muted/80",
                           )}
                           role="menuitem"
@@ -234,9 +233,11 @@ export function DashboardHeader({
                   <span
                     className={cn(
                       "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide",
-                      effectiveIsStaff
-                        ? "border border-primary/20 bg-primary/10 text-primary"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-700",
+                      effectiveIsStaff && effectiveIsStudent
+                        ? "border border-primary/30 bg-primary/10 text-primary"
+                        : effectiveIsStaff
+                          ? "border border-primary/20 bg-primary/10 text-primary"
+                          : "border border-emerald-200 bg-emerald-50 text-emerald-700",
                     )}
                   >
                     {effectiveIsStaff ? (
@@ -293,9 +294,11 @@ export function DashboardHeader({
                   <span
                     className={cn(
                       "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                      effectiveIsStaff
-                        ? "border border-primary/20 bg-primary/10 text-primary"
-                        : "border border-emerald-200 bg-emerald-50 text-emerald-700",
+                      effectiveIsStaff && effectiveIsStudent
+                        ? "border border-primary/30 bg-primary/10 text-primary"
+                        : effectiveIsStaff
+                          ? "border border-primary/20 bg-primary/10 text-primary"
+                          : "border border-emerald-200 bg-emerald-50 text-emerald-700",
                     )}
                   >
                     {effectiveRoleLabel}
@@ -327,17 +330,17 @@ export function DashboardHeader({
               );
             })}
 
-            {/* Mobile Multi-Role Learner Section */}
-            {learnerWorkspaceItems.length > 0 && (
+            {/* Mobile Multi-Role Administration Section */}
+            {adminWorkspaceItems.length > 0 && (
               <div className="mt-2 border-t border-border/80 pt-2">
-                <div className="text-2xs flex items-center gap-1.5 px-3 py-1 font-bold tracking-wider text-emerald-800 uppercase">
-                  <GraduationCap
-                    className="size-3.5 text-emerald-600"
+                <div className="text-2xs flex items-center gap-1.5 px-3 py-1 font-bold tracking-wider text-primary uppercase">
+                  <ShieldCheck
+                    className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  <span>Enrolled Learner Workspace</span>
+                  <span>Administration</span>
                 </div>
-                {learnerWorkspaceItems.map((item) => {
+                {adminWorkspaceItems.map((item) => {
                   const isActive = pathname?.startsWith(item.href);
                   return (
                     <Link
@@ -347,7 +350,7 @@ export function DashboardHeader({
                       className={cn(
                         "flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors",
                         isActive
-                          ? "bg-emerald-50 font-bold text-emerald-900"
+                          ? "bg-primary/10 font-bold text-primary"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                       aria-current={isActive ? "page" : undefined}

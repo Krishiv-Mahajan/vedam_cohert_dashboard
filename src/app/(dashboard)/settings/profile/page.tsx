@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { AdminSubNav } from "@/components/layout";
 import { createClient } from "@/lib/supabase/server";
 import {
-  getUserProfile,
+  getCanonicalIdentityProfile,
   getLinkedIdentities,
   getNotificationPreferences,
   getUserSessions,
   getUserAuthorization,
+  IdentitySummaryCard,
   ProfileForm,
   IdentityLinkCards,
   NotificationPreferencesForm,
@@ -32,8 +33,10 @@ export default async function ProfileSettingsPage() {
     return null;
   }
 
-  // 1. Fetch profile details
-  const { profile, error: profileError } = await getUserProfile(user.id);
+  // 1. Fetch canonical identity profile & personal details
+  const { data: identityProfile, error: profileError } =
+    await getCanonicalIdentityProfile(user.id);
+  const profile = identityProfile?.profile ?? null;
 
   // 2. Fetch linked institutional and GitHub identities
   const {
@@ -77,6 +80,9 @@ export default async function ProfileSettingsPage() {
             {profileError || identityError}
           </div>
         )}
+
+        {/* Canonical Identity & Additive Role Summary */}
+        <IdentitySummaryCard identityProfile={identityProfile} />
 
         {/* Section 1: Profile & Identities */}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
