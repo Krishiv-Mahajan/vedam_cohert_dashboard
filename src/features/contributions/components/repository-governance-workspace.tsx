@@ -9,6 +9,7 @@ import {
   GitBranch,
   History,
   ListChecks,
+  Loader2,
   Pencil,
   Plus,
   RefreshCw,
@@ -17,12 +18,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/shared";
 import { cn } from "@/lib/utils";
+import { getRepositoryClassificationHistoryAction } from "../actions/get-repository-classification-history";
 import {
-  CLASSIFICATION_HISTORY_LIMIT,
   GOVERNANCE_ISSUE_LIMIT,
   GOVERNANCE_REPOSITORY_LIMIT,
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
   safeGitHubUrl,
+  type ClassificationLifecycleStatus,
   type CuratedIssueItem,
+  type RepositoryClassificationRecord,
   type RepositoryGovernanceData,
   type RepositorySummary,
 } from "../types/issues";
@@ -37,12 +41,60 @@ interface RepositoryGovernanceWorkspaceProps {
   initialData: RepositoryGovernanceData;
 }
 
+interface RepoHistoryViewState {
+  items: RepositoryClassificationRecord[];
+  totalCount: number;
+  remainingOlderCount: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+  nextBeforeEffectivePeriod: string | null;
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  loaded: boolean;
+}
+
+function renderLifecycleBadge(status: ClassificationLifecycleStatus) {
+  switch (status) {
+    case "current":
+      return (
+        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
+          Active
+        </span>
+      );
+    case "current_revocation_scheduled":
+      return (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-950">
+          Active · Revocation scheduled
+        </span>
+      );
+    case "scheduled":
+      return (
+        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
+          Scheduled
+        </span>
+      );
+    case "revoked":
+      return (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+          Revoked
+        </span>
+      );
+    default:
+      return (
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          Expired
+        </span>
+      );
+  }
+}
+
 /**
  * Staff Repository & Issue Governance Workspace (F11 / W05).
  *
  * Scope boundaries (confirmed):
- * - Manages already-registered repositories (reclassification + history) and
- *   curated issues within the caller's scoped role grants.
+ * - Manages already-registered repositories (reclassification + per-repository
+ *   paginated history) and curated issues within the caller's scoped role grants.
  * - Repository registration / ingestion belongs to Module 05 F33 / D08.
  * - Student project incubation / admission belongs to Module 07 F23 (Anuruddha);
  *   this tab structure leaves a clean integration seam without touching projects.
@@ -61,6 +113,9 @@ export function RepositoryGovernanceWorkspace({
     editing: CuratedIssueItem | null;
   }>({ open: false, editing: null });
   const [expandedRepoId, setExpandedRepoId] = useState<string | null>(null);
+  const [historyByRepo, setHistoryByRepo] = useState<
+    Record<string, RepoHistoryViewState>
+  >({});
   const [banner, setBanner] = useState<string | null>(null);
 
   const { permissions } = initialData;
@@ -102,6 +157,102 @@ export function RepositoryGovernanceWorkspace({
     return permissions.curatableTrackIds;
   }, [permissions]);
 
+  const loadRepoHistoryPage = async (
+    repositoryId: string,
+    offset: number,
+    append: boolean,
+    beforeEffectivePeriod: string | null = null,
+  ) => {
+    setHistoryByRepo((prev) => {
+      const existing = prev[repositoryId];
+      return {
+        ...prev,
+        [repositoryId]: {
+          items: append ? (existing?.items ?? []) : [],
+          totalCount: existing?.totalCount ?? 0,
+          remainingOlderCount: existing?.remainingOlderCount ?? 0,
+          hasMore: existing?.hasMore ?? false,
+          nextOffset: existing?.nextOffset ?? null,
+          nextBeforeEffectivePeriod:
+            existing?.nextBeforeEffectivePeriod ?? null,
+          loading: !append,
+          loadingMore: append,
+          error: null,
+          loaded: existing?.loaded ?? false,
+        },
+      };
+    });
+
+    const result = await getRepositoryClassificationHistoryAction({
+      repositoryId,
+      limit: REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+      offset,
+      beforeEffectivePeriod,
+    });
+
+    if (result.ok) {
+      setHistoryByRepo((prev) => {
+        const existingItems = append ? (prev[repositoryId]?.items ?? []) : [];
+        const seenIds = new Set(existingItems.map((item) => item.id));
+        const mergedItems = append
+          ? [
+              ...existingItems,
+              ...result.data.items.filter((item) => !seenIds.has(item.id)),
+            ]
+          : result.data.items;
+
+        return {
+          ...prev,
+          [repositoryId]: {
+            items: mergedItems,
+            totalCount: mergedItems.length + result.data.remainingOlderCount,
+            remainingOlderCount: result.data.remainingOlderCount,
+            hasMore: result.data.hasMore,
+            nextOffset: result.data.nextOffset,
+            nextBeforeEffectivePeriod: result.data.nextBeforeEffectivePeriod,
+            loading: false,
+            loadingMore: false,
+            error: null,
+            loaded: true,
+          },
+        };
+      });
+    } else {
+      setHistoryByRepo((prev) => {
+        const existing = prev[repositoryId];
+        return {
+          ...prev,
+          [repositoryId]: {
+            items: existing?.items ?? [],
+            totalCount: existing?.totalCount ?? 0,
+            remainingOlderCount: existing?.remainingOlderCount ?? 0,
+            hasMore: existing?.hasMore ?? false,
+            nextOffset: existing?.nextOffset ?? null,
+            nextBeforeEffectivePeriod:
+              existing?.nextBeforeEffectivePeriod ?? null,
+            loading: false,
+            loadingMore: false,
+            error: result.message,
+            loaded: existing?.loaded ?? false,
+          },
+        };
+      });
+    }
+  };
+
+  const handleToggleHistory = (repo: RepositorySummary) => {
+    if (expandedRepoId === repo.id) {
+      setExpandedRepoId(null);
+      return;
+    }
+
+    setExpandedRepoId(repo.id);
+    const existing = historyByRepo[repo.id];
+    if (!existing || (!existing.loaded && !existing.loading)) {
+      void loadRepoHistoryPage(repo.id, 0, false);
+    }
+  };
+
   if (initialData.error) {
     return (
       <ErrorState
@@ -130,9 +281,7 @@ export function RepositoryGovernanceWorkspace({
         </div>
       )}
 
-      {(initialData.repositoriesTruncated ||
-        initialData.issuesTruncated ||
-        initialData.historyTruncated) && (
+      {(initialData.repositoriesTruncated || initialData.issuesTruncated) && (
         <div
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-950"
@@ -144,9 +293,6 @@ export function RepositoryGovernanceWorkspace({
               : null,
             initialData.issuesTruncated
               ? `top ${GOVERNANCE_ISSUE_LIMIT} curated issues (open prioritized)`
-              : null,
-            initialData.historyTruncated
-              ? `most recent ${CLASSIFICATION_HISTORY_LIMIT} classification records`
               : null,
           ]
             .filter(Boolean)
@@ -213,7 +359,7 @@ export function RepositoryGovernanceWorkspace({
           )}
       </div>
 
-      {/* Tab 1: Registered Repositories & Classification History */}
+      {/* Tab 1: Registered Repositories & Paginated Classification History */}
       {activeTab === "repositories" && (
         <div
           id="w05-panel-repositories"
@@ -232,9 +378,13 @@ export function RepositoryGovernanceWorkspace({
               const isExpanded = expandedRepoId === repo.id;
               const canClassify = canClassifyRepo(repo.id);
               const safeRepoUrl = safeGitHubUrl(repo.htmlUrl);
-              const revocationCount = repo.classificationHistory.filter(
-                (h) => h.isRevocation,
-              ).length;
+              const historyState = historyByRepo[repo.id];
+              const displayedHistoryCount = historyState?.loaded
+                ? historyState.totalCount
+                : repo.historyCount;
+              const remainingHistoryCount = historyState?.loaded
+                ? historyState.remainingOlderCount
+                : 0;
 
               return (
                 <section
@@ -273,6 +423,23 @@ export function RepositoryGovernanceWorkspace({
                         isDeleted={repo.isDeleted}
                       />
 
+                      {repo.currentClassification?.lifecycleStatus ===
+                        "current_revocation_scheduled" &&
+                        repo.currentClassification.effectiveEnd && (
+                          <p className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-950">
+                            <AlertTriangle
+                              className="size-3.5 shrink-0 text-amber-700"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              Verified status scheduled to end{" "}
+                              {formatEligibilityDate(
+                                repo.currentClassification.effectiveEnd,
+                              )}
+                            </span>
+                          </p>
+                        )}
+
                       {repo.scheduledClassification && (
                         <p className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-900">
                           <CalendarClock
@@ -306,14 +473,12 @@ export function RepositoryGovernanceWorkspace({
                             {formatEligibilityDate(repo.lastSyncedAt)}
                           </span>
                         )}
-                        <span>
-                          History entries: {repo.classificationHistory.length}
-                        </span>
-                        {revocationCount > 0 && (
+                        <span>History entries: {displayedHistoryCount}</span>
+                        {repo.revocationCount > 0 && (
                           <span className="inline-flex items-center gap-1 font-medium text-amber-800">
                             <AlertTriangle className="size-3" />
-                            {revocationCount} revocation
-                            {revocationCount === 1 ? "" : "s"}
+                            {repo.revocationCount} revocation
+                            {repo.revocationCount === 1 ? "" : "s"}
                           </span>
                         )}
                       </div>
@@ -331,9 +496,7 @@ export function RepositoryGovernanceWorkspace({
                         variant="outline"
                         size="sm"
                         aria-expanded={isExpanded}
-                        onClick={() =>
-                          setExpandedRepoId(isExpanded ? null : repo.id)
-                        }
+                        onClick={() => handleToggleHistory(repo)}
                       >
                         <History className="mr-1.5 size-3.5" />
                         {isExpanded ? "Hide History" : "View History"}
@@ -351,74 +514,151 @@ export function RepositoryGovernanceWorkspace({
                     </div>
                   </div>
 
-                  {/* Classification & Revocation History */}
+                  {/* Per-Repository Paginated Classification & Revocation History */}
                   {isExpanded && (
                     <div className="mt-4 border-t border-border pt-4">
-                      <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Effective-Dated Eligibility &amp; Revocation History
-                      </h3>
-                      {repo.classificationHistory.length === 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                          Effective-Dated Eligibility &amp; Revocation History
+                        </h3>
+                        {historyState?.loaded &&
+                          historyState.totalCount > 0 && (
+                            <p
+                              role="status"
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              {historyState.hasMore
+                                ? `Showing ${historyState.items.length} of ${historyState.totalCount} records (${remainingHistoryCount} older record${remainingHistoryCount === 1 ? "" : "s"} available)`
+                                : `Showing all ${historyState.totalCount} record${historyState.totalCount === 1 ? "" : "s"}`}
+                            </p>
+                          )}
+                      </div>
+
+                      {historyState?.loading ? (
+                        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                          <Loader2
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                          <span>Loading classification history...</span>
+                        </div>
+                      ) : !historyState ||
+                        (historyState.items.length === 0 &&
+                          !historyState.error) ? (
                         <p className="mt-2 text-xs text-muted-foreground">
                           No classification periods recorded yet.
                         </p>
                       ) : (
-                        <div className="mt-2 overflow-x-auto">
-                          <table className="w-full text-left text-xs">
-                            <thead>
-                              <tr className="border-b border-border text-[11px] text-muted-foreground uppercase">
-                                <th className="py-2 pr-3">Category</th>
-                                <th className="py-2 pr-3">Effective From</th>
-                                <th className="py-2 pr-3">Ended</th>
-                                <th className="py-2 pr-3">Status</th>
-                                <th className="py-2">Rationale</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/60">
-                              {repo.classificationHistory.map((h) => (
-                                <tr key={h.id}>
-                                  <td className="py-2.5 pr-3 font-semibold text-foreground capitalize">
-                                    {h.category}
-                                  </td>
-                                  <td className="py-2.5 pr-3 font-mono text-muted-foreground">
-                                    {formatEligibilityDate(h.effectiveStart)}
-                                  </td>
-                                  <td className="py-2.5 pr-3 font-mono text-muted-foreground">
-                                    {h.effectiveEnd
-                                      ? formatEligibilityDate(h.effectiveEnd)
-                                      : "Open-ended"}
-                                  </td>
-                                  <td className="py-2.5 pr-3">
-                                    {h.isRevocation ? (
-                                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                                        Revoked
-                                      </span>
-                                    ) : h.periodState === "current" ? (
-                                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900">
-                                        Active
-                                      </span>
-                                    ) : h.periodState === "scheduled" ? (
-                                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
-                                        Scheduled
-                                      </span>
-                                    ) : (
-                                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                        Historical
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 text-muted-foreground">
-                                    <p>{h.reason}</p>
-                                    {h.endReason && (
-                                      <p className="mt-0.5 text-[11px] italic">
-                                        Ended: {h.endReason}
-                                      </p>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <>
+                          {historyState.error && (
+                            <div
+                              role="alert"
+                              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive"
+                            >
+                              <span>{historyState.error}</span>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  void loadRepoHistoryPage(
+                                    repo.id,
+                                    historyState.items.length,
+                                    historyState.items.length > 0,
+                                    historyState.nextBeforeEffectivePeriod,
+                                  )
+                                }
+                              >
+                                Retry
+                              </Button>
+                            </div>
+                          )}
+
+                          {historyState.items.length > 0 && (
+                            <div className="mt-2 overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead>
+                                  <tr className="border-b border-border text-[11px] text-muted-foreground uppercase">
+                                    <th className="py-2 pr-3">Category</th>
+                                    <th className="py-2 pr-3">
+                                      Effective From
+                                    </th>
+                                    <th className="py-2 pr-3">Ended</th>
+                                    <th className="py-2 pr-3">Status</th>
+                                    <th className="py-2">Rationale</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border/60">
+                                  {historyState.items.map((h) => (
+                                    <tr key={h.id}>
+                                      <td className="py-2.5 pr-3 font-semibold text-foreground capitalize">
+                                        {h.category}
+                                      </td>
+                                      <td className="py-2.5 pr-3 font-mono text-muted-foreground">
+                                        {formatEligibilityDate(
+                                          h.effectiveStart,
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 pr-3 font-mono text-muted-foreground">
+                                        {h.effectiveEnd
+                                          ? formatEligibilityDate(
+                                              h.effectiveEnd,
+                                            )
+                                          : "Open-ended"}
+                                      </td>
+                                      <td className="py-2.5 pr-3">
+                                        {renderLifecycleBadge(
+                                          h.lifecycleStatus,
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 text-muted-foreground">
+                                        <p>{h.reason}</p>
+                                        {h.endReason && (
+                                          <p className="mt-0.5 text-[11px] italic">
+                                            Ended: {h.endReason}
+                                          </p>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+
+                          {historyState.hasMore &&
+                            historyState.nextOffset !== null && (
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                                <span className="text-[11px] text-muted-foreground">
+                                  Additional historical classifications exist
+                                  for this repository ({remainingHistoryCount}{" "}
+                                  more).
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={historyState.loadingMore}
+                                  onClick={() =>
+                                    void loadRepoHistoryPage(
+                                      repo.id,
+                                      historyState.items.length,
+                                      true,
+                                      historyState.nextBeforeEffectivePeriod,
+                                    )
+                                  }
+                                >
+                                  {historyState.loadingMore && (
+                                    <Loader2
+                                      className="mr-1.5 size-3.5 animate-spin"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  Load older history
+                                </Button>
+                              </div>
+                            )}
+                        </>
                       )}
                     </div>
                   )}
@@ -582,10 +822,22 @@ export function RepositoryGovernanceWorkspace({
         repository={classifyingRepo}
         onClose={() => setClassifyingRepo(null)}
         onClassified={() => {
+          const updatedRepoId = classifyingRepo?.id ?? null;
           setClassifyingRepo(null);
           setBanner(
             "Repository eligibility updated with a new non-retroactive effective period.",
           );
+          if (updatedRepoId) {
+            if (expandedRepoId === updatedRepoId) {
+              void loadRepoHistoryPage(updatedRepoId, 0, false);
+            } else {
+              setHistoryByRepo((prev) => {
+                const next = { ...prev };
+                delete next[updatedRepoId];
+                return next;
+              });
+            }
+          }
           router.refresh();
         }}
       />

@@ -1,4 +1,7 @@
 import {
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+  REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+  chunkArray,
   claimIssueInputSchema,
   classifyRepositoryInputSchema,
   deriveIssueClaimState,
@@ -6,12 +9,14 @@ import {
   doesIssueUrlMatchRepository,
   evaluateIssueClaimPolicy,
   formatEligibilityDate,
+  getClassificationLifecycleStatus,
   getPeriodState,
   getRepositoryEligibilityMeta,
   isValidGitHubIssueUrl,
   mapContributionDbError,
   parseEffectivePeriod,
   releaseIssueClaimInputSchema,
+  repositoryClassificationHistoryInputSchema,
   resolveClassificationTimeline,
   safeGitHubUrl,
   takeBounded,
@@ -239,6 +244,24 @@ const validCuratedIssue = upsertCuratedIssueInputSchema.safeParse({
 assert(
   validCuratedIssue.success,
   "upsertCuratedIssueInputSchema accepts valid curated issue payload",
+);
+
+assert(
+  upsertCuratedIssueInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    githubIssueNumber: 42,
+    title: "A",
+    htmlUrl: "https://github.com/vedam-org/cohort-app/issues/42",
+    status: "open",
+  }).success &&
+    !upsertCuratedIssueInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      githubIssueNumber: 42,
+      title: "   ",
+      htmlUrl: "https://github.com/vedam-org/cohort-app/issues/42",
+      status: "open",
+    }).success,
+  "upsertCuratedIssueInputSchema accepts 1-character titles matching DB check (1..300) and rejects empty/whitespace titles",
 );
 
 assert(
@@ -721,6 +744,14 @@ assert(
 
 assert(
   mapContributionDbError({
+    code: "22P02",
+    message: "Invalid effective period pagination cursor.",
+  }).code === "validation_error",
+  "invalid effective period pagination cursor maps to validation_error",
+);
+
+assert(
+  mapContributionDbError({
     code: "23505",
     message:
       'duplicate key value violates unique constraint "issue_claims_one_active_idx"',
@@ -813,6 +844,83 @@ assert(
     techLeadPerms.canClassifyGlobal &&
     techLeadPerms.canCurateGlobal,
   "global technical_lead can both classify repositories and curate issues",
+);
+
+// ---------------------------------------------------------------------------
+// 11. Classification Lifecycle Status, Batching & Paginated History Schema
+// ---------------------------------------------------------------------------
+
+assert(
+  getClassificationLifecycleStatus("current", false) === "current" &&
+    getClassificationLifecycleStatus("current", true) ===
+      "current_revocation_scheduled" &&
+    getClassificationLifecycleStatus("scheduled", false) === "scheduled" &&
+    getClassificationLifecycleStatus("historical", true) === "revoked" &&
+    getClassificationLifecycleStatus("historical", false) === "expired",
+  "getClassificationLifecycleStatus distinguishes current, scheduled revocation, future scheduled, revoked, and expired states",
+);
+
+const chunks = chunkArray([1, 2, 3, 4, 5], 2);
+assert(
+  chunks.length === 3 &&
+    chunks[0].length === 2 &&
+    chunks[1].length === 2 &&
+    chunks[2].length === 1 &&
+    chunkArray([], 2).length === 0 &&
+    chunkArray([1, 2], 0).length === 0,
+  "chunkArray splits repository batches cleanly and handles empty/zero inputs",
+);
+
+const defaultHistoryInput =
+  repositoryClassificationHistoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+  });
+assert(
+  defaultHistoryInput.success &&
+    defaultHistoryInput.data.limit === REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE &&
+    defaultHistoryInput.data.offset === 0,
+  "repositoryClassificationHistoryInputSchema applies default limit and offset",
+);
+
+const explicitHistoryInput =
+  repositoryClassificationHistoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    limit: REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+    offset: 1200,
+    beforeEffectivePeriod:
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
+  });
+assert(
+  explicitHistoryInput.success &&
+    explicitHistoryInput.data.limit === REPOSITORY_HISTORY_MAX_PAGE_SIZE &&
+    explicitHistoryInput.data.offset === 1200 &&
+    explicitHistoryInput.data.beforeEffectivePeriod ===
+      '["2026-11-22 10:00:00+00","2026-11-22 12:00:00+00")',
+  "repositoryClassificationHistoryInputSchema accepts valid explicit pagination and keyset cursor beyond row 1,000",
+);
+
+assert(
+  !repositoryClassificationHistoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    limit: REPOSITORY_HISTORY_MAX_PAGE_SIZE + 1,
+  }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      limit: 0,
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      offset: -1,
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod: "not-a-tstzrange",
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      unknownField: true,
+    }).success,
+  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed cursors, and unknown fields",
 );
 
 console.log(

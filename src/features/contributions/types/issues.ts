@@ -1,20 +1,25 @@
 import { z } from "zod";
 import type { Database } from "@/types/database";
 import {
+  CLASSIFICATION_STATE_BATCH_SIZE,
+  GOVERNANCE_ISSUE_LIMIT,
+  GOVERNANCE_REPOSITORY_LIMIT,
+  ISSUE_BANK_LIMIT,
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+  REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+  TRACK_LIMIT,
+  chunkArray,
   doesIssueUrlMatchRepository,
   evaluateIssueClaimPolicy,
   formatEligibilityDate,
+  getClassificationLifecycleStatus,
   getPeriodState,
   isValidGitHubIssueUrl,
   parseTimestampMs,
   resolveClassificationTimeline,
   safeGitHubUrl,
   takeBounded,
-  CLASSIFICATION_HISTORY_LIMIT,
-  GOVERNANCE_ISSUE_LIMIT,
-  GOVERNANCE_REPOSITORY_LIMIT,
-  ISSUE_BANK_LIMIT,
-  TRACK_LIMIT,
+  type ClassificationLifecycleStatus,
   type IssueClaimPolicyState,
   type IssueClaimsPolicyInput,
   type PeriodState,
@@ -23,20 +28,25 @@ import {
 } from "../utils/issue-domain";
 
 export {
-  CLASSIFICATION_HISTORY_LIMIT,
+  CLASSIFICATION_STATE_BATCH_SIZE,
   GOVERNANCE_ISSUE_LIMIT,
   GOVERNANCE_REPOSITORY_LIMIT,
   ISSUE_BANK_LIMIT,
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+  REPOSITORY_HISTORY_MAX_PAGE_SIZE,
   TRACK_LIMIT,
+  chunkArray,
   doesIssueUrlMatchRepository,
   evaluateIssueClaimPolicy,
   formatEligibilityDate,
+  getClassificationLifecycleStatus,
   getPeriodState,
   isValidGitHubIssueUrl,
   parseTimestampMs,
   resolveClassificationTimeline,
   safeGitHubUrl,
   takeBounded,
+  type ClassificationLifecycleStatus,
   type IssueClaimPolicyState,
   type IssueClaimsPolicyInput,
   type PeriodState,
@@ -279,12 +289,34 @@ export interface RepositoryClassificationRecord {
   category: RepositoryCategory;
   effectiveStart: string | null;
   effectiveEnd: string | null;
+  rawEffectivePeriod: string;
   periodState: PeriodState;
+  lifecycleStatus: ClassificationLifecycleStatus;
   isRevocation: boolean;
   reason: string;
   endReason: string | null;
   policyVersionId: string | null;
   createdAt: string;
+}
+
+export interface RepositoryClassificationState {
+  repositoryId: string;
+  current: RepositoryClassificationRecord | null;
+  scheduled: RepositoryClassificationRecord | null;
+  historyCount: number;
+  revocationCount: number;
+}
+
+export interface RepositoryClassificationHistoryPage {
+  repositoryId: string;
+  items: RepositoryClassificationRecord[];
+  totalCount: number;
+  remainingOlderCount: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+  nextBeforeEffectivePeriod: string | null;
 }
 
 export interface RepositorySummary {
@@ -299,7 +331,8 @@ export interface RepositorySummary {
   lastSyncError: string | null;
   currentClassification: RepositoryClassificationRecord | null;
   scheduledClassification: RepositoryClassificationRecord | null;
-  classificationHistory: RepositoryClassificationRecord[];
+  historyCount: number;
+  revocationCount: number;
 }
 
 export interface CuratedIssueItem {
@@ -420,7 +453,6 @@ export interface RepositoryGovernanceData {
   permissions: RepositoryGovernancePermissions;
   repositoriesTruncated: boolean;
   issuesTruncated: boolean;
-  historyTruncated: boolean;
   error?: string;
 }
 
@@ -501,6 +533,41 @@ export type ClassifyRepositoryInput = z.input<
   typeof classifyRepositoryInputSchema
 >;
 
+export const repositoryClassificationHistoryInputSchema = z
+  .object({
+    repositoryId: z.string().uuid("Invalid repository identifier."),
+    limit: z
+      .number()
+      .int("History page size must be a whole number.")
+      .min(1, "History page size must be at least 1.")
+      .max(
+        REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+        `History page size cannot exceed ${REPOSITORY_HISTORY_MAX_PAGE_SIZE}.`,
+      )
+      .optional()
+      .default(REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE),
+    offset: z
+      .number()
+      .int("History offset must be a whole number.")
+      .min(0, "History offset cannot be negative.")
+      .max(100000, "History offset exceeds supported pagination range.")
+      .optional()
+      .default(0),
+    beforeEffectivePeriod: z
+      .string()
+      .trim()
+      .refine((val) => parseEffectivePeriod(val).start !== null, {
+        message: "Invalid effective period pagination cursor.",
+      })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type RepositoryClassificationHistoryInput = z.input<
+  typeof repositoryClassificationHistoryInputSchema
+>;
+
 export const upsertCuratedIssueInputSchema = z
   .object({
     id: z.string().uuid("Invalid curated issue identifier.").optional(),
@@ -512,7 +579,7 @@ export const upsertCuratedIssueInputSchema = z
     title: z
       .string()
       .trim()
-      .min(3, "Title must be at least 3 characters.")
+      .min(1, "Title is required.")
       .max(300, "Title cannot exceed 300 characters."),
     htmlUrl: z.string().trim().refine(isValidGitHubIssueUrl, {
       message:
@@ -583,6 +650,16 @@ export function mapContributionDbError(error: DbErrorLike): {
       code: "validation_error",
       message:
         "Repository and issue number cannot change for an existing curated issue.",
+    };
+  }
+
+  if (
+    pgCode === "22P02" ||
+    lower.includes("invalid effective period pagination cursor")
+  ) {
+    return {
+      code: "validation_error",
+      message: "Invalid pagination cursor.",
     };
   }
 
