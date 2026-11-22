@@ -226,7 +226,10 @@ export async function getStudentRoadmap(
 
     const sessions: LearningSessionItem[] = (rawSessions ?? [])
       .filter((s) => {
-        if (s.track_id && primaryTrack && s.track_id !== primaryTrack.trackId) {
+        if (
+          s.track_id &&
+          (!primaryTrack || s.track_id !== primaryTrack.trackId)
+        ) {
           return false;
         }
         return true;
@@ -284,7 +287,10 @@ export async function getStudentRoadmap(
 
     const missions: DailyFocusMission[] = [];
     for (const m of rawMissions ?? []) {
-      if (m.track_id && primaryTrack && m.track_id !== primaryTrack.trackId) {
+      if (
+        m.track_id &&
+        (!primaryTrack || m.track_id !== primaryTrack.trackId)
+      ) {
         continue;
       }
 

@@ -244,8 +244,12 @@ export async function getStudentLearningOverview(
 
     const sessions: LearningSessionItem[] = (rawSessions ?? [])
       .filter((s) => {
-        // Enforce track-scoped visibility
-        if (s.track_id && primaryTrack && s.track_id !== primaryTrack.trackId) {
+        // Enforce track-scoped visibility: unplaced students see common sessions only;
+        // placed students see common sessions plus their primary track sessions.
+        if (
+          s.track_id &&
+          (!primaryTrack || s.track_id !== primaryTrack.trackId)
+        ) {
           return false;
         }
         return true;
@@ -324,8 +328,11 @@ export async function getStudentLearningOverview(
 
     const missions: DailyFocusMission[] = [];
     for (const m of rawMissions ?? []) {
-      // Filter by primary track if track-specific
-      if (m.track_id && primaryTrack && m.track_id !== primaryTrack.trackId) {
+      // Filter by primary track: common missions visible to all; track missions visible only to placed members
+      if (
+        m.track_id &&
+        (!primaryTrack || m.track_id !== primaryTrack.trackId)
+      ) {
         continue;
       }
 

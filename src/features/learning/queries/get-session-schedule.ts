@@ -43,7 +43,7 @@ export async function getSessionSchedule(
 
     const sessions: LearningSessionItem[] = (rawSessions ?? [])
       .filter((s) => {
-        if (s.track_id && trackId && s.track_id !== trackId) {
+        if (s.track_id && (!trackId || s.track_id !== trackId)) {
           return false;
         }
         return true;

@@ -170,6 +170,17 @@ assert(
   "A placed Web & Apps learner sees general sessions + Web sessions, but never AI track sessions (Single primary track rule)",
 );
 
+// Unplaced student (Days 1–28) visibility
+const unplacedStudentSessions = sampleSessions.filter((s) => {
+  if (s.trackId !== null) return false;
+  return true;
+});
+assert(
+  unplacedStudentSessions.length === 1 &&
+    unplacedStudentSessions[0]?.id === "s-all-1",
+  "An unplaced learner (Phase 1) sees common cohort sessions only, and never track-specific sessions",
+);
+
 // 5. Zero XP/VC Invariant on Learning Domain
 const sampleMission: DailyFocusMission = {
   id: "m-1",
