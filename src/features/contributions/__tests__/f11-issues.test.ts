@@ -18,6 +18,7 @@ import {
   isValidGitHubIssueUrl,
   mapContributionDbError,
   parseEffectivePeriod,
+  parseTimestampMicros,
   releaseIssueClaimInputSchema,
   repositoryClassificationHistoryInputSchema,
   resolveClassificationTimeline,
@@ -957,9 +958,19 @@ assert(
     }).success &&
     !repositoryClassificationHistoryInputSchema.safeParse({
       repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod:
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123001+00")',
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
+      beforeEffectivePeriod:
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30")',
+    }).success &&
+    !repositoryClassificationHistoryInputSchema.safeParse({
+      repositoryId: VALID_UUID_1,
       unknownField: true,
     }).success,
-  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed/unparseable/inverted cursors, and unknown fields",
+  "repositoryClassificationHistoryInputSchema rejects out-of-range limits, negative offsets, malformed/unparseable/inverted/empty cursors, and unknown fields",
 );
 
 // ---------------------------------------------------------------------------
@@ -1374,12 +1385,22 @@ async function runHistoryQueryUnitTests() {
         beforeEffectivePeriod:
           '["2026-11-22 12:00:00+00","2026-11-22 11:00:00+00")',
       }),
+      getRepositoryClassificationHistory(badClient, {
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod:
+          '["2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123001+00")',
+      }),
+      getRepositoryClassificationHistory(badClient, {
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod:
+          '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30")',
+      }),
     ]);
 
     assert(
       badResults.every((r) => r.data === null && r.error?.code === "22P02") &&
         badRecorded.length === 0,
-      "Test 9h (Issue #17): malformed, unparseable, and inverted cursors fail upfront with 22P02 and zero DB queries",
+      "Test 9h (Issue #17): malformed, unparseable, microsecond-inverted, and cross-timezone empty cursors fail upfront with 22P02 and zero DB queries",
     );
 
     // Cursor anchor normalization & safety edge cases (Caveats #3, #6)
@@ -1437,6 +1458,87 @@ async function runHistoryQueryUnitTests() {
         nanRecorded[0]?.range?.from === 0 &&
         nanRecorded[0]?.range?.to === REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
       "Test 9j (Issue #17): non-finite limit/offset parameters safely normalize to defaults instead of producing NaN ranges",
+    );
+
+    // Test 9k (PR #20 Qodo A & E): Microsecond-level inverted ranges (same timezone and cross-timezone)
+    assert(
+      resolveEffectivePeriodCursorAnchor(
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123001+00")',
+      ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 15:30:00.123457+05:30","2026-11-22 10:00:00.123456+00")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 05:00:00.123457-05:00","2026-11-22 10:00:00.123456+00")',
+        ) === null,
+      "Test 9k (PR #20 Qodo): resolveEffectivePeriodCursorAnchor rejects microsecond-inverted ranges across UTC, +05:30, and -05:00",
+    );
+
+    // Test 9l (PR #20 Qodo B & D): Equal instants across different timezones / fractional spellings
+    // and all four equal-bound bracket combinations ([t,t), (t,t], (t,t) rejected; [t,t] accepted)
+    assert(
+      resolveEffectivePeriodCursorAnchor(
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30")',
+      ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '("2026-11-22 10:00:00.123456+00","2026-11-22 05:00:00.123456-05:00"]',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '("2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00.5+00","2026-11-22 10:00:00.500000+00")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '("2026-11-22 10:00:00+00","2026-11-22 10:00:00+00"]',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '("2026-11-22 10:00:00+00","2026-11-22 10:00:00+00")',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30"]',
+        ) ===
+          '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30"]',
+      "Test 9l (PR #20 Qodo): equal instants across timezones/fractional spellings reject [t,t), (t,t], (t,t) as empty and accept [t,t]",
+    );
+
+    // Test 9m (PR #20 Qodo C & E): Valid sub-millisecond intervals across UTC, +05:30, and -05:00
+    assert(
+      resolveEffectivePeriodCursorAnchor(
+        '["2026-11-22 10:00:00.123001+00","2026-11-22 10:00:00.123002+00")',
+      ) ===
+        '["2026-11-22 10:00:00.123001+00","2026-11-22 10:00:00.123002+00")' &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 15:30:00.123456+05:30","2026-11-22 05:00:00.123457-05:00")',
+        ) ===
+          '["2026-11-22 15:30:00.123456+05:30","2026-11-22 05:00:00.123457-05:00")' &&
+        resolveEffectivePeriodCursorAnchor(
+          '("2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123457+00")',
+        ) ===
+          '("2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123457+00")',
+      "Test 9m (PR #20 Qodo): valid 1-microsecond intervals across UTC, +05:30, and -05:00 are accepted under all non-empty bracket forms",
+    );
+
+    // Test 9n (PR #20 Qodo): parseTimestampMicros PostgreSQL calendar, rint rounding/carry, and TZ ceiling parity
+    assert(
+      parseTimestampMicros("2026-11-22 10:00:00.1234564+00") ===
+        parseTimestampMicros("2026-11-22 10:00:00.123456+00") &&
+        parseTimestampMicros("2026-11-22 10:00:00.1234565+00") ===
+          parseTimestampMicros("2026-11-22 10:00:00.123456+00") &&
+        parseTimestampMicros("2026-11-22 10:00:00.1234555+00") ===
+          parseTimestampMicros("2026-11-22 10:00:00.123456+00") &&
+        parseTimestampMicros("2026-11-22 10:00:00.9999995+00") ===
+          parseTimestampMicros("2026-11-22 10:00:01.000000+00") &&
+        parseTimestampMicros("2026-11-22 15:30:00+0530") ===
+          parseTimestampMicros("2026-11-22 15:30:00+05:30:00") &&
+        parseTimestampMicros("2024-02-29 12:00:00Z") !== null &&
+        parseTimestampMicros("2026-02-29 12:00:00Z") === null &&
+        parseTimestampMicros("2026-04-31 12:00:00Z") === null &&
+        parseTimestampMicros("0000-01-01 00:00:00Z") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+15:00") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00+15:30") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+16:00") === null,
+      "Test 9n (PR #20 Qodo): parseTimestampMicros matches PostgreSQL rint half-to-even rounding, second carry, calendar bounds, and ±15:00 TZ ceiling",
     );
   }
 }

@@ -601,6 +601,34 @@ async function main() {
     `Test 7 (Issue #17): Unparseable timestamp inside tstzrange brackets is rejected upfront with 22P02 (${malformedRangeTimestampRes.error?.code ?? "err"})`,
   );
 
+  const microsecondInvertedCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      beforeEffectivePeriod:
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 10:00:00.123001+00")',
+      nowMs,
+    },
+  );
+  const crossTimezoneEmptyCursorRes = await getRepositoryClassificationHistory(
+    authClient,
+    {
+      repositoryId: REPO_B_HIGH_VOLUME,
+      limit: 20,
+      beforeEffectivePeriod:
+        '["2026-11-22 10:00:00.123456+00","2026-11-22 15:30:00.123456+05:30")',
+      nowMs,
+    },
+  );
+  assert(
+    microsecondInvertedCursorRes.error?.code === "22P02" &&
+      microsecondInvertedCursorRes.data === null &&
+      crossTimezoneEmptyCursorRes.error?.code === "22P02" &&
+      crossTimezoneEmptyCursorRes.data === null,
+    `Test 7b (PR #20 Qodo): Microsecond-inverted and cross-timezone empty cursors are rejected upfront with 22P02 before hitting PostgreSQL (${microsecondInvertedCursorRes.error?.code ?? "err"} / ${crossTimezoneEmptyCursorRes.error?.code ?? "err"})`,
+  );
+
   const crossRepoCursorRes = await getRepositoryClassificationHistory(
     authClient,
     {

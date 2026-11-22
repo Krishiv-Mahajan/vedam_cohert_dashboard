@@ -173,6 +173,101 @@ export function parseEffectivePeriod(value: unknown): ParsedEffectivePeriod {
   };
 }
 
+const POSTGRES_TIMESTAMPTZ_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?\s*(?:(Z|z)|([+-])(\d{2})(?::?(\d{2})(?::(\d{2}))?)?)$/;
+
+/**
+ * Parses a PostgreSQL `timestamptz` / ISO-8601 timestamp string into exact UTC
+ * epoch microseconds (`bigint`), normalizing timezone offsets and rounding
+ * >6 fractional digits using PostgreSQL-compatible round-half-to-even (`rint`).
+ * Returns `null` for malformed dates, out-of-range clock/offset fields, or
+ * strings without an explicit timezone specifier.
+ */
+export function parseTimestampMicros(value: unknown): bigint | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  const match = POSTGRES_TIMESTAMPTZ_RE.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const frac = match[7] ?? "";
+  const isUtcZ = Boolean(match[8]);
+  const tzSignChar = match[9];
+  const tzHourStr = match[10];
+  const tzMinStr = match[11];
+  const tzSecStr = match[12];
+
+  if (
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return null;
+  }
+
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  let offsetSeconds = 0;
+  if (!isUtcZ) {
+    const tzHour = Number(tzHourStr);
+    const tzMin = tzMinStr !== undefined ? Number(tzMinStr) : 0;
+    const tzSec = tzSecStr !== undefined ? Number(tzSecStr) : 0;
+    if (
+      tzHour > 15 ||
+      tzMin > 59 ||
+      tzSec > 59 ||
+      (tzHour === 15 && (tzMin > 0 || tzSec > 0))
+    ) {
+      return null;
+    }
+    const sign = tzSignChar === "-" ? -1 : 1;
+    offsetSeconds = sign * (tzHour * 3600 + tzMin * 60 + tzSec);
+  }
+
+  let micros = 0;
+  if (frac.length > 0) {
+    micros = Number(frac.slice(0, 6).padEnd(6, "0"));
+    if (frac.length > 6) {
+      const seventhDigit = Number(frac[6]);
+      const hasTrailingNonZero = /[1-9]/.test(frac.slice(7));
+      if (
+        seventhDigit > 5 ||
+        (seventhDigit === 5 && (hasTrailingNonZero || micros % 2 === 1))
+      ) {
+        micros += 1;
+      }
+    }
+  }
+
+  const utcEpochSeconds =
+    BigInt(Math.trunc(date.getTime() / 1000)) - BigInt(offsetSeconds);
+  return utcEpochSeconds * BigInt(1_000_000) + BigInt(micros);
+}
+
 function unwrapTstzRangeSegment(segment: string): string | null {
   const segmentTrimmed = segment.trim();
   if (segmentTrimmed === "") {
@@ -204,6 +299,10 @@ function unwrapTstzRangeSegment(segment: string): string | null {
 /**
  * Validates a PostgreSQL `tstzrange` pagination cursor and returns the exact
  * PostgREST filter literal for keyset comparisons (`<` and `>=`).
+ *
+ * Compares bounds at exact PostgreSQL microsecond precision after timezone
+ * normalization, rejecting inverted bounds and empty ranges (`[t,t)`, `(t,t]`,
+ * `(t,t)`) while accepting valid single-point ranges (`[t,t]`).
  *
  * For open-ended periods with an inclusive lower bound (`[t,)`), anchors the
  * comparison to the point range `["t","t"]` preserving raw sub-millisecond
@@ -253,8 +352,8 @@ export function resolveEffectivePeriodCursorAnchor(
     return null;
   }
 
-  const lowerMs = parseTimestampMs(rawLower);
-  if (lowerMs === null) {
+  const lowerUs = parseTimestampMicros(rawLower);
+  if (lowerUs === null) {
     return null;
   }
 
@@ -267,16 +366,12 @@ export function resolveEffectivePeriodCursorAnchor(
     return null;
   }
 
-  const upperMs = parseTimestampMs(rawUpper);
-  if (upperMs === null || upperMs < lowerMs) {
+  const upperUs = parseTimestampMicros(rawUpper);
+  if (upperUs === null || upperUs < lowerUs) {
     return null;
   }
 
-  if (
-    upperMs === lowerMs &&
-    rawLower === rawUpper &&
-    (openBracket === "(" || closeBracket === ")")
-  ) {
+  if (upperUs === lowerUs && (openBracket === "(" || closeBracket === ")")) {
     return null;
   }
 
