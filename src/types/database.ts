@@ -7163,6 +7163,30 @@ export type Database = {
         Args: { p_request_id: string; p_variant_id: string };
         Returns: string;
       };
+      resolve_repository_classifications: {
+        Args: { p_at?: string; p_repository_ids: string[] };
+        Returns: {
+          current_category: Database["public"]["Enums"]["repository_category"];
+          current_created_at: string;
+          current_effective_period: unknown;
+          current_end_reason: string;
+          current_id: string;
+          current_is_revocation: boolean;
+          current_policy_version_id: string;
+          current_reason: string;
+          history_count: number;
+          repository_id: string;
+          revocation_count: number;
+          scheduled_category: Database["public"]["Enums"]["repository_category"];
+          scheduled_created_at: string;
+          scheduled_effective_period: unknown;
+          scheduled_end_reason: string;
+          scheduled_id: string;
+          scheduled_is_revocation: boolean;
+          scheduled_policy_version_id: string;
+          scheduled_reason: string;
+        }[];
+      };
       revise_approval_request: {
         Args: {
           p_payload?: Json;

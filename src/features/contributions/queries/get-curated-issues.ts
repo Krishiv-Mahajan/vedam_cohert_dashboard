@@ -1,38 +1,39 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
+import { getRepositoryClassificationStates } from "./get-repository-classifications";
 import {
-  CLASSIFICATION_HISTORY_LIMIT,
   ISSUE_BANK_LIMIT,
   TRACK_LIMIT,
   deriveIssueClaimState,
   evaluateIssueClaimPolicy,
-  parseEffectivePeriod,
-  resolveClassificationTimeline,
   takeBounded,
   type CuratedIssueItem,
   type IssueBankData,
   type IssueClaimSummary,
-  type RepositoryCategory,
   type TrackOption,
 } from "../types/issues";
 
 /**
- * Queries the Learner Issue Bank (F11 / S08) strictly under the caller's
- * authenticated Supabase JWT and Row Level Security.
+ * Queries the Learner Issue Bank (F11 / S08) using a caller-scoped Supabase
+ * client strictly under Row Level Security.
  *
- * Performance & privacy guarantees:
- * - Bounded reads (`ISSUE_BANK_LIMIT = 100`, `open` issues prioritized first).
- * - Secondary queries fetch only the repositories, classifications, and active
- *   claims belonging to the returned page of curated issues.
+ * Performance, correctness & privacy guarantees:
+ * - Bounded issue reads (`ISSUE_BANK_LIMIT = 100`, `open` prioritized first).
+ * - Resolves each repository's current classification independently via
+ *   `public.resolve_repository_classifications` (`SECURITY INVOKER`), so high
+ *   classification history volume on other repositories can never push an
+ *   older still-effective classification out of the result.
  * - Never exposes peer `membership_id` or peer claim notes to other learners.
  * - Separately surfaces policy query failures (`query_error`) from missing or
  *   unresolved `issue_claims` policy configuration.
  */
-export async function getCuratedIssues(
+export async function getCuratedIssuesWithClient(
+  supabase: SupabaseClient<Database>,
   callerMembershipIds: string[],
   hasActiveMembership: boolean,
+  nowMs: number = Date.now(),
 ): Promise<IssueBankData> {
-  const supabase = await createClient();
-  const nowMs = Date.now();
   const ownMembershipSet = new Set(callerMembershipIds);
 
   const [issuesRes, tracksRes, policyRes] = await Promise.all([
@@ -112,18 +113,13 @@ export async function getCuratedIssues(
     new Set(boundedIssues.items.map((row) => row.repository_id)),
   );
 
-  const [reposRes, classificationsRes, claimsRes] = await Promise.all([
+  const [reposRes, classificationStatesRes, claimsRes] = await Promise.all([
     supabase
       .from("repositories")
       .select("id, full_name, html_url, is_archived, is_deleted, sync_status")
       .in("id", repoIds)
       .order("full_name", { ascending: true }),
-    supabase
-      .from("repository_classifications")
-      .select("repository_id, category, effective_period, created_at")
-      .in("repository_id", repoIds)
-      .order("created_at", { ascending: false })
-      .limit(CLASSIFICATION_HISTORY_LIMIT),
+    getRepositoryClassificationStates(supabase, repoIds, nowMs),
     supabase
       .from("issue_claims")
       .select(
@@ -134,7 +130,7 @@ export async function getCuratedIssues(
   ]);
 
   const secondaryError =
-    reposRes.error ?? classificationsRes.error ?? claimsRes.error;
+    reposRes.error ?? classificationStatesRes.error ?? claimsRes.error;
   if (secondaryError) {
     return {
       issues: [],
@@ -147,32 +143,11 @@ export async function getCuratedIssues(
     };
   }
 
-  const classificationsByRepo = new Map<
-    string,
-    Array<{
-      category: RepositoryCategory;
-      effectiveStart: string | null;
-      effectiveEnd: string | null;
-    }>
-  >();
-
-  for (const row of classificationsRes.data ?? []) {
-    const parsed = parseEffectivePeriod(row.effective_period);
-    const list = classificationsByRepo.get(row.repository_id) ?? [];
-    list.push({
-      category: row.category,
-      effectiveStart: parsed.start,
-      effectiveEnd: parsed.end,
-    });
-    classificationsByRepo.set(row.repository_id, list);
-  }
+  const classificationStates = classificationStatesRes.data;
 
   const repoMap = new Map(
     (reposRes.data ?? []).map((repo) => {
-      const { current } = resolveClassificationTimeline(
-        classificationsByRepo.get(repo.id) ?? [],
-        nowMs,
-      );
+      const current = classificationStates.get(repo.id)?.current ?? null;
       return [
         repo.id,
         {
@@ -255,4 +230,20 @@ export async function getCuratedIssues(
     claimPolicy,
     truncated: boundedIssues.hasMore,
   };
+}
+
+/**
+ * Queries the Learner Issue Bank (F11 / S08) strictly under the caller's
+ * authenticated Supabase JWT and Row Level Security.
+ */
+export async function getCuratedIssues(
+  callerMembershipIds: string[],
+  hasActiveMembership: boolean,
+): Promise<IssueBankData> {
+  const supabase = await createClient();
+  return getCuratedIssuesWithClient(
+    supabase,
+    callerMembershipIds,
+    hasActiveMembership,
+  );
 }

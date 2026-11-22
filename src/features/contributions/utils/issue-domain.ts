@@ -5,10 +5,19 @@ export type RepositoryCategory =
 
 export type PeriodState = "scheduled" | "current" | "historical";
 
+export type ClassificationLifecycleStatus =
+  | "current"
+  | "current_revocation_scheduled"
+  | "scheduled"
+  | "revoked"
+  | "expired";
+
 export const ISSUE_BANK_LIMIT = 100;
 export const GOVERNANCE_REPOSITORY_LIMIT = 100;
 export const GOVERNANCE_ISSUE_LIMIT = 100;
-export const CLASSIFICATION_HISTORY_LIMIT = 1000;
+export const CLASSIFICATION_STATE_BATCH_SIZE = 200;
+export const REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE = 20;
+export const REPOSITORY_HISTORY_MAX_PAGE_SIZE = 50;
 export const TRACK_LIMIT = 100;
 
 const GITHUB_ISSUE_PATH_RE =
@@ -306,6 +315,39 @@ export function doesIssueUrlMatchRepository(
   } catch {
     return false;
   }
+}
+
+/**
+ * Classifies a repository eligibility record into its exact temporal and
+ * governance lifecycle status:
+ * - `current`: active at evaluation time, not marked for revocation
+ * - `current_revocation_scheduled`: currently active verified period with a
+ *   future end timestamp marked as a revocation
+ * - `scheduled`: effective start is strictly in the future
+ * - `revoked`: ended in the past with `isRevocation = true`
+ * - `expired`: ended in the past without revocation
+ */
+export function getClassificationLifecycleStatus(
+  periodState: PeriodState,
+  isRevocation: boolean,
+): ClassificationLifecycleStatus {
+  if (periodState === "scheduled") return "scheduled";
+  if (periodState === "current") {
+    return isRevocation ? "current_revocation_scheduled" : "current";
+  }
+  return isRevocation ? "revoked" : "expired";
+}
+
+/**
+ * Splits an array into fixed-size chunks for safe batched RPC queries.
+ */
+export function chunkArray<T>(items: readonly T[], batchSize: number): T[][] {
+  if (items.length === 0 || batchSize <= 0) return [];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    chunks.push(items.slice(i, i + batchSize));
+  }
+  return chunks;
 }
 
 /**

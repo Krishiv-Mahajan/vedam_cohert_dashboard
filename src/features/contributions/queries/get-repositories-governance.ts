@@ -1,19 +1,17 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
+import { getRepositoryClassificationStates } from "./get-repository-classifications";
 import {
-  CLASSIFICATION_HISTORY_LIMIT,
   GOVERNANCE_ISSUE_LIMIT,
   GOVERNANCE_REPOSITORY_LIMIT,
   TRACK_LIMIT,
   deriveIssueClaimState,
   deriveW05Permissions,
-  getPeriodState,
-  parseEffectivePeriod,
-  resolveClassificationTimeline,
   takeBounded,
   type ActiveRoleGrantRef,
   type CuratedIssueItem,
   type IssueClaimSummary,
-  type RepositoryClassificationRecord,
   type RepositoryGovernanceData,
   type RepositorySummary,
   type TrackOption,
@@ -22,17 +20,23 @@ import {
 export { deriveW05Permissions, type ActiveRoleGrantRef };
 
 /**
- * Queries Staff Repository & Issue Governance data (F11 / W05) strictly under
- * the authenticated caller's JWT and RLS policies.
+ * Queries Staff Repository & Issue Governance data (F11 / W05) using a
+ * caller-scoped Supabase client strictly under Row Level Security.
  *
- * Boundaries & bounds:
- * - Scoped exclusively to already-registered repositories (F33 / D08 owns registration;
- *   Module 07 F23 owns project admission).
- * - Bounded reads (`<= 100` repositories, `<= 100` curated issues, `<= 1000`
- *   classification history rows) with explicit truncation flags.
+ * Boundaries, correctness & bounds:
+ * - Scoped exclusively to already-registered repositories (F33 / D08 owns
+ *   registration; Module 07 F23 owns project admission).
+ * - Resolves each repository's current classification, earliest future-scheduled
+ *   classification, and exact history/revocation counts independently via
+ *   `public.resolve_repository_classifications` (`SECURITY INVOKER`), so high
+ *   history volume on other repositories never drops older effective records.
+ * - Full classification history is loaded per repository on demand with
+ *   explicit pagination (`getRepositoryClassificationHistory`).
  */
-export async function getRepositoriesGovernance(
+export async function getRepositoriesGovernanceWithClient(
+  supabase: SupabaseClient<Database>,
   activeRoles: ActiveRoleGrantRef[],
+  nowMs: number = Date.now(),
 ): Promise<RepositoryGovernanceData> {
   const permissions = deriveW05Permissions(activeRoles);
 
@@ -44,12 +48,8 @@ export async function getRepositoriesGovernance(
       permissions,
       repositoriesTruncated: false,
       issuesTruncated: false,
-      historyTruncated: false,
     };
   }
-
-  const supabase = await createClient();
-  const nowMs = Date.now();
 
   const [reposRes, issuesRes, tracksRes] = await Promise.all([
     supabase
@@ -86,7 +86,6 @@ export async function getRepositoriesGovernance(
       permissions,
       repositoriesTruncated: false,
       issuesTruncated: false,
-      historyTruncated: false,
       error:
         "Unable to load repository governance records right now. Please try again.",
     };
@@ -119,38 +118,32 @@ export async function getRepositoriesGovernance(
       permissions,
       repositoriesTruncated: boundedRepos.hasMore,
       issuesTruncated: boundedIssues.hasMore,
-      historyTruncated: false,
     };
   }
 
-  const [classificationsRes, claimsRes, extraReposRes] = await Promise.all([
-    supabase
-      .from("repository_classifications")
-      .select(
-        "id, repository_id, category, effective_period, reason, end_reason, is_revocation, policy_version_id, created_at",
-      )
-      .in("repository_id", allRelevantRepoIds)
-      .order("created_at", { ascending: false })
-      .range(0, CLASSIFICATION_HISTORY_LIMIT),
-    issueIds.length > 0
-      ? supabase
-          .from("issue_claims")
-          .select("id, issue_id, status, claimed_at, expires_at, ended_at")
-          .in("issue_id", issueIds)
-          .eq("status", "active")
-      : Promise.resolve(null),
-    missingIssueRepoIds.length > 0
-      ? supabase
-          .from("repositories")
-          .select(
-            "id, github_repo_id, full_name, html_url, is_archived, is_deleted, sync_status, last_synced_at, last_sync_error",
-          )
-          .in("id", missingIssueRepoIds)
-      : Promise.resolve(null),
-  ]);
+  const [classificationStatesRes, claimsRes, extraReposRes] = await Promise.all(
+    [
+      getRepositoryClassificationStates(supabase, allRelevantRepoIds, nowMs),
+      issueIds.length > 0
+        ? supabase
+            .from("issue_claims")
+            .select("id, issue_id, status, claimed_at, expires_at, ended_at")
+            .in("issue_id", issueIds)
+            .eq("status", "active")
+        : Promise.resolve(null),
+      missingIssueRepoIds.length > 0
+        ? supabase
+            .from("repositories")
+            .select(
+              "id, github_repo_id, full_name, html_url, is_archived, is_deleted, sync_status, last_synced_at, last_sync_error",
+            )
+            .in("id", missingIssueRepoIds)
+        : Promise.resolve(null),
+    ],
+  );
 
   const secondaryError =
-    classificationsRes.error ?? claimsRes?.error ?? extraReposRes?.error;
+    classificationStatesRes.error ?? claimsRes?.error ?? extraReposRes?.error;
   if (secondaryError) {
     return {
       repositories: [],
@@ -159,49 +152,17 @@ export async function getRepositoriesGovernance(
       permissions,
       repositoriesTruncated: boundedRepos.hasMore,
       issuesTruncated: boundedIssues.hasMore,
-      historyTruncated: false,
       error:
         "Unable to load repository governance records right now. Please try again.",
     };
   }
 
-  const boundedClassifications = takeBounded(
-    classificationsRes.data,
-    CLASSIFICATION_HISTORY_LIMIT,
-  );
-
-  const historyByRepo = new Map<string, RepositoryClassificationRecord[]>();
-  for (const row of boundedClassifications.items) {
-    const parsed = parseEffectivePeriod(row.effective_period);
-    const periodState = getPeriodState(parsed.start, parsed.end, nowMs);
-
-    const record: RepositoryClassificationRecord = {
-      id: row.id,
-      repositoryId: row.repository_id,
-      category: row.category,
-      effectiveStart: parsed.start,
-      effectiveEnd: parsed.end,
-      periodState,
-      isRevocation: row.is_revocation,
-      reason: row.reason,
-      endReason: row.end_reason,
-      policyVersionId: row.policy_version_id,
-      createdAt: row.created_at,
-    };
-
-    const existing = historyByRepo.get(row.repository_id) ?? [];
-    existing.push(record);
-    historyByRepo.set(row.repository_id, existing);
-  }
+  const classificationStates = classificationStatesRes.data;
 
   const toRepositorySummary = (
     r: (typeof boundedRepos.items)[number],
   ): RepositorySummary => {
-    const history = historyByRepo.get(r.id) ?? [];
-    const { current, scheduled } = resolveClassificationTimeline(
-      history,
-      nowMs,
-    );
+    const state = classificationStates.get(r.id);
 
     return {
       id: r.id,
@@ -213,9 +174,10 @@ export async function getRepositoriesGovernance(
       syncStatus: r.sync_status,
       lastSyncedAt: r.last_synced_at,
       lastSyncError: r.last_sync_error,
-      currentClassification: current,
-      scheduledClassification: scheduled,
-      classificationHistory: history,
+      currentClassification: state?.current ?? null,
+      scheduledClassification: state?.scheduled ?? null,
+      historyCount: state?.historyCount ?? 0,
+      revocationCount: state?.revocationCount ?? 0,
     };
   };
 
@@ -295,6 +257,16 @@ export async function getRepositoriesGovernance(
     permissions,
     repositoriesTruncated: boundedRepos.hasMore,
     issuesTruncated: boundedIssues.hasMore,
-    historyTruncated: boundedClassifications.hasMore,
   };
+}
+
+/**
+ * Queries Staff Repository & Issue Governance data (F11 / W05) strictly under
+ * the authenticated caller's JWT and RLS policies.
+ */
+export async function getRepositoriesGovernance(
+  activeRoles: ActiveRoleGrantRef[],
+): Promise<RepositoryGovernanceData> {
+  const supabase = await createClient();
+  return getRepositoriesGovernanceWithClient(supabase, activeRoles);
 }

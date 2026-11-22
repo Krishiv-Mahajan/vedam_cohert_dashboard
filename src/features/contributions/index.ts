@@ -3,8 +3,18 @@ export * from "./types/issues";
 export * from "./utils/issue-domain";
 
 // Server Queries (RLS-enforced)
-export { getCuratedIssues } from "./queries/get-curated-issues";
-export { getRepositoriesGovernance } from "./queries/get-repositories-governance";
+export {
+  getCuratedIssues,
+  getCuratedIssuesWithClient,
+} from "./queries/get-curated-issues";
+export {
+  getRepositoriesGovernance,
+  getRepositoriesGovernanceWithClient,
+} from "./queries/get-repositories-governance";
+export {
+  getRepositoryClassificationHistory,
+  getRepositoryClassificationStates,
+} from "./queries/get-repository-classifications";
 
 // Server Actions
 export {
@@ -19,6 +29,7 @@ export {
   classifyRepositoryAction,
   type ClassifyRepositoryResultData,
 } from "./actions/classify-repository";
+export { getRepositoryClassificationHistoryAction } from "./actions/get-repository-classification-history";
 export {
   upsertCuratedIssueAction,
   type UpsertCuratedIssueResultData,
