@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import {
   validateUpdateCohortTrackCapacityInput,
   type UpdateCohortTrackCapacityInput,
@@ -52,26 +54,27 @@ export async function updateCohortTrackCapacity(
       };
     }
 
-    // Check staff permissions
-    const nowIso = new Date().toISOString();
-    const { data: userGrants } = await supabase
-      .from("role_grants")
-      .select("role, status, revoked_at, valid_until")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .is("revoked_at", null);
+    // Fetch cohort_track to resolve parent cohort for scope authorization
+    const { data: ctRow, error: ctError } = await supabase
+      .from("cohort_tracks")
+      .select("id, cohort_id")
+      .eq("id", cohortTrackId)
+      .maybeSingle();
 
-    const hasAuthority = (userGrants || []).some(
-      (g) =>
-        (!g.valid_until || g.valid_until > nowIso) &&
-        (g.role === "governance" || g.role === "curriculum_lead"),
-    );
+    if (ctError || !ctRow) {
+      return {
+        success: false,
+        error: "Cohort track not found.",
+      };
+    }
 
-    if (!hasAuthority) {
+    // Check staff permissions with cohort scope verification
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, ctRow.cohort_id)) {
       return {
         success: false,
         error:
-          "Unauthorized: managing track capacity requires a governance or curriculum_lead role grant.",
+          "Unauthorized: managing track capacity requires a governance or scoped curriculum_lead role grant.",
       };
     }
 

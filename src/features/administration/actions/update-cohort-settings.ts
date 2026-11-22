@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import type { Database } from "@/types/database";
 import {
   validateUpdateCohortSettingsInput,
@@ -61,26 +63,13 @@ export async function updateCohortSettings(
       };
     }
 
-    // Check staff permissions: governance or curriculum_lead required
-    const nowIso = new Date().toISOString();
-    const { data: userGrants } = await supabase
-      .from("role_grants")
-      .select("role, status, revoked_at, valid_until")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .is("revoked_at", null);
-
-    const hasAuthority = (userGrants || []).some(
-      (g) =>
-        (!g.valid_until || g.valid_until > nowIso) &&
-        (g.role === "governance" || g.role === "curriculum_lead"),
-    );
-
-    if (!hasAuthority) {
+    // Check staff permissions with cohort scope verification
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, cohortId)) {
       return {
         success: false,
         error:
-          "Unauthorized: updating cohort settings requires a governance or curriculum_lead role grant.",
+          "Unauthorized: updating cohort settings requires a governance or scoped curriculum_lead role grant.",
       };
     }
 

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { isAuthorizedForApprovals } from "../utils/approvals-authorization";
 import {
   validateDecideInput,
   type ActionResult,
@@ -47,6 +49,15 @@ export async function decideApproval(
         success: false,
         error:
           "Authentication required. Please sign in to decide this request.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only authorized staff members can decide approval requests.",
       };
     }
 

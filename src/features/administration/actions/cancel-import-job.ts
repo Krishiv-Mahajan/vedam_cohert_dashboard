@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { hasGlobalAdmin } from "../utils/admin-authorization";
 import type { ImportActionResult } from "../types/imports";
 
 export async function cancelImportJob(
@@ -23,15 +25,27 @@ export async function cancelImportJob(
       return { success: false, error: "Authentication required" };
     }
 
-    // 1. Fetch job to verify status
+    // 1. Fetch job to verify status, ownership, and authorization
     const { data: job, error: jobError } = await supabase
       .from("import_jobs")
-      .select("id, status")
+      .select("id, status, requested_by, cohort_id")
       .eq("id", jobId)
       .maybeSingle();
 
     if (jobError || !job) {
       return { success: false, error: "Import job not found" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    const isRequester = job.requested_by === user.id;
+    const isGovernanceOrAdmin = hasGlobalAdmin(authResult);
+
+    if (!isRequester && !isGovernanceOrAdmin) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only the requester or governance can cancel this import job.",
+      };
     }
 
     if (job.status !== "draft" && job.status !== "validated") {

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import type { ImportActionResult } from "../types/imports";
 
 export async function executeImportJob(
@@ -22,7 +24,7 @@ export async function executeImportJob(
       return { success: false, error: "Authentication required" };
     }
 
-    // 1. Fetch job to verify status
+    // 1. Fetch job to verify status and cohort scope
     const { data: job, error: jobError } = await supabase
       .from("import_jobs")
       .select("id, status, cohort_id")
@@ -31,6 +33,15 @@ export async function executeImportJob(
 
     if (jobError || !job) {
       return { success: false, error: "Import job not found" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: You do not have authorization to execute import jobs.",
+      };
     }
 
     if (job.status !== "approved" && job.status !== "partially_failed") {

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessPoliciesAdmin } from "../utils/admin-authorization";
 import type { Json } from "@/types/database";
 import {
   validateCreatePolicyDraftInput,
@@ -45,6 +47,15 @@ export async function createPolicyDraft(
         success: false,
         error:
           "Authentication required. Please sign in to draft a policy version.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessPoliciesAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only governance members or platform admins can draft policy versions.",
       };
     }
 

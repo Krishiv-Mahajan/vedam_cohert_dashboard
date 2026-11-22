@@ -62,12 +62,12 @@ export async function getUserAuthorization(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<UserAuthorizationResult> {
-  // 1. Query cohort memberships for the user (active or graduated students)
+  // 1. Query cohort memberships for the user (active, paused, or graduated students)
   const { data: memberships, error: memberError } = await supabase
     .from("cohort_memberships")
     .select("id, cohort_id, status, academic_year")
     .eq("user_id", userId)
-    .in("status", ["active", "graduated"]);
+    .in("status", ["active", "paused", "graduated"]);
 
   if (memberError) {
     logAuthDiagnostic({

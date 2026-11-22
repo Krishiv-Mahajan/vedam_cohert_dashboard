@@ -1,15 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   getCohortDetail,
   getCohortSchedule,
   getCohortMembers,
   CohortDetailView,
+  canAccessCohortAdmin,
 } from "@/features/administration";
 
 interface CohortPageProps {
@@ -51,6 +50,12 @@ export default async function SettingsCohortDetailPage({
 
   const { id } = await params;
 
+  // 1. Enforce server-side cohort admin role & scope boundaries
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessCohortAdmin(authResult, id)) {
+    redirect("/access-denied");
+  }
+
   // Fetch cohort detail, schedule, members, roles, and D12 status in parallel
   const [cohort, schedule, members, roleGrantsRes, d12Res] = await Promise.all([
     getCohortDetail(id),
@@ -61,7 +66,7 @@ export default async function SettingsCohortDetailPage({
       .select("role, scope_type, scope_id")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .in("role", ["governance", "curriculum_lead"]),
+      .in("role", ["governance", "curriculum_lead", "platform_admin"]),
     supabase
       .from("policy_decisions")
       .select("status")
@@ -77,6 +82,7 @@ export default async function SettingsCohortDetailPage({
   const canManageGraduation = (roleGrantsRes.data || []).some(
     (g) =>
       g.role === "governance" ||
+      g.role === "platform_admin" ||
       (g.role === "curriculum_lead" &&
         (g.scope_type === "global" || g.scope_id === id)),
   );
@@ -84,41 +90,9 @@ export default async function SettingsCohortDetailPage({
   const isD12Resolved = d12Res.data?.status === "resolved";
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Cohort Configuration Desk (A01)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/settings/cohorts"
-              className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-purple-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Cohorts</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <CohortDetailView
           cohort={cohort}
           schedule={schedule}

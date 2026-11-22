@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import type { ImportJobItem, ImportPreviewStats } from "../types/imports";
 
 interface ImportJobRow {
@@ -32,6 +34,19 @@ export async function getAdminImportJobs(params?: {
 }): Promise<ImportJobItem[]> {
   try {
     const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return [];
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessImportsAdmin(authResult, params?.cohortId)) {
+      return [];
+    }
 
     let query = supabase
       .from("import_jobs")

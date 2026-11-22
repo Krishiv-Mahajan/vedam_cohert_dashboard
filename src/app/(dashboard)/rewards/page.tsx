@@ -9,6 +9,7 @@ import {
   getMemberBenefitReservations,
   getMemberWallet,
 } from "@/features/rewards";
+import { canAccessRewards } from "@/features/administration";
 
 export const metadata = {
   title: "Future Benefits & Rewards | Vedam Cohort",
@@ -29,6 +30,10 @@ export default async function RewardsPage() {
 
   // Check user authorization and staff roles
   const auth = await getUserAuthorization(supabase, user.id);
+  if (!canAccessRewards(auth)) {
+    redirect("/access-denied");
+  }
+
   const isMember = auth.isStudent || auth.cohortMemberships.length > 0;
 
   const staffRoles = new Set<string>([

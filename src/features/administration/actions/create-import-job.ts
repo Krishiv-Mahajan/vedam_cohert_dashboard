@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import type { Json } from "@/types/database";
 import {
   createImportJobSchema,
@@ -38,6 +40,15 @@ export async function createImportJob(
 
     if (!user) {
       return { success: false, error: "Authentication required" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessImportsAdmin(authResult, cohortId)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only authorized administrators or curriculum leads can create import jobs.",
+      };
     }
 
     // 1. Parse raw content

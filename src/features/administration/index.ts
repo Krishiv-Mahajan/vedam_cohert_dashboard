@@ -4,8 +4,36 @@ export * from "./types/policies";
 export * from "./types/cohorts";
 export * from "./types/imports";
 export * from "./types/audit";
+export * from "./types/reporting";
 export * from "./utils/import-parser";
 export * from "./utils/audit-sanitizer";
+export {
+  isAuthorizedForApprovals,
+  canDecideApprovalRequest,
+} from "./utils/approvals-authorization";
+export {
+  hasGlobalAdmin,
+  canAccessCohortAdmin,
+  canAccessCohortLead,
+  canAccessMentor,
+  hasMentorCapability,
+  hasMentorScope,
+  canAccessRolesAdmin,
+  canAccessPoliciesAdmin,
+  canAccessImportsAdmin,
+  canAccessAuditAdmin,
+  canAccessSystemAdmin,
+  canAccessProgrammeHealth,
+  canAccessOnboarding,
+  canAccessAlumni,
+  canReserveRewards,
+  canAccessRewards,
+  hasApprovalsAccess,
+  hasRoleGrant,
+  getAdditiveCapabilities,
+  getAdminSubNavCapabilities,
+  type AdditiveCapabilities,
+} from "./utils/admin-authorization";
 export {
   type GrantScopeType,
   type RoleGrantStatus,
@@ -52,6 +80,10 @@ export { getAdminImportJobs } from "./queries/get-admin-import-jobs";
 export { getImportJobDetail } from "./queries/get-import-job-detail";
 export { getAuditEvents } from "./queries/get-audit-events";
 export { getAuditEventDetail } from "./queries/get-audit-event-detail";
+export {
+  getProgrammeHealth,
+  aggregateProgrammeHealth,
+} from "./queries/get-programme-health";
 
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";

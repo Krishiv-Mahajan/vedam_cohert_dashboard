@@ -27,8 +27,8 @@ export default async function ApplyPage() {
   // If unauthenticated, present sign-in prompt
   if (!user) {
     return (
-      <main className="flex min-h-screen w-full flex-col items-center justify-center bg-[#FAF8FF] px-4 py-12">
-        <div className="w-full max-w-md rounded-2xl border border-purple-100 bg-white p-8 text-center shadow-sm sm:p-10">
+      <main className="flex min-h-screen w-full flex-col items-center justify-center bg-background px-4 py-12 text-foreground">
+        <div className="w-full max-w-md rounded-2xl border border-border/80 bg-card p-8 text-center shadow-xs sm:p-10">
           <div className="mb-8 flex justify-center">
             <Image
               src="/brand/vedam-logo.png"
@@ -40,15 +40,15 @@ export default async function ApplyPage() {
             />
           </div>
 
-          <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
+          <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             Admissions Open
           </span>
 
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Apply to Vedam Cohort
           </h1>
 
-          <p className="mt-3 text-sm leading-relaxed text-gray-600">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Sign in with your Google account to create, edit, and autosave your
             admission application for the upcoming software cohort.
           </p>
@@ -57,10 +57,10 @@ export default async function ApplyPage() {
             <ApplicantSignInButton redirectTo="/apply" />
           </div>
 
-          <div className="mt-6 border-t border-gray-100 pt-4">
+          <div className="mt-6 border-t border-border/60 pt-4">
             <Link
               href="/login"
-              className="text-xs font-medium text-purple-600 hover:text-purple-700"
+              className="text-xs font-medium text-primary hover:underline"
             >
               Already applied? View sign-in options &rarr;
             </Link>
@@ -84,10 +84,10 @@ export default async function ApplyPage() {
     cohorts.find((c) => c.id === application?.cohort_id) || cohorts[0];
 
   return (
-    <main className="min-h-screen bg-[#FAF8FF] px-4 py-10 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl space-y-8">
         {/* Navigation & Header */}
-        <div className="flex flex-col gap-4 border-b border-gray-200/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-border/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <Image
               src="/brand/vedam-logo.png"
@@ -96,17 +96,17 @@ export default async function ApplyPage() {
               height={40}
               className="h-8 w-auto object-contain"
             />
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
+            <span className="text-border">|</span>
+            <span className="text-xs font-semibold tracking-wide text-primary uppercase">
               Admissions (P06)
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-gray-500">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>Signed in as: {user.email}</span>
             <Link
               href="/login"
-              className="font-medium text-purple-600 hover:text-purple-700"
+              className="font-medium text-primary hover:underline"
             >
               Sign out
             </Link>
@@ -115,10 +115,10 @@ export default async function ApplyPage() {
 
         {/* Page Title */}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Cohort Admission Application
           </h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             Complete your admission details for the 180-day software development
             cohort. Drafts autosave continuously.
           </p>

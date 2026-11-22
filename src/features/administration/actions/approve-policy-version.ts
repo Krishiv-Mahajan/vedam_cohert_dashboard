@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   validateApprovePolicyVersionInput,
   type ApprovePolicyVersionInput,
@@ -49,6 +50,21 @@ export async function approvePolicyVersion(
         success: false,
         error:
           "Authentication required. Please sign in to approve this policy version.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    const isGovernance =
+      authResult.isAuthorized &&
+      (authResult.activeRoles || []).some(
+        (r) => r.role === "governance" && r.scope_type === "global",
+      );
+
+    if (!isGovernance) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only governance officers can approve policy versions.",
       };
     }
 

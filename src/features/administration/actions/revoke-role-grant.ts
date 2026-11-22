@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRolesAdmin } from "../utils/admin-authorization";
 import {
   validateRevokeRoleGrantInput,
   type RevokeRoleGrantInput,
@@ -46,6 +48,15 @@ export async function revokeRoleGrant(
         success: false,
         error:
           "Authentication required. Please sign in to revoke a role grant.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessRolesAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only governance members or platform admins can revoke role grants.",
       };
     }
 

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessPoliciesAdmin } from "../utils/admin-authorization";
 import {
   validateAddPolicyVersionCommentInput,
   type AddPolicyVersionCommentInput,
@@ -41,6 +43,14 @@ export async function addPolicyVersionComment(
       return {
         success: false,
         error: "Authentication required. Please sign in to comment.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessPoliciesAdmin(authResult)) {
+      return {
+        success: false,
+        error: "Governance authority required to comment on policy versions.",
       };
     }
 

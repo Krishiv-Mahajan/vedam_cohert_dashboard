@@ -28,14 +28,24 @@ export {
   type SaveDraftInput,
   type SaveDraftResult,
 } from "./types/application";
-export { getUserProfile } from "./queries/get-user-profile";
+export {
+  getUserProfile,
+  getCanonicalIdentityProfile,
+} from "./queries/get-user-profile";
 export { getLinkedIdentities } from "./queries/get-linked-identities";
 export { updateProfile } from "./actions/update-profile";
 export { ProfileForm } from "./components/profile-form";
+export { IdentitySummaryCard } from "./components/identity-summary-card";
 export { IdentityLinkCards } from "./components/identity-link-cards";
 export {
   validateProfileInput,
+  PROFILE_FIELD_CLASSIFICATIONS,
+  type ProfileFieldCategory,
   type UserProfile,
+  type ProfileContactDetails,
+  type StudentIdentitySummary,
+  type StaffRoleSummary,
+  type CanonicalIdentityProfile,
   type InstitutionalIdentity,
   type GitHubAccount,
   type UpdateProfileInput,

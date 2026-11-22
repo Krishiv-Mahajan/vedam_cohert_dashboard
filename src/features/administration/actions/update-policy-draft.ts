@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessPoliciesAdmin } from "../utils/admin-authorization";
 import type { Json } from "@/types/database";
 import {
   validateUpdatePolicyDraftInput,
@@ -44,6 +46,15 @@ export async function updatePolicyDraft(
         success: false,
         error:
           "Authentication required. Please sign in to update this policy draft.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessPoliciesAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only governance officers or platform admins can update policy drafts.",
       };
     }
 

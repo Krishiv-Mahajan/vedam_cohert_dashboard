@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import type {
   CohortItem,
   CohortCalendarVersionSummary,
@@ -14,6 +16,19 @@ import type {
 export async function getAdminCohorts(): Promise<CohortItem[]> {
   try {
     const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return [];
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult)) {
+      return [];
+    }
 
     // 1. Fetch all cohorts
     const { data: cohortsData, error: cohortsError } = await supabase

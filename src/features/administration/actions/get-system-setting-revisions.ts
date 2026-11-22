@@ -1,12 +1,15 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import type { SystemSettingRevisionItem } from "../types/system";
 
 /**
  * Server action to retrieve full audit revision history for a given system setting key.
  *
- * Enforces RLS:
+ * Enforces RLS & RBAC:
+ * - Requires authenticated platform_admin or governance role.
  * - "system setting revisions: platform admins read"
  * - "system setting revisions: governance reads"
  */
@@ -15,6 +18,20 @@ export async function getSystemSettingRevisions(
 ): Promise<SystemSettingRevisionItem[]> {
   try {
     const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return [];
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessSystemAdmin(authResult)) {
+      return [];
+    }
 
     const { data, error } = await supabase
       .from("system_setting_revisions")

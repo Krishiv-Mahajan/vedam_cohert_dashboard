@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRolesAdmin } from "../utils/admin-authorization";
 import {
   validateRequestRoleGrantInput,
   type RequestRoleGrantInput,
@@ -47,6 +49,15 @@ export async function requestRoleGrant(
         success: false,
         error:
           "Authentication required. Please sign in to request a role grant.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessRolesAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only governance members or platform admins can request role grants.",
       };
     }
 

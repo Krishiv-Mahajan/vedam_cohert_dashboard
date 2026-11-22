@@ -1,0 +1,407 @@
+# Vedam Dashboard — Engineering Context & Technical Reference
+
+> **Authoritative, Continuously Maintained Technical Reference for AI Coding Agents and Developers**  
+> **Last Updated:** 2026-11-18  
+> **Current Git Branch:** `feat/auth-session-gate`  
+> **Status:** Handover & Foundation Hardened; Tasks 01, 02, 02.1, 03, 04, 05, 06, 06.1, 06.2, 06.3, 06.4, 06.5, and 06.6 Completed.
+
+---
+
+## Instructions for Future AI Coding Agents
+
+All AI coding agents working in this repository **must strictly observe** the following rules:
+
+1. **Read this document first:** Before executing any task, read this document to understand established patterns, schema rules, and constraints.
+2. **Consult module-specific documentation:** Cross-reference requirements in [`docs/featureBook.md`](../featureBook.md) and module boundaries in [`docs/TEAM_DEVELOPMENT.md`](../TEAM_DEVELOPMENT.md).
+3. **Inspect targeted files only:** Avoid rescanning the entire repository or repeating full schema audits. Inspect only the specific files, types, and database objects directly involved in the task.
+4. **Verify context against code:** Always inspect the actual source code, route files, and generated types before assuming an API or component exists.
+5. **Update documentation continuously:** After completing any task, update [`docs/engineering/IMPLEMENTATION_LOG.md`](IMPLEMENTATION_LOG.md) and update relevant sections of this document.
+6. **Record architectural decisions and debt:** Document any new technical decisions, open ambiguities, or security risks discovered during implementation.
+7. **Preserve module boundaries and contracts:** Never reassign module ownership, bypass RLS, create duplicate components/types, or invent ad-hoc database schemas.
+8. **No unapproved remote Supabase operations:** Never run `supabase db push`, execute remote migrations, or reset databases without explicit human confirmation. Daily development defaults to local Supabase (`supabase start`).
+
+---
+
+## 1. Project Architecture & Technology Stack
+
+| Layer               | Technology            | Version                                                     | Purpose / Conventions                                                                                                         |
+| :------------------ | :-------------------- | :---------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| **Framework**       | Next.js App Router    | `16.4.6`                                                    | Server-first architecture, Turbopack, thin `src/app/` routes, domain logic in `src/features/`.                                |
+| **UI Library**      | React                 | `19.3.0`                                                    | React 19 Server Components by default; Client Components (`"use client"`) only where interactive state is required.           |
+| **Styling**         | Tailwind CSS / shadcn | `4.3.3` (Tailwind v4)                                       | Token-based theming in `src/app/globals.css`, Radix UI primitives in `src/components/ui/`, utility `cn()` from `@/lib/utils`. |
+| **Language**        | TypeScript            | `^5`                                                        | Strict mode enabled, generated Supabase types in `src/types/database.ts`. No `any` shortcuts.                                 |
+| **Data & Auth**     | Supabase              | `@supabase/ssr` `0.12.7`, `@supabase/supabase-js` `2.119.0` | PostgreSQL 17 locally, Supabase Auth (Google OAuth), Supabase Storage buckets, Row Level Security (RLS).                      |
+| **Proxy / Session** | Next.js 16 Proxy      | `src/proxy.ts`                                              | Next.js 16 Proxy (renamed from deprecated `middleware.ts`) for session refresh and route pre-filtering.                       |
+| **Quality**         | ESLint & Prettier     | `eslint` 9, `prettier` 3                                    | `eslint-config-next`, strict check via `npm run check`.                                                                       |
+| **Package Manager** | npm                   | `package-lock.json`                                         | Use `npm ci` for consistent installation; do not install dependencies without human approval.                                 |
+
+---
+
+## 2. Repository Structure & Module Ownership
+
+The repository strictly separates route handlers/pages (`src/app/`) from domain logic (`src/features/<module>/`).
+
+```text
+src/
+├── app/
+│   ├── (auth)/                  # Public auth routes (login, access-denied)
+│   ├── (dashboard)/             # Protected authenticated dashboard routes (welcome, pod, missions)
+│   │   ├── layout.tsx           # Shared protected server layout (enforces getUserAuthorization)
+│   │   └── welcome/page.tsx     # Landing surface for authenticated and authorized members
+│   ├── (public)/                # Public marketing / syllabus pages (Arya)
+│   ├── api/                     # External Webhooks & API Route Handlers
+│   ├── auth/callback/route.ts   # Supabase OAuth code exchange & authorization gate
+│   ├── layout.tsx               # Root application layout
+│   └── page.tsx                 # Root home redirect
+├── config/
+│   └── env.ts                   # Strict environment variable loader (getSupabaseEnv)
+├── features/                    # Feature domain modules
+│   ├── administration/          # Module 10 (Krishiv)
+│   ├── contributions/           # Module 5 (Dev)
+│   ├── identity/                # Module 2 (Krishiv)
+│   ├── learning/                # Module 3 (Arya)
+│   ├── mentorship/              # Module 4 (Arya)
+│   ├── portfolio/               # Module 8 (Dev)
+│   ├── projects/                # Module 7 (Anuruddha)
+│   └── rewards/                 # Module 6 (Anuruddha)
+├── lib/
+│   ├── supabase/                # client.ts, server.ts, admin.ts
+│   └── utils.ts                 # cn() styling helper
+├── proxy.ts                     # Next.js 16 Proxy (session refresh & route pre-filter)
+└── types/
+    └── database.ts              # Generated PostgreSQL schema definitions
+```
+
+### Module Ownership Matrix
+
+| Module | Module Name                               | Features                   | Owner         | Key Folders                            | Primary DB Domain                                                                                                                           |
+| :----- | :---------------------------------------- | :------------------------- | :------------ | :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1**  | Public Website                            | F01, F28                   | **Arya**      | `app/(public)/`, `learning/`           | `operations` (`content_*`)                                                                                                                  |
+| **2**  | Identity, Applications & Onboarding       | F02–F04                    | **Krishiv**   | `identity/`, `(auth)/`, `src/proxy.ts` | `foundation`, `identity_and_admissions`, onboarding in `memberships_and_placements`, initial diagnostics in `learning`                      |
+| **3**  | Learning                                  | F05–F07, F22               | **Arya**      | `learning/`                            | `learning` (sessions, missions, submissions, progress diagnostics)                                                                          |
+| **4**  | Tracks, Pods, Mentorship & Support        | F08–F10                    | **Arya**      | `mentorship/`, placement UX            | `pods_mentorship_support`, tracks UX, pod operations                                                                                        |
+| **5**  | Discovery, Contributions & Verification   | F11–F16, F33 (GitHub)      | **Dev**       | `contributions/`                       | `github_contributions`, `verification_scoring_appeals`, award RPCs in `wallets_rewards_inventory`                                           |
+| **6**  | Wallets, Rewards, Inventory & Procurement | F17–F21, F37               | **Anuruddha** | `rewards/`                             | `wallets_rewards_inventory`, procurement in `operations` (`budget_lines`, `quotes`, `expenditures`)                                         |
+| **7**  | Projects, Milestones & Graduation         | F23–F24                    | **Anuruddha** | `projects/`                            | `projects_assessments_graduation`                                                                                                           |
+| **8**  | Portfolio, Recognition & Alumni           | F25, F26, F35              | **Dev**       | `portfolio/`                           | `portfolio_recognition_alumni`                                                                                                              |
+| **9**  | Notifications & Settings                  | F27, F36 (user)            | **Arya**      | `mentorship/`, user settings           | `operations` (`notifications*`, user preferences)                                                                                           |
+| **10** | Administration, Governance & Audit        | F29–F34, F38, F36 (system) | **Krishiv**   | `administration/`                      | `cohorts_and_tracks`, membership lifecycle, `operations` (`report_exports`, `system_settings`, `approval_*`, `import_jobs`), `audit_events` |
+
+### Confirmed Cross-Module Seams
+
+- **F04 Diagnostics:** Krishiv owns Onboarding & Initial Skill Diagnostics (admission -> onboarding pathway); Arya owns Ongoing Learning Progress & Mission Diagnostics.
+- **F08 Placement:** Krishiv owns Placement Decisions & Track Transfers (authoritative membership data); Arya owns Pod Formation, Mentorship & Pod Operations UX.
+- **F33 Imports:** Krishiv owns Programme, Admissions & Cohort Imports; Dev owns GitHub Repository & Contribution Imports.
+- **F36 Settings:** Arya owns User-Facing Preferences; Krishiv owns System & Governance Settings.
+- **F38 Approvals:** Krishiv owns the Shared Operational Approval Framework (`approval_requests`, `approval_decisions`); Anuruddha integrates with it for budgets and procurement.
+
+### Product Workspaces vs Developer Modules
+
+The PRD defines three product-facing workspace boundaries that structure how users interact with the platform:
+
+- **`/app` — Student Experience:** Learner onboarding, missions, curriculum, peer pod engagement, student rewards wallet, and lifetime portfolio.
+- **`/work` — Staff Operations:** Mentor reviews, pod unblocking, independent contribution scoring, appeals panel workflows, and event operations.
+- **`/admin` — Programme Administration:** Cohort and calendar configuration, role delegation, policy lifecycle & approvals, data imports, and immutable audit inspection.
+
+**Key Clarifications for Developers & AI Agents:**
+
+1. **Workspaces are product boundaries, not developer module allocations:** A single developer module often contributes functionality, queries, and components to multiple workspaces (e.g. Module 2 contributes learner onboarding to `/app` and admissions review to `/work`/`/admin`; Module 6 contributes the student wallet to `/app` and inventory procurement to `/admin`).
+2. **Ownership remains strictly module-based:** The existing 10 developer modules and their respective owners (Krishiv, Arya, Dev, Anuruddha) remain unchanged as documented in the Module Ownership Matrix above and [`docs/TEAM_DEVELOPMENT.md`](../TEAM_DEVELOPMENT.md).
+3. **Evolutionary alignment without immediate route migration:** Workspace routing and navigation will progressively align with the PRD workspaces. This documentation clarification **does not trigger a navigation redesign, route restructuring, or immediate folder migration**.
+4. **Implementation status:** Existing implementation is evolving; route placeholders under `src/app/(dashboard)` are being incrementally realized according to agreed module deliverables. Do not assume all three product workspaces are fully decoupled or built on disk today.
+
+> [!WARNING]
+> **Anti-Simplification Warning:** Under no circumstances should multi-stage workflows (contribution verification, appeals, ledger entries, finance approvals, inventory receiving, or scoped authorization) be collapsed into basic CRUD or happy-path shortcuts. Consult the authoritative invariants in [`AGENTS.md`](../../AGENTS.md#g-prd-invariants-and-business-rules-that-must-not-be-violated) and [`docs/featureBook.md`](../featureBook.md#cross-module-critical-workflows).
+
+---
+
+## 3. Supabase Client Architecture
+
+The repository enforces strict separation between client-side, server-side, and administrative database clients:
+
+### 1. Browser Client (`src/lib/supabase/client.ts`)
+
+```typescript
+import { createBrowserClient } from "@supabase/ssr";
+import { getSupabaseEnv } from "@/config/env";
+import type { Database } from "@/types/database";
+
+export function createClient() {
+  const { url, anonKey } = getSupabaseEnv();
+  return createBrowserClient<Database>(url, anonKey);
+}
+```
+
+- Used exclusively inside Client Components (`"use client"`).
+- Operates strictly under user JWT; subject to RLS.
+
+### 2. Server Client (`src/lib/supabase/server.ts`)
+
+```typescript
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { getSupabaseEnv } from "@/config/env";
+import type { Database } from "@/types/database";
+
+export async function createClient() {
+  const cookieStore = await cookies();
+  const { url, anonKey } = getSupabaseEnv();
+
+  return createServerClient<Database>(url, anonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options),
+          );
+        } catch {
+          // Server Components cannot write cookies; session refresh occurs in src/proxy.ts
+        }
+      },
+    },
+  });
+}
+```
+
+- Used in Server Components, Server Actions, and Route Handlers.
+- Operates under authenticated user credentials and enforces RLS.
+
+### 3. Service Role Admin Client (`src/lib/supabase/admin.ts`)
+
+- Marked with `import "server-only";`.
+- Uses `SUPABASE_SERVICE_ROLE_KEY` (must **never** be prefixed with `NEXT_PUBLIC_`).
+- Bypasses RLS entirely.
+- **Strictly restricted:** Only for automated background workers (e.g. GitHub webhooks, scheduled reconciliations). Never use in UI actions to bypass authorization.
+
+### 4. Next.js 16 Proxy (`src/proxy.ts`)
+
+- Runs on matched routes prior to rendering.
+- Refreshes auth tokens via `@supabase/ssr` `createServerClient`.
+- Synchronizes cookies between incoming request and outgoing response headers.
+- Pre-filters unauthenticated access to protected routes (`/welcome`, `/dashboard/:path*`), redirecting to `/login?returnTo=...`.
+- Detailed database authorization (`getUserAuthorization`) is intentionally handled in `DashboardLayout` to keep proxy execution lightweight.
+
+---
+
+## 4. Database Migration Inventory
+
+The local schema is constructed from **14 versioned migrations** in `supabase/migrations/`:
+
+| Timestamp & Name                                     | Domain / Purpose          | Key Tables / Functions Created                                                                                                                                                                                                       |
+| :--------------------------------------------------- | :------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261114183338_foundation.sql`                      | Foundation & Security     | `profiles`, `profile_contact_details`, `role_grants`, `conflict_declarations`, `policies`, `policy_versions`, `policy_decisions`, `audit_events`. Command RPCs: `request_role_grant`, `decide_role_grant`, `approve_policy_version`. |
+| `20261114183340_cohorts_and_tracks.sql`              | Cohorts & Calendars       | `cohorts`, `cohort_calendar_versions`, `cohort_calendar_pauses`, `cohort_phases`, `cohort_days`, `tracks`, `cohort_tracks`.                                                                                                          |
+| `20261114183342_identity_and_admissions.sql`         | Identities & Applications | `institutional_identities`, `applications`, `application_status_events`. Triggers assert D07 & D08.                                                                                                                                  |
+| `20261114183344_memberships_and_placements.sql`      | Enrolment & Tracks        | `cohort_memberships`, `membership_status_events`, `track_trials`, `track_preferences`, `track_placements`. RPCs: `decide_application`, `set_membership_status`, `place_in_track`.                                                    |
+| `20261114183346_pods_mentorship_support.sql`         | Mentorship & Cases        | `pods`, `pod_memberships`, `office_hours`, `blockers`, `support_cases`, `support_case_details`, `support_case_notes`. Private helpers: `can_supervise_membership`, `can_read_case_content`.                                          |
+| `20261114183348_learning.sql`                        | Sessions & Missions       | `sessions`, `session_attendance`, `missions`, `learning_submissions`, `learning_reviews`, `diagnostic_attempts`, `pathway_assignments`.                                                                                              |
+| `20261114183350_github_contributions.sql`            | GitHub & PR Claims        | `github_accounts`, `github_login_history`, `repositories`, `repository_classifications`, `curated_issues`, `pull_requests`, `contribution_claims`.                                                                                   |
+| `20261114183352_verification_scoring_appeals.sql`    | Reviews & Appeals         | `claim_evidence_checks`, `claim_reviews`, `claim_decisions`, `appeals`. Separation-of-duty controls.                                                                                                                                 |
+| `20261114183355_wallets_rewards_inventory.sql`       | Wallets & Store           | `wallets`, `contribution_awards`, `xp_transactions`, `vc_transactions`, `vc_holds`, `reward_catalog_items`, `reward_reservations`, `inventory_items`. View: `wallet_balances`.                                                       |
+| `20261114183357_projects_assessments_graduation.sql` | Capstones & Exit          | `projects`, `project_members`, `assessment_milestones`, `graduation_records`. RPC: `complete_graduation`.                                                                                                                            |
+| `20261114183359_portfolio_recognition_alumni.sql`    | Portfolio & Alumni        | `portfolios`, `portfolio_items`, `portfolio_publications`, `recognition_badges`, `alumni_memberships`.                                                                                                                               |
+| `20261114183401_operations.sql`                      | Operations & Admin        | `notifications`, `content_items`, `system_settings`, `approval_requests`, `approval_decisions`, `budget_lines`, `quotes`, `expenditures`, `import_jobs`, `report_exports`.                                                           |
+| `20261114183403_storage.sql`                         | Storage Buckets           | Buckets: `avatars`, `learning-evidence`, `content-attachments`, `support-attachments`. Object policies scoped to `path_uuid`.                                                                                                        |
+| `20261115120000_security_private_execute.sql`        | Security Hardening        | Revoked blanket `EXECUTE` on schema `private` from `public`, `anon`, `authenticated`. Re-granted only 39 explicit RLS predicates and INVOKER trigger functions.                                                                      |
+
+---
+
+## 5. Important Tables Grouped by Module
+
+### Module 2: Identity, Applications & Onboarding
+
+| Table Name                         | Primary Key                    | Key Foreign Keys & Constraints                                                               | RLS Enforcement                                                                                                                              |
+| :--------------------------------- | :----------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `public.profiles`                  | `id uuid` (`auth.users.id`)    | Cascade delete on auth user delete                                                           | Own read/update (limited columns); cohort peers read basic metadata via `can_see_profile`.                                                   |
+| `public.profile_contact_details`   | `user_id uuid` (`profiles.id`) | Cascade delete on profile delete                                                             | Own read/write; pod peers read only if `share_with_pod = true`.                                                                              |
+| `public.institutional_identities`  | `id uuid`                      | `user_id -> profiles.id`, unique `(provider, subject)`                                       | Own read; governance/admin read; inserts assert **D08** resolved.                                                                            |
+| `public.applications`              | `id uuid`                      | `applicant_id -> profiles.id`, `cohort_id -> cohorts.id`, unique `(applicant_id, cohort_id)` | Applicant reads/updates draft; admissions staff read scoped; submit asserts **D07** resolved.                                                |
+| `public.application_status_events` | `id uuid`                      | `application_id -> applications.id`                                                          | Append-only status audit; applicant reads own, staff reads scoped.                                                                           |
+| `public.cohort_memberships`        | `id uuid`                      | `cohort_id -> cohorts.id`, `user_id -> profiles.id`, unique `(cohort_id, user_id)`           | Primary student enrolment record. Read by member, pod peers, and scoped staff.                                                               |
+| `public.membership_status_events`  | `id uuid`                      | `membership_id -> cohort_memberships.id`                                                     | Append-only membership status audit trail.                                                                                                   |
+| `public.github_accounts`           | `id uuid`                      | `user_id -> profiles.id`, unique `github_user_id`                                            | Immutable `github_user_id` (bigint). Own read; verification staff read; asserts **D08** on insert.                                           |
+| `public.github_login_history`      | `id uuid`                      | `github_account_id -> github_accounts.id`                                                    | Append-only history of GitHub handle renames.                                                                                                |
+| `public.diagnostic_attempts`       | `id uuid`                      | `membership_id -> cohort_memberships.id`, unique attempt #                                   | Learner manages own draft (membership status `active` or `paused` enforced at trigger level); supervisors assess; self-assessment forbidden. |
+| `public.pathway_assignments`       | `id uuid`                      | `membership_id -> cohort_memberships.id`, unique active                                      | Readiness route history (`foundation` vs `accelerated`).                                                                                     |
+
+### Module 10: Administration, Governance, Reporting & Audit
+
+| Table Name                        | Primary Key                | Key Foreign Keys & Constraints                                          | RLS Enforcement                                                                          |
+| :-------------------------------- | :------------------------- | :---------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| `public.cohorts`                  | `id uuid`                  | `code text unique`, `intake_number unique`                              | Public reads published cohorts; programme staff manage draft/scoped cohorts.             |
+| `public.cohort_calendar_versions` | `id uuid`                  | `cohort_id -> cohorts.id`, unique approved per cohort                   | Approved calendars public; curriculum leads draft/edit.                                  |
+| `public.cohort_calendar_pauses`   | `id uuid`                  | `calendar_version_id -> cohort_calendar_versions.id`                    | GIST exclusion prevents overlapping pause intervals.                                     |
+| `public.role_grants`              | `id uuid`                  | `user_id -> profiles.id`, `requested_by`, `decided_by`                  | Scoped capability model. Own read; governance/admin read; mutates via command RPCs only. |
+| `public.conflict_declarations`    | `id uuid`                  | Single subject check (`subject_user_id`, `repository_id`, `project_id`) | Own read/insert; governance and verification leads read all.                             |
+| `public.policies`                 | `id uuid`                  | `key text unique` (e.g. `consent`, `tiers`, `vc_rules`)                 | Catalogue public read; governance manages.                                               |
+| `public.policy_versions`          | `id uuid`                  | `policy_id -> policies.id`, unique version #                            | Everyone reads approved; governance drafts; approved versions frozen.                    |
+| `public.policy_decisions`         | `code text` (`D01`..`D12`) | Resolved by approved policy version                                     | Decision register; unresolved decisions block dependent operations.                      |
+| `public.audit_events`             | `id bigint`                | `actor_id -> profiles.id`, `cohort_id -> cohorts.id`                    | Strictly append-only log; governance reads cohort scope; zero client insert/update.      |
+| `public.system_settings`          | `key text`                 | Check constraint forbids secret-like keys                               | Platform admins manage; non-secret technical configuration only.                         |
+| `public.approval_requests`        | `id uuid`                  | `cohort_id -> cohorts.id`, `requested_by -> profiles.id`                | Shared operational approvals; editing bumps `request_version`.                           |
+| `public.approval_decisions`       | `id uuid`                  | `request_id -> approval_requests.id`, `decided_by -> profiles.id`       | Decided via `decide_approval_request` RPC; requester must recuse.                        |
+| `public.import_jobs`              | `id uuid`                  | `cohort_id -> cohorts.id`, `requested_by`, `approved_by`                | Independent approval required before execution; creates draft state only.                |
+| `public.import_job_rows`          | `id uuid`                  | `job_id -> import_jobs.id`, unique row #                                | Atomic row-level tracking and error reporting.                                           |
+| `public.integration_sync_states`  | `integration text`         | Status: `ok`, `retrying`, `rate_limited`, `unavailable`                 | Freshness tracking; read by staff, written by service-role.                              |
+| `public.report_exports`           | `id uuid`                  | `requested_by -> profiles.id`, `report_type text`                       | Log of role-scoped data exports; confidential text excluded.                             |
+
+---
+
+## 6. RLS and Authorization Architecture
+
+1. **Deny-by-Default:** All 116 public tables have RLS enabled. Anonymous visitors have zero access unless explicitly granted on published views/tables.
+2. **Capability = Role + Record Scope:** Staff privileges are evaluated using `private.has_role(roles, cohort_id, track_id, cohort_track_id, pod_id, repository_id, project_id)`.
+3. **Command RPCs for Privileged Writes:** Client mutations that alter access, memberships, approvals, or wallets must call `public.*` `SECURITY DEFINER` RPCs (e.g. `supabase.rpc('decide_application', ...)`). The actor identity is derived strictly from `auth.uid()`; passing "act-as" IDs from the client is prohibited.
+4. **Separation of Duties (SoD):** Enforced at the database constraint and RPC level:
+   - Grant requesters and grantees cannot approve their own grants (`decided_by <> user_id and decided_by <> requested_by`).
+   - Policy version drafters cannot approve the policy version (`approved_by <> drafted_by`).
+   - Claim authors cannot score or finalize their own claims.
+   - Approval requesters must recuse from deciding their own operational requests.
+5. **Private Schema Protection:** Functions in `schema private` are internal helpers. Following migration `20261115120000`, authenticated users can only execute whitelisted RLS predicates and INVOKER trigger helpers. Mutators (`ensure_wallet`, `record_audit`, etc.) are callable only by postgres/service_role and DEFINER RPCs.
+
+---
+
+## 7. Authentication & Session Flow (Post-Task 01)
+
+### Complete Flow Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as User Browser
+    participant Proxy as Next.js 16 Proxy (src/proxy.ts)
+    participant OAuth as Supabase Auth (Google)
+    participant Callback as Callback Handler (src/app/auth/callback/route.ts)
+    participant Layout as Dashboard Layout (src/app/(dashboard)/layout.tsx)
+    participant DB as Supabase PostgreSQL (RLS)
+
+    User->>OAuth: Sign in with Google
+    OAuth-->>Callback: Redirect with OAuth code
+    Callback->>DB: exchangeCodeForSession(code)
+    Callback->>DB: getUserAuthorization(user.id)
+    alt Unauthorized User (No Membership or Staff Role)
+        Callback-->>User: Redirect 302 -> /access-denied
+    else Authorized User (Active Student or Staff)
+        Callback-->>User: Redirect 302 -> /welcome
+    end
+
+    User->>Proxy: Navigate to /welcome
+    Proxy->>Proxy: Refresh session cookies & forward
+    Proxy-->>Layout: Forward request to Dashboard Route
+    Layout->>DB: auth.getUser()
+    Layout->>DB: getUserAuthorization(user.id)
+    alt Invalid Session
+        Layout-->>User: Redirect 302 -> /login
+    else Unauthorized Session
+        Layout-->>User: Redirect 302 -> /access-denied
+    else Authorized
+        Layout-->>User: Render Dashboard Shell
+    end
+```
+
+---
+
+## 8. Shared TypeScript Contracts
+
+The primary authorization contract is exported from `@/features/identity`:
+
+```typescript
+export interface UserAuthorizationResult {
+  isAuthorized: boolean;
+  isStudent: boolean;
+  isStaff: boolean;
+  cohortMemberships: Array<{
+    id: string;
+    cohort_id: string;
+    status: Database["public"]["Enums"]["membership_status"];
+    academic_year: number;
+  }>;
+  activeRoles: Array<{
+    id: string;
+    role: Database["public"]["Enums"]["app_role"];
+    scope_type: Database["public"]["Enums"]["grant_scope_type"];
+    scope_id: string | null;
+  }>;
+  error?: string;
+}
+
+export const PERMITTED_STAFF_ROLES: Database["public"]["Enums"]["app_role"][];
+
+export async function getUserAuthorization(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<UserAuthorizationResult>;
+```
+
+---
+
+## 9. Feature Readiness Matrix (Modules 2 & 10)
+
+| Feature | Name                             | Status                                        | Gaps / Action Needed                                                                                                                                                                                                                                                                                                       |
+| :------ | :------------------------------- | :-------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **F02** | Sign in and link identity        | **Overview Surface Implemented**              | Login UI, callback, and session gating work. Identity overview page (`/settings/profile`, `X02`) implemented with editable profile form and identity link cards. Linking to `institutional_identities` and `github_accounts` is cleanly gated with transparent Decision **D08** status notices.                            |
+| **F03** | Apply and manage admission       | **Draft Engine Implemented**                  | Full draft engine, `/apply` page (P06), validation, autosave, and status cards complete. Live submission (`status = 'submitted'`) remains intentionally locked pending Decision **D07** (Consent Policy). Admissions queue viewer (`A02`) ready for wiring.                                                                |
+| **F04** | Onboarding and diagnostics       | **Onboarding & Practical Engine Implemented** | Onboarding checklist UI (Days 0–14) with local persistence, diagnostic practical submission (`/onboarding`, `S06`), and readiness pathway display complete. Trigger guard immutability, self-assessment rejection, and `assign_pathway` RPC boundaries verified. Missing curriculum content disclosed transparently in UI. |
+| **F29** | Report programme health          | **Schema Only**                               | DB logging tables exist. Needs metrics dashboard (`W01`, `A03`) and export logging Server Actions.                                                                                                                                                                                                                         |
+| **F30** | Configure and run cohort         | **Schema Only**                               | DB tables and day mapping helpers exist. Needs cohort/calendar setup UI and resolution of Decision **D03** (Timezone/Start).                                                                                                                                                                                               |
+| **F31** | Grant scoped roles and access    | **Partially Implemented**                     | DB RPCs and `getUserAuthorization` query exist. Needs admin role request/approval UI and governance bootstrap.                                                                                                                                                                                                             |
+| **F32** | Version policies and approvals   | **Schema Only**                               | Versioning schema and D01–D12 register exist. Needs policy drafting UI and approval actions.                                                                                                                                                                                                                               |
+| **F33** | Import and reconcile source data | **Schema Only**                               | Import job lifecycle exists in DB. Needs CSV/JSON planning sheet parser and preview UI.                                                                                                                                                                                                                                    |
+| **F34** | Inspect the audit trail          | **Schema Only**                               | Append-only audit table and change triggers exist. Needs auditor inspection UI (`A07`).                                                                                                                                                                                                                                    |
+| **F38** | Resolve operational approvals    | **Schema Only**                               | Approvals schema and version-checking RPC exist. Needs approvals inbox UI (`A04`, `W11`, `W09`).                                                                                                                                                                                                                           |
+
+---
+
+## 10. Unresolved Launch Decisions D01–D12
+
+Operations depending on unresolved decisions are blocked at the database level by `private.assert_decision_resolved(code)`:
+
+| Code    | Title                           | Description                                            | Blocked Live Action                                          |
+| :------ | :------------------------------ | :----------------------------------------------------- | :----------------------------------------------------------- |
+| **D01** | B1 contribution XP              | Disputed between 100 XP and 150 XP.                    | Blocks live B1 XP issuance.                                  |
+| **D02** | Opening merchandise quantities  | Draft quotes coexist with proposed stock.              | Blocks store reservations against proposed stock.            |
+| **D03** | Cohort start and timezone       | Asia/Kolkata vs America/Los_Angeles unset.             | Blocks cohort calendar publication.                          |
+| **D04** | Approver roster and scope       | Initial operating approvers unnamed.                   | Blocks privileged actions without named grants.              |
+| **D05** | Reservation expiry & collection | Hold duration and pickup rules undefined.              | Blocks offer publication.                                    |
+| **D06** | Shared first-merge bonus        | Coauthor eligibility for once-per-member bonus.        | Holds ambiguous bonus claims.                                |
+| **D07** | Consent and data retention      | Retention, withdrawal, and export policies unset.      | **Blocks admission application submissions (`F03`).**        |
+| **D08** | Authentication & GitHub access  | Institutional identity provider and scopes unratified. | **Blocks institutional and GitHub account linking (`F02`).** |
+| **D09** | Notification channels           | External email channel rules unconfirmed.              | Blocks external email deliveries.                            |
+| **D10** | Pilot scale & service targets   | 100 students, 10 mentors proposed profile.             | Test profile only.                                           |
+| **D11** | Repository revocation handling  | Merge-before-revocation handling unset.                | Holds affected claim reviews.                                |
+| **D12** | Graduate & college-exit terms   | Benefit redemption windows undefined.                  | **Blocks graduation completion (`complete_graduation`).**    |
+
+---
+
+## 11. Known Technical Debt & Quality Status
+
+1. **Repository Quality Verification:**
+   - Full repository check passes cleanly: `npm run lint`, `npm run typecheck`, and `npm run check` (ESLint, TypeScript, Prettier) all succeed with zero errors. All Markdown files have been formatted to Prettier standards.
+   - **Database Integration Coverage:** 4 pgTAP suites (`01_access_control`, `02_contributions_wallets_rewards`, `03_security_hardening`, and `04_learning_diagnostics_pathways`) provide 161 passing integration tests against PostgreSQL 17 (`npm run db:test`).
+   - **Unit Test Coverage:** 4 test suites under `src/features/identity/__tests__/` provide 75 passing in-memory tests via `jiti`.
+2. **Missing Test Runner Script in `package.json`:**
+   - Unit tests are currently executed via `./node_modules/.bin/jiti src/features/identity/__tests__/auth-verification.test.ts`. An official test script (`npm test`) using an approved test runner should be configured with team approval.
+3. **Multi-Policy Performance Warnings:**
+   - Supabase advisor flags 69 multiple permissive SELECT policies. These represent intentional audience separation and are documented as acceptable performance debt.
+
+---
+
+## 12. Implementation Roadmap
+
+1. **Task 01:** Implement Next.js 16 Proxy & Session Gate (**COMPLETED**).
+2. **Task 02:** Establish Persistent Engineering Context (**COMPLETED**).
+3. **Task 02.1:** Final Security and Change-Scope Review (**COMPLETED** - 22/22 unit tests passing).
+4. **Task 03:** Module 2 Readiness & Safe Implementation Planning (**COMPLETED**).
+5. **Task 04:** F03 Admission Application Draft Engine & UI Scaffolding (**COMPLETED** - 20/20 unit tests passing, `/apply` live).
+6. **Task 05:** F02 Identity Overview & Account Link Status Surface (**COMPLETED** - 15/15 unit tests passing, `/settings/profile` live).
+7. **Task 06:** F04 Onboarding Checklist & Initial Diagnostics Practical (**COMPLETED** - 16/16 unit tests passing, `/onboarding` live).
+8. **Task 07:** Two-Person Governance Bootstrap & Policy Resolution (Module 10 - Ratify D07 & D08).
+9. **Task 08:** Live Application Submission & Identity Linking Activation (Modules 2 & 10).
+10. **Task 09:** F30 Cohort Setup & Calendar Publication (Module 10).
+11. **Task 10:** F31 Scoped Role Grant Administration UI (Module 10).
+12. **Task 11:** F38 Operational Approvals Inbox (Module 10).
+13. **Task 12:** F33 Programme Planning Data Import Engine (Module 10).
+14. **Task 13:** F29/F34 Programme Health Reporting & Audit Trail Viewer (Module 10).

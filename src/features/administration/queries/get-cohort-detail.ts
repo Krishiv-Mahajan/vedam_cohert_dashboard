@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import type {
   CohortDetail,
   CohortCalendarVersionDetail,
@@ -29,6 +31,15 @@ export async function getCohortDetail(
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
+    if (!user) {
+      return null;
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, cohortId)) {
+      return null;
+    }
 
     // 1. Fetch cohort
     const { data: cohort, error: cohortError } = await supabase

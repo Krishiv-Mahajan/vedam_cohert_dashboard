@@ -13,6 +13,7 @@ import {
 import type { CohortItem } from "../types/cohorts";
 import { CohortCard } from "./cohort-card";
 import { CreateCohortDialog } from "./create-cohort-dialog";
+import { EmptyState } from "@/components/shared/EmptyState";
 
 interface CohortsInboxProps {
   cohorts: CohortItem[];
@@ -207,17 +208,15 @@ export function CohortsInbox({
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-          <GraduationCap className="mx-auto h-10 w-10 text-gray-300" />
-          <h3 className="mt-3 text-sm font-semibold text-gray-900">
-            No cohorts found
-          </h3>
-          <p className="mt-1 text-xs text-gray-500">
-            {searchQuery || statusFilter !== "all"
+        <EmptyState
+          icon={GraduationCap}
+          title="No cohorts found"
+          description={
+            searchQuery || statusFilter !== "all"
               ? "No cohorts match your active search filters."
-              : "No cohorts have been drafted yet. Click 'Create Cohort' to get started."}
-          </p>
-        </div>
+              : "No cohorts have been drafted yet. Click 'Create Cohort' to get started."
+          }
+        />
       )}
     </div>
   );

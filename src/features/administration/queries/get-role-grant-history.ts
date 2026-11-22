@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRolesAdmin } from "../utils/admin-authorization";
 import type {
   RoleGrantsPaginatedResult,
   RoleGrantItem,
@@ -29,6 +31,17 @@ export async function getRoleGrantHistory(
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
+    return {
+      items: [],
+      total: 0,
+      page,
+      limit,
+      totalPages: 0,
+    };
+  }
+
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessRolesAdmin(authResult)) {
     return {
       items: [],
       total: 0,

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRewardsAdmin } from "@/features/administration/utils/admin-authorization";
 import {
   PublishFutureBenefitSchema,
   type PublishFutureBenefitInput,
@@ -34,6 +36,15 @@ export async function publishFutureBenefit(
 
     if (!user) {
       return { success: false, error: "Authentication required" };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessRewardsAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only rewards custodians or finance leads can publish benefit offers.",
+      };
     }
 
     const { data, error } = await supabase.rpc("publish_future_benefit", {
