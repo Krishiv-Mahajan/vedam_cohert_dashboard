@@ -1,0 +1,823 @@
+import {
+  claimIssueInputSchema,
+  classifyRepositoryInputSchema,
+  deriveIssueClaimState,
+  deriveW05Permissions,
+  doesIssueUrlMatchRepository,
+  evaluateIssueClaimPolicy,
+  formatEligibilityDate,
+  getPeriodState,
+  getRepositoryEligibilityMeta,
+  isValidGitHubIssueUrl,
+  mapContributionDbError,
+  parseEffectivePeriod,
+  releaseIssueClaimInputSchema,
+  resolveClassificationTimeline,
+  safeGitHubUrl,
+  takeBounded,
+  upsertCuratedIssueInputSchema,
+} from "../types/issues";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string) {
+  if (condition) {
+    passed++;
+    console.log(`✓ PASS: ${message}`);
+  } else {
+    failed++;
+    console.error(`✗ FAIL: ${message}`);
+  }
+}
+
+console.log("=== F11 SUITABLE ISSUES & REPOSITORY ELIGIBILITY UNIT TESTS ===");
+
+const VALID_UUID_1 = "10000000-0000-4000-8000-000000000001";
+const VALID_UUID_2 = "10000000-0000-4000-8000-000000000002";
+
+// ---------------------------------------------------------------------------
+// 1. claimIssueInputSchema — strict validation & membershipId rejection
+// ---------------------------------------------------------------------------
+
+const validClaim = claimIssueInputSchema.safeParse({
+  issueId: VALID_UUID_1,
+  note: "Reproducing locally before opening PR",
+});
+assert(
+  validClaim.success,
+  "claimIssueInputSchema accepts valid issueId + note",
+);
+
+const claimWithoutNote = claimIssueInputSchema.safeParse({
+  issueId: VALID_UUID_1,
+});
+assert(
+  claimWithoutNote.success && claimWithoutNote.data.note === null,
+  "claimIssueInputSchema normalizes missing note to null",
+);
+
+const invalidClaimUuid = claimIssueInputSchema.safeParse({
+  issueId: "not-a-uuid",
+});
+assert(
+  !invalidClaimUuid.success,
+  "claimIssueInputSchema rejects non-UUID issueId",
+);
+
+const forgedMembershipClaim = claimIssueInputSchema.safeParse({
+  issueId: VALID_UUID_1,
+  membershipId: VALID_UUID_2,
+});
+assert(
+  !forgedMembershipClaim.success,
+  "claimIssueInputSchema strictly rejects client-supplied membershipId",
+);
+
+const oversizedNoteClaim = claimIssueInputSchema.safeParse({
+  issueId: VALID_UUID_1,
+  note: "x".repeat(1001),
+});
+assert(
+  !oversizedNoteClaim.success,
+  "claimIssueInputSchema rejects notes exceeding 1,000 characters",
+);
+
+// ---------------------------------------------------------------------------
+// 2. releaseIssueClaimInputSchema — transition & immutability guard
+// ---------------------------------------------------------------------------
+
+assert(
+  releaseIssueClaimInputSchema.safeParse({
+    claimId: VALID_UUID_1,
+    status: "released",
+  }).success,
+  "releaseIssueClaimInputSchema accepts valid release transition",
+);
+
+assert(
+  releaseIssueClaimInputSchema.safeParse({
+    claimId: VALID_UUID_1,
+    status: "completed",
+    note: "PR merged upstream",
+  }).success,
+  "releaseIssueClaimInputSchema accepts valid completion transition",
+);
+
+assert(
+  !releaseIssueClaimInputSchema.safeParse({
+    claimId: VALID_UUID_1,
+    status: "active",
+  }).success,
+  "releaseIssueClaimInputSchema rejects reactivation to 'active'",
+);
+
+assert(
+  !releaseIssueClaimInputSchema.safeParse({
+    claimId: VALID_UUID_1,
+    status: "released",
+    endedAt: "2020-01-01T00:00:00Z",
+  }).success,
+  "releaseIssueClaimInputSchema strictly rejects client-supplied endedAt",
+);
+
+// ---------------------------------------------------------------------------
+// 3. classifyRepositoryInputSchema
+// ---------------------------------------------------------------------------
+
+assert(
+  classifyRepositoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    category: "verified",
+    reason: "Passed maintainer & CI readiness checklist",
+    effectiveFrom: "2026-11-25T00:00:00Z",
+  }).success,
+  "classifyRepositoryInputSchema accepts valid classification input",
+);
+
+assert(
+  !classifyRepositoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    category: "official",
+    reason: "Invalid enum",
+  }).success,
+  "classifyRepositoryInputSchema rejects invalid category enum",
+);
+
+assert(
+  !classifyRepositoryInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    category: "listed",
+    reason: "ok",
+  }).success,
+  "classifyRepositoryInputSchema rejects reason shorter than 3 characters",
+);
+
+// ---------------------------------------------------------------------------
+// 4. GitHub Issue URL, Read-Side URL Safety & Repo/Issue Matching
+// ---------------------------------------------------------------------------
+
+assert(
+  isValidGitHubIssueUrl("https://github.com/vedam-org/cohort-app/issues/42"),
+  "isValidGitHubIssueUrl accepts valid HTTPS GitHub issue URL",
+);
+assert(
+  !isValidGitHubIssueUrl("http://github.com/vedam-org/cohort-app/issues/42"),
+  "isValidGitHubIssueUrl rejects non-HTTPS http:// URL",
+);
+assert(
+  !isValidGitHubIssueUrl("javascript:alert(1)"),
+  "isValidGitHubIssueUrl rejects javascript: XSS URI",
+);
+assert(
+  !isValidGitHubIssueUrl("https://github.com/vedam-org/cohort-app/pull/42"),
+  "isValidGitHubIssueUrl rejects PR URL when issue URL is required",
+);
+assert(
+  !isValidGitHubIssueUrl("https://evil.example/vedam/app/issues/42"),
+  "isValidGitHubIssueUrl rejects non-GitHub hostnames",
+);
+
+assert(
+  safeGitHubUrl("https://github.com/vedam-org/cohort-app") ===
+    "https://github.com/vedam-org/cohort-app",
+  "safeGitHubUrl accepts valid HTTPS GitHub repository URL",
+);
+assert(
+  safeGitHubUrl("javascript:alert(document.cookie)") === null &&
+    safeGitHubUrl("http://github.com/vedam/app") === null &&
+    safeGitHubUrl("https://user:pass@github.com/vedam/app") === null &&
+    safeGitHubUrl("https://evil.example/vedam/app") === null &&
+    safeGitHubUrl("not a url") === null &&
+    safeGitHubUrl(null) === null,
+  "safeGitHubUrl rejects dangerous, HTTP, credentialed, off-host, malformed, and null URLs",
+);
+
+assert(
+  doesIssueUrlMatchRepository(
+    "https://www.github.com/Vedam-Org/Cohort-App/issues/42/",
+    "vedam-org/cohort-app",
+    42,
+  ),
+  "doesIssueUrlMatchRepository accepts case-insensitive owner/repo, www host, and trailing slash",
+);
+assert(
+  !doesIssueUrlMatchRepository(
+    "https://github.com/other-org/cohort-app/issues/42",
+    "vedam-org/cohort-app",
+    42,
+  ),
+  "doesIssueUrlMatchRepository rejects URL pointing to a different repository",
+);
+assert(
+  !doesIssueUrlMatchRepository(
+    "https://github.com/vedam-org/cohort-app/issues/99",
+    "vedam-org/cohort-app",
+    42,
+  ),
+  "doesIssueUrlMatchRepository rejects URL with mismatched issue number",
+);
+assert(
+  !doesIssueUrlMatchRepository(
+    "https://github.com/vedam-org/cohort-app/pull/42",
+    "vedam-org/cohort-app",
+    42,
+  ),
+  "doesIssueUrlMatchRepository rejects PR URL",
+);
+
+const validCuratedIssue = upsertCuratedIssueInputSchema.safeParse({
+  repositoryId: VALID_UUID_1,
+  githubIssueNumber: 42,
+  title: "Add pagination cursor validation",
+  htmlUrl: "https://github.com/vedam-org/cohort-app/issues/42",
+  trackId: VALID_UUID_2,
+  difficulty: "standard",
+  scopeNotes: "Limit page size to 50.",
+  status: "open",
+});
+assert(
+  validCuratedIssue.success,
+  "upsertCuratedIssueInputSchema accepts valid curated issue payload",
+);
+
+assert(
+  !upsertCuratedIssueInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    githubIssueNumber: 0,
+    title: "Invalid issue number",
+    htmlUrl: "https://github.com/vedam-org/cohort-app/issues/1",
+    status: "open",
+  }).success,
+  "upsertCuratedIssueInputSchema rejects zero/non-positive issue number",
+);
+
+assert(
+  !upsertCuratedIssueInputSchema.safeParse({
+    repositoryId: VALID_UUID_1,
+    githubIssueNumber: 1,
+    title: "Invalid difficulty enum",
+    htmlUrl: "https://github.com/vedam-org/cohort-app/issues/1",
+    difficulty: "expert",
+    status: "open",
+  }).success,
+  "upsertCuratedIssueInputSchema rejects invalid mission_difficulty enum",
+);
+
+// ---------------------------------------------------------------------------
+// 5. parseEffectivePeriod, UTC formatting & Classification Timeline
+// ---------------------------------------------------------------------------
+
+const openPeriod = parseEffectivePeriod('["2026-11-22 10:00:00+00",)');
+assert(
+  openPeriod.start === "2026-11-22T10:00:00.000Z" &&
+    openPeriod.end === null &&
+    openPeriod.isOpenEnded === true,
+  "parseEffectivePeriod parses open-ended PostgreSQL tstzrange",
+);
+
+const closedPeriod = parseEffectivePeriod(
+  '["2026-11-20 00:00:00+00","2026-11-22 12:30:00+00")',
+);
+assert(
+  closedPeriod.start === "2026-11-20T00:00:00.000Z" &&
+    closedPeriod.end === "2026-11-22T12:30:00.000Z" &&
+    closedPeriod.isOpenEnded === false,
+  "parseEffectivePeriod parses closed PostgreSQL tstzrange",
+);
+
+const emptyPeriod = parseEffectivePeriod("empty");
+assert(
+  emptyPeriod.start === null &&
+    emptyPeriod.end === null &&
+    emptyPeriod.isOpenEnded === false,
+  "parseEffectivePeriod safely handles empty/malformed values",
+);
+
+const formattedUtc = formatEligibilityDate("2026-11-22T15:30:00Z");
+assert(
+  formattedUtc === "22 Nov 2026, 15:30 UTC",
+  `formatEligibilityDate displays unambiguous UTC date + time (${formattedUtc})`,
+);
+
+const nowTimelineMs = Date.parse("2026-11-22T12:00:00Z");
+assert(
+  getPeriodState("2026-11-22T10:00:00Z", null, nowTimelineMs) === "current" &&
+    getPeriodState("2026-11-22T12:00:00Z", null, nowTimelineMs) === "current" &&
+    getPeriodState(
+      "2026-11-22T10:00:00Z",
+      "2026-11-22T12:00:00Z",
+      nowTimelineMs,
+    ) === "historical" &&
+    getPeriodState("2026-11-25T00:00:00Z", null, nowTimelineMs) === "scheduled",
+  "getPeriodState evaluates half-open [start, end) boundaries accurately",
+);
+
+const timelineWithOnlyFuture = resolveClassificationTimeline(
+  [
+    {
+      id: "future-1",
+      category: "verified" as const,
+      effectiveStart: "2026-11-25T00:00:00Z",
+      effectiveEnd: null,
+    },
+    {
+      id: "past-1",
+      category: "listed" as const,
+      effectiveStart: "2026-11-10T00:00:00Z",
+      effectiveEnd: "2026-11-20T00:00:00Z",
+    },
+  ],
+  nowTimelineMs,
+);
+assert(
+  timelineWithOnlyFuture.current === null &&
+    timelineWithOnlyFuture.scheduled?.id === "future-1",
+  "resolveClassificationTimeline never promotes a future open-ended classification to current",
+);
+
+const timelineMultipleFuture = resolveClassificationTimeline(
+  [
+    {
+      id: "revoked-past",
+      category: "verified" as const,
+      effectiveStart: "2026-11-01T00:00:00Z",
+      effectiveEnd: "2026-11-15T00:00:00Z",
+    },
+    {
+      id: "active-listed",
+      category: "listed" as const,
+      effectiveStart: "2026-11-15T00:00:00Z",
+      effectiveEnd: "2026-11-28T00:00:00Z",
+    },
+    {
+      id: "sched-later",
+      category: "verified" as const,
+      effectiveStart: "2026-12-05T00:00:00Z",
+      effectiveEnd: null,
+    },
+    {
+      id: "sched-sooner",
+      category: "practice" as const,
+      effectiveStart: "2026-11-28T00:00:00Z",
+      effectiveEnd: "2026-12-05T00:00:00Z",
+    },
+  ],
+  nowTimelineMs,
+);
+assert(
+  timelineMultipleFuture.current?.id === "active-listed" &&
+    timelineMultipleFuture.scheduled?.id === "sched-sooner",
+  "resolveClassificationTimeline selects current active and earliest scheduled period",
+);
+
+// ---------------------------------------------------------------------------
+// 6. Eligibility Display Rules (R11.1 & R11.2)
+// ---------------------------------------------------------------------------
+
+const practiceMeta = getRepositoryEligibilityMeta("practice");
+assert(
+  practiceMeta.isRewardEligible === false &&
+    practiceMeta.rewardNotice.toLowerCase().includes("never earn vc"),
+  "R11.2: practice category explicitly states issues never earn VC",
+);
+
+const listedMeta = getRepositoryEligibilityMeta("listed");
+assert(
+  listedMeta.isRewardEligible === false &&
+    listedMeta.shortBadge.toLowerCase().includes("not yet vc"),
+  "listed category clearly states not yet VC eligible",
+);
+
+const verifiedMeta = getRepositoryEligibilityMeta("verified");
+assert(
+  verifiedMeta.isRewardEligible === true &&
+    verifiedMeta.rewardNotice.toLowerCase().includes("does not guarantee"),
+  "verified category states effective merge-date eligibility without promising awards",
+);
+
+// ---------------------------------------------------------------------------
+// 7. Policy Evaluation Parity (`evaluateIssueClaimPolicy`)
+// ---------------------------------------------------------------------------
+
+const policyNow = Date.parse("2026-11-22T12:00:00Z");
+
+assert(
+  evaluateIssueClaimPolicy({ error: true, policy: null }, policyNow).status ===
+    "query_error",
+  "evaluateIssueClaimPolicy surfaces query_error instead of missing_policy",
+);
+
+assert(
+  evaluateIssueClaimPolicy({ error: false, policy: null }, policyNow).status ===
+    "missing_policy",
+  "evaluateIssueClaimPolicy reports missing_policy when no issue_claims policy row exists",
+);
+
+// Offset equal-boundary: 2026-11-22T17:30:00+05:30 === 2026-11-22T12:00:00Z
+const offsetBoundaryActive = evaluateIssueClaimPolicy(
+  {
+    error: false,
+    policy: {
+      policy_versions: [
+        {
+          status: "approved",
+          config: { claim_days: 7 },
+          unresolved_keys: [],
+          effective_from: "2026-11-22T17:30:00+05:30",
+          effective_to: null,
+        },
+      ],
+    },
+  },
+  policyNow,
+);
+assert(
+  offsetBoundaryActive.status === "active" &&
+    offsetBoundaryActive.claimDays === 7,
+  "evaluateIssueClaimPolicy handles non-UTC offsets at exact effective_from == nowMs",
+);
+
+assert(
+  evaluateIssueClaimPolicy(
+    {
+      error: false,
+      policy: {
+        policy_versions: [
+          {
+            status: "approved",
+            config: { claim_days: 7 },
+            unresolved_keys: [],
+            effective_from: "2026-11-20T00:00:00Z",
+            effective_to: "2026-11-22T17:30:00+05:30",
+          },
+        ],
+      },
+    },
+    policyNow,
+  ).status === "no_effective_version",
+  "evaluateIssueClaimPolicy treats exact effective_to == nowMs as inactive",
+);
+
+assert(
+  evaluateIssueClaimPolicy(
+    {
+      error: false,
+      policy: {
+        policy_versions: [
+          {
+            status: "approved",
+            config: { claim_days: 7 },
+            unresolved_keys: [],
+            effective_from: "not-a-timestamp",
+            effective_to: null,
+          },
+          {
+            status: "approved",
+            config: { claim_days: 7 },
+            unresolved_keys: [],
+            effective_from: "2026-11-20T00:00:00Z",
+            effective_to: "invalid-end",
+          },
+        ],
+      },
+    },
+    policyNow,
+  ).status === "no_effective_version",
+  "evaluateIssueClaimPolicy safely ignores invalid effective_from/effective_to timestamps",
+);
+
+const supersededActive = evaluateIssueClaimPolicy(
+  {
+    error: false,
+    policy: {
+      policy_versions: [
+        {
+          status: "superseded",
+          config: { claim_days: 5 },
+          unresolved_keys: [],
+          effective_from: "2026-11-20T00:00:00Z",
+          effective_to: "2026-11-25T00:00:00Z",
+        },
+        {
+          status: "approved",
+          config: { claim_days: 10 },
+          unresolved_keys: [],
+          effective_from: "2026-11-25T00:00:00Z",
+          effective_to: null,
+        },
+      ],
+    },
+  },
+  policyNow,
+);
+assert(
+  supersededActive.status === "active" && supersededActive.claimDays === 5,
+  "evaluateIssueClaimPolicy recognizes superseded version still inside its effective window",
+);
+
+assert(
+  evaluateIssueClaimPolicy(
+    {
+      error: false,
+      policy: {
+        policy_versions: [
+          {
+            status: "superseded",
+            config: { claim_days: 5 },
+            unresolved_keys: [],
+            effective_from: "2026-11-01T00:00:00Z",
+            effective_to: "2026-11-10T00:00:00Z",
+          },
+        ],
+      },
+    },
+    policyNow,
+  ).status === "no_effective_version",
+  "evaluateIssueClaimPolicy does NOT treat expired superseded versions as active",
+);
+
+assert(
+  evaluateIssueClaimPolicy(
+    {
+      error: false,
+      policy: {
+        policy_versions: [
+          {
+            status: "approved",
+            config: { claim_days: 7 },
+            unresolved_keys: ["claim_days"],
+            effective_from: "2026-11-20T00:00:00Z",
+            effective_to: null,
+          },
+        ],
+      },
+    },
+    policyNow,
+  ).status === "unresolved",
+  "evaluateIssueClaimPolicy blocks unresolved_keys containing claim_days",
+);
+
+assert(
+  evaluateIssueClaimPolicy(
+    {
+      error: false,
+      policy: {
+        policy_versions: [
+          {
+            status: "approved",
+            config: { claim_days: "7" },
+            unresolved_keys: [],
+            effective_from: "2026-11-20T00:00:00Z",
+            effective_to: null,
+          },
+        ],
+      },
+    },
+    policyNow,
+  ).status === "invalid_value" &&
+    evaluateIssueClaimPolicy(
+      {
+        error: false,
+        policy: {
+          policy_versions: [
+            {
+              status: "approved",
+              config: { claim_days: 0 },
+              unresolved_keys: [],
+              effective_from: "2026-11-20T00:00:00Z",
+              effective_to: null,
+            },
+          ],
+        },
+      },
+      policyNow,
+    ).status === "invalid_value" &&
+    evaluateIssueClaimPolicy(
+      {
+        error: false,
+        policy: {
+          policy_versions: [
+            {
+              status: "approved",
+              config: { claim_days: 7.5 },
+              unresolved_keys: [],
+              effective_from: "2026-11-20T00:00:00Z",
+              effective_to: null,
+            },
+          ],
+        },
+      },
+      policyNow,
+    ).status === "invalid_value",
+  "evaluateIssueClaimPolicy rejects string, non-positive, and non-integer claim_days identically to Postgres",
+);
+
+// ---------------------------------------------------------------------------
+// 8. Stale Claim Detection (R11.3) & Bounded Helper
+// ---------------------------------------------------------------------------
+
+const nowMs = Date.parse("2026-11-22T12:00:00Z");
+
+assert(
+  deriveIssueClaimState(null, nowMs).state === "unclaimed",
+  "null active claim evaluates to unclaimed",
+);
+
+assert(
+  deriveIssueClaimState(
+    { status: "active", expiresAt: "2026-11-25T12:00:00Z", isOwnClaim: true },
+    nowMs,
+  ).state === "active_mine",
+  "unexpired own claim evaluates to active_mine",
+);
+
+assert(
+  deriveIssueClaimState(
+    { status: "active", expiresAt: "2026-11-25T12:00:00Z", isOwnClaim: false },
+    nowMs,
+  ).state === "active_other",
+  "unexpired peer claim evaluates to active_other",
+);
+
+const staleResult = deriveIssueClaimState(
+  { status: "active", expiresAt: "2026-11-21T12:00:00Z", isOwnClaim: false },
+  nowMs,
+);
+assert(
+  staleResult.state === "stale_reclaimable" &&
+    staleResult.isExpiredActive === true,
+  "R11.3: expired active claim evaluates to stale_reclaimable",
+);
+
+const boundBelow = takeBounded([1, 2], 3);
+const boundExact = takeBounded([1, 2, 3], 3);
+const boundOver = takeBounded([1, 2, 3, 4], 3);
+assert(
+  boundBelow.items.length === 2 &&
+    !boundBelow.hasMore &&
+    boundExact.items.length === 3 &&
+    !boundExact.hasMore &&
+    boundOver.items.length === 3 &&
+    boundOver.hasMore,
+  "takeBounded accurately slices limit+1 fetches and flags truncation",
+);
+
+// ---------------------------------------------------------------------------
+// 9. Postgres Error Mapping (including policy_blocked & immutability triggers)
+// ---------------------------------------------------------------------------
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message:
+      "Blocked: no approved issue_claims policy is effective at 2026-11-22",
+  }).code === "policy_blocked",
+  "missing issue_claims policy maps to policy_blocked",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message:
+      "Blocked: policy value claim_days is unresolved in policy version 10000000-0000-0000-0000-000000000001",
+  }).code === "policy_blocked",
+  "private.policy_value unresolved claim_days maps to policy_blocked",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message:
+      "Blocked: policy value claim_days is not defined in policy version 10000000-0000-0000-0000-000000000001",
+  }).code === "policy_blocked",
+  "private.policy_value undefined claim_days maps to policy_blocked",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message: "issue_claims.claim_days must be a positive integer",
+  }).code === "policy_blocked",
+  "invalid issue_claims.claim_days duration maps to policy_blocked",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message:
+      "Blocked: policy decision D08 (Authentication and GitHub access) is unresolved",
+  }).code === "internal_error",
+  "unrelated policy decisions (e.g. D08) do not misclassify as issue_claims policy_blocked",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message: "Curated issue repository and issue number are immutable",
+  }).code === "validation_error",
+  "curated issue identity immutability trigger maps to validation_error",
+);
+
+assert(
+  mapContributionDbError({
+    code: "23505",
+    message:
+      'duplicate key value violates unique constraint "issue_claims_one_active_idx"',
+  }).code === "conflict",
+  "concurrent active claim maps to conflict",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message: "Cannot claim an issue in an archived repository",
+  }).code === "conflict",
+  "archived repository error maps to conflict",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message: "Cannot claim an issue in a deleted repository",
+  }).code === "conflict",
+  "deleted repository error maps to conflict",
+);
+
+assert(
+  mapContributionDbError({
+    code: "P0001",
+    message: "Repository eligibility cannot start retroactively",
+  }).code === "validation_error",
+  "retroactive classification error maps to validation_error",
+);
+
+assert(
+  mapContributionDbError({
+    code: "42501",
+    message: "Issue claim identity and timing fields are immutable",
+  }).code === "forbidden",
+  "claim immutability guard violation maps to forbidden",
+);
+
+const fallbackErr = mapContributionDbError({
+  code: "XX000",
+  message: "SELECT * FROM internal_secret_table failed",
+});
+assert(
+  fallbackErr.code === "internal_error" &&
+    !fallbackErr.message.includes("SELECT"),
+  "fallback error never leaks raw SQL details",
+);
+
+// ---------------------------------------------------------------------------
+// 10. W05 Permission Derivation
+// ---------------------------------------------------------------------------
+
+const studentPerms = deriveW05Permissions([]);
+assert(
+  !studentPerms.canAccessW05,
+  "user with no staff grants cannot access W05",
+);
+
+const mentorPerms = deriveW05Permissions([
+  { role: "mentor", scope_type: "pod", scope_id: VALID_UUID_1 },
+]);
+assert(!mentorPerms.canAccessW05, "pod mentor alone cannot access W05");
+
+const trackLeadPerms = deriveW05Permissions([
+  { role: "track_lead", scope_type: "track", scope_id: VALID_UUID_1 },
+]);
+assert(
+  trackLeadPerms.canAccessW05 &&
+    !trackLeadPerms.canClassifyGlobal &&
+    trackLeadPerms.curatableTrackIds.includes(VALID_UUID_1),
+  "scoped track_lead accesses W05 for track curation only, not repo classification",
+);
+
+const verifierPerms = deriveW05Permissions([
+  { role: "verification_lead", scope_type: "global", scope_id: null },
+]);
+assert(
+  verifierPerms.canAccessW05 &&
+    verifierPerms.canClassifyGlobal &&
+    !verifierPerms.canCurateGlobal,
+  "global verification_lead accesses W05 for repo classification",
+);
+
+const techLeadPerms = deriveW05Permissions([
+  { role: "technical_lead", scope_type: "global", scope_id: null },
+]);
+assert(
+  techLeadPerms.canAccessW05 &&
+    techLeadPerms.canClassifyGlobal &&
+    techLeadPerms.canCurateGlobal,
+  "global technical_lead can both classify repositories and curate issues",
+);
+
+console.log(
+  `\n=== F11 UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
+);
+if (failed > 0) {
+  process.exit(1);
+}
