@@ -11,6 +11,7 @@ import {
   deriveW05Permissions,
   doesIssueUrlMatchRepository,
   evaluateIssueClaimPolicy,
+  flattenZodErrors,
   formatEligibilityDate,
   getClassificationLifecycleStatus,
   getPeriodState,
@@ -747,12 +748,262 @@ assert(
   "curated issue identity immutability trigger maps to validation_error",
 );
 
+const GENERIC_DB_FALLBACK_MESSAGE =
+  "The operation could not be completed. Please try again.";
+
+// Test 1 (Issue #18): Genuine application-generated invalid pagination cursor
+const genuineCursorErr = mapContributionDbError({
+  code: "22P02",
+  message: "Invalid effective period pagination cursor.",
+});
 assert(
-  mapContributionDbError({
-    code: "22P02",
-    message: "Invalid effective period pagination cursor.",
-  }).code === "validation_error",
-  "invalid effective period pagination cursor maps to validation_error",
+  genuineCursorErr.code === "validation_error" &&
+    genuineCursorErr.message === "Invalid pagination cursor.",
+  "Test 1 (Issue #18): genuine app-generated invalid pagination cursor maps to validation_error with exact safe message",
+);
+
+// Test 2 (Issue #18): Unrelated invalid UUID 22P02 maps to generic internal_error
+const invalidUuid22P02 = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input syntax for type uuid: "bad-id"',
+});
+assert(
+  invalidUuid22P02.code === "internal_error" &&
+    invalidUuid22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    !invalidUuid22P02.message.toLowerCase().includes("cursor") &&
+    !invalidUuid22P02.message.includes("bad-id") &&
+    !invalidUuid22P02.message.toLowerCase().includes("uuid"),
+  "Test 2 (Issue #18): invalid UUID 22P02 maps to generic internal_error without leaking details or blaming cursor",
+);
+
+// Test 3 (Issue #18): Unrelated invalid enum 22P02 maps to generic internal_error
+const invalidEnum22P02 = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input value for enum repository_category: "gold"',
+});
+assert(
+  invalidEnum22P02.code === "internal_error" &&
+    invalidEnum22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    !invalidEnum22P02.message.toLowerCase().includes("cursor") &&
+    !invalidEnum22P02.message.includes("gold") &&
+    !invalidEnum22P02.message.includes("repository_category"),
+  "Test 3 (Issue #18): invalid enum 22P02 maps to generic internal_error without leaking enum details",
+);
+
+// Test 4 (Issue #18): Unrelated invalid timestamp (22P02 and PostgreSQL 17 22007) maps to generic internal_error
+const invalidTimestamp22P02 = mapContributionDbError({
+  code: "22P02",
+  message:
+    'invalid input syntax for type timestamp with time zone: "not-a-date"',
+});
+const invalidTimestamp22007 = mapContributionDbError({
+  code: "22007",
+  message:
+    'invalid input syntax for type timestamp with time zone: "not-a-date"',
+});
+assert(
+  invalidTimestamp22P02.code === "internal_error" &&
+    invalidTimestamp22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    !invalidTimestamp22P02.message.toLowerCase().includes("cursor") &&
+    !invalidTimestamp22P02.message.includes("not-a-date") &&
+    invalidTimestamp22007.code === "internal_error" &&
+    invalidTimestamp22007.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    !invalidTimestamp22007.message.includes("not-a-date"),
+  "Test 4 (Issue #18): invalid timestamp (22P02 and 22007) maps to generic internal_error without leaking timestamp details",
+);
+
+// Test 5 (Issue #18): Unrelated invalid integer 22P02 maps to generic internal_error
+const invalidInt22P02 = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input syntax for type integer: "NaN"',
+});
+assert(
+  invalidInt22P02.code === "internal_error" &&
+    invalidInt22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    !invalidInt22P02.message.toLowerCase().includes("cursor") &&
+    !invalidInt22P02.message.includes("NaN"),
+  "Test 5 (Issue #18): invalid integer 22P02 maps to generic internal_error without leaking integer details",
+);
+
+// Test 6 (Issue #18): Raw PostgreSQL malformed/inverted range errors without app sentinel
+const rawMalformedRange22P02 = mapContributionDbError({
+  code: "22P02",
+  message: 'malformed range literal: "not-a-range"',
+});
+const rawInvertedRange22000 = mapContributionDbError({
+  code: "22000",
+  message: "range lower bound must be less than or equal to range upper bound",
+});
+assert(
+  rawMalformedRange22P02.code === "internal_error" &&
+    rawMalformedRange22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    rawInvertedRange22000.code === "internal_error" &&
+    rawInvertedRange22000.message === GENERIC_DB_FALLBACK_MESSAGE,
+  "Test 6 (Issue #18): raw PostgreSQL malformed (22P02) and inverted (22000) range errors fall back safely to internal_error",
+);
+
+// Test 7 (Issue #18): Existing PostgreSQL error mappings across all F11 actions preserved
+const ownMembership42501 = mapContributionDbError({
+  code: "42501",
+  message: "Claims are made from your own membership",
+});
+const genericRls42501 = mapContributionDbError({
+  code: "42501",
+  message:
+    'new row violates row-level security policy for table "curated_issues"',
+});
+const curatedDup23505 = mapContributionDbError({
+  code: "23505",
+  message:
+    'duplicate key value violates unique constraint "curated_issues_key"',
+});
+const genericDup23505 = mapContributionDbError({
+  code: "23505",
+  message: 'duplicate key value violates unique constraint "other_idx"',
+});
+const fkNotFound23503 = mapContributionDbError({
+  code: "23503",
+  message:
+    'insert or update on table "curated_issues" violates foreign key constraint "curated_issues_repository_id_fkey"',
+});
+const repoChangedP0001 = mapContributionDbError({
+  code: "P0001",
+  message: `Issue ${VALID_UUID_1} changed repository during claim`,
+});
+const notOpenP0001 = mapContributionDbError({
+  code: "P0001",
+  message: `Issue ${VALID_UUID_1} is not open`,
+});
+const inactiveMemberP0001 = mapContributionDbError({
+  code: "P0001",
+  message: "Only active members can claim issues",
+});
+const endRetroactiveP0001 = mapContributionDbError({
+  code: "P0001",
+  message: "Repository eligibility cannot end retroactively",
+});
+const alreadyClassifiedP0001 = mapContributionDbError({
+  code: "P0001",
+  message: "Repository is already verified",
+});
+assert(
+  ownMembership42501.code === "forbidden" &&
+    ownMembership42501.message ===
+      "Claims can only be created from your own active membership." &&
+    genericRls42501.code === "forbidden" &&
+    genericRls42501.message ===
+      "You do not hold the required scoped role grant or membership permission for this action." &&
+    curatedDup23505.code === "conflict" &&
+    curatedDup23505.message ===
+      "That GitHub issue number is already curated for this repository." &&
+    genericDup23505.code === "conflict" &&
+    genericDup23505.message ===
+      "This record conflicts with an existing entry." &&
+    fkNotFound23503.code === "not_found" &&
+    fkNotFound23503.message ===
+      "The referenced repository, track, or issue could not be found." &&
+    repoChangedP0001.code === "conflict" &&
+    repoChangedP0001.message ===
+      "This issue changed repository while claiming. Refresh the issue bank and try again." &&
+    notOpenP0001.code === "conflict" &&
+    notOpenP0001.message === "Only open issues can be claimed." &&
+    inactiveMemberP0001.code === "forbidden" &&
+    inactiveMemberP0001.message ===
+      "Only active cohort members can claim issues." &&
+    endRetroactiveP0001.code === "validation_error" &&
+    endRetroactiveP0001.message ===
+      "Repository eligibility dates cannot be retroactive. Choose the current time or a future effective timestamp." &&
+    alreadyClassifiedP0001.code === "conflict" &&
+    alreadyClassifiedP0001.message ===
+      "The repository is already classified under that category.",
+  "Test 7 (Issue #18): existing 42501, 23505, 23503, and P0001 mappings preserve exact codes and messages across all F11 actions",
+);
+
+// Test 9 (Issue #18): Normalization, missing/unexpected fields, and sentinel-spoofing edge cases
+const nullMessage22P02 = mapContributionDbError({
+  code: "22P02",
+  message: null,
+});
+const missingMessage22P02 = mapContributionDbError({
+  code: "22P02",
+});
+const emptyErrorObj = mapContributionDbError({});
+const unexpectedRuntimeObj = mapContributionDbError({
+  code: 22 as unknown as string,
+  message: { bad: true } as unknown as string,
+});
+const uppercaseSentinel = mapContributionDbError({
+  code: "22P02",
+  message: "  INVALID EFFECTIVE PERIOD PAGINATION CURSOR.  ",
+});
+const lowercaseCodeSentinel = mapContributionDbError({
+  code: " 22p02 ",
+  message: "Invalid effective period pagination cursor.",
+});
+const noCodeSentinel = mapContributionDbError({
+  message: "Invalid effective period pagination cursor.",
+});
+const pgCursorNotFound = mapContributionDbError({
+  code: "34000",
+  message: 'cursor "portal_1" does not exist',
+});
+const uuidWithCursorWord = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input syntax for type uuid: "cursor-123"',
+});
+const uuidSpoofingSentinel = mapContributionDbError({
+  code: "22P02",
+  message:
+    'invalid input syntax for type uuid: "invalid effective period pagination cursor"',
+});
+const uuidSpoofingDomainText = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input syntax for type uuid: "is not open"',
+});
+const uuidSpoofingImmutabilityText = mapContributionDbError({
+  code: "22P02",
+  message:
+    'invalid input syntax for type uuid: "curated issue repository and issue number are immutable"',
+});
+const uuidSpoofingRlsText = mapContributionDbError({
+  code: "22P02",
+  message: 'invalid input syntax for type uuid: "row-level security"',
+});
+const rlsWithSentinelText = mapContributionDbError({
+  code: "42501",
+  message: "Invalid effective period pagination cursor.",
+});
+assert(
+  nullMessage22P02.code === "internal_error" &&
+    nullMessage22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    missingMessage22P02.code === "internal_error" &&
+    missingMessage22P02.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    emptyErrorObj.code === "internal_error" &&
+    emptyErrorObj.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    unexpectedRuntimeObj.code === "internal_error" &&
+    unexpectedRuntimeObj.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uppercaseSentinel.code === "validation_error" &&
+    uppercaseSentinel.message === "Invalid pagination cursor." &&
+    lowercaseCodeSentinel.code === "validation_error" &&
+    lowercaseCodeSentinel.message === "Invalid pagination cursor." &&
+    noCodeSentinel.code === "validation_error" &&
+    noCodeSentinel.message === "Invalid pagination cursor." &&
+    pgCursorNotFound.code === "internal_error" &&
+    pgCursorNotFound.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uuidWithCursorWord.code === "internal_error" &&
+    uuidWithCursorWord.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uuidSpoofingSentinel.code === "internal_error" &&
+    uuidSpoofingSentinel.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uuidSpoofingDomainText.code === "internal_error" &&
+    uuidSpoofingDomainText.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uuidSpoofingImmutabilityText.code === "internal_error" &&
+    uuidSpoofingImmutabilityText.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    uuidSpoofingRlsText.code === "internal_error" &&
+    uuidSpoofingRlsText.message === GENERIC_DB_FALLBACK_MESSAGE &&
+    rlsWithSentinelText.code === "forbidden" &&
+    rlsWithSentinelText.message ===
+      "You do not hold the required scoped role grant or membership permission for this action.",
+  "Test 9 (Issue #18): error normalization handles null/missing/unexpected fields, case-insensitive sentinel and SQLSTATE, and rejects cursor-wording or domain-text spoofing in 22P02",
 );
 
 assert(
@@ -1401,6 +1652,90 @@ async function runHistoryQueryUnitTests() {
       badResults.every((r) => r.data === null && r.error?.code === "22P02") &&
         badRecorded.length === 0,
       "Test 9h (Issue #17): malformed, unparseable, microsecond-inverted, and cross-timezone empty cursors fail upfront with 22P02 and zero DB queries",
+    );
+
+    // Test 8 (Issue #18): Upfront cursor validation before DB access vs unrelated DB 22P02
+    const invalidSchemaCursor =
+      repositoryClassificationHistoryInputSchema.safeParse({
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod: "not-a-valid-tstzrange",
+      });
+    const blankSchemaCursor =
+      repositoryClassificationHistoryInputSchema.safeParse({
+        repositoryId: VALID_UUID_1,
+        beforeEffectivePeriod: "   ",
+      });
+    const mappedUpfrontCursorErrors = badResults.map((r) =>
+      mapContributionDbError(r.error ?? {}),
+    );
+    const { client: uuid22P02OffsetClient } = createMockHistorySupabase({
+      pageQuery: {
+        data: null,
+        error: {
+          code: "22P02",
+          message: 'invalid input syntax for type uuid: "bad-repo-id"',
+        },
+        count: null,
+      },
+    });
+    const dbUuid22P02OffsetRes = await getRepositoryClassificationHistory(
+      uuid22P02OffsetClient,
+      {
+        repositoryId: VALID_UUID_1,
+        limit: 20,
+        offset: 0,
+      },
+    );
+    const mappedDbUuid22P02Offset = mapContributionDbError(
+      dbUuid22P02OffsetRes.error ?? {},
+    );
+    const { client: uuid22P02CursorClient } = createMockHistorySupabase({
+      pageQuery: {
+        data: null,
+        error: {
+          code: "22P02",
+          message: 'invalid input syntax for type uuid: "bad-repo-id"',
+        },
+        count: null,
+      },
+      precedingCountQuery: { data: null, error: null, count: 1 },
+    });
+    const dbUuid22P02CursorRes = await getRepositoryClassificationHistory(
+      uuid22P02CursorClient,
+      {
+        repositoryId: VALID_UUID_1,
+        limit: 20,
+        beforeEffectivePeriod:
+          '["2026-11-22 10:00:00+00","2026-11-22 11:00:00+00")',
+      },
+    );
+    const mappedDbUuid22P02Cursor = mapContributionDbError(
+      dbUuid22P02CursorRes.error ?? {},
+    );
+    assert(
+      !invalidSchemaCursor.success &&
+        flattenZodErrors(invalidSchemaCursor.error)
+          .beforeEffectivePeriod?.[0] ===
+          "Invalid effective period pagination cursor." &&
+        !blankSchemaCursor.success &&
+        flattenZodErrors(blankSchemaCursor.error).beforeEffectivePeriod?.[0] ===
+          "Invalid effective period pagination cursor." &&
+        mappedUpfrontCursorErrors.every(
+          (m) =>
+            m.code === "validation_error" &&
+            m.message === "Invalid pagination cursor.",
+        ) &&
+        dbUuid22P02OffsetRes.data === null &&
+        dbUuid22P02OffsetRes.error?.code === "22P02" &&
+        mappedDbUuid22P02Offset.code === "internal_error" &&
+        mappedDbUuid22P02Offset.message === GENERIC_DB_FALLBACK_MESSAGE &&
+        !mappedDbUuid22P02Offset.message.includes("bad-repo-id") &&
+        dbUuid22P02CursorRes.data === null &&
+        dbUuid22P02CursorRes.error?.code === "22P02" &&
+        mappedDbUuid22P02Cursor.code === "internal_error" &&
+        mappedDbUuid22P02Cursor.message === GENERIC_DB_FALLBACK_MESSAGE &&
+        !mappedDbUuid22P02Cursor.message.includes("bad-repo-id"),
+      "Test 8 (Issue #18): invalid/blank cursors fail upfront before DB access and map to validation_error, while unrelated history DB 22P02 in both offset and cursor modes maps to generic internal_error",
     );
 
     // Cursor anchor normalization & safety edge cases (Caveats #3, #6)

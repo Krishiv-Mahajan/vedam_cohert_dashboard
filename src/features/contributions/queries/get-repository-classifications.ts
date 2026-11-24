@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import {
   CLASSIFICATION_STATE_BATCH_SIZE,
+  INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
   REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
   REPOSITORY_HISTORY_MAX_PAGE_SIZE,
   chunkArray,
@@ -212,7 +213,7 @@ export async function getRepositoryClassificationHistory(
       data: null,
       error: {
         code: "22P02",
-        message: "Invalid effective period pagination cursor.",
+        message: INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
       },
     };
   }

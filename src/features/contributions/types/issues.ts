@@ -738,6 +738,9 @@ export type ClassifyRepositoryInput = z.input<
   typeof classifyRepositoryInputSchema
 >;
 
+export const INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE =
+  "Invalid effective period pagination cursor.";
+
 export const repositoryClassificationHistoryInputSchema = z
   .object({
     repositoryId: z.string().uuid("Invalid repository identifier."),
@@ -763,7 +766,7 @@ export const repositoryClassificationHistoryInputSchema = z
       .string()
       .trim()
       .refine((val) => resolveEffectivePeriodCursorAnchor(val) !== null, {
-        message: "Invalid effective period pagination cursor.",
+        message: INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
       })
       .optional()
       .nullable(),
@@ -840,13 +843,41 @@ export interface DbErrorLike {
   hint?: string | null;
 }
 
+const NORMALIZED_INVALID_CURSOR_SENTINEL =
+  INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE.toLowerCase();
+const NORMALIZED_INVALID_CURSOR_SENTINEL_NO_DOT =
+  NORMALIZED_INVALID_CURSOR_SENTINEL.replace(/\.$/, "");
+
 export function mapContributionDbError(error: DbErrorLike): {
   code: ActionErrorCode;
   message: string;
 } {
-  const pgCode = error.code ?? "";
-  const msg = error.message ?? "";
+  const pgCode =
+    typeof error?.code === "string" ? error.code.trim().toUpperCase() : "";
+  const msg = typeof error?.message === "string" ? error.message : "";
   const lower = msg.toLowerCase();
+  const trimmedLower = lower.trim();
+
+  // Application-generated invalid pagination cursor ONLY (never map unrelated PG 22P02)
+  if (
+    (pgCode === "22P02" || pgCode === "") &&
+    (trimmedLower === NORMALIZED_INVALID_CURSOR_SENTINEL ||
+      trimmedLower === NORMALIZED_INVALID_CURSOR_SENTINEL_NO_DOT)
+  ) {
+    return {
+      code: "validation_error",
+      message: "Invalid pagination cursor.",
+    };
+  }
+
+  // Any other PostgreSQL 22P02 (invalid_text_representation) must never be
+  // misclassified as a cursor error or accidentally match domain/RLS text rules.
+  if (pgCode === "22P02") {
+    return {
+      code: "internal_error",
+      message: "The operation could not be completed. Please try again.",
+    };
+  }
 
   // Curated issue identity immutability trigger (must run before generic checks)
   if (
@@ -856,16 +887,6 @@ export function mapContributionDbError(error: DbErrorLike): {
       code: "validation_error",
       message:
         "Repository and issue number cannot change for an existing curated issue.",
-    };
-  }
-
-  if (
-    pgCode === "22P02" ||
-    lower.includes("invalid effective period pagination cursor")
-  ) {
-    return {
-      code: "validation_error",
-      message: "Invalid pagination cursor.",
     };
   }
 
