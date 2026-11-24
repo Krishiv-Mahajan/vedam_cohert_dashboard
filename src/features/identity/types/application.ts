@@ -198,3 +198,165 @@ export function validateDraftInput(
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Admissions Operator Desk (A02) Types & Validation
+// ---------------------------------------------------------------------------
+
+export type AdmissionsDecisionStatus =
+  "under_review" | "needs_information" | "accepted" | "declined";
+
+export interface AdmissionsApplicationItem {
+  id: string;
+  applicant_id: string;
+  applicant_name: string;
+  applicant_display_name: string | null;
+  applicant_avatar_url: string | null;
+  cohort_id: string;
+  cohort_code: string;
+  cohort_name: string;
+  cohort_eligible_years: number[];
+  academic_year: number;
+  institution_name: string | null;
+  institutional_identity_id: string | null;
+  institutional_email: string | null;
+  institutional_verified: boolean;
+  programme_of_study: string | null;
+  statement: string | null;
+  consent_policy_version_id: string | null;
+  consent_given_at: string | null;
+  status: ApplicationStatus;
+  submitted_at: string | null;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  // Conflict / duplicate / eligibility indicators
+  is_academic_year_eligible: boolean;
+  has_conflict_or_duplicate: boolean;
+  conflict_details?: string | null;
+  decision_history?: ApplicationStatusEvent[];
+}
+
+export interface DecideApplicationInput {
+  application_id: string;
+  status: AdmissionsDecisionStatus;
+  reason?: string | null;
+}
+
+export interface DecideApplicationResult {
+  success: boolean;
+  membershipId?: string | null;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const VALID_DECISION_STATUSES = new Set<AdmissionsDecisionStatus>([
+  "under_review",
+  "needs_information",
+  "accepted",
+  "declined",
+]);
+
+/**
+ * Validates inputs for the decideApplication server action (F03 / A02).
+ * Strictly allowlists fields, enforces required reasons for declines and information requests,
+ * and validates UUID format.
+ */
+export function validateDecideApplicationInput(input: unknown): {
+  valid: boolean;
+  data?: DecideApplicationInput;
+  fieldErrors?: Record<string, string>;
+  error?: string;
+} {
+  const fieldErrors: Record<string, string> = {};
+
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return {
+      valid: false,
+      error: "Invalid admissions decision payload.",
+      fieldErrors: { form: "Payload must be an object." },
+    };
+  }
+
+  const raw = input as Record<string, unknown>;
+
+  // Reject unexpected keys
+  const ALLOWED_KEYS = new Set(["application_id", "status", "reason"]);
+  for (const key of Object.keys(raw)) {
+    if (!ALLOWED_KEYS.has(key)) {
+      fieldErrors[key] = `Unexpected field: '${key}'.`;
+    }
+  }
+
+  // 1. Application ID validation
+  if (!raw.application_id || typeof raw.application_id !== "string") {
+    fieldErrors.application_id = "Application ID is required.";
+  } else {
+    const trimmedId = raw.application_id.trim();
+    if (!UUID_REGEX.test(trimmedId)) {
+      fieldErrors.application_id = "Application ID must be a valid UUID.";
+    }
+  }
+
+  // 2. Status validation
+  if (!raw.status || typeof raw.status !== "string") {
+    fieldErrors.status = "Decision status is required.";
+  } else if (
+    !VALID_DECISION_STATUSES.has(raw.status as AdmissionsDecisionStatus)
+  ) {
+    fieldErrors.status = `Status must be one of: ${Array.from(VALID_DECISION_STATUSES).join(", ")}.`;
+  }
+
+  const status = raw.status as AdmissionsDecisionStatus;
+
+  // 3. Reason validation
+  let reason: string | null = null;
+  if (raw.reason !== undefined && raw.reason !== null) {
+    if (typeof raw.reason !== "string") {
+      fieldErrors.reason = "Reason must be text.";
+    } else {
+      reason = raw.reason.trim();
+      if (reason.length > 2000) {
+        fieldErrors.reason = "Decision reason cannot exceed 2,000 characters.";
+      }
+      if (reason.length === 0) {
+        reason = null;
+      }
+    }
+  }
+
+  // Feature Book & DB constraint: A decline strictly requires a reason
+  if (status === "declined" && (!reason || reason.length === 0)) {
+    fieldErrors.reason =
+      "A reason must be provided when declining an application.";
+  }
+
+  // When requesting additional information, a descriptive explanation is required
+  if (status === "needs_information" && (!reason || reason.length === 0)) {
+    fieldErrors.reason =
+      "Please specify the additional information or clarification requested.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      valid: false,
+      error: "Please correct the highlighted fields.",
+      fieldErrors,
+    };
+  }
+
+  return {
+    valid: true,
+    data: {
+      application_id: (raw.application_id as string).trim(),
+      status,
+      reason,
+    },
+  };
+}

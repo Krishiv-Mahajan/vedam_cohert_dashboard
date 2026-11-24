@@ -178,10 +178,18 @@ export function canAccessProgrammeHealth(
 
     // 3. Track lead: strictly restricted to their designated cohort AND track
     if (r.role === "track_lead") {
-      if (!cohortId) return false; // Track leads require explicit cohort context
+      // General capability check (e.g. navigation, landing page, desk entry)
+      if (!cohortId && !trackId) {
+        return (
+          r.scope_type === "cohort_track" ||
+          r.scope_type === "track" ||
+          r.scope_type === "global"
+        );
+      }
+
       // CRITICAL P0 INVARIANT: Track leads are NEVER permitted cohort-wide reporting!
-      // trackId is strictly mandatory for any track lead reporting access.
-      if (!trackId) return false;
+      // If cohortId is provided, trackId is strictly mandatory for any track lead reporting access.
+      if (!cohortId || !trackId) return false;
 
       // When a specific track is requested, track lead must have a matching track or cohort_track grant
       if (r.scope_type === "track" && r.scope_id === trackId) return true;
@@ -192,6 +200,10 @@ export function canAccessProgrammeHealth(
           r.scope_id === cohortId
         ) {
           return true;
+        }
+        if (r.scope_id && r.scope_id.includes(":")) {
+          const [cId, tId] = r.scope_id.split(":");
+          if (cId === cohortId && tId === trackId) return true;
         }
       }
       if (r.scope_type === "global") return true;

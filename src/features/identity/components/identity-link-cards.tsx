@@ -12,14 +12,14 @@ export function IdentityLinkCards({
   institutionalIdentity,
   githubAccount,
 }: IdentityLinkCardsProps) {
-  const isInstitutionalVerified = institutionalIdentity?.status === "verified";
-  const isGitHubLinked = githubAccount?.status === "active";
+  const instStatus = institutionalIdentity?.status;
+  const ghStatus = githubAccount?.status;
 
   return (
     <div className="space-y-6">
       <div>
         <h3 className="text-lg font-bold text-gray-900">
-          Linked Accounts & Identities
+          Linked Accounts &amp; Identities
         </h3>
         <p className="mt-1 text-xs text-gray-500">
           Manage your verified external identities. Feature F02 connects your
@@ -75,12 +75,31 @@ export function IdentityLinkCards({
               </div>
             </div>
 
-            {isInstitutionalVerified ? (
+            {instStatus === "verified" && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Verified
               </span>
-            ) : (
+            )}
+            {instStatus === "duplicate_review" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
+                Held for Review (Duplicate Match)
+              </span>
+            )}
+            {instStatus === "pending" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                Verification Pending
+              </span>
+            )}
+            {instStatus === "revoked" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                Revoked
+              </span>
+            )}
+            {!instStatus && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Unlinked · Decision D08
@@ -88,7 +107,7 @@ export function IdentityLinkCards({
             )}
           </div>
 
-          {isInstitutionalVerified && institutionalIdentity ? (
+          {instStatus === "verified" && institutionalIdentity && (
             <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
               <div>
                 <span className="font-medium text-gray-500">Institution: </span>
@@ -112,7 +131,47 @@ export function IdentityLinkCards({
                 </div>
               )}
             </div>
-          ) : (
+          )}
+
+          {instStatus === "duplicate_review" && institutionalIdentity && (
+            <div className="space-y-2 rounded-lg border border-purple-200 bg-purple-50/70 p-3.5 text-xs text-purple-900">
+              <p className="font-semibold text-purple-950">
+                Duplicate Identity Held for Review (SOP 06/21)
+              </p>
+              <p className="text-[11px] leading-relaxed text-purple-800">
+                This institutional identity matches an existing record and has
+                been held for administrative review per Feature Book rules.
+                Learning and dashboard access remain active.
+              </p>
+              <div className="pt-1 text-[11px] text-purple-700">
+                Subject/Email: {institutionalIdentity.email}
+              </div>
+            </div>
+          )}
+
+          {instStatus === "pending" && institutionalIdentity && (
+            <div className="space-y-1 rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-800">
+              <p className="font-medium">Verification in progress</p>
+              <p className="text-[11px] text-blue-700">
+                Awaiting institutional confirmation for{" "}
+                {institutionalIdentity.email}.
+              </p>
+            </div>
+          )}
+
+          {instStatus === "revoked" && institutionalIdentity && (
+            <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-800">
+              <p className="font-semibold text-rose-900">
+                Identity Link Revoked
+              </p>
+              <p className="text-[11px] text-rose-700">
+                Reason:{" "}
+                {institutionalIdentity.revoke_reason || "Administrative review"}
+              </p>
+            </div>
+          )}
+
+          {!instStatus && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Governance Ratification (Decision D08):</strong>{" "}
@@ -179,12 +238,25 @@ export function IdentityLinkCards({
               </div>
             </div>
 
-            {isGitHubLinked ? (
+            {ghStatus === "active" && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Active
               </span>
-            ) : (
+            )}
+            {ghStatus === "duplicate_review" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
+                Held for Review (Duplicate Match)
+              </span>
+            )}
+            {ghStatus === "unlinked" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
+                Unlinked
+              </span>
+            )}
+            {!ghStatus && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Unlinked · Decision D08
@@ -192,8 +264,8 @@ export function IdentityLinkCards({
             )}
           </div>
 
-          {isGitHubLinked && githubAccount ? (
-            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+          {ghStatus === "active" && githubAccount && (
+            <div className="space-y-1.5 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
               <div>
                 <span className="font-medium text-gray-500">Username: </span>
                 <strong className="text-gray-900">
@@ -202,7 +274,7 @@ export function IdentityLinkCards({
               </div>
               <div>
                 <span className="font-medium text-gray-500">
-                  Immutable ID:{" "}
+                  Immutable User ID:{" "}
                 </span>
                 <span className="font-mono text-gray-700">
                   {githubAccount.github_user_id}
@@ -214,8 +286,48 @@ export function IdentityLinkCards({
                   {new Date(githubAccount.linked_at).toLocaleDateString()}
                 </div>
               )}
+
+              {/* Observed handle rename history */}
+              {githubAccount.login_history &&
+                githubAccount.login_history.length > 1 && (
+                  <div className="mt-2 border-t border-gray-200 pt-2 text-[11px] text-gray-500">
+                    <span className="font-medium text-gray-600">
+                      Observed handle history:{" "}
+                    </span>
+                    {githubAccount.login_history
+                      .map((h) => `@${h.login}`)
+                      .join(" \u2192 ")}
+                  </div>
+                )}
             </div>
-          ) : (
+          )}
+
+          {ghStatus === "duplicate_review" && githubAccount && (
+            <div className="space-y-2 rounded-lg border border-purple-200 bg-purple-50/70 p-3.5 text-xs text-purple-900">
+              <p className="font-semibold text-purple-950">
+                Duplicate Account Held for Review (PR Verification R06)
+              </p>
+              <p className="text-[11px] leading-relaxed text-purple-800">
+                This GitHub account has been associated with multiple member
+                records and is held for review. Ordinary learning access remains
+                available.
+              </p>
+              <div className="pt-1 text-[11px] text-purple-700">
+                GitHub User ID: {githubAccount.github_user_id}
+              </div>
+            </div>
+          )}
+
+          {ghStatus === "unlinked" && githubAccount && (
+            <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+              <p className="font-semibold text-gray-800">Account Unlinked</p>
+              <p className="text-[11px] text-gray-500">
+                Reason: {githubAccount.unlink_reason || "User requested unlink"}
+              </p>
+            </div>
+          )}
+
+          {!ghStatus && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Scope Approval (Decision D08):</strong> GitHub

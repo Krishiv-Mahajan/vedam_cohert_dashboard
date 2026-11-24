@@ -31,6 +31,7 @@ import { AUTHORIZED_DECISION_RESOLUTIONS } from "../types/policies";
 import { addPolicyVersionComment } from "../actions/add-policy-version-comment";
 import { PolicyStatusBadge } from "./policy-status-badge";
 import { JsonPayloadViewer } from "./json-payload-viewer";
+import { PolicyVersionDiff } from "./policy-version-diff";
 import { CreatePolicyDraftDialog } from "./create-policy-draft-dialog";
 import { EditPolicyDraftDialog } from "./edit-policy-draft-dialog";
 import { SubmitForReviewDialog } from "./submit-for-review-dialog";
@@ -499,6 +500,12 @@ export function PolicyDetailView({
                   </div>
                 </div>
               )}
+
+            {/* Policy Version Comparison / Diff Viewer */}
+            <PolicyVersionDiff
+              targetVersion={selectedVersion}
+              allVersions={versions}
+            />
 
             {/* Machine-Readable Configuration Viewer */}
             <div>

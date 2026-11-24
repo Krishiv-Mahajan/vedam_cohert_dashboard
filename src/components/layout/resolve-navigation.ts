@@ -1,9 +1,8 @@
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
-import type { Database } from "@/types/database";
-
-export type AppRole = Database["public"]["Enums"]["app_role"];
-export type GrantScopeType = Database["public"]["Enums"]["grant_scope_type"];
-export type MembershipStatus = Database["public"]["Enums"]["membership_status"];
+import {
+  getAdditiveCapabilities,
+  type AdditiveCapabilities,
+} from "@/features/administration/utils/admin-authorization";
 
 export interface NavItem {
   href: string;
@@ -12,202 +11,273 @@ export interface NavItem {
   badge?: string;
 }
 
-export interface NavigationModel {
+export interface ClientNavigationModel {
   primaryItems: NavItem[];
+  adminWorkspaceItems: NavItem[];
   learnerWorkspaceItems: NavItem[];
   roleBadge: {
     label: string;
     isStaff: boolean;
+    isStudent: boolean;
   };
-  capabilities: {
-    hasGlobalAdmin: boolean;
-    hasCohortAdmin: boolean;
-    hasApprovalsAccess: boolean;
-    hasRewardsManagement: boolean;
-    hasStudentRewards: boolean;
-    canAccessRewards: boolean;
-    isEnrolledStudent: boolean;
-    isGraduatedAlumni: boolean;
+}
+
+export interface NavigationModel extends ClientNavigationModel {
+  capabilities: AdditiveCapabilities;
+}
+
+/**
+ * Strips non-serializable properties (such as capability evaluation functions)
+ * before passing the NavigationModel across the Server Component -> Client Component boundary.
+ */
+export function toClientNavigation(
+  nav: NavigationModel,
+): ClientNavigationModel {
+  return {
+    primaryItems: nav.primaryItems,
+    adminWorkspaceItems: nav.adminWorkspaceItems,
+    learnerWorkspaceItems: nav.learnerWorkspaceItems,
+    roleBadge: nav.roleBadge,
+  };
+}
+
+export interface MobileNavigationStructure {
+  baselineLinks: NavItem[];
+  hasAdministrationSection: boolean;
+  administrationLinks: NavItem[];
+  userRoleBadge: string;
+}
+
+// Deterministic role display priority for multi-role staff
+const STAFF_ROLE_PRIORITY: Record<string, number> = {
+  platform_admin: 1,
+  governance: 2,
+  finance_lead: 3,
+  curriculum_lead: 4,
+  track_lead: 5,
+  technical_lead: 6,
+  verification_lead: 7,
+  appeals_panel: 8,
+  rewards_custodian: 9,
+  event_operations: 10,
+  community_publisher: 11,
+  scorer: 12,
+  mentor: 13,
+  integration_worker: 14,
+};
+
+const STAFF_ROLE_DISPLAY: Record<string, string> = {
+  platform_admin: "Platform Admin",
+  governance: "Governance",
+  finance_lead: "Finance Lead",
+  curriculum_lead: "Cohort Lead",
+  track_lead: "Track Lead",
+  technical_lead: "Technical Lead",
+  verification_lead: "Verification Lead",
+  appeals_panel: "Appeals Panel",
+  rewards_custodian: "Rewards Custodian",
+  event_operations: "Event Ops",
+  community_publisher: "Community Publisher",
+  scorer: "Scorer",
+  mentor: "Mentor",
+  integration_worker: "Integration Worker",
+};
+
+function formatFallbackRole(role: string): string {
+  const words = role.replace(/_/g, " ").split(" ");
+  return words
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
+ * Resolves the structured sections rendered inside the Mobile Navigation Drawer (DashboardHeader).
+ *
+ * Verifies the mobile UI contract:
+ * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Rewards, Alumni, Settings).
+ * 2. hasAdministrationSection: Boolean flag controlling the presence of the Administration header and divider.
+ * 3. administrationLinks: Grouped administrative desk links (Approvals, Cohorts, System, Policies, Imports, Roles, Audit).
+ */
+export function resolveMobileNavigationStructure(
+  nav: NavigationModel,
+): MobileNavigationStructure {
+  return {
+    baselineLinks: nav.primaryItems,
+    hasAdministrationSection: nav.adminWorkspaceItems.length > 0,
+    administrationLinks: nav.adminWorkspaceItems,
+    userRoleBadge: nav.roleBadge.label,
   };
 }
 
 /**
- * Pure projection function that transforms the existing UserAuthorizationResult
+ * Pure projection function that transforms UserAuthorizationResult
  * into a structured NavigationModel for DashboardHeader and mobile navigation.
  *
- * Invariants:
- * 1. Zero duplicate queries: Projects exclusively from the pre-computed authResult.
- * 2. Scope-aware: Checks role + scope combinations permitted by actual route guards.
- * 3. Learner lifecycle-aware: Distinguishes active/paused vs graduated students.
- * 4. Additive multi-role: Staff users with student memberships retain instant access to both.
+ * Additive Multi-Role Invariants:
+ * 1. One identity, one student profile, multiple additive roles.
+ * 2. Student baseline navigation is never removed or displaced by staff roles.
+ * 3. Administrative desks are grouped distinctly so they don't clutter the primary navbar.
+ * 4. Zero duplicate queries: Projects exclusively from pre-computed authResult.
+ * 5. Scope-aware: Checks role + scope combinations for administrative privileges.
+ * 6. Learner lifecycle-aware: Enrolled (active/paused) vs graduated students.
  */
 export function resolveNavigation(
   auth: UserAuthorizationResult,
 ): NavigationModel {
+  const caps = getAdditiveCapabilities(auth);
   const activeRoles = auth.activeRoles || [];
-  const memberships = auth.cohortMemberships || [];
 
-  // 1. Scope-Aware Administrative Capabilities
-  const hasGlobalAdmin = activeRoles.some(
-    (r) =>
-      (r.role === "platform_admin" || r.role === "governance") &&
-      r.scope_type === "global",
-  );
-
-  const hasCohortAdmin = activeRoles.some(
-    (r) =>
-      ((r.role === "platform_admin" || r.role === "governance") &&
-        r.scope_type === "global") ||
-      (r.role === "curriculum_lead" &&
-        (r.scope_type === "global" || r.scope_type === "cohort")),
-  );
-
-  const hasApprovalsAccess = activeRoles.some(
-    (r) =>
-      ((r.role === "platform_admin" ||
-        r.role === "governance" ||
-        r.role === "finance_lead") &&
-        r.scope_type === "global") ||
-      ((r.role === "finance_lead" ||
-        r.role === "curriculum_lead" ||
-        r.role === "track_lead") &&
-        (r.scope_type === "cohort" ||
-          r.scope_type === "cohort_track" ||
-          r.scope_type === "track")),
-  );
-
-  const hasRewardsManagement = activeRoles.some(
-    (r) =>
-      [
-        "rewards_custodian",
-        "finance_lead",
-        "governance",
-        "platform_admin",
-      ].includes(r.role) &&
-      (r.scope_type === "global" || r.scope_type === "cohort"),
-  );
-
-  // 2. Verified Learner Lifecycle Capabilities
-  // Enrolled active/paused students who can complete onboarding & practicals
-  const isEnrolledStudent = memberships.some(
-    (m) => m.status === "active" || m.status === "paused",
-  );
-
-  // Graduated alumni with permanent credentials & portfolio
-  const isGraduatedAlumni = memberships.some((m) => m.status === "graduated");
-
-  // Rewards eligibility matches /rewards route authorization:
-  // Active or graduated students with wallets, or staff with management rights
-  const hasStudentRewards = isEnrolledStudent || isGraduatedAlumni;
-  const canAccessRewards = hasStudentRewards || hasRewardsManagement;
-
-  const isStaff = auth.isStaff || activeRoles.length > 0;
-
-  // 3. Primary Navigation Construction
+  // 1. Primary Navigation Construction (Student Baseline First)
   const primaryItems: NavItem[] = [{ href: "/welcome", label: "Overview" }];
 
-  if (isStaff) {
-    // Administrative Navigation Flow
-    if (hasCohortAdmin) {
-      primaryItems.push({ href: "/settings/cohorts", label: "Cohorts" });
-    }
-
-    if (hasApprovalsAccess) {
-      primaryItems.push({ href: "/approvals", label: "Approvals" });
-    }
-
-    if (hasGlobalAdmin) {
-      primaryItems.push({ href: "/settings/roles", label: "Admin Desks" });
-    } else {
-      primaryItems.push({ href: "/settings/profile", label: "My Settings" });
-    }
-
-    if (canAccessRewards) {
-      primaryItems.push({ href: "/rewards", label: "Rewards" });
-    }
-  } else {
-    // Pure Learner / Student Navigation Flow
-    if (isEnrolledStudent) {
-      primaryItems.push({ href: "/onboarding", label: "Onboarding" });
-    }
-
-    if (canAccessRewards) {
-      primaryItems.push({ href: "/rewards", label: "Rewards" });
-    }
-
-    if (isGraduatedAlumni) {
-      primaryItems.push({ href: "/alumni", label: "Alumni" });
-    }
-
-    primaryItems.push({ href: "/settings/profile", label: "My Settings" });
+  if (caps.isEnrolledStudent) {
+    primaryItems.push({ href: "/onboarding", label: "Onboarding" });
   }
 
-  // 4. Multi-Role Additive Learner Workspace Items
-  // When a staff or admin user ALSO holds an enrolled or graduated student membership
-  const learnerWorkspaceItems: NavItem[] = [];
-  if (isStaff) {
-    if (isEnrolledStudent) {
-      learnerWorkspaceItems.push({
-        href: "/onboarding",
-        label: "Onboarding & Diagnostic",
-        description: "Days 0–14 workstation and practical setup",
-      });
-    }
-
-    if (isGraduatedAlumni) {
-      learnerWorkspaceItems.push({
-        href: "/alumni",
-        label: "Alumni Credential & Portfolio",
-        description: "Lifetime graduation status and showcase",
-      });
-    }
-
-    if (
-      hasStudentRewards &&
-      !primaryItems.some((item) => item.href === "/rewards")
-    ) {
-      learnerWorkspaceItems.push({
-        href: "/rewards",
-        label: "Student Rewards Wallet",
-        description: "View VC balance and active holds",
-      });
-    }
+  if (caps.canAccessRewards) {
+    primaryItems.push({ href: "/rewards", label: "Rewards" });
   }
 
-  // 5. Role Badge Label
+  if (caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/alumni", label: "Alumni" });
+  }
+
+  primaryItems.push({
+    href: "/settings/profile",
+    label: "My Settings",
+  });
+
+  // 2. Grouped Administration Desks
+  const adminWorkspaceItems: NavItem[] = [];
+
+  if (caps.hasApprovalsAccess) {
+    adminWorkspaceItems.push({
+      href: "/approvals",
+      label: "Operational Approvals",
+      description: "Review pending budgets, commitments, and policy exceptions",
+    });
+  }
+
+  if (caps.canCohorts) {
+    adminWorkspaceItems.push({
+      href: "/settings/cohorts",
+      label: "Cohorts & Tracks",
+      description:
+        "Manage cohort schedules, calendar pauses, and track capacity",
+    });
+  }
+
+  if (caps.hasGlobalAdmin) {
+    adminWorkspaceItems.push({
+      href: "/settings/roles",
+      label: "Admin Desks",
+      description: "Roles, governance policies, data imports, and system audit",
+    });
+  }
+
+  // 3. Additive Role Badge Label Resolution
+  const isPlatformAdmin = activeRoles.some(
+    (r) => r.role === "platform_admin" && r.scope_type === "global",
+  );
+  const isGovernance = activeRoles.some(
+    (r) => r.role === "governance" && r.scope_type === "global",
+  );
+  const hasMentor = activeRoles.some(
+    (r) => r.role === "mentor" || (r.role as string) === "pod_mentor",
+  );
+  const hasCurriculumLead = activeRoles.some(
+    (r) => r.role === "curriculum_lead",
+  );
+
   let roleLabel = "Student";
-  if (hasGlobalAdmin) {
-    const isPlatformAdmin = activeRoles.some(
-      (r) => r.role === "platform_admin" && r.scope_type === "global",
+
+  if (caps.isStudent) {
+    const baseLabel = caps.isGraduatedAlumni ? "Graduate" : "Student";
+    const staffParts: string[] = [];
+
+    if (isPlatformAdmin) {
+      staffParts.push("Admin");
+    } else if (isGovernance) {
+      staffParts.push("Governance");
+    }
+
+    if (hasCurriculumLead) {
+      staffParts.push("Cohort Lead");
+    }
+
+    if (hasMentor) {
+      staffParts.push("Mentor");
+    }
+
+    // Additional staff roles sorted deterministically by priority
+    const coveredRoles = new Set<string>();
+    if (isPlatformAdmin) coveredRoles.add("platform_admin");
+    if (isGovernance) coveredRoles.add("governance");
+    if (hasCurriculumLead) coveredRoles.add("curriculum_lead");
+    if (hasMentor) {
+      coveredRoles.add("mentor");
+      coveredRoles.add("pod_mentor");
+    }
+
+    const remainingRoles = Array.from(new Set(activeRoles.map((r) => r.role)))
+      .filter((r) => !coveredRoles.has(r))
+      .sort(
+        (a, b) =>
+          (STAFF_ROLE_PRIORITY[a] ?? 99) - (STAFF_ROLE_PRIORITY[b] ?? 99),
+      );
+
+    for (const r of remainingRoles) {
+      staffParts.push(STAFF_ROLE_DISPLAY[r] || formatFallbackRole(r));
+    }
+
+    if (staffParts.length > 0) {
+      roleLabel = `${baseLabel} + ${staffParts.join(" + ")}`;
+    } else {
+      roleLabel = caps.isGraduatedAlumni ? "Graduate · Alumni" : "Student";
+    }
+  } else if (caps.isStaff) {
+    // Pure staff without student membership — Deterministic Multi-Role Ordering
+    const uniqueStaffRoles = Array.from(
+      new Set(activeRoles.map((r) => r.role)),
+    ).sort(
+      (a, b) => (STAFF_ROLE_PRIORITY[a] ?? 99) - (STAFF_ROLE_PRIORITY[b] ?? 99),
     );
-    roleLabel = isPlatformAdmin
-      ? "Staff · Platform Admin"
-      : "Staff · Governance";
-  } else if (isStaff) {
-    const primaryRole = activeRoles[0]?.role || "operations";
-    roleLabel = `Staff · ${primaryRole.replace(/_/g, " ").toUpperCase()}`;
-  } else if (isGraduatedAlumni) {
-    roleLabel = "Graduate · Alumni";
-  } else if (isEnrolledStudent) {
-    roleLabel = "Student";
+
+    if (uniqueStaffRoles.length === 0) {
+      roleLabel = "Staff";
+    } else if (uniqueStaffRoles.length === 1) {
+      const display =
+        STAFF_ROLE_DISPLAY[uniqueStaffRoles[0]] ||
+        formatFallbackRole(uniqueStaffRoles[0]);
+      roleLabel = `Staff · ${display}`;
+    } else if (uniqueStaffRoles.length === 2) {
+      const role1 =
+        STAFF_ROLE_DISPLAY[uniqueStaffRoles[0]] ||
+        formatFallbackRole(uniqueStaffRoles[0]);
+      const role2 =
+        STAFF_ROLE_DISPLAY[uniqueStaffRoles[1]] ||
+        formatFallbackRole(uniqueStaffRoles[1]);
+      roleLabel = `Staff · ${role1} + ${role2}`;
+    } else {
+      const role1 =
+        STAFF_ROLE_DISPLAY[uniqueStaffRoles[0]] ||
+        formatFallbackRole(uniqueStaffRoles[0]);
+      const role2 =
+        STAFF_ROLE_DISPLAY[uniqueStaffRoles[1]] ||
+        formatFallbackRole(uniqueStaffRoles[1]);
+      roleLabel = `Staff · ${role1} + ${role2} (+${uniqueStaffRoles.length - 2})`;
+    }
   }
 
   return {
     primaryItems,
-    learnerWorkspaceItems,
+    adminWorkspaceItems,
+    learnerWorkspaceItems: [], // Backwards compatibility for external references
     roleBadge: {
       label: roleLabel,
-      isStaff,
+      isStaff: caps.isStaff,
+      isStudent: caps.isStudent,
     },
-    capabilities: {
-      hasGlobalAdmin,
-      hasCohortAdmin,
-      hasApprovalsAccess,
-      hasRewardsManagement,
-      hasStudentRewards,
-      canAccessRewards,
-      isEnrolledStudent,
-      isGraduatedAlumni,
-    },
+    capabilities: caps,
   };
 }

@@ -6,6 +6,7 @@ import {
   DashboardHeader,
   PublicFooter,
   resolveNavigation,
+  toClientNavigation,
 } from "@/components/layout";
 
 /**
@@ -56,7 +57,7 @@ export default async function DashboardLayout({
     "Member";
 
   // Derive granular, scope-aware navigation model from user authorization
-  const navigationModel = resolveNavigation(authResult);
+  const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
@@ -67,6 +68,7 @@ export default async function DashboardLayout({
         }}
         navigationModel={navigationModel}
         isStaff={authResult.isStaff}
+        isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
       />
       <div className="flex-1">{children}</div>

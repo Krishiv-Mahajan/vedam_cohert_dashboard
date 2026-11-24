@@ -6,15 +6,17 @@ import {
   validateProfileInput,
   type UpdateProfileInput,
   type UpdateProfileResult,
+  type ProfileContactDetails,
 } from "../types/profile";
 
 /**
- * Server Action for updating the current user's profile information.
+ * Server Action for updating the current user's profile and contact details.
  *
  * Enforces RLS:
  * - "profiles: users update own profile" (id = auth.uid())
- * - Updates only user-editable columns: full_name, display_name, avatar_url, bio.
- * - Does not modify email, created_at, or verified identity links.
+ * - "profile contact details: users insert own / users update own" (user_id = auth.uid())
+ * - Updates only user-editable columns: full_name, display_name, avatar_url, bio, phone, personal_email, share_with_pod.
+ * - Does not modify account email, created_at, or verified identity links.
  */
 export async function updateProfile(
   input: UpdateProfileInput,
@@ -45,7 +47,15 @@ export async function updateProfile(
       };
     }
 
-    const { full_name, display_name, bio, avatar_url } = validation.data;
+    const {
+      full_name,
+      display_name,
+      bio,
+      avatar_url,
+      phone,
+      personal_email,
+      share_with_pod,
+    } = validation.data;
 
     // 3. Update public.profiles under caller JWT and RLS
     const { data: updated, error: updateError } = await supabase
@@ -71,6 +81,40 @@ export async function updateProfile(
       };
     }
 
+    // 4. Upsert public.profile_contact_details under caller JWT and RLS
+    let contactDetails: ProfileContactDetails | null = null;
+    if (
+      phone !== undefined ||
+      personal_email !== undefined ||
+      share_with_pod !== undefined
+    ) {
+      const { data: updatedContact, error: contactError } = await supabase
+        .from("profile_contact_details")
+        .upsert(
+          {
+            user_id: user.id,
+            phone: phone ?? null,
+            personal_email: personal_email ?? null,
+            share_with_pod: share_with_pod ?? false,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" },
+        )
+        .select(
+          "user_id, phone, personal_email, share_with_pod, created_at, updated_at",
+        )
+        .single();
+
+      if (contactError) {
+        console.error("[UPDATE_PROFILE_CONTACT_ERROR]", contactError.message);
+        return {
+          success: false,
+          error: "Failed to update contact details. Please try again.",
+        };
+      }
+      contactDetails = updatedContact;
+    }
+
     revalidatePath("/settings/profile");
     revalidatePath("/welcome");
 
@@ -86,6 +130,7 @@ export async function updateProfile(
         created_at: updated.created_at,
         updated_at: updated.updated_at,
       },
+      contactDetails,
     };
   } catch (err) {
     console.error("[UPDATE_PROFILE_UNEXPECTED]", err);

@@ -182,10 +182,11 @@ export function CohortMembersTab({
                     </td>
 
                     <td className="px-4 py-3.5 text-gray-500">
-                      {new Date(m.joinedAt).toLocaleDateString("en-US", {
+                      {new Date(m.joinedAt).toLocaleDateString("en-IN", {
                         year: "numeric",
                         month: "short",
                         day: "numeric",
+                        timeZone: "Asia/Kolkata",
                       })}
                     </td>
 
@@ -199,7 +200,9 @@ export function CohortMembersTab({
                             Signed by {m.graduationRecord.signedByName} on{" "}
                             {new Date(
                               m.graduationRecord.signedAt,
-                            ).toLocaleDateString()}
+                            ).toLocaleDateString("en-IN", {
+                              timeZone: "Asia/Kolkata",
+                            })}
                           </p>
                         </div>
                       ) : (
@@ -301,7 +304,9 @@ export function CohortMembersTab({
                   <p className="font-medium text-gray-800">
                     {new Date(
                       viewingRecord.graduationRecord.handoverCompletedAt,
-                    ).toLocaleDateString()}
+                    ).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
                   </p>
                 </div>
                 <div>

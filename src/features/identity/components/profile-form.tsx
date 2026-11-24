@@ -1,17 +1,29 @@
 "use client";
 
 import React, { useState } from "react";
-import type { UserProfile, UpdateProfileInput } from "../types/profile";
+import type {
+  UserProfile,
+  ProfileContactDetails,
+  UpdateProfileInput,
+} from "../types/profile";
 import { updateProfile } from "../actions/update-profile";
 
 interface ProfileFormProps {
   profile: UserProfile | null;
+  contactDetails?: ProfileContactDetails | null;
 }
 
-export function ProfileForm({ profile }: ProfileFormProps) {
+export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
   const [fullName, setFullName] = useState(profile?.full_name || "");
   const [displayName, setDisplayName] = useState(profile?.display_name || "");
   const [bio, setBio] = useState(profile?.bio || "");
+  const [phone, setPhone] = useState(contactDetails?.phone || "");
+  const [personalEmail, setPersonalEmail] = useState(
+    contactDetails?.personal_email || "",
+  );
+  const [shareWithPod, setShareWithPod] = useState(
+    contactDetails?.share_with_pod ?? false,
+  );
 
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
@@ -29,6 +41,9 @@ export function ProfileForm({ profile }: ProfileFormProps) {
       full_name: fullName.trim(),
       display_name: displayName.trim() || null,
       bio: bio.trim() || null,
+      phone: phone.trim() || null,
+      personal_email: personalEmail.trim() || null,
+      share_with_pod: shareWithPod,
     };
 
     const res = await updateProfile(payload);
@@ -167,7 +182,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
         </div>
         <textarea
           id="bio"
-          rows={4}
+          rows={3}
           maxLength={2000}
           value={bio}
           onChange={(e) => setBio(e.target.value)}
@@ -176,6 +191,93 @@ export function ProfileForm({ profile }: ProfileFormProps) {
         />
         {fieldErrors.bio && (
           <p className="mt-1 text-xs text-rose-600">{fieldErrors.bio}</p>
+        )}
+      </div>
+
+      {/* Section Divider: Contact & Pod Privacy */}
+      <div className="border-t border-gray-100 pt-5">
+        <h4 className="text-sm font-semibold text-gray-900">
+          Contact Details &amp; Pod Privacy
+        </h4>
+        <p className="mt-0.5 text-xs text-gray-500">
+          Optional secondary contact details for standups and pod collaboration.
+        </p>
+      </div>
+
+      {/* Phone Number */}
+      <div>
+        <div className="mb-1 flex items-center justify-between">
+          <label
+            htmlFor="phone"
+            className="block text-xs font-medium text-gray-700"
+          >
+            Phone Number (Optional)
+          </label>
+          <span className="text-[11px] text-gray-400">{phone.length}/32</span>
+        </div>
+        <input
+          id="phone"
+          type="tel"
+          maxLength={32}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="e.g. +91 98765 43210"
+          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+        />
+        {fieldErrors.phone && (
+          <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone}</p>
+        )}
+      </div>
+
+      {/* Personal Secondary Email */}
+      <div>
+        <label
+          htmlFor="personal_email"
+          className="mb-1 block text-xs font-medium text-gray-700"
+        >
+          Secondary Personal Email (Optional)
+        </label>
+        <input
+          id="personal_email"
+          type="email"
+          maxLength={320}
+          value={personalEmail}
+          onChange={(e) => setPersonalEmail(e.target.value)}
+          placeholder="e.g. yourname.personal@gmail.com"
+          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+        />
+        {fieldErrors.personal_email && (
+          <p className="mt-1 text-xs text-rose-600">
+            {fieldErrors.personal_email}
+          </p>
+        )}
+      </div>
+
+      {/* Pod Sharing Privacy Toggle */}
+      <div className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={shareWithPod}
+            onChange={(e) => setShareWithPod(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+          />
+          <div>
+            <span className="text-xs font-semibold text-gray-900">
+              Share contact details with assigned pod peers and mentors
+            </span>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-gray-600">
+              Per Feature Book privacy rules, enabling this setting allows only
+              your direct pod members and mentors to view your phone number and
+              secondary email for daily standups and mission coordination. Other
+              cohort members cannot see your contact details.
+            </p>
+          </div>
+        </label>
+        {fieldErrors.share_with_pod && (
+          <p className="mt-1 text-xs text-rose-600">
+            {fieldErrors.share_with_pod}
+          </p>
         )}
       </div>
 

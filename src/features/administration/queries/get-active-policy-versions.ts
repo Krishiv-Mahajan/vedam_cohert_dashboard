@@ -34,6 +34,7 @@ interface ActivePolicyRow {
 export async function getActivePolicyVersions(): Promise<PolicyVersionItem[]> {
   try {
     const supabase = await createClient();
+    const now = new Date().toISOString();
 
     const { data, error } = await supabase
       .from("policy_versions")
@@ -59,7 +60,8 @@ export async function getActivePolicyVersions(): Promise<PolicyVersionItem[]> {
       `,
       )
       .eq("status", "approved")
-      .or(`effective_to.is.null,effective_to.gt.${new Date().toISOString()}`)
+      .lte("effective_from", now)
+      .or(`effective_to.is.null,effective_to.gt.${now}`)
       .order("created_at", { ascending: false });
 
     if (error || !data) {
