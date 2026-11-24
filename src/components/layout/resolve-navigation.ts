@@ -11,7 +11,7 @@ export interface NavItem {
   badge?: string;
 }
 
-export interface ClientNavigationModel {
+export interface NavigationModel {
   primaryItems: NavItem[];
   adminWorkspaceItems: NavItem[];
   learnerWorkspaceItems: NavItem[];
@@ -20,27 +20,17 @@ export interface ClientNavigationModel {
     isStaff: boolean;
     isStudent: boolean;
   };
-}
-
-export interface NavigationModel extends ClientNavigationModel {
   capabilities: AdditiveCapabilities;
 }
 
-/**
- * Strips non-serializable properties (such as capability evaluation functions)
- * before passing the NavigationModel across the Server Component -> Client Component boundary.
- */
-export function toClientNavigation(
-  nav: NavigationModel,
-): ClientNavigationModel {
-  return {
-    primaryItems: nav.primaryItems,
-    adminWorkspaceItems: nav.adminWorkspaceItems,
-    learnerWorkspaceItems: nav.learnerWorkspaceItems,
-    roleBadge: nav.roleBadge,
-  };
-}
+export type ClientNavigationModel = NavigationModel;
 
+/**
+ * Returns serializable NavigationModel across the Server Component -> Client Component boundary.
+ */
+export function toClientNavigation(nav: NavigationModel): NavigationModel {
+  return nav;
+}
 export interface MobileNavigationStructure {
   baselineLinks: NavItem[];
   hasAdministrationSection: boolean;

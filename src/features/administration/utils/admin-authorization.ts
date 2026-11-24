@@ -431,11 +431,6 @@ export interface AdditiveCapabilities {
 
   // Reporting capabilities (F29)
   canProgrammeHealth: boolean;
-  hasReportingScope: (cohortId?: string, trackId?: string) => boolean;
-
-  // Scoped capability evaluators
-  hasCohortScope: (cohortId?: string) => boolean;
-  hasMentorScope: (podId?: string, cohortId?: string) => boolean;
 }
 
 /**
@@ -495,12 +490,6 @@ export function getAdditiveCapabilities(
     canSystem: canAccessSystemAdmin(auth),
 
     canProgrammeHealth: canAccessProgrammeHealth(auth),
-    hasReportingScope: (cohortId?: string, trackId?: string) =>
-      canAccessProgrammeHealth(auth, cohortId, trackId),
-
-    hasCohortScope: (cohortId?: string) => canAccessCohortAdmin(auth, cohortId),
-    hasMentorScope: (podId?: string, cohortId?: string) =>
-      hasMentorScope(auth, podId, cohortId),
   };
 }
 
