@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(16);
 
 -- ---------------------------------------------------------------------------
 -- Setup Fixtures
@@ -192,6 +192,20 @@ select lives_ok(
 select lives_ok(
   $$ select public.decide_application('a1500000-0000-0000-0000-000000000002', 'needs_information', 'Please provide student identity verification card') $$,
   'Test 9: Transition to needs_information succeeds'
+);
+
+-- Test 9b: Transition to needs_information without reason is rejected
+select throws_matching(
+  $$ select public.decide_application('a1500000-0000-0000-0000-000000000008', 'needs_information', '   ') $$,
+  'A non-empty reason is required',
+  'Test 9b: Transition to needs_information without non-empty reason is rejected'
+);
+
+-- Test 9c: Transition to declined without reason is rejected
+select throws_matching(
+  $$ select public.decide_application('a1500000-0000-0000-0000-000000000008', 'declined', null) $$,
+  'A non-empty reason is required',
+  'Test 9c: Transition to declined without reason is rejected'
 );
 
 -- Test 10: Ineligible academic year acceptance is rejected by trigger

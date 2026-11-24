@@ -38,7 +38,13 @@ export async function getTrackPlacementsDesk(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessPlacementDesk(authResult, cohortId)) {
+    const { data: cohortTrackRows } = await supabase
+      .from("cohort_tracks")
+      .select("id, cohort_id, track_id, capacity, status")
+      .eq("cohort_id", cohortId);
+
+    // Gate access: verify caller is authorized for this cohort, and if scoped track lead, that cohort offers their track
+    if (!canAccessPlacementDesk(authResult, cohortId, cohortTrackRows || [])) {
       return null;
     }
 
@@ -67,16 +73,11 @@ export async function getTrackPlacementsDesk(
     const programmeDay =
       typeof programmeDayRaw === "number" ? programmeDayRaw : null;
 
-    // 3. Fetch all base tracks and cohort_tracks offerings
+    // 3. Fetch all base tracks
     const { data: trackRows } = await supabase
       .from("tracks")
       .select("id, code, name, summary, sort_order")
       .order("sort_order", { ascending: true });
-
-    const { data: cohortTrackRows } = await supabase
-      .from("cohort_tracks")
-      .select("id, cohort_id, track_id, capacity, status")
-      .eq("cohort_id", cohortId);
 
     const baseTrackMap = new Map((trackRows || []).map((t) => [t.id, t]));
 
@@ -357,7 +358,15 @@ export async function getTrackPlacementsDesk(
         );
       }
       if (r.role === "track_lead") {
-        return true;
+        if (r.scope_type === "global") return true;
+        if (r.scope_type === "cohort") return r.scope_id === cohortId;
+        if (r.scope_type === "track") {
+          return offeringByTrackId.has(r.scope_id ?? "");
+        }
+        if (r.scope_type === "cohort_track") {
+          return offeringMap.has(r.scope_id ?? "");
+        }
+        return false;
       }
       return false;
     });

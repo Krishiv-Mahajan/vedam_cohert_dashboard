@@ -154,6 +154,12 @@ export function canAccessProgrammeHealth(
   auth: UserAuthorizationResult,
   cohortId?: string,
   trackId?: string,
+  cohortTrackId?: string,
+  resolvedCohortTracks?: Array<{
+    id: string;
+    cohort_id: string;
+    track_id: string;
+  }>,
 ): boolean {
   if (!auth.isAuthorized || !auth.isStaff) return false;
   if (hasGlobalAdmin(auth)) return true;
@@ -194,6 +200,18 @@ export function canAccessProgrammeHealth(
       // When a specific track is requested, track lead must have a matching track or cohort_track grant
       if (r.scope_type === "track" && r.scope_id === trackId) return true;
       if (r.scope_type === "cohort_track") {
+        if (cohortTrackId && r.scope_id === cohortTrackId) return true;
+        if (
+          resolvedCohortTracks &&
+          resolvedCohortTracks.some(
+            (ct) =>
+              ct.id === r.scope_id &&
+              ct.cohort_id === cohortId &&
+              ct.track_id === trackId,
+          )
+        ) {
+          return true;
+        }
         if (
           r.scope_id === trackId ||
           r.scope_id === `${cohortId}:${trackId}` ||

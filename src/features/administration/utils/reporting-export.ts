@@ -70,6 +70,12 @@ export function formatProgrammeHealthAsCSV(
     report.metadata.programmeDay ?? "Unstarted / Inactive",
   );
   addRow("Calendar Status", report.metadata.calendarStatus);
+  addRow(
+    "Observation Window",
+    report.metadata.windowDays
+      ? `Last ${report.metadata.windowDays} Days`
+      : "Cohort-to-date (All Time)",
+  );
   addRow("Scoped Population", report.metadata.scopedPopulation);
   addRow(
     "Small Group Privacy Suppressed",

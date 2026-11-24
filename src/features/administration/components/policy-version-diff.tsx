@@ -59,8 +59,8 @@ export function PolicyVersionDiff({
   const [showOnlyChanges, setShowOnlyChanges] = useState<boolean>(true);
 
   const baseVersion = useMemo(() => {
-    return allVersions.find((v) => v.id === selectedBaseId) ?? null;
-  }, [allVersions, selectedBaseId]);
+    return candidateBaselines.find((v) => v.id === selectedBaseId) ?? null;
+  }, [candidateBaselines, selectedBaseId]);
 
   const diffResult = useMemo(() => {
     if (!baseVersion) {

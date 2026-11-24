@@ -368,6 +368,7 @@ export function validateTransferStudentInput(input: unknown): {
 export function canAccessPlacementDesk(
   auth: UserAuthorizationResult,
   cohortId?: string,
+  cohortTracks?: Array<{ id: string; trackId?: string; track_id?: string }>,
 ): boolean {
   if (!auth.isAuthorized || !auth.isStaff) return false;
 
@@ -399,8 +400,19 @@ export function canAccessPlacementDesk(
       if (r.scope_type === "global") return true;
       if (r.scope_type === "cohort")
         return !cohortId || r.scope_id === cohortId;
-      // Scoped track lead can access if in this cohort
-      return true;
+      if (!cohortId) return true; // General access check for navigation
+      // Scoped track lead: verify this cohort offers the track or cohort_track
+      if (cohortTracks && cohortTracks.length > 0) {
+        if (r.scope_type === "track") {
+          return cohortTracks.some(
+            (ct) => (ct.trackId ?? ct.track_id) === r.scope_id,
+          );
+        }
+        if (r.scope_type === "cohort_track") {
+          return cohortTracks.some((ct) => ct.id === r.scope_id);
+        }
+      }
+      return false;
     }
     return false;
   });

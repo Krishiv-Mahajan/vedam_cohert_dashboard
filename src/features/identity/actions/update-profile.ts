@@ -81,21 +81,40 @@ export async function updateProfile(
       };
     }
 
-    // 4. Upsert public.profile_contact_details under caller JWT and RLS
+    // 4. Upsert public.profile_contact_details ONLY if contact fields were supplied
     let contactDetails: ProfileContactDetails | null = null;
-    if (
+    const hasContactEdits =
       phone !== undefined ||
       personal_email !== undefined ||
-      share_with_pod !== undefined
-    ) {
+      share_with_pod !== undefined;
+
+    if (hasContactEdits) {
+      // Fetch existing contact details to preserve omitted fields during partial updates
+      const { data: existingContact } = await supabase
+        .from("profile_contact_details")
+        .select("phone, personal_email, share_with_pod")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      const newPhone =
+        phone !== undefined ? phone : (existingContact?.phone ?? null);
+      const newPersonalEmail =
+        personal_email !== undefined
+          ? personal_email
+          : (existingContact?.personal_email ?? null);
+      const newShareWithPod =
+        share_with_pod !== undefined
+          ? share_with_pod
+          : (existingContact?.share_with_pod ?? false);
+
       const { data: updatedContact, error: contactError } = await supabase
         .from("profile_contact_details")
         .upsert(
           {
             user_id: user.id,
-            phone: phone ?? null,
-            personal_email: personal_email ?? null,
-            share_with_pod: share_with_pod ?? false,
+            phone: newPhone,
+            personal_email: newPersonalEmail,
+            share_with_pod: newShareWithPod,
             updated_at: new Date().toISOString(),
           },
           { onConflict: "user_id" },

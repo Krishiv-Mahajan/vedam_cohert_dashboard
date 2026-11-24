@@ -32,9 +32,7 @@ export function canAccessAdmissionsReview(
   cohortId?: string,
 ): { permitted: boolean; allowedCohortIds: string[] | "all" } {
   const isGlobalGovernance = activeRoles.some(
-    (r) =>
-      (r.role === "governance" || r.role === "platform_admin") &&
-      r.scope_type === "global",
+    (r) => r.role === "governance" && r.scope_type === "global",
   );
   const isGlobalCurriculumLead = activeRoles.some(
     (r) => r.role === "curriculum_lead" && r.scope_type === "global",

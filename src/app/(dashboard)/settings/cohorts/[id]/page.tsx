@@ -127,7 +127,11 @@ export default async function SettingsCohortDetailPage({
     id,
   );
 
-  const canManagePlacements = canAccessPlacementDesk(authResult, id);
+  const canManagePlacements = canAccessPlacementDesk(
+    authResult,
+    id,
+    placementsDeskData?.tracks,
+  );
 
   const isD12Resolved = d12Res.data?.status === "resolved";
 

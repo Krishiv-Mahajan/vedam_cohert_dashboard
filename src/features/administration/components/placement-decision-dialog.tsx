@@ -52,16 +52,30 @@ export function PlacementDecisionDialog({
 }: PlacementDecisionDialogProps) {
   const isTransfer = mode === "transfer";
 
-  // Default selected track: for placement, use rank 1 preference if available; for transfer, pick first available other track
+  // Default selected track: select first valid, open, non-full track
   const defaultTrackId = isTransfer
-    ? (tracks.find((t) => t.id !== candidate.currentPlacement?.cohortTrackId)
-        ?.id ?? "")
+    ? (tracks.find(
+        (t) =>
+          t.id !== candidate.currentPlacement?.cohortTrackId &&
+          !t.isAtCapacity &&
+          t.status === "open",
+      )?.id ??
+      tracks.find((t) => t.id !== candidate.currentPlacement?.cohortTrackId)
+        ?.id ??
+      "")
     : candidate.preferences[0]
-      ? (tracks.find((t) => t.trackId === candidate.preferences[0].trackId)
-          ?.id ??
+      ? (tracks.find(
+          (t) =>
+            t.trackId === candidate.preferences[0].trackId &&
+            !t.isAtCapacity &&
+            t.status === "open",
+        )?.id ??
+        tracks.find((t) => !t.isAtCapacity && t.status === "open")?.id ??
         tracks[0]?.id ??
         "")
-      : (tracks[0]?.id ?? "");
+      : (tracks.find((t) => !t.isAtCapacity && t.status === "open")?.id ??
+        tracks[0]?.id ??
+        "");
 
   const [selectedCohortTrackId, setSelectedCohortTrackId] =
     useState<string>(defaultTrackId);
@@ -357,15 +371,17 @@ export function PlacementDecisionDialog({
                   track.id === candidate.currentPlacement?.cohortTrackId;
                 const isSelected = track.id === selectedCohortTrackId;
                 const isFull = track.isAtCapacity;
+                const isClosed = track.status !== "open";
+                const isSelectable = !isCurrent && !isFull && !isClosed;
 
                 return (
                   <button
                     type="button"
                     key={track.id}
-                    disabled={isCurrent}
+                    disabled={!isSelectable}
                     onClick={() => setSelectedCohortTrackId(track.id)}
                     className={`relative rounded-xl border p-3 text-left transition-all ${
-                      isCurrent
+                      !isSelectable
                         ? "cursor-not-allowed border-gray-200 bg-gray-100 opacity-60"
                         : isSelected
                           ? "border-purple-600 bg-purple-50/50 ring-2 ring-purple-600/20"
@@ -398,6 +414,11 @@ export function PlacementDecisionDialog({
                               }`}
                             >
                               {isFull ? "Full" : `${track.remainingSeats} left`}
+                            </span>
+                          )}
+                          {isClosed && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 uppercase">
+                              Closed
                             </span>
                           )}
                         </div>

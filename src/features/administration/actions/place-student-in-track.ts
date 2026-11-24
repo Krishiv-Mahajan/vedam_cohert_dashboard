@@ -66,44 +66,7 @@ export async function placeStudentInTrack(
       };
     }
 
-    // 2. Fetch candidate membership to verify active status and cohort match
-    const { data: memberRow, error: memberError } = await supabase
-      .from("cohort_memberships")
-      .select("id, cohort_id, user_id, status")
-      .eq("id", membershipId)
-      .maybeSingle();
-
-    if (memberError || !memberRow) {
-      return {
-        success: false,
-        error: "Cohort membership not found.",
-      };
-    }
-
-    if (memberRow.cohort_id !== ctRow.cohort_id) {
-      return {
-        success: false,
-        error: "The track offering belongs to a different cohort.",
-      };
-    }
-
-    if (memberRow.status !== "active") {
-      return {
-        success: false,
-        error: `Only active cohort members can be placed (student status is ${memberRow.status}).`,
-      };
-    }
-
-    // 3. Separation of duties check: Staff cannot place themselves
-    if (memberRow.user_id === user.id) {
-      return {
-        success: false,
-        error:
-          "Separation of duties: staff members cannot place themselves into a track.",
-      };
-    }
-
-    // 4. Server-side role authorization check
+    // 2. Server-side role authorization check
     const authResult = await getUserAuthorization(supabase, user.id);
     const authCheck = canDecideTrackPlacement(
       authResult,
@@ -120,7 +83,7 @@ export async function placeStudentInTrack(
       };
     }
 
-    // 5. Track offering status check
+    // 3. Track offering status check
     if (ctRow.status !== "open") {
       return {
         success: false,
@@ -128,7 +91,7 @@ export async function placeStudentInTrack(
       };
     }
 
-    // 6. Check existing active placement
+    // 4. Check existing active placement
     const { data: currentPlacement } = await supabase
       .from("track_placements")
       .select("id, cohort_track_id")
@@ -150,7 +113,9 @@ export async function placeStudentInTrack(
       };
     }
 
-    // 7. Atomic placement via PostgreSQL command RPC
+    // 5. Atomic placement via PostgreSQL command RPC
+    // Note: The SECURITY DEFINER RPC 'place_in_track' atomically enforces membership existence,
+    // active status, cohort matching, separation of duties (caller != student), and capacity under row locks.
     const { data: placementId, error: rpcError } = await supabase.rpc(
       "place_in_track",
       {

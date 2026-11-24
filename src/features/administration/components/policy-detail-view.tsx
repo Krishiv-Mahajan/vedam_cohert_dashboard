@@ -503,6 +503,7 @@ export function PolicyDetailView({
 
             {/* Policy Version Comparison / Diff Viewer */}
             <PolicyVersionDiff
+              key={selectedVersion.id}
               targetVersion={selectedVersion}
               allVersions={versions}
             />

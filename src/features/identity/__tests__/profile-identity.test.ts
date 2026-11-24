@@ -905,6 +905,21 @@ async function runTests() {
     );
   }
 
+  // Test 29: Omitted contact fields are undefined (not null) to prevent wiping existing contact details
+  {
+    const profileOnly = validateProfileInput({
+      full_name: "Aditi Sharma",
+      bio: "Software developer",
+    });
+    assert(
+      profileOnly.valid &&
+        profileOnly.data?.phone === undefined &&
+        profileOnly.data?.personal_email === undefined &&
+        profileOnly.data?.share_with_pod === undefined,
+      "Test 29: Profile-only update leaves contact fields as undefined to preserve existing records",
+    );
+  }
+
   console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }

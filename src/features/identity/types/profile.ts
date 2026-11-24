@@ -252,9 +252,11 @@ export function validateProfileInput(input: unknown): {
   }
 
   // 5. Phone validation (max 32 chars if provided)
-  let phone: string | null = null;
-  if (raw.phone !== undefined && raw.phone !== null) {
-    if (typeof raw.phone !== "string") {
+  let phone: string | null | undefined = undefined;
+  if (raw.phone !== undefined) {
+    if (raw.phone === null) {
+      phone = null;
+    } else if (typeof raw.phone !== "string") {
       fieldErrors.phone = "Phone number must be text.";
     } else {
       const trimmed = raw.phone.trim();
@@ -267,14 +269,18 @@ export function validateProfileInput(input: unknown): {
         } else {
           phone = trimmed;
         }
+      } else {
+        phone = null;
       }
     }
   }
 
   // 6. Personal email validation (max 320 chars, valid email format)
-  let personal_email: string | null = null;
-  if (raw.personal_email !== undefined && raw.personal_email !== null) {
-    if (typeof raw.personal_email !== "string") {
+  let personal_email: string | null | undefined = undefined;
+  if (raw.personal_email !== undefined) {
+    if (raw.personal_email === null) {
+      personal_email = null;
+    } else if (typeof raw.personal_email !== "string") {
       fieldErrors.personal_email = "Personal email must be text.";
     } else {
       const trimmed = raw.personal_email.trim();
@@ -288,12 +294,14 @@ export function validateProfileInput(input: unknown): {
         } else {
           personal_email = trimmed.toLowerCase();
         }
+      } else {
+        personal_email = null;
       }
     }
   }
 
   // 7. Share with pod validation (boolean)
-  let share_with_pod = false;
+  let share_with_pod: boolean | undefined = undefined;
   if (raw.share_with_pod !== undefined && raw.share_with_pod !== null) {
     if (typeof raw.share_with_pod !== "boolean") {
       fieldErrors.share_with_pod = "Share with pod setting must be a boolean.";

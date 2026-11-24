@@ -374,29 +374,31 @@ export function CohortDetailView({
           )}
         </button>
 
-        <button
-          onClick={() => setActiveTab("placements")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
-            activeTab === "placements"
-              ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <ArrowRightLeft className="h-4 w-4" />
-          <span>Track Placements (W02)</span>
-          {placementsDeskData && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                placementsDeskData.summary.awaitingPlacementCount > 0
-                  ? "bg-purple-100 text-purple-800"
-                  : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {placementsDeskData.summary.placedCount} /{" "}
-              {placementsDeskData.summary.totalMembers}
-            </span>
-          )}
-        </button>
+        {canManagePlacements && (
+          <button
+            onClick={() => setActiveTab("placements")}
+            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === "placements"
+                ? "border-purple-700 text-purple-900"
+                : "border-transparent text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            <ArrowRightLeft className="h-4 w-4" />
+            <span>Track Placements (W02)</span>
+            {placementsDeskData && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  placementsDeskData.summary.awaitingPlacementCount > 0
+                    ? "bg-purple-100 text-purple-800"
+                    : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {placementsDeskData.summary.placedCount} /{" "}
+                {placementsDeskData.summary.totalMembers}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {/* TAB 1: INTAKE & SETTINGS */}
@@ -974,13 +976,24 @@ export function CohortDetailView({
       )}
 
       {/* TAB 8: TRACK PLACEMENT & TRANSFER DESK (F08 / W02) */}
-      {activeTab === "placements" && placementsDeskData && (
-        <TrackPlacementDesk
-          deskData={placementsDeskData}
-          canDecide={canManagePlacements}
-          currentUserId={currentUserId}
-        />
-      )}
+      {activeTab === "placements" &&
+        (placementsDeskData ? (
+          <TrackPlacementDesk
+            deskData={placementsDeskData}
+            canDecide={canManagePlacements}
+            currentUserId={currentUserId}
+          />
+        ) : (
+          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-xs">
+            <h3 className="text-sm font-bold text-gray-900">
+              Track Placement Desk Unavailable
+            </h3>
+            <p className="mt-1 text-xs text-gray-500">
+              Placement records could not be loaded for this cohort. Please
+              ensure you have appropriate track or cohort lead authorization.
+            </p>
+          </div>
+        ))}
     </div>
   );
 }

@@ -76,6 +76,11 @@ export async function getAuthorizedReportingFilterOptions(
 
   // 1. Resolve Authorized Cohorts
   let authorizedCohortIds: string[] | null = null; // null means all cohorts
+  let resolvedCohortTracks: Array<{
+    id: string;
+    cohort_id: string;
+    track_id: string;
+  }> = [];
 
   if (!isGlobalStaff) {
     const ids = new Set<string>();
@@ -84,12 +89,49 @@ export async function getAuthorizedReportingFilterOptions(
       if (g.scope_id) ids.add(g.scope_id);
     }
 
+    // Resolve stored cohort_tracks row UUIDs for cohort_track grants
+    const cohortTrackIds = trackLeadGrants
+      .filter((tg) => tg.scope_type === "cohort_track" && tg.scope_id)
+      .map((tg) => tg.scope_id as string);
+
+    if (cohortTrackIds.length > 0) {
+      const { data: ctData } = await supabase
+        .from("cohort_tracks")
+        .select("id, cohort_id, track_id")
+        .in("id", cohortTrackIds);
+      if (ctData) {
+        resolvedCohortTracks = ctData;
+        for (const ct of ctData) {
+          ids.add(ct.cohort_id);
+        }
+      }
+    }
+
+    // Fallback for string-delimited scope ids or direct track grants
     for (const tg of trackLeadGrants) {
-      if (tg.scope_type === "cohort_track" && tg.scope_id) {
-        if (tg.scope_id.includes(":")) {
-          ids.add(tg.scope_id.split(":")[0]);
-        } else {
-          ids.add(tg.scope_id);
+      if (
+        tg.scope_type === "cohort_track" &&
+        tg.scope_id &&
+        tg.scope_id.includes(":")
+      ) {
+        ids.add(tg.scope_id.split(":")[0]);
+      }
+    }
+
+    // If track lead has pure 'track' scope without cohort specified, query cohorts offering that track
+    const trackScopeIds = trackLeadGrants
+      .filter((tg) => tg.scope_type === "track" && tg.scope_id)
+      .map((tg) => tg.scope_id as string);
+
+    if (trackScopeIds.length > 0) {
+      const { data: ctData } = await supabase
+        .from("cohort_tracks")
+        .select("cohort_id")
+        .in("track_id", trackScopeIds);
+
+      if (ctData) {
+        for (const ct of ctData) {
+          ids.add(ct.cohort_id);
         }
       }
     }
@@ -189,7 +231,10 @@ export async function getAuthorizedReportingFilterOptions(
       if (tg.scope_type === "track" && tg.scope_id) {
         assignedTrackIds.add(tg.scope_id);
       } else if (tg.scope_type === "cohort_track" && tg.scope_id) {
-        if (tg.scope_id.includes(":")) {
+        const found = resolvedCohortTracks.find((ct) => ct.id === tg.scope_id);
+        if (found && found.cohort_id === effectiveCohortId) {
+          assignedTrackIds.add(found.track_id);
+        } else if (tg.scope_id.includes(":")) {
           const [cId, tId] = tg.scope_id.split(":");
           if (cId === effectiveCohortId) assignedTrackIds.add(tId);
         } else {
