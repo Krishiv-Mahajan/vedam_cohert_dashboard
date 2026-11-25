@@ -87,7 +87,10 @@ export default async function ProfileSettingsPage() {
         {/* Section 1: Profile & Identities */}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
           {/* Left Column: Editable Profile Form */}
-          <ProfileForm profile={profile} />
+          <ProfileForm
+            profile={profile}
+            contactDetails={identityProfile?.contactDetails ?? null}
+          />
 
           {/* Right Column: Linked Identities & D08 Status */}
           <IdentityLinkCards

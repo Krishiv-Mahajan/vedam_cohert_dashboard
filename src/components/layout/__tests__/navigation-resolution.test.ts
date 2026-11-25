@@ -303,7 +303,6 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   // Server-side scoped authorization
   assert.strictEqual(hasMentorScope(auth, "pod-101"), true);
   assert.strictEqual(hasMentorScope(auth, "pod-999"), false);
-
   // Role badge is additive
   assert.strictEqual(nav.roleBadge.label, "Student + Mentor");
 });
@@ -1061,7 +1060,6 @@ test("Test 17: NavigationModel is 100% JSON-serializable across Server->Client b
     "NavigationModel survives JSON round-trip identically",
   );
 });
-
 console.log(
   `\n=== ADDITIVE NAVIGATION TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`,
 );

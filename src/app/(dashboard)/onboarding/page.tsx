@@ -35,8 +35,13 @@ export default async function OnboardingPage() {
     redirect("/access-denied");
   }
 
-  const { membership, currentAttempt, activePathway, error } =
-    await getStudentOnboarding(user.id);
+  const {
+    membership,
+    currentAttempt,
+    diagnosticAttempts,
+    activePathway,
+    error,
+  } = await getStudentOnboarding(user.id);
 
   return (
     <div className="py-8 sm:py-10">
@@ -161,6 +166,7 @@ export default async function OnboardingPage() {
               <DiagnosticPracticalCard
                 membershipId={membership.id}
                 initialAttempt={currentAttempt}
+                allAttempts={diagnosticAttempts}
                 activePathway={activePathway}
               />
             </section>

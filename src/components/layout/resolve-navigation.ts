@@ -23,6 +23,14 @@ export interface NavigationModel {
   capabilities: AdditiveCapabilities;
 }
 
+export type ClientNavigationModel = NavigationModel;
+
+/**
+ * Returns serializable NavigationModel across the Server Component -> Client Component boundary.
+ */
+export function toClientNavigation(nav: NavigationModel): NavigationModel {
+  return nav;
+}
 export interface MobileNavigationStructure {
   baselineLinks: NavItem[];
   hasAdministrationSection: boolean;

@@ -2,11 +2,19 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import {
+  getUserAuthorization,
+  getAdmissionsApplications,
+  canAccessAdmissionsReview,
+  getCohortDiagnostics,
+  canAccessDiagnosticsReview,
+} from "@/features/identity";
 import {
   getCohortDetail,
   getCohortSchedule,
   getCohortMembers,
+  getTrackPlacementsDesk,
+  canAccessPlacementDesk,
   CohortDetailView,
   canAccessCohortAdmin,
 } from "@/features/administration";
@@ -14,6 +22,9 @@ import {
 interface CohortPageProps {
   params: Promise<{
     id: string;
+  }>;
+  searchParams?: Promise<{
+    tab?: string;
   }>;
 }
 
@@ -37,6 +48,7 @@ export async function generateMetadata({
 
 export default async function SettingsCohortDetailPage({
   params,
+  searchParams,
 }: CohortPageProps) {
   const supabase = await createClient();
 
@@ -49,6 +61,7 @@ export default async function SettingsCohortDetailPage({
   }
 
   const { id } = await params;
+  const queryParams = searchParams ? await searchParams : {};
 
   // 1. Enforce server-side cohort admin role & scope boundaries
   const authResult = await getUserAuthorization(supabase, user.id);
@@ -56,17 +69,34 @@ export default async function SettingsCohortDetailPage({
     redirect("/access-denied");
   }
 
-  // Fetch cohort detail, schedule, members, roles, and D12 status in parallel
-  const [cohort, schedule, members, roleGrantsRes, d12Res] = await Promise.all([
+  // Fetch cohort detail, schedule, members, admissions, diagnostics, placements, roles, and D12 status in parallel
+  const [
+    cohort,
+    schedule,
+    members,
+    admissionsRes,
+    diagnosticsRes,
+    placementsDeskData,
+    roleGrantsRes,
+    d12Res,
+  ] = await Promise.all([
     getCohortDetail(id),
     getCohortSchedule(id),
     getCohortMembers(id),
+    getAdmissionsApplications({ cohortId: id }),
+    getCohortDiagnostics({ cohortId: id }),
+    getTrackPlacementsDesk(id),
     supabase
       .from("role_grants")
       .select("role, scope_type, scope_id")
       .eq("user_id", user.id)
       .eq("status", "active")
-      .in("role", ["governance", "curriculum_lead", "platform_admin"]),
+      .in("role", [
+        "governance",
+        "curriculum_lead",
+        "platform_admin",
+        "track_lead",
+      ]),
     supabase
       .from("policy_decisions")
       .select("status")
@@ -87,7 +117,40 @@ export default async function SettingsCohortDetailPage({
         (g.scope_type === "global" || g.scope_id === id)),
   );
 
+  const { permitted: canManageAdmissions } = canAccessAdmissionsReview(
+    authResult.activeRoles,
+    id,
+  );
+
+  const { permitted: canManageDiagnostics } = canAccessDiagnosticsReview(
+    authResult.activeRoles,
+    id,
+  );
+
+  const canManagePlacements = canAccessPlacementDesk(
+    authResult,
+    id,
+    placementsDeskData?.tracks,
+  );
+
   const isD12Resolved = d12Res.data?.status === "resolved";
+
+  const initialTab =
+    queryParams.tab === "placements"
+      ? "placements"
+      : queryParams.tab === "diagnostics"
+        ? "diagnostics"
+        : queryParams.tab === "admissions"
+          ? "admissions"
+          : queryParams.tab === "members"
+            ? "members"
+            : queryParams.tab === "tracks"
+              ? "tracks"
+              : queryParams.tab === "calendar"
+                ? "calendar"
+                : queryParams.tab === "schedule"
+                  ? "schedule"
+                  : "overview";
 
   return (
     <div className="py-6 sm:py-8">
@@ -97,8 +160,16 @@ export default async function SettingsCohortDetailPage({
           cohort={cohort}
           schedule={schedule}
           members={members}
+          applications={admissionsRes.applications}
+          diagnostics={diagnosticsRes.diagnostics}
+          diagnosticsSummary={diagnosticsRes.summary}
+          placementsDeskData={placementsDeskData}
+          initialTab={initialTab}
           currentUserId={user.id}
           canManageGraduation={canManageGraduation}
+          canManageAdmissions={canManageAdmissions}
+          canManageDiagnostics={canManageDiagnostics}
+          canManagePlacements={canManagePlacements}
           isD12Resolved={isD12Resolved}
         />
       </main>

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
+import { canAccessProgrammeHealth } from "@/features/administration";
 
 export const metadata: Metadata = {
   title: "Welcome | Vedam School of Technology",
@@ -99,6 +100,15 @@ export default async function WelcomePage() {
             >
               Manage Account & Identity (X02) &rarr;
             </a>
+
+            {canAccessProgrammeHealth(authResult) && (
+              <a
+                href="/reporting"
+                className="inline-flex w-full items-center justify-center rounded-xl border border-primary/30 bg-primary/10 px-5 py-2.5 text-sm font-semibold text-primary shadow-xs transition-colors hover:bg-primary/20 sm:w-auto"
+              >
+                Programme Health Reporting (F29 / W01 / A03) &rarr;
+              </a>
+            )}
           </div>
 
           {/* Notification Note */}

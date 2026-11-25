@@ -6923,6 +6923,16 @@ export type Database = {
         };
         Returns: undefined;
       };
+      assess_diagnostic_attempt: {
+        Args: {
+          p_attempt_id: string;
+          p_feedback: string;
+          p_pathway: Database["public"]["Enums"]["readiness_pathway"];
+          p_reason?: string;
+          p_reattempt_plan?: string;
+        };
+        Returns: Json;
+      };
       assign_appeal_panelist: {
         Args: { p_appeal_id: string; p_panelist_id: string };
         Returns: string;
@@ -7073,6 +7083,10 @@ export type Database = {
         };
         Returns: string;
       };
+      get_programme_health_reporting_data: {
+        Args: { p_cohort_id: string; p_track_id?: string | null };
+        Returns: Json;
+      };
       grant_deadline_extension: {
         Args: {
           p_extended_due_at: string;
@@ -7082,13 +7096,6 @@ export type Database = {
           p_visible_reason?: string;
         };
         Returns: string;
-      };
-      get_programme_health_reporting_data: {
-        Args: {
-          p_cohort_id: string;
-          p_track_id?: string | null;
-        };
-        Returns: Json;
       };
       mark_reservation_ready: {
         Args: { p_reservation_id: string };
@@ -7224,6 +7231,10 @@ export type Database = {
           p_status: Database["public"]["Enums"]["membership_status"];
         };
         Returns: undefined;
+      };
+      start_diagnostic_reattempt: {
+        Args: { p_membership_id: string };
+        Returns: Json;
       };
       submit_approval_request: {
         Args: {

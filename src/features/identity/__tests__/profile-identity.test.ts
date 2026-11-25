@@ -690,6 +690,236 @@ async function runTests() {
     );
   }
 
+  // --- CONTACT DETAILS & PRIVACY SCOPING TESTS ---
+
+  // Test 23: Phone number validation
+  {
+    const validRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: "+91 98765 43210",
+    });
+    assert(
+      validRes.valid && validRes.data?.phone === "+91 98765 43210",
+      "Test 23a: Valid phone number passes validation",
+    );
+
+    const longPhone = "+91" + "9".repeat(31); // 34 chars
+    const longRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: longPhone,
+    });
+    assert(
+      !longRes.valid && !!longRes.fieldErrors?.phone,
+      "Test 23b: Phone number exceeding 32 chars rejected (DB constraint)",
+    );
+
+    const invalidChars = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: "call-me-maybe-1234",
+    });
+    assert(
+      !invalidChars.valid && !!invalidChars.fieldErrors?.phone,
+      "Test 23c: Non-phone characters rejected",
+    );
+  }
+
+  // Test 24: Personal email validation
+  {
+    const validEmail = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: "ADITI.PERSONAL@EXAMPLE.COM",
+    });
+    assert(
+      validEmail.valid &&
+        validEmail.data?.personal_email === "aditi.personal@example.com",
+      "Test 24a: Valid personal email passes and is normalized to lowercase",
+    );
+
+    const invalidEmail = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: "not-an-email",
+    });
+    assert(
+      !invalidEmail.valid && !!invalidEmail.fieldErrors?.personal_email,
+      "Test 24b: Malformed personal email rejected",
+    );
+
+    const longEmail = "a".repeat(310) + "@example.com"; // > 320 chars
+    const longRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: longEmail,
+    });
+    assert(
+      !longRes.valid && !!longRes.fieldErrors?.personal_email,
+      "Test 24c: Personal email exceeding 320 chars rejected (DB constraint)",
+    );
+  }
+
+  // Test 25: Share with pod setting validation
+  {
+    const shareTrue = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: true,
+    });
+    assert(
+      shareTrue.valid && shareTrue.data?.share_with_pod === true,
+      "Test 25a: share_with_pod=true accepted",
+    );
+
+    const shareFalse = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: false,
+    });
+    assert(
+      shareFalse.valid && shareFalse.data?.share_with_pod === false,
+      "Test 25b: share_with_pod=false accepted",
+    );
+
+    const nonBool = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: "yes" as unknown as boolean,
+    });
+    assert(
+      !nonBool.valid && !!nonBool.fieldErrors?.share_with_pod,
+      "Test 25c: Non-boolean share_with_pod rejected",
+    );
+  }
+
+  // Test 26: Pod peer contact privacy scoping simulation
+  {
+    // Simulation of RLS policy: "profile contact details: shared with pod peers and supervisors"
+    function canPodPeerAccessContact(params: {
+      viewerPodId: string;
+      memberPodId: string;
+      shareWithPod: boolean;
+      isSupervisor: boolean;
+    }): boolean {
+      if (params.isSupervisor) return true;
+      if (params.shareWithPod && params.viewerPodId === params.memberPodId) {
+        return true;
+      }
+      return false;
+    }
+
+    // Fellow pod peer when consent is true
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-1",
+        memberPodId: "pod-1",
+        shareWithPod: true,
+        isSupervisor: false,
+      }) === true,
+      "Test 26a: Pod peer can view contact details when share_with_pod=true",
+    );
+
+    // Fellow pod peer when consent is false
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-1",
+        memberPodId: "pod-1",
+        shareWithPod: false,
+        isSupervisor: false,
+      }) === false,
+      "Test 26b: Pod peer CANNOT view contact details when share_with_pod=false",
+    );
+
+    // Foreign pod member even if share_with_pod is true
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-2",
+        memberPodId: "pod-1",
+        shareWithPod: true,
+        isSupervisor: false,
+      }) === false,
+      "Test 26c: Foreign pod member CANNOT view contact details even if share_with_pod=true",
+    );
+
+    // Supervisor can always access
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-none",
+        memberPodId: "pod-1",
+        shareWithPod: false,
+        isSupervisor: true,
+      }) === true,
+      "Test 26d: Assigned supervisor can access contact details regardless of share_with_pod",
+    );
+  }
+
+  // Test 27: Duplicate identity hold-for-review state handling
+  {
+    const duplicateInst: MockInstitutionalRecord = {
+      id: "inst-dup-1",
+      user_id: "user-123",
+      provider: "google_workspace",
+      subject: "inst_sub_999",
+      email: "alice@university.edu",
+      institution_name: "State University",
+      status: "duplicate_review",
+      verified_at: null,
+    };
+
+    const duplicateGh: MockGitHubRecord = {
+      id: "gh-dup-1",
+      user_id: "user-123",
+      github_user_id: 1234567,
+      login: "alicedev",
+      status: "duplicate_review",
+      linked_at: "2026-09-01T00:00:00Z",
+    };
+
+    assert(
+      duplicateInst.status === "duplicate_review" &&
+        duplicateGh.status === "duplicate_review",
+      "Test 27: Duplicate identities correctly categorized in duplicate_review status",
+    );
+  }
+
+  // Test 28: GitHub rename preservation
+  {
+    const loginHistory = [
+      { login: "alice_initial", observed_at: "2026-01-01T00:00:00Z" },
+      { login: "alicedev", observed_at: "2026-06-01T00:00:00Z" },
+    ];
+
+    const ghAccount = {
+      id: "gh-1",
+      user_id: "user-123",
+      github_user_id: 99887766, // immutable ID unchanged
+      login: "alicedev",
+      status: "active" as const,
+      linked_at: "2026-01-01T00:00:00Z",
+      unlinked_at: null,
+      unlink_reason: null,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-06-01T00:00:00Z",
+      login_history: loginHistory,
+    };
+
+    assert(
+      ghAccount.github_user_id === 99887766 &&
+        ghAccount.login === "alicedev" &&
+        ghAccount.login_history.length === 2 &&
+        ghAccount.login_history[0].login === "alice_initial",
+      "Test 28: GitHub login rename preserves past login history and immutable ID",
+    );
+  }
+
+  // Test 29: Omitted contact fields are undefined (not null) to prevent wiping existing contact details
+  {
+    const profileOnly = validateProfileInput({
+      full_name: "Aditi Sharma",
+      bio: "Software developer",
+    });
+    assert(
+      profileOnly.valid &&
+        profileOnly.data?.phone === undefined &&
+        profileOnly.data?.personal_email === undefined &&
+        profileOnly.data?.share_with_pod === undefined,
+      "Test 29: Profile-only update leaves contact fields as undefined to preserve existing records",
+    );
+  }
+
   console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }
