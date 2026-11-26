@@ -90,17 +90,19 @@ export function DailyFocusCard({
       <section
         aria-label="Daily Focus Mission"
         className={cn(
-          "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6",
+          "relative flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-100/90 bg-gradient-to-br from-amber-50/50 via-white to-orange-50/30 p-5 shadow-2xs transition-all duration-300 hover:shadow-card sm:p-6",
           className,
         )}
       >
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              <Target className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-amber-700 uppercase">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/10 text-amber-600">
+                <Target className="h-3.5 w-3.5" />
+              </span>
               Daily Focus · Day {currentDay}
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">
+            <span className="rounded-full border border-amber-200/80 bg-amber-100/60 px-2.5 py-0.5 text-xs font-medium text-amber-800">
               Reflection & Catch-up
             </span>
           </div>
@@ -115,6 +117,9 @@ export function DailyFocusCard({
         </div>
 
         <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/app/missions">View All Missions</Link>
+          </Button>
           <Button variant="outline" size="sm" asChild>
             <Link href="/app/issues">Browse Issue Bank</Link>
           </Button>
@@ -132,7 +137,7 @@ export function DailyFocusCard({
     <section
       aria-label="Daily Focus Mission"
       className={cn(
-        "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6",
+        "relative flex flex-col justify-between overflow-hidden rounded-2xl border border-violet-100/80 bg-gradient-to-br from-violet-50/40 via-white to-purple-50/20 p-5 shadow-2xs transition-all duration-300 hover:shadow-card sm:p-6",
         className,
       )}
     >
@@ -194,15 +199,26 @@ export function DailyFocusCard({
           )}
         </div>
 
-        <Button size="sm" asChild>
-          <Link href={`/app/missions/${mission.id}`}>
-            {mission.submissionStatus === "accepted"
-              ? "View Evidence"
-              : mission.submissionStatus === "submitted"
-                ? "View Submission"
-                : "Open Mission Brief"}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/app/missions">View All Missions</Link>
+          </Button>
+          <Button
+            size="sm"
+            asChild
+            className="bg-indigo-600 text-white hover:bg-indigo-700"
+          >
+            <Link href={`/app/missions/${mission.id}`}>
+              {mission.submissionStatus === "accepted"
+                ? "View Evidence"
+                : mission.submissionStatus === "submitted"
+                  ? "View Submission"
+                  : mission.submissionStatus === "changes_requested"
+                    ? "Revise Submission"
+                    : "Open Mission & Submit"}
+            </Link>
+          </Button>
+        </div>
       </div>
     </section>
   );

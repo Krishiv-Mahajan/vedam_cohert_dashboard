@@ -29,11 +29,12 @@ export function CalendarPauseBanner({
       <aside
         aria-label="Pre-launch Orientation"
         className={cn(
-          "rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 text-indigo-950 shadow-2xs sm:p-5",
+          "relative overflow-hidden rounded-2xl border border-violet-200/80 bg-gradient-to-r from-violet-50/90 via-purple-50/70 to-indigo-50/80 p-4 text-violet-950 shadow-card sm:p-5",
           className,
         )}
       >
-        <div className="flex items-start gap-3">
+        <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-amber-500 via-violet-600 to-fuchsia-600" />
+        <div className="flex items-start gap-3 pl-1">
           <Compass className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
           <div className="space-y-1">
             <h4 className="text-sm font-semibold text-indigo-950">

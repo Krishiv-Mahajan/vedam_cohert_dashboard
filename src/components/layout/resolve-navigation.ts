@@ -113,6 +113,8 @@ export function resolveNavigation(
   const primaryItems: NavItem[] = [{ href: "/welcome", label: "Overview" }];
 
   if (caps.isEnrolledStudent) {
+    primaryItems.push({ href: "/app/missions", label: "Missions" });
+    primaryItems.push({ href: "/app/sessions", label: "Sessions" });
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
   }
 
@@ -154,6 +156,15 @@ export function resolveNavigation(
       href: "/settings/roles",
       label: "Admin Desks",
       description: "Roles, governance policies, data imports, and system audit",
+    });
+  }
+
+  if (caps.canReviews) {
+    adminWorkspaceItems.push({
+      href: "/work/reviews",
+      label: "Mentor Reviews",
+      description:
+        "Review learning mission submissions from your assigned pods",
     });
   }
 

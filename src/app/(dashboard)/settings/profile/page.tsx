@@ -60,7 +60,7 @@ export default async function ProfileSettingsPage() {
   return (
     <div className="py-6 sm:py-8">
       {/* Main Content */}
-      <main className="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-4 sm:px-6 lg:px-8">
         <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
         {/* Title */}
@@ -84,12 +84,13 @@ export default async function ProfileSettingsPage() {
         {/* Canonical Identity & Additive Role Summary */}
         <IdentitySummaryCard identityProfile={identityProfile} />
 
-        {/* Section 1: Profile & Identities */}
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
-          {/* Left Column: Editable Profile Form */}
+        {/* Section 1: Personal Profile Form (Placed Above) */}
+        <div className="w-full">
           <ProfileForm profile={profile} />
+        </div>
 
-          {/* Right Column: Linked Identities & D08 Status */}
+        {/* Section 2: Linked Accounts & Identities (Cards horizontal to each other one after another) */}
+        <div className="w-full">
           <IdentityLinkCards
             userEmail={user.email || ""}
             institutionalIdentity={institutionalIdentity}

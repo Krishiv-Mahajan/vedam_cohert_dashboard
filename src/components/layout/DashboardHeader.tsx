@@ -222,41 +222,37 @@ export function DashboardHeader({
             <ExternalLink className="size-3" aria-hidden="true" />
           </Link>
 
-          {/* User & Role Badge */}
+          {/* User & Role Badge — Horizontal single-line layout */}
           {user && (
-            <div className="hidden items-center gap-2 sm:flex">
-              <div className="text-right">
-                <p className="max-w-[160px] truncate text-xs font-semibold text-foreground">
-                  {user.displayName || user.email}
-                </p>
-                <div className="flex items-center justify-end gap-1">
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide",
-                      effectiveIsStaff && effectiveIsStudent
-                        ? "border border-primary/30 bg-primary/10 text-primary"
-                        : effectiveIsStaff
-                          ? "border border-primary/20 bg-primary/10 text-primary"
-                          : "border border-emerald-200 bg-emerald-50 text-emerald-700",
-                    )}
-                  >
-                    {effectiveIsStaff ? (
-                      <ShieldCheck className="size-2.5" aria-hidden="true" />
-                    ) : (
-                      <UserIcon className="size-2.5" aria-hidden="true" />
-                    )}
-                    {effectiveRoleLabel}
-                  </span>
-                </div>
-              </div>
+            <div className="hidden items-center gap-2.5 sm:flex">
+              <span className="max-w-[170px] truncate text-xs font-semibold text-foreground">
+                {user.displayName || user.email}
+              </span>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wide",
+                  effectiveIsStaff && effectiveIsStudent
+                    ? "border border-primary/30 bg-primary/10 text-primary"
+                    : effectiveIsStaff
+                      ? "border border-primary/20 bg-primary/10 text-primary"
+                      : "border border-emerald-300 bg-emerald-50 text-emerald-700",
+                )}
+              >
+                {effectiveIsStaff ? (
+                  <ShieldCheck className="size-2.5" aria-hidden="true" />
+                ) : (
+                  <UserIcon className="size-2.5" aria-hidden="true" />
+                )}
+                {effectiveRoleLabel}
+              </span>
             </div>
           )}
 
-          {/* Sign Out Button */}
+          {/* Sign Out Button with Brand Colors & Hover */}
           <div className="hidden sm:block">
             <SignOutButton
               variant="outline"
-              className="px-3 py-1.5 text-xs font-semibold"
+              className="rounded-full border border-violet-200/80 bg-gradient-to-r from-violet-50 to-purple-50 px-3.5 py-1.5 text-xs font-semibold text-violet-700 shadow-2xs transition-all duration-200 hover:border-violet-300 hover:from-violet-100 hover:to-purple-100 hover:text-violet-900 active:scale-95"
             />
           </div>
 

@@ -163,7 +163,9 @@ export function CatchUpDrawer({ catchUp, className }: CatchUpDrawerProps) {
                           ? "View Submission"
                           : mission.submissionStatus === "changes_requested"
                             ? "Revise Mission"
-                            : "Open Task"}
+                            : mission.submissionStatus === "draft"
+                              ? "Resume / Submit Catch-Up"
+                              : "Resume / Submit Catch-Up"}
                       </Link>
                     </Button>
                   </li>

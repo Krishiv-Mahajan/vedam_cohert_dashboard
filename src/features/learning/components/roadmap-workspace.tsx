@@ -2,7 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, FileCode, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Compass,
+  FileCode,
+  ShieldCheck,
+  Target,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StudentRoadmapData } from "../types/roadmap";
 import { CurriculumProgressBar } from "./curriculum-progress-bar";
@@ -67,6 +73,12 @@ export function RoadmapWorkspace({ roadmap }: RoadmapWorkspaceProps) {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Button variant="outline" size="sm" asChild>
+              <Link href="/app/missions">
+                <Target className="mr-1.5 h-4 w-4 text-slate-500" />
+                Missions
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
               <Link href="/app/issues">
                 <FileCode className="mr-1.5 h-4 w-4 text-slate-500" />
                 Issue Bank
@@ -100,26 +112,39 @@ export function RoadmapWorkspace({ roadmap }: RoadmapWorkspaceProps) {
       />
 
       {/* Curriculum Rules & Scope Notice */}
-      <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-600">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-          <ShieldCheck className="h-4 w-4 text-indigo-600" />
-          Curriculum Standards & Learning Boundaries (F05 / SOP R05)
+      <div className="space-y-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/60 p-5 shadow-2xs sm:p-6">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-indigo-600" />
+          <span>
+            Curriculum Standards &amp; Learning Boundaries (F05 / SOP R05)
+          </span>
         </div>
-        <p>
-          • <strong>Single Primary Track:</strong> You are viewing curriculum
-          and daily tasks for your primary track. General workshops apply to the
-          entire cohort.
-        </p>
-        <p>
-          • <strong>Planning Default:</strong> Expected workload is 390
-          minutes/week (~65 min/day). Scheduled workshops count towards your
-          daily time allowance.
-        </p>
-        <p>
-          • <strong>Zero VC/XP Invariant:</strong> Learning mission acceptance
-          changes learning progress only and never creates contribution awards
-          or redeemable VC.
-        </p>
+        <div className="space-y-2 text-sm leading-relaxed text-slate-700">
+          <p>
+            •{" "}
+            <strong className="font-semibold text-slate-900">
+              Single Primary Track:
+            </strong>{" "}
+            You are viewing curriculum and daily tasks for your primary track.
+            General workshops apply to the entire cohort.
+          </p>
+          <p>
+            •{" "}
+            <strong className="font-semibold text-slate-900">
+              Planning Default:
+            </strong>{" "}
+            Expected workload is 390 minutes/week (~65 min/day). Scheduled
+            workshops count towards your daily time allowance.
+          </p>
+          <p>
+            •{" "}
+            <strong className="font-semibold text-slate-900">
+              Zero VC/XP Invariant:
+            </strong>{" "}
+            Learning mission acceptance changes learning progress only and never
+            creates contribution awards or redeemable VC.
+          </p>
+        </div>
       </div>
 
       {/* Phase Timeline List */}

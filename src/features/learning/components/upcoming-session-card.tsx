@@ -22,17 +22,19 @@ export function UpcomingSessionCard({
       <section
         aria-label="Upcoming Session"
         className={cn(
-          "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6",
+          "relative flex flex-col justify-between overflow-hidden rounded-2xl border border-cyan-100/90 bg-gradient-to-br from-cyan-50/50 via-white to-blue-50/30 p-5 shadow-2xs transition-all duration-300 hover:shadow-card sm:p-6",
           className,
         )}
       >
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-              <Calendar className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-cyan-800 uppercase">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-cyan-500/10 text-cyan-600">
+                <Calendar className="h-3.5 w-3.5" />
+              </span>
               Live Workshop Hub
             </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">
+            <span className="rounded-full border border-cyan-200/80 bg-cyan-100/60 px-2.5 py-0.5 text-xs font-medium text-cyan-900">
               No Pending Sessions
             </span>
           </div>
@@ -64,7 +66,7 @@ export function UpcomingSessionCard({
     <section
       aria-label="Upcoming Session"
       className={cn(
-        "flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6",
+        "relative flex flex-col justify-between overflow-hidden rounded-2xl border border-cyan-100/90 bg-gradient-to-br from-cyan-50/50 via-white to-blue-50/30 p-5 shadow-2xs transition-all duration-300 hover:shadow-card sm:p-6",
         className,
       )}
     >

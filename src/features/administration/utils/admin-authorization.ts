@@ -419,6 +419,9 @@ export interface AdditiveCapabilities {
 
   // Reporting capabilities (F29)
   canProgrammeHealth: boolean;
+
+  // Learning Review capabilities (F07 / W03)
+  canReviews: boolean;
 }
 
 /**
@@ -478,6 +481,10 @@ export function getAdditiveCapabilities(
     canSystem: canAccessSystemAdmin(auth),
 
     canProgrammeHealth: canAccessProgrammeHealth(auth),
+    canReviews:
+      canAccessMentor(auth) ||
+      canAccessCohortLead(auth) ||
+      activeRoles.some((r) => r.role === "track_lead"),
   };
 }
 

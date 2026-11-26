@@ -28,7 +28,7 @@ export function CurriculumProgressBar({
     <section
       aria-label="180-Day Curriculum Progress"
       className={cn(
-        "rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6",
+        "relative overflow-hidden rounded-2xl border border-violet-100/80 bg-gradient-to-br from-violet-50/40 via-white to-purple-50/20 p-5 shadow-2xs transition-all duration-300 hover:shadow-card sm:p-6",
         className,
       )}
     >
@@ -70,10 +70,10 @@ export function CurriculumProgressBar({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Overall curriculum progress"
-          className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+          className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100/90 ring-1 ring-slate-200/50"
         >
           <div
-            className="h-full rounded-full bg-slate-900 transition-all duration-500 ease-out"
+            className="h-full rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-violet-600 shadow-xs transition-all duration-700 ease-out"
             style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
           />
         </div>
