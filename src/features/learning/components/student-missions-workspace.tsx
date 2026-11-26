@@ -101,17 +101,17 @@ export function StudentMissionsWorkspace({
   } = data;
 
   const [activeTab, setActiveTab] = useState<
-    "action" | "upcoming" | "completed" | "all"
-  >("action");
+    "all" | "action" | "upcoming" | "completed"
+  >("all");
 
   const displayedMissions =
-    activeTab === "action"
-      ? actionRequiredMissions
-      : activeTab === "upcoming"
-        ? upcomingMissions
-        : activeTab === "completed"
-          ? completedMissions
-          : allMissions;
+    activeTab === "all"
+      ? allMissions
+      : activeTab === "action"
+        ? actionRequiredMissions
+        : activeTab === "upcoming"
+          ? upcomingMissions
+          : completedMissions;
 
   const progressPercent =
     totalMissionsCount > 0
@@ -220,24 +220,47 @@ export function StudentMissionsWorkspace({
 
       {/* Tabs / Filter Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("all")}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all",
+              activeTab === "all"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "bg-slate-100/90 text-slate-700 hover:bg-slate-200/90 hover:text-slate-900",
+            )}
+          >
+            <span>All Missions</span>
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                activeTab === "all"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-200/90 text-slate-700",
+              )}
+            >
+              {allMissions.length}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab("action")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all",
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all",
               activeTab === "action"
                 ? "bg-slate-900 text-white shadow-xs"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900",
+                : "bg-slate-100/90 text-slate-700 hover:bg-slate-200/90 hover:text-slate-900",
             )}
           >
             <span>Action Required</span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[10px]",
+                "rounded-full px-2 py-0.5 text-[10px] font-bold",
                 activeTab === "action"
                   ? "bg-white/20 text-white"
-                  : "bg-slate-200 text-slate-700",
+                  : "bg-slate-200/90 text-slate-700",
               )}
             >
               {actionRequiredMissions.length}
@@ -248,19 +271,19 @@ export function StudentMissionsWorkspace({
             type="button"
             onClick={() => setActiveTab("upcoming")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all",
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all",
               activeTab === "upcoming"
                 ? "bg-slate-900 text-white shadow-xs"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900",
+                : "bg-slate-100/90 text-slate-700 hover:bg-slate-200/90 hover:text-slate-900",
             )}
           >
             <span>Upcoming Missions</span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[10px]",
+                "rounded-full px-2 py-0.5 text-[10px] font-bold",
                 activeTab === "upcoming"
                   ? "bg-white/20 text-white"
-                  : "bg-slate-200 text-slate-700",
+                  : "bg-slate-200/90 text-slate-700",
               )}
             >
               {upcomingMissions.length}
@@ -271,52 +294,29 @@ export function StudentMissionsWorkspace({
             type="button"
             onClick={() => setActiveTab("completed")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all",
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all",
               activeTab === "completed"
                 ? "bg-slate-900 text-white shadow-xs"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900",
+                : "bg-slate-100/90 text-slate-700 hover:bg-slate-200/90 hover:text-slate-900",
             )}
           >
             <span>Completed</span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[10px]",
+                "rounded-full px-2 py-0.5 text-[10px] font-bold",
                 activeTab === "completed"
                   ? "bg-white/20 text-white"
-                  : "bg-slate-200 text-slate-700",
+                  : "bg-slate-200/90 text-slate-700",
               )}
             >
               {completedMissions.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("all")}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all",
-              activeTab === "all"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900",
-            )}
-          >
-            <span>All Missions</span>
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[10px]",
-                activeTab === "all"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-200 text-slate-700",
-              )}
-            >
-              {allMissions.length}
             </span>
           </button>
         </div>
 
         <div className="text-xs text-slate-500">
           Showing <strong>{displayedMissions.length}</strong> of{" "}
-          <strong>{totalMissionsCount}</strong> missions
+          <strong>{totalMissionsCount}</strong> missions (recent first)
         </div>
       </div>
 

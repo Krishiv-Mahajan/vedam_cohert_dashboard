@@ -15,14 +15,24 @@ import {
 export type StudentMissionsError =
   "no_active_membership" | "cohort_not_found" | "query_error";
 
+export interface GetStudentMissionsOptions {
+  nowMs?: number;
+  includeDrafts?: boolean;
+}
+
 export async function getStudentMissionsIndex(
   supabase: SupabaseClient<Database>,
   userId: string,
-  nowMs: number = Date.now(),
+  options?: GetStudentMissionsOptions | number,
 ): Promise<{
   data: StudentMissionsIndexData | null;
   error: StudentMissionsError | null;
 }> {
+  const nowMs =
+    typeof options === "number" ? options : (options?.nowMs ?? Date.now());
+  const includeDrafts =
+    typeof options === "object" ? (options?.includeDrafts ?? false) : false;
+
   try {
     // 1. Resolve user's active membership & cohort
     const { data: rawMemberships, error: memErr } = await supabase
@@ -163,6 +173,7 @@ export async function getStudentMissionsIndex(
         track_id,
         session_id,
         kind,
+        created_at,
         tracks (
           id,
           name,
@@ -221,15 +232,21 @@ export async function getStudentMissionsIndex(
       const pubVersion = (m.mission_versions ?? [])
         .filter((v) => v.status === "published")
         .sort((a, b) => b.version_number - a.version_number)[0];
+      const draftVersion = includeDrafts
+        ? (m.mission_versions ?? []).sort(
+            (a, b) => b.version_number - a.version_number,
+          )[0]
+        : null;
+      const activeVersion = pubVersion || draftVersion;
       const sub = (m.learning_submissions ?? []).find(
         (s) => s.membership_id === membershipId,
       );
 
-      if (pubVersion) {
+      if (activeVersion) {
         missionLookup.set(m.id, {
           id: m.id,
           code: m.code,
-          title: pubVersion.title,
+          title: activeVersion.title,
           dayNumber: m.day_number,
           isAccepted: sub?.status === "accepted",
         });
@@ -253,7 +270,15 @@ export async function getStudentMissionsIndex(
         .filter((v) => v.status === "published")
         .sort((a, b) => b.version_number - a.version_number)[0];
 
-      if (!publishedVersion) continue;
+      const resolvedVersion =
+        publishedVersion ||
+        (includeDrafts
+          ? (m.mission_versions ?? []).sort(
+              (a, b) => b.version_number - a.version_number,
+            )[0]
+          : null);
+
+      if (!resolvedVersion) continue;
 
       const sub = (m.learning_submissions ?? []).find(
         (s) => s.membership_id === membershipId,
@@ -273,23 +298,35 @@ export async function getStudentMissionsIndex(
         id: m.id,
         code: m.code,
         dayNumber: m.day_number,
-        title: publishedVersion.title,
-        objective: publishedVersion.objective,
-        difficulty: publishedVersion.difficulty,
-        estimatedMinutes: publishedVersion.estimated_minutes,
-        starterUrl: publishedVersion.starter_url,
+        title: resolvedVersion.title,
+        objective: resolvedVersion.objective,
+        difficulty: resolvedVersion.difficulty,
+        estimatedMinutes: resolvedVersion.estimated_minutes,
+        starterUrl: resolvedVersion.starter_url,
         kind: m.kind,
         trackId: m.track_id,
         trackName: track?.name ?? null,
+
         submissionStatus: sub?.status ?? "not_started",
         submissionAcceptedAt: sub?.accepted_at ?? null,
         submissionVersionNumber: sub?.current_version_number ?? null,
         hasExtendedDeadline: Boolean(ext?.extended_due_at),
         extendedDueAt: ext?.extended_due_at ?? null,
         visibleReason: ext?.visible_reason ?? null,
+        createdAt: m.created_at ?? "",
         prerequisites: prereqs,
       });
     }
+
+    // Sort recent missions on top (newest creation / highest day first)
+    allMissions.sort((a, b) => {
+      if (a.createdAt && b.createdAt) {
+        const timeDiff =
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        if (timeDiff !== 0) return timeDiff;
+      }
+      return b.dayNumber - a.dayNumber;
+    });
 
     // 7. Group missions into scannable views
     // Completed: Accepted missions

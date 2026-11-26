@@ -11,3 +11,5 @@ export * from "./mentor-review-workspace";
 export * from "./student-missions-workspace";
 export * from "./student-sessions-workspace";
 export * from "./session-detail-workspace";
+export * from "./curriculum-editor-workspace";
+export * from "./sessions-ops-workspace";

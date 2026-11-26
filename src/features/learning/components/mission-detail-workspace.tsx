@@ -176,9 +176,9 @@ export function MissionDetailWorkspace({
       {/* Top Breadcrumb & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Button variant="ghost" size="sm" asChild className="gap-2">
-          <Link href="/app/roadmap">
+          <Link href="/app/missions">
             <ArrowLeft className="h-4 w-4" />
-            Back to Curriculum Roadmap
+            Back to Missions
           </Link>
         </Button>
 

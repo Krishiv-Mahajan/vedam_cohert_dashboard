@@ -50,40 +50,37 @@ export default async function SettingsCohortsPage() {
   const cohorts = await getAdminCohorts();
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <main className="mx-auto max-w-6xl">
+      <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Cohort Configuration &amp; Management (F30)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Manage cohort settings, intake year eligibility, calendar schedules,
-            and 4-track capacity allocations.
-          </p>
+      {/* Title */}
+      <div className="mb-6">
+        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Cohort Configuration &amp; Management (F30)
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Manage cohort settings, intake year eligibility, calendar schedules,
+          and 4-track capacity allocations.
+        </p>
+      </div>
+
+      {/* Read-Only Notice if not governance / curriculum_lead */}
+      {!isGovernance && !isCurriculumLead && (
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+          <span className="font-semibold">Notice:</span> You are viewing the
+          cohort desk in read-only mode. Creating cohorts, drafting calendar
+          versions, and managing track capacities require a{" "}
+          <strong>governance</strong> or <strong>curriculum_lead</strong> role
+          grant.
         </div>
+      )}
 
-        {/* Read-Only Notice if not governance / curriculum_lead */}
-        {!isGovernance && !isCurriculumLead && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
-            <span className="font-semibold">Notice:</span> You are viewing the
-            cohort desk in read-only mode. Creating cohorts, drafting calendar
-            versions, and managing track capacities require a{" "}
-            <strong>governance</strong> or <strong>curriculum_lead</strong> role
-            grant.
-          </div>
-        )}
-
-        {/* Cohorts Inbox Component */}
-        <CohortsInbox
-          cohorts={cohorts}
-          isGovernance={isGovernance}
-          isCurriculumLead={isCurriculumLead}
-        />
-      </main>
-    </div>
+      {/* Cohorts Inbox Component */}
+      <CohortsInbox
+        cohorts={cohorts}
+        isGovernance={isGovernance}
+        isCurriculumLead={isCurriculumLead}
+      />
+    </main>
   );
 }

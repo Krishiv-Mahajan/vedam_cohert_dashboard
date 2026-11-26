@@ -23,6 +23,7 @@ export interface StudentMissionListItem {
   hasExtendedDeadline: boolean;
   extendedDueAt: string | null;
   visibleReason: string | null;
+  createdAt: string;
   prerequisites: {
     id: string;
     code: string;

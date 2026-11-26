@@ -58,58 +58,55 @@ export default async function ProfileSettingsPage() {
   const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content */}
-      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <main className="mx-auto max-w-4xl space-y-6">
+      <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Account &amp; System Settings
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Manage personal profile, notifications, session security, and
-            technical infrastructure.
-          </p>
+      {/* Title */}
+      <div className="mb-6">
+        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Account &amp; System Settings
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Manage personal profile, notifications, session security, and
+          technical infrastructure.
+        </p>
+      </div>
+
+      {/* Global query errors if any */}
+      {(profileError || identityError) && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
+          {profileError || identityError}
         </div>
+      )}
 
-        {/* Global query errors if any */}
-        {(profileError || identityError) && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
-            {profileError || identityError}
-          </div>
-        )}
+      {/* Canonical Identity & Additive Role Summary */}
+      <IdentitySummaryCard identityProfile={identityProfile} />
 
-        {/* Canonical Identity & Additive Role Summary */}
-        <IdentitySummaryCard identityProfile={identityProfile} />
+      {/* Section 1: Personal Profile Form (Placed Above) */}
+      <div className="w-full">
+        <ProfileForm profile={profile} />
+      </div>
 
-        {/* Section 1: Personal Profile Form (Placed Above) */}
-        <div className="w-full">
-          <ProfileForm profile={profile} />
-        </div>
-
-        {/* Section 2: Linked Accounts & Identities (Cards horizontal to each other one after another) */}
-        <div className="w-full">
-          <IdentityLinkCards
-            userEmail={user.email || ""}
-            institutionalIdentity={institutionalIdentity}
-            githubAccount={githubAccount}
-          />
-        </div>
-
-        {/* Section 2: Notification Channels & Preferences */}
-        <NotificationPreferencesForm
-          initialPreferences={preferences}
-          isD09Resolved={isD09Resolved}
+      {/* Section 2: Linked Accounts & Identities (Cards horizontal to each other one after another) */}
+      <div className="w-full">
+        <IdentityLinkCards
+          userEmail={user.email || ""}
+          institutionalIdentity={institutionalIdentity}
+          githubAccount={githubAccount}
         />
+      </div>
 
-        {/* Section 3: Active Sessions & Device Security */}
-        <ActiveSessionsCard
-          currentSession={currentSession}
-          providerNotice={providerNotice}
-        />
-      </main>
-    </div>
+      {/* Section 2: Notification Channels & Preferences */}
+      <NotificationPreferencesForm
+        initialPreferences={preferences}
+        isD09Resolved={isD09Resolved}
+      />
+
+      {/* Section 3: Active Sessions & Device Security */}
+      <ActiveSessionsCard
+        currentSession={currentSession}
+        providerNotice={providerNotice}
+      />
+    </main>
   );
 }

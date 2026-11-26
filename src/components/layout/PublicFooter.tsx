@@ -1,19 +1,12 @@
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
 
 export function PublicFooter() {
   return (
     <footer className="border-t border-border bg-card/40 text-muted-foreground">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center gap-2 sm:items-start">
-          <Image
-            src="/brand/vedam-logo.png"
-            alt="Vedam School of Technology"
-            width={130}
-            height={34}
-            className="h-7 w-auto object-contain"
-          />
+        <div className="flex flex-col items-center gap-1 sm:items-start">
+          <p className="text-sm font-semibold text-foreground">Vedam Cohort</p>
           <p className="text-xs text-muted-foreground">
             180-Day Software Engineering Cohort & Open Source Contribution
             Programme.

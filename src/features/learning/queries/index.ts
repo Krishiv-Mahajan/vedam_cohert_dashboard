@@ -6,3 +6,5 @@ export * from "./get-mentor-review-queue";
 export * from "./get-student-missions-index";
 export * from "./get-student-sessions-index";
 export * from "./get-student-session-detail";
+export * from "./get-curriculum-editor-data";
+export * from "./get-sessions-ops-data";

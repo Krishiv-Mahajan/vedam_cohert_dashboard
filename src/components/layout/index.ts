@@ -1,6 +1,7 @@
 export { PublicHeader } from "./PublicHeader";
 export { PublicFooter } from "./PublicFooter";
 export { DashboardHeader } from "./DashboardHeader";
+export { DashboardSidebarLayout } from "./DashboardSidebarLayout";
 export { AdminSubNav } from "./AdminSubNav";
 export {
   resolveNavigation,

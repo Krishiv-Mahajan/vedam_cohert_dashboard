@@ -15,7 +15,16 @@ export const metadata: Metadata = {
     "Follow daily learning missions, submit solution evidence, and track mentor evaluations.",
 };
 
-export default async function MissionsIndexPage() {
+interface MissionsIndexPageProps {
+  searchParams?: Promise<{ preview?: string }>;
+}
+
+export default async function MissionsIndexPage({
+  searchParams,
+}: MissionsIndexPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const includeDrafts = resolvedParams.preview === "draft";
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -50,7 +59,7 @@ export default async function MissionsIndexPage() {
   }
 
   const { data: missionsData, error: missionsError } =
-    await getStudentMissionsIndex(supabase, user.id);
+    await getStudentMissionsIndex(supabase, user.id, { includeDrafts });
 
   if (missionsError === "no_active_membership") {
     return (

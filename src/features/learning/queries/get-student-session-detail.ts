@@ -159,10 +159,14 @@ export async function getStudentSessionDetail(
       publishedAt: res.published_at,
     }));
 
-    // Has recording consent across async alternative or resources
-    const hasRecordingConsent =
-      resources.some((r) => r.isRecording && r.hasRecordingConsent) ||
-      Boolean(session.async_alternative_url);
+    // Has recording consent verified strictly (F22 rule: recordings require explicit confirmed consent)
+    const recordingConsentResource = resources.find(
+      (r) => r.isRecording && r.hasRecordingConsent,
+    );
+    const hasRecordingConsent = Boolean(recordingConsentResource);
+    const recordingUrl =
+      recordingConsentResource?.url ??
+      (hasRecordingConsent ? session.async_alternative_url : null);
 
     // 8. Find connected follow-up mission if any
     const { data: missionRow } = await supabase
@@ -238,7 +242,7 @@ export async function getStudentSessionDetail(
           scheduledEnd: session.scheduled_end,
           durationMinutes,
           locationLabel: session.location_label,
-          asyncAlternativeUrl: session.async_alternative_url,
+          asyncAlternativeUrl: recordingUrl,
           hasRecordingConsent,
           trackId: session.track_id,
           trackName: track?.name ?? null,

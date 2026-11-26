@@ -422,6 +422,67 @@ export interface AdditiveCapabilities {
 
   // Learning Review capabilities (F07 / W03)
   canReviews: boolean;
+
+  // Curriculum Editor capabilities (F06 / W04)
+  canCurriculum: boolean;
+
+  // Session & Speaker Operations capabilities (F22 / W12)
+  canSessionsOps: boolean;
+
+  // Content Publishing capabilities (F28 / A05)
+  canContent: boolean;
+}
+
+/**
+ * Validates whether user is authorized to access Content Publishing (/admin/content).
+ * Accessible to Community Publisher (community_publisher), Governance (governance), or Platform Admin (platform_admin).
+ */
+export function canAccessContentPublishing(
+  auth: UserAuthorizationResult,
+  cohortId?: string,
+): boolean {
+  if (!auth.isAuthorized || !auth.isStaff) return false;
+  if (hasGlobalAdmin(auth)) return true;
+
+  return (auth.activeRoles || []).some((r) => {
+    if (r.role === "community_publisher") {
+      if (r.scope_type === "global") return true;
+      if (r.scope_type === "cohort" && cohortId) return r.scope_id === cohortId;
+      if (r.scope_type === "cohort" && !cohortId) return true;
+    }
+    if (r.role === "governance" || r.role === "curriculum_lead") {
+      if (r.scope_type === "global") return true;
+      if (r.scope_type === "cohort" && cohortId) return r.scope_id === cohortId;
+      if (r.scope_type === "cohort" && !cohortId) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Validates whether user is authorized to access Session & Speaker Operations (/work/sessions).
+ * Accessible to Event Operations (OPS), Speaker Liaison, Governance (GOV), and Platform Admin (SYS).
+ */
+export function canAccessSessionsOps(
+  auth: UserAuthorizationResult,
+  cohortId?: string,
+): boolean {
+  if (!auth.isAuthorized || !auth.isStaff) return false;
+  if (hasGlobalAdmin(auth)) return true;
+
+  return (auth.activeRoles || []).some((r) => {
+    if (r.role === "event_operations") {
+      if (r.scope_type === "global") return true;
+      if (r.scope_type === "cohort" && cohortId) return r.scope_id === cohortId;
+      if (r.scope_type === "cohort" && !cohortId) return true;
+    }
+    if (r.role === "governance" || r.role === "curriculum_lead") {
+      if (r.scope_type === "global") return true;
+      if (r.scope_type === "cohort" && cohortId) return r.scope_id === cohortId;
+      if (r.scope_type === "cohort" && !cohortId) return true;
+    }
+    return false;
+  });
 }
 
 /**
@@ -455,6 +516,18 @@ export function getAdditiveCapabilities(
   const cohortAdmin = canAccessCohortAdmin(auth);
   const approvalsAccess = hasApprovalsAccess(auth);
 
+  const canCurriculum =
+    globalAdmin ||
+    activeRoles.some(
+      (r) =>
+        r.role === "curriculum_lead" ||
+        r.role === "track_lead" ||
+        (r.role === "governance" &&
+          (r.scope_type === "global" || r.scope_type === "cohort")),
+    );
+
+  const canSessionsOps = canAccessSessionsOps(auth);
+
   return {
     isStudent: Boolean(auth.isStudent || memberships.length > 0),
     isEnrolledStudent,
@@ -485,6 +558,9 @@ export function getAdditiveCapabilities(
       canAccessMentor(auth) ||
       canAccessCohortLead(auth) ||
       activeRoles.some((r) => r.role === "track_lead"),
+    canCurriculum,
+    canSessionsOps,
+    canContent: canAccessContentPublishing(auth),
   };
 }
 
@@ -498,6 +574,7 @@ export function getAdminSubNavCapabilities(auth: UserAuthorizationResult): {
   canImports: boolean;
   canAudit: boolean;
   canSystem: boolean;
+  canContent: boolean;
 } {
   const caps = getAdditiveCapabilities(auth);
   return {
@@ -507,5 +584,6 @@ export function getAdminSubNavCapabilities(auth: UserAuthorizationResult): {
     canImports: caps.canImports,
     canAudit: caps.canAudit,
     canSystem: caps.canSystem,
+    canContent: caps.canContent,
   };
 }
