@@ -2,6 +2,16 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR1 — F17 member wallet and posted history
+
+- **Date:** 2026-11-30. **Branch/base:** `feat/f17-wallet-history` → `module/wallets-rewards`, based on development `608476f`.
+- Added `/rewards/wallet` and a Rewards-page link. Shows separate contribution XP, posted VC, active holds and available VC, plus a distinct held-bonus notice. No speculative earnings or wallet writes.
+- Added own-wallet session/RLS queries, validated ledger/cursor/entry parameters, 25-entry keyset pages ordered by timestamp and ID, bounded active holds with explicit overflow disclosure, and owned award/redemption/reversal details. Errors do not leak SQL or become zero balances. No schema, policy, dependency or shared navigation changes.
+- Added loading, empty, invalid-link and recoverable error states using existing components/tokens. Ledger dates use Asia/Kolkata; amounts remain separate XP/VC units.
+- **Validation:** 24 new tests passed (15 query/pagination, 6 rendered-component, 3 real local Supabase/Auth integration); 20 existing benefit tests passed; 68 relevant pgTAP tests passed. `npm run check` and production `npm run build` passed. Unauthenticated wallet routes redirect to login; `/login` returns HTTP 200. Temporary local Auth fixture was deleted; zero Auth users remained.
+- **Known baseline:** full `npm run db:test` still reports 23 files / 492 tests / FAIL, with the same seven fixture errors in reporting, diagnostics, admissions, identity and placement (files 15, 16_f04, 17_f04, 18_f04, 19_f03, 20_f02, 21_f08). No failing suite was weakened or edited. Google browser sign-in remains deferred, so interactive authenticated browser acceptance is pending; component rendering and genuine session/API reads are covered separately.
+- **Test commands:** `node src/features/rewards/__tests__/run-wallet-tests.mjs` (unit/render; local tests skip); `RUN_LOCAL_WALLET_TESTS=1 node --env-file=.env.local src/features/rewards/__tests__/run-wallet-tests.mjs` (includes three local-only integration checks). The integration fixture uses the admin API only to create/delete a temporary account; all wallet reads use a normal authenticated client and RLS. No grants or policies are changed.
+
 ---
 
 ## Task 33 — Remove Unsafe F30 RPC Fallback (F-LOW-01 Resolution)

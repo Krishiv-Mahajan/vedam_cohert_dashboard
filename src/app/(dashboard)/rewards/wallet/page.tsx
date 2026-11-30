@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
+import { WalletView } from "@/features/rewards/components/wallet-view";
+
+export const metadata = { title: "My Wallet | Vedam Cohort" };
+
+export default async function WalletPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const result = await loadOwnWallet(await createClient(), await searchParams);
+  if (!result.ok && result.code === "unauthenticated")
+    redirect("/login?returnTo=%2Frewards%2Fwallet");
+  return (
+    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <header className="space-y-4">
+        <Button asChild variant="outline">
+          <Link href="/rewards">
+            <ArrowLeft aria-hidden="true" />
+            Rewards
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">My wallet</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Understand your contribution recognition, reward balance and
+            reservations.
+          </p>
+        </div>
+      </header>
+      {result.ok ? (
+        <WalletView data={result.data} />
+      ) : (
+        <div className="space-y-4">
+          <ErrorState
+            title={
+              result.code === "invalid_query"
+                ? "Invalid wallet link"
+                : "Wallet unavailable"
+            }
+            message={result.message}
+          />
+          <Button asChild variant="outline">
+            <Link href="/rewards/wallet">Open latest wallet entries</Link>
+          </Button>
+        </div>
+      )}
+    </main>
+  );
+}
