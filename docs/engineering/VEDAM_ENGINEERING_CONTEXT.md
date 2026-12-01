@@ -7,6 +7,25 @@
 
 ---
 
+## Local F18 security hardening — 2026-12-01
+
+The later [PR2 security review](PR2_SECURITY_REVIEW.md) supersedes the initial
+no-schema-change implementation note below. A local-only migration now aligns
+catalogue Data API SELECT authorization with Rewards membership/staff capability;
+31 database checks and 32 catalogue tests pass. Five inherited dependency audit
+entries (two underlying advisories) remain unresolved. No PR has been raised.
+
+## Local F18 catalogue implementation — 2026-12-01
+
+Local work on `feat/f18-rewards-catalogue` adds `/rewards/catalogue` independently
+of PR1. It reads published merchandise/benefits, approved terms, exact variants
+and the caller's available VC under session/RLS and Rewards capability checks.
+No reservation mutations, schema changes, invented reward kinds or live policy
+resolutions are included. See the latest implementation-log entry for test
+commands, the 29 new tests and 13 new transactional database checks. The seven
+base fixture failures and authenticated Google browser acceptance remain open.
+Per the user, this work has not been committed, pushed or raised as a PR.
+
 ## Instructions for Future AI Coding Agents
 
 All AI coding agents working in this repository **must strictly observe** the following rules:

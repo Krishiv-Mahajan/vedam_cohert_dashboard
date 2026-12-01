@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -90,6 +92,10 @@ export function RewardsHub({
           </div>
         )}
       </div>
+
+      <Button asChild variant="outline" className="min-h-11">
+        <Link href="/rewards/catalogue">Browse all rewards &amp; sizes</Link>
+      </Button>
 
       {/* Wallet Balance Cards (Feature F17 / F18 / F37) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

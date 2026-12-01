@@ -2,6 +2,28 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## Local PR2 security audit — 2026-12-01
+
+- Found and reproduced an inherited database authorization gap: the page denied unadmitted users, but direct authenticated Data API reads returned published items, variants and terms. Three new denial assertions failed before the fix.
+- Added local-only versioned migration `20261201055228_f18_catalogue_read_authorization.sql`: restrictive SELECT capability gates on all three catalogue tables and a narrowly granted private SECURITY INVOKER helper reading existing RLS-protected memberships/grants. Existing writes and valid member/staff reads are preserved; no live policy decision or role grant was created.
+- Expanded validation to 32 catalogue tests and 31 catalogue pgTAP checks. Serial execution of wallet/rewards, security hardening, F37 and catalogue suites passes 116 checks. Full suite remains 24 files / 523 assertions with the same seven existing fixture failures. Local security advisor reports no issues.
+- Post-fix `npm run check` and production build passed. Redacted scan found zero findings in 463 committable files; local secrets remain untracked and absent from browser assets.
+- Dependency audit separately reports five inherited affected package entries / two advisories (critical Windows-specific cross-spawn command injection and moderate minimatch pattern DoS). No package/lockfile upgrade was made. See [PR2_SECURITY_REVIEW.md](PR2_SECURITY_REVIEW.md) for scope, reproduction, patch versions and remaining work.
+- Public type regeneration was checked; unrelated nullable RPC argument changes were not retained because the migration changes only a private helper and policies. No reset, remote deployment, commit, push or PR was performed.
+
+## Local PR2 implementation — F18 rewards catalogue (2026-12-01)
+
+- **Branch/base:** `feat/f18-rewards-catalogue` from `module/wallets-rewards` at `608476f`. Independent of PR1; all changes remain local and uncommitted. The user explicitly requested no PR be raised or branch pushed.
+- Added `/rewards/catalogue` and a link inside the existing Rewards hub, with name search, schema-backed merchandise/benefit filters, published-only item pages, an accessible Radix item drawer and explicit option/size selection. Item and option lists each have validated timestamp/ID keyset pagination. Closing details preserves catalogue filters; focus is restored to the opening control when still connected.
+- Added session-derived own-VC reads and the same Rewards capability gate as the parent route. Staff catalogue queries still explicitly filter published items/variants. Draft items, planning quantities and another member's balance are not projected into the member catalogue.
+- Approved terms display their actual version, hold duration, collection window, cancellation and exchange rules. Missing/superseded/malformed terms never acquire fabricated defaults. Missing/zero/invalid prices never become free offers; unknown stock/balances remain unknown. A missing or foreign variant never falls back to another size.
+- Scope is read-only catalogue browsing and checks. No reservation write or new award/policy API was introduced; the transactional F19 confirmation flow remains PR3. The schema has only `merchandise` and `benefit`, so passes/experiences use existing benefit records rather than an invented `experience` enum.
+- **Validation:** 29 new tests passed (20 query/domain, 7 rendered states, 2 real local Auth boundary checks); 20 existing benefit tests passed; 81 relevant pgTAP checks passed across existing wallet/rewards/F37 files and the new 13-check catalogue/RLS suite. `npm run check` passed without warnings after correcting drawer focus restoration. Production build passed; the redacted secret scan found zero findings across 461 committable files. Local credentials remain ignored/untracked and absent from browser assets.
+- New SQL tests are self-contained and roll back all test users, policy fixtures, stock and wallets. The temporary Auth API fixture was deleted. Verified zero Auth users and zero persisted F18 fixture policies after testing; no database reset or live policy resolution performed.
+- **Known baseline:** full `npm run db:test` ran 24 files / 505 assertions and remains FAIL due to the same seven pre-existing reporting/identity/placement fixture errors. New F18 database checks pass; no existing failures were disabled or edited. Krishiv's separate fix work is not merged into this local branch.
+- **Local smoke check:** dev server on `http://127.0.0.1:3002`; login HTTP 200; catalogue and filtered/detail URLs HTTP 307 to login when unauthenticated. Authenticated Google browser acceptance, including interactive drawer focus/keyboard checks, remains pending credentials. Server-rendered detail states are tested separately and are not claimed as full browser acceptance.
+- **Reproduce:** `RUN_LOCAL_CATALOGUE_TESTS=1 node --env-file=.env.local src/features/rewards/__tests__/run-catalogue-tests.mjs`; `supabase test db supabase/tests/database/22_f18_catalogue_read_scope.test.sql`; `npm run check`; `npm run build`.
+
 ---
 
 ## Task 33 — Remove Unsafe F30 RPC Fallback (F-LOW-01 Resolution)
