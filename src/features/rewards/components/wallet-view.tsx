@@ -243,20 +243,58 @@ export function WalletView({ data }: { data: WalletData }) {
             />
             {detail.award && (
               <>
-                <Detail label="Contribution tier" value={detail.award.tier} />
+                <Detail
+                  label="Original contribution tier"
+                  value={detail.award.tier}
+                />
                 <Detail
                   label="Award issued (IST)"
                   value={formatWalletDate(detail.award.issued_at)}
                 />
               </>
             )}
-            {detail.entry.award_id && (
-              <Detail label="Award reference" value={detail.entry.award_id} />
+            {detail.correction && (
+              <>
+                <Detail
+                  label="Correction outcome"
+                  value={
+                    detail.correction.new_tier
+                      ? `Retiered to ${detail.correction.new_tier}`
+                      : "Award withdrawn"
+                  }
+                />
+                <Detail
+                  label="Correction reason"
+                  value={detail.correction.reason}
+                />
+                <Detail
+                  label="Corrected at (IST)"
+                  value={formatWalletDate(detail.correction.created_at)}
+                />
+                {detail.correction.appeal_decision_id && (
+                  <Detail
+                    label="Appeal decision reference"
+                    value={detail.correction.appeal_decision_id}
+                  />
+                )}
+              </>
             )}
-            {detail.entry.correction_id && (
+            {detail.original && (
+              <>
+                <Detail
+                  label="Original entry context"
+                  value={`${walletEntryLabel(detail.original.kind)} · ${formatWalletAmount(detail.original.amount, input.ledger, true)}`}
+                />
+                <Detail label="Original entry ID" value={detail.original.id} />
+              </>
+            )}
+            {detail.award && (
+              <Detail label="Award reference" value={detail.award.id} />
+            )}
+            {detail.correction && (
               <Detail
                 label="Correction reference"
-                value={detail.entry.correction_id}
+                value={detail.correction.id}
               />
             )}
             {detail.entry.reverses_transaction_id && (

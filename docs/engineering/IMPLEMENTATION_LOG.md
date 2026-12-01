@@ -2,6 +2,16 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR1 review remediation — 2026-12-01
+
+- Addressed the four changes requested by Krishiv on PR #24 without resuming PR2.
+- `/rewards/wallet` now gates access through the same `getUserAuthorization` + `canAccessRewards` capability check as Rewards. Authentication failure redirects to login, denied capabilities redirect to access denied, and failed authorization reads never proceed to wallet reads.
+- Owned correction details now read `award_corrections` under RLS and distinguish the original award tier from the replacement tier or withdrawn outcome, preserving correction reason and appeal reference.
+- Reversals now follow their original transaction in the same wallet and selected ledger before reading associated award/reservation context. No global fallback lookup is used for inaccessible original entries.
+- Added sanitized operational diagnostics containing a fixed operation/category and validated error code. Raw SQL/exception messages, wallet contents, IDs and query parameters are never logged by the wallet loader.
+- Validation: 39 wallet tests passed, including live local Auth/RLS reads; `npm run check` passed; both relevant database files passed all 68 pgTAP tests. No schema, auth policy, dependency or other module changes. Production build passed; the final staged secret scan is recorded in the PR description.
+- The seven pre-existing database fixture failures remain separate; Krishiv confirmed them on development and stated in his review that he is handling separate fixes. Google browser sign-in acceptance remains deferred. No approval or merge is implied by these code fixes; reviewer re-approval is required.
+
 ## PR1 — F17 member wallet and posted history
 
 - **Date:** 2026-11-30. **Branch/base:** `feat/f17-wallet-history` → `module/wallets-rewards`, based on development `608476f`.

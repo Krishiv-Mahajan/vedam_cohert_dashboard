@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { getWalletAccess } from "../queries/get-wallet-access";
 import { loadOwnWallet } from "../queries/load-own-wallet";
 
 // Opt in with RUN_LOCAL_WALLET_TESTS=1 and Node's --env-file=.env.local.
@@ -68,6 +69,9 @@ describe(
       const result = await loadOwnWallet(anonymous, {});
       assert.equal(result.ok, false);
       if (!result.ok) assert.equal(result.code, "unauthenticated");
+    });
+    it("denies direct wallet-route admission for a real account without Rewards capability", async () => {
+      assert.equal(await getWalletAccess(member), "forbidden");
     });
     it("reads a genuine signed-in user's empty wallet through PostgREST and RLS", async () => {
       const verified = await member.auth.getUser();

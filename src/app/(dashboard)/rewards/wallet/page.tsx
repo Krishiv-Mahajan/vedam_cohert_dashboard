@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
+import { getWalletAccess } from "@/features/rewards/queries/get-wallet-access";
 import { WalletView } from "@/features/rewards/components/wallet-view";
 
 export const metadata = { title: "My Wallet | Vedam Cohort" };
@@ -14,7 +15,20 @@ export default async function WalletPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const result = await loadOwnWallet(await createClient(), await searchParams);
+  const supabase = await createClient();
+  const access = await getWalletAccess(supabase);
+  if (access === "unauthenticated")
+    redirect("/login?returnTo=%2Frewards%2Fwallet");
+  if (access === "forbidden") redirect("/access-denied");
+  // Never read wallet data when the capability lookup itself failed.
+  const result =
+    access === "unavailable"
+      ? {
+          ok: false as const,
+          code: "unavailable" as const,
+          message: "Your wallet could not be loaded. Please try again.",
+        }
+      : await loadOwnWallet(supabase, await searchParams);
   if (!result.ok && result.code === "unauthenticated")
     redirect("/login?returnTo=%2Frewards%2Fwallet");
   return (

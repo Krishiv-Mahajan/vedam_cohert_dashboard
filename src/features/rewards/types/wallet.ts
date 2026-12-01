@@ -54,6 +54,16 @@ export type WalletHold = Pick<
 >;
 export type WalletEntryDetail = {
   entry: WalletEntry;
+  original: WalletEntry | null;
+  correction: Pick<
+    Database["public"]["Tables"]["award_corrections"]["Row"],
+    | "id"
+    | "award_id"
+    | "new_tier"
+    | "reason"
+    | "appeal_decision_id"
+    | "created_at"
+  > | null;
   award: Pick<
     Database["public"]["Tables"]["contribution_awards"]["Row"],
     "id" | "tier" | "issued_at"
