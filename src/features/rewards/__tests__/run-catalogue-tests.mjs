@@ -7,3 +7,5 @@ const jiti = createJiti(import.meta.url, {
 await jiti.import("./catalogue.test.ts");
 await jiti.import("./catalogue-view.test.ts");
 await jiti.import("./catalogue-local.test.ts");
+
+await jiti.import("./catalogue-import-preview.test.ts");

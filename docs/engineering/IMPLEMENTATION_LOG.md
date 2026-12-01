@@ -2,6 +2,15 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR2 Qodo remediation — 2026-12-02
+
+- Addressed Qodo findings 2–5 on PR #27: meaningful keyboard focus fallback for direct/removed-opener detail views; non-identifying authorization diagnostics and generic error returns; catalogue diagnostic codes/categories plus sanitized source-location traces for unexpected failures; authorized inventory import key lookup that fails closed instead of labelling unreadable existing SKUs as new.
+- Finding 1 did not reproduce: existing permissive publication policies already admit platform admins after the restrictive capability check. Added four database regressions for published item/variant/approved-term visibility and immediate revocation; no redundant permissive policies or broader access were added.
+- Added migration `20261201183458_f18_review_read_compatibility.sql` without rewriting the applied catalogue migration. A private, narrowly authorized SECURITY DEFINER helper checks current global admin/governance or global/matching-cohort curriculum grants and returns only requested existing SKU/UUID identifiers (maximum 1000 per call). The public wrapper is SECURITY INVOKER. Anonymous/PUBLIC execution is revoked; no stock/price/terms exposure or write is added. Applied locally only.
+- Cross-owner touch points for Krishiv review: shared Identity authorization diagnostics/error string and its existing test, the F33 import action/new key loader, the public RPC contract and generated types. Grant eligibility and import permissions are unchanged. The user requested remediation of all review findings; owner review remains required before merging.
+- Validation: 38 catalogue/import tests, 39 wallet regressions, 44 existing auth checks, 23 existing import checks, 3 isolated real-Chromium/Radix keyboard scenarios and 160 relevant pgTAP assertions pass (47 catalogue/import security checks). Full database run remains FAIL in the same seven baseline fixture files: 24 files / 539 executed assertions. No failing suite was skipped or weakened; one auth test expecting raw error text was updated to require its sanitized replacement.
+- `npm run check`, production build and local security advisor pass. Public types regenerated, retaining only the new RPC and preserving unrelated existing nullable contracts. No dependency changes, hosted migration, database reset or fake application auth. The browser harness tests the real drawer in isolation; authenticated full-app Google acceptance remains pending. Dependency advisories and baseline fixture fixes remain separate.
+
 ## PR2 base synchronization — 2026-12-01
 
 - Merged `module/wallets-rewards` at `b8cefb4`, which now includes merged PR #24. Resolved only the two engineering-document conflicts by retaining both F17 and F18 entries.

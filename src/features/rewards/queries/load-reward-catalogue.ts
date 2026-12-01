@@ -43,12 +43,36 @@ function memberItem(row: ItemRow): CatalogueItem {
     ),
   };
 }
-function diagnostic(operation: string) {
-  // Never log DB messages, query parameters, member identity or wallet contents.
-  console.error("[REWARDS_CATALOGUE_READ_FAILED]", { operation });
+function diagnostic(operation: string, error?: unknown) {
+  const code =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    /^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(error.code)
+      ? error.code
+      : "unknown";
+  // Trace only our fixed source file/line locations; never copy exception text,
+  // arbitrary stack paths, query parameters, member IDs or DB messages.
+  const trace =
+    operation === "unexpected"
+      ? [
+          ...(new Error().stack ?? "").matchAll(
+            /load-reward-catalogue\.(?:ts|js):[0-9]+:[0-9]+/g,
+          ),
+        ]
+          .map(([frame]) => frame)
+          .slice(0, 4)
+      : undefined;
+  console.error("[REWARDS_CATALOGUE_READ_FAILED]", {
+    operation,
+    code,
+    category: error instanceof Error ? "exception" : "read_or_validation",
+    ...(trace ? { trace } : {}),
+  });
 }
-const failure = (operation: string): CatalogueResult => {
-  diagnostic(operation);
+const failure = (operation: string, error?: unknown): CatalogueResult => {
+  diagnostic(operation, error);
   return {
     ok: false,
     code: "unavailable",
@@ -115,9 +139,9 @@ export async function loadRewardCatalogue(
         .eq("user_id", user.id)
         .maybeSingle(),
     ]);
-    if (itemsRes.error) return failure("items");
+    if (itemsRes.error) return failure("items", itemsRes.error);
     let availableVc: number | null = null;
-    if (balanceRes.error) diagnostic("balance");
+    if (balanceRes.error) diagnostic("balance", balanceRes.error);
     else if (!balanceRes.data) availableVc = 0;
     else if (
       typeof balanceRes.data.vc_available === "number" &&
@@ -141,7 +165,7 @@ export async function loadRewardCatalogue(
       .eq("id", query.item)
       .eq("status", "published")
       .maybeSingle();
-    if (itemRes.error) return failure("item_detail");
+    if (itemRes.error) return failure("item_detail", itemRes.error);
     if (!itemRes.data)
       return { ok: true, data: { ...data, itemUnavailable: true } };
     const item = memberItem(itemRes.data);
@@ -182,9 +206,10 @@ export async function loadRewardCatalogue(
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
-    if (variantsRes.error) return failure("variants");
-    if (termsRes.error) return failure("terms");
-    if (selectedRes.error) return failure("selected_variant");
+    if (variantsRes.error) return failure("variants", variantsRes.error);
+    if (termsRes.error) return failure("terms", termsRes.error);
+    if (selectedRes.error)
+      return failure("selected_variant", selectedRes.error);
     const t = termsRes.data;
     let terms: CatalogueTerms | null = null;
     if (
@@ -215,7 +240,7 @@ export async function loadRewardCatalogue(
         },
       },
     };
-  } catch {
-    return failure("unexpected");
+  } catch (error) {
+    return failure("unexpected", error);
   }
 }

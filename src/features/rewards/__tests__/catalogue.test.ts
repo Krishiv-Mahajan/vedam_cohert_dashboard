@@ -498,3 +498,69 @@ describe("F18 security audit regressions", () => {
       assert.ok(!JSON.stringify(logs).includes(value));
   });
 });
+
+describe("F18 review diagnostic regressions", () => {
+  for (const table of ["cohort_memberships", "role_grants"]) {
+    it(`sanitizes shared authorization logs when ${table} fails`, async () => {
+      const logs: unknown[][] = [];
+      const saved = console.error;
+      console.error = (...args: unknown[]) => {
+        logs.push(args);
+      };
+      try {
+        const { db, requests } = client({ fail: table });
+        const result = await loadRewardCatalogue(db, {});
+        assert.equal(result.ok, false);
+        assert.doesNotMatch(JSON.stringify(result), /private connection|SQL/);
+        assert.ok(
+          !requests.some(({ url }) => url.pathname.endsWith("reward_items")),
+        );
+        const output = JSON.stringify(logs);
+        assert.match(output, new RegExp(table));
+        assert.match(output, /XX000/);
+        for (const secret of [
+          ids.user,
+          "private connection",
+          "SQL",
+          "userId",
+          "details",
+          "hint",
+        ])
+          assert.ok(!output.includes(secret));
+      } finally {
+        console.error = saved;
+      }
+    });
+  }
+  it("records safe database codes and rejects arbitrary error-code payloads", async () => {
+    const logs: unknown[][] = [];
+    const saved = console.error;
+    console.error = (...args: unknown[]) => {
+      logs.push(args);
+    };
+    try {
+      await loadRewardCatalogue(client({ fail: "reward_variants" }).db, {
+        item: ids.item,
+      });
+      assert.match(JSON.stringify(logs), /XX000/);
+      const { db } = client();
+      db.auth.getUser = async () => {
+        throw Object.assign(new Error("secret-message"), {
+          code: "secret-code",
+        });
+      };
+      await loadRewardCatalogue(db, {});
+      const output = JSON.stringify(logs);
+      assert.match(output, /unexpected/);
+      assert.match(output, /unknown/);
+      assert.match(output, /trace/);
+      assert.match(output, /load-reward-catalogue/);
+      assert.doesNotMatch(
+        output,
+        /secret-message|secret-code|private connection/,
+      );
+    } finally {
+      console.error = saved;
+    }
+  });
+});

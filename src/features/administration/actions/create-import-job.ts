@@ -1,5 +1,6 @@
 "use server";
 
+import { loadInventoryImportKeys } from "../queries/load-inventory-import-keys";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
@@ -110,15 +111,15 @@ export async function createImportJob(
         }
       }
     } else if (importType === "inventory_plan") {
-      const { data: variantsData } = await supabase
-        .from("reward_variants")
-        .select("sku, id");
-      if (variantsData) {
-        for (const v of variantsData) {
-          if (v.sku) existingKeys.add(v.sku);
-          if (v.id) existingKeys.add(v.id);
-        }
+      const keys = await loadInventoryImportKeys(supabase, cohortId, rawRows);
+      if (!keys) {
+        return {
+          success: false,
+          error:
+            "Inventory import preview could not be verified. Please try again.",
+        };
       }
+      for (const key of keys) existingKeys.add(key);
     }
 
     // 3. Compute checksum & validate preview

@@ -1,7 +1,52 @@
 # PR2 local security review — 1 December 2026
 
-Scope: uncommitted F18 catalogue on `feat/f18-rewards-catalogue`, based on
-`608476f`. No commit, push, PR, hosted migration or production access occurred.
+Original audit scope: local F18 catalogue on `feat/f18-rewards-catalogue`, based
+on `608476f`. That audit preceded publication. PR #27 is now open and includes
+merged PR #24 from the module base. No hosted migration or production access occurred.
+
+## Qodo follow-up — 2 December 2026
+
+- **Platform-admin catalogue:** not reproducible. Existing permissive publication
+  policies already allow published rows once the restrictive gate passes. Four
+  additional real-RLS checks prove published-only items/variants, approved terms
+  and immediate revocation. No extra permissive grant was necessary.
+- **Drawer focus:** direct/reloaded detail views and disconnected or unsuitable
+  openers fall back to the stable catalogue search input. A connected, meaningful
+  opener still receives focus. Three isolated real-Chromium/Radix keyboard tests
+  cover direct, opener and removed-opener cases, including Tab containment/Escape.
+- **Shared authorization privacy:** removes account IDs and raw message/details/
+  hint from Identity logs and its returned error. Membership and grant failures
+  emit only the fixed query name and validated database code. Updated the legacy
+  auth assertion that expected raw diagnostic text; all 44 auth checks pass.
+- **Catalogue diagnostics:** records validated database codes, fixed categories
+  and safe diagnostic source locations for unexpected exceptions when available.
+  Exception text, arbitrary stack paths, query values and identities are excluded.
+- **Import regression:** new versioned migration
+  `20261201183458_f18_review_read_compatibility.sql` adds an authorized identifier
+  lookup. A private SECURITY DEFINER helper checks the same current global admin/
+  governance or global/matching-cohort curriculum permission as Imports and returns
+  only caller-requested existing keys, bounded to 1000 per call. The public wrapper
+  is SECURITY INVOKER with anonymous/PUBLIC execution revoked. The action batches
+  validated keys and fails closed if lookup fails. No stock, price or terms rows
+  become available to curriculum leads. Existing draft SKUs are recognized too.
+- **Owner review:** shared Identity/F33 and public RPC/type changes require
+  Krishiv's review. No grant rules/import eligibility changed. Original catalogue
+  migration was not rewritten; only the new migration was applied locally.
+
+Current validation: **38** catalogue/import tests, **39** wallet tests, **44** auth
+checks, **23** import checks, **3** browser component scenarios and **160** relevant
+database assertions (**47** catalogue/import security assertions) pass. Check/build
+and local security advisor pass. Full database run remains **FAIL**, with the same
+seven baseline fixture files (24 files / 539 executed assertions). No reset was
+performed. Public types were regenerated; unrelated nullable-RPC drift excluded.
+The dependency advisories below and authenticated full-app Google acceptance
+remain unresolved. The earlier audit counts below are historical.
+
+To reproduce the isolated browser checks, install `playwright` and `esbuild` in
+an external temporary package directory, install its Chromium headless shell, and
+set `CATALOGUE_BROWSER_TOOLS` to that directory before running
+`node src/features/rewards/__tests__/run-catalogue-focus-browser.mjs`. No test route,
+application auth bypass or runtime dependency was added.
 
 ## Confirmed finding and local fix
 

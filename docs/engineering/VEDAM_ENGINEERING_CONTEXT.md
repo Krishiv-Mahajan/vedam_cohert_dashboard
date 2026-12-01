@@ -7,6 +7,20 @@
 
 ---
 
+## F18 Qodo review remediation — 2026-12-02
+
+PR #27 adds safe shared authorization diagnostics, catalogue error codes and
+sanitized diagnostic trace locations, meaningful drawer focus restoration, and
+a scoped identifier-only F33 inventory preview RPC. The earlier platform-admin
+empty-catalogue finding was not reproducible; four RLS regressions preserve
+published-only admin reads without widening access. The new migration is
+`20261201183458_f18_review_read_compatibility.sql`; public types include its wrapper.
+Krishiv should review the Identity/F33/shared contract touch points before merge.
+See the implementation log and updated PR2 security review for 38 catalogue/import
+tests, three real-browser component scenarios and 160 relevant database checks.
+The seven fixture failures, dependency advisories and full-app Google acceptance
+remain open; the isolated browser harness does not bypass application auth.
+
 ## F18 PR2 integration status — 2026-12-01
 
 PR #27 now includes the updated `module/wallets-rewards` base (`b8cefb4`),

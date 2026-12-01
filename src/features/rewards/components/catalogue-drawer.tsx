@@ -34,7 +34,22 @@ export function CatalogueDrawer({
         <Dialog.Content
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (returnFocusTo?.isConnected) returnFocusTo.focus();
+            const meaningfulOpener =
+              returnFocusTo?.isConnected &&
+              returnFocusTo !== document.body &&
+              returnFocusTo !== document.documentElement &&
+              returnFocusTo.getClientRects().length > 0 &&
+              returnFocusTo.matches(
+                "a[href],button,input,select,textarea,[tabindex]",
+              ) &&
+              !returnFocusTo.matches(
+                ":disabled,[inert],[aria-disabled='true']",
+              ) &&
+              !returnFocusTo.closest("[inert],[aria-hidden='true']");
+            const target = meaningfulOpener
+              ? returnFocusTo
+              : document.getElementById("catalogue-search");
+            target?.focus({ preventScroll: true });
           }}
           className="fixed inset-y-0 right-0 z-50 w-full max-w-2xl overflow-y-auto border-l border-border bg-card p-5 shadow-xl outline-none sm:p-8"
         >

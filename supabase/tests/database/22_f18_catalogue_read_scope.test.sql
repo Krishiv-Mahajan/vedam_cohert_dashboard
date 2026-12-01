@@ -2,7 +2,7 @@
 -- Policy approvals below are test fixtures only, never live policy decisions.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(47);
 
 insert into auth.users (id, email) values
  ('18000000-0000-4000-8000-000000000001', 'catalogue-drafter@test.local'),
@@ -119,5 +119,41 @@ select is((select count(*) from public.reward_variants), 0::bigint, 'Withdrawal 
 select ok(not (select prosecdef from pg_proc where oid='private.can_read_reward_catalogue()'::regprocedure), 'Catalogue helper does not bypass RLS with SECURITY DEFINER');
 select ok(not has_function_privilege('anon', 'private.can_read_reward_catalogue()', 'EXECUTE'), 'Anonymous role cannot execute the private capability helper');
 select is((select count(*) from pg_policies where schemaname='public' and tablename in ('reward_items','reward_variants','reward_offer_terms') and permissive='RESTRICTIVE'), 3::bigint, 'All three catalogue tables require the capability in addition to permissive policies');
+-- Platform admins already inherit published reads from the existing permissive
+-- member policies; a restrictive policy grants nothing but does not remove these.
+reset role;
+insert into public.role_grants (id, user_id, role, scope_type, reason, requested_by, status, decided_by, decided_at) values
+ ('19000000-0000-4000-8000-000000000006', '18000000-0000-4000-8000-000000000004', 'platform_admin', 'global', 'F18 admin regression', '18000000-0000-4000-8000-000000000003', 'active', '18000000-0000-4000-8000-000000000002', now());
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"18000000-0000-4000-8000-000000000004","role":"authenticated"}';
+select is((select count(*) from public.reward_items), 2::bigint, 'Platform admin without membership sees published items');
+select is((select count(*) from public.reward_variants), 3::bigint, 'Platform admin sees published variants under published parents only');
+select is((select count(*) from public.reward_offer_terms), 1::bigint, 'Platform admin sees approved terms only');
+reset role;
+update public.role_grants set status='revoked', revoked_by='18000000-0000-4000-8000-000000000002', revoked_at=now(), revoke_reason='Admin revocation regression' where id='19000000-0000-4000-8000-000000000006';
+set local role authenticated;
+select is((select count(*) from public.reward_items), 0::bigint, 'Revoked platform admin loses catalogue reads');
+-- F33 lookup is deliberately separate from catalogue reads and writes.
+select throws_ok($$ select * from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', array['F18-S']) $$, '42501', null, 'Unprivileged account cannot probe inventory identifiers');
+reset role;
+insert into public.role_grants (id, user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at) values
+ ('19000000-0000-4000-8000-000000000007', '18000000-0000-4000-8000-000000000001', 'curriculum_lead', 'cohort', '18700000-0000-4000-8000-000000000001', 'F33 preview regression', '18000000-0000-4000-8000-000000000003', 'active', '18000000-0000-4000-8000-000000000002', now());
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"18000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select is((select count(*) from public.reward_variants), 0::bigint, 'Curriculum import permission does not expose catalogue prices or stock');
+select results_eq($$ select existing_key from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', array['F18-S', 'F18-L', 'F18-NEW', 'F18-S']) order by existing_key $$, $$ values ('F18-L'::text), ('F18-S'::text) $$, 'Matching curriculum lead receives only requested existing keys including drafts');
+select throws_ok($$ select * from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000002', array['F18-S']) $$, '42501', null, 'Curriculum lead cannot use another cohort scope');
+select throws_ok($$ select * from public.get_inventory_import_existing_keys(null, array['F18-S']) $$, '42501', null, 'Null cohort never expands to global scope');
+select throws_ok($$ select * from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', array_fill('F18-S'::text, array[1001])) $$, '22023', null, 'Identifier lookup is bounded to 1000 keys per call');
+select throws_ok($$ select * from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', array[null::text]) $$, '22023', null, 'Null identifier is rejected');
+select is((select count(*) from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', '{}'::text[])), 0::bigint, 'Empty lookup returns no inventory identifiers');
+reset role;
+update public.role_grants set status='revoked', revoked_by='18000000-0000-4000-8000-000000000002', revoked_at=now(), revoke_reason='F33 regression revocation' where id='19000000-0000-4000-8000-000000000007';
+set local role authenticated;
+select throws_ok($$ select * from public.get_inventory_import_existing_keys('18700000-0000-4000-8000-000000000001', array['F18-S']) $$, '42501', null, 'Revoked import permission immediately blocks identifier lookup');
+select ok(not has_function_privilege('anon', 'public.get_inventory_import_existing_keys(uuid,text[])', 'EXECUTE'), 'Anonymous role cannot invoke identifier lookup');
+select ok(not (select prosecdef from pg_proc where oid='public.get_inventory_import_existing_keys(uuid,text[])'::regprocedure), 'Exposed lookup wrapper is SECURITY INVOKER');
+reset role;
+select is((select received_qty from public.reward_variants where sku='F18-S'), 5, 'Preview lookup does not change stock');
 select * from finish();
 rollback;

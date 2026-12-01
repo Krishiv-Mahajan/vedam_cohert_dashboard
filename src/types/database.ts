@@ -7083,6 +7083,12 @@ export type Database = {
         };
         Returns: string;
       };
+      get_inventory_import_existing_keys: {
+        Args: { p_cohort_id: string; p_keys: string[] };
+        Returns: {
+          existing_key: string;
+        }[];
+      };
       get_programme_health_reporting_data: {
         Args: { p_cohort_id: string; p_track_id?: string | null };
         Returns: Json;
