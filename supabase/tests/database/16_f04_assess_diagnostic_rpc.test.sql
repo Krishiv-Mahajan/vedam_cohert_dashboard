@@ -24,6 +24,23 @@ insert into public.cohorts (id, code, name, intake_number, eligible_academic_yea
   ('d1000000-0000-0000-0000-000000000001', 'DTEST', 'Diagnostic Test Cohort', 999, array[1]::smallint[])
 on conflict do nothing;
 
+insert into public.policies (id, key, title) values
+  ('d0500000-0000-0000-0000-000000000001', 'consent', 'Consent Policy')
+on conflict do nothing;
+
+insert into public.policy_versions (
+  id, policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+) values (
+  'd0600000-0000-0000-0000-000000000001',
+  'd0500000-0000-0000-0000-000000000001',
+  1,
+  'approved',
+  'd0000000-0000-0000-0000-000000000004',
+  'd0000000-0000-0000-0000-000000000005',
+  now(),
+  now()
+) on conflict do nothing;
+
 -- Active curriculum lead grant for staff_curriculum
 insert into public.role_grants (
   id, user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at
