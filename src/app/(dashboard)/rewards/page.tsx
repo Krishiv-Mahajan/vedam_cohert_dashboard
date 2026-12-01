@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
@@ -70,6 +72,11 @@ export default async function RewardsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex justify-end">
+        <Button asChild variant="outline">
+          <Link href="/rewards/wallet">My wallet &amp; history</Link>
+        </Button>
+      </div>
       <RewardsHub
         wallet={walletRes.data}
         publishedBenefits={publishedRes.data}

@@ -7,6 +7,28 @@
 
 ---
 
+## F17 review updates — 2026-12-01
+
+PR #24's wallet route now applies the parent Rewards capability gate before any
+wallet reads. Entry details resolve correction outcomes and same-wallet,
+same-ledger reversal context under RLS. Loader diagnostics log only fixed
+operations/messages and validated error codes. The wallet suite now has 39
+passing tests, including the direct-access guard, source resolution and log
+privacy regressions. See the implementation log and PR description for validation
+and remaining acceptance limitations.
+
+## F17 wallet implementation — 2026-11-30
+
+PR1 on `feat/f17-wallet-history` adds the read-only member wallet at
+`/rewards/wallet` under module 6. See the latest entry in
+[IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) for scope and reproducible tests.
+`loadOwnWallet` resolves the user through server-validated Auth and reads existing
+wallet/ledger tables under RLS; URL parameters cannot choose an owner or wallet.
+It does not create awards, ledgers, grants or policy decisions. The original
+header below/above records older foundation work; inspect source for current
+feature inventory. Full-suite baseline fixture failures and deferred Google
+browser sign-in remain outstanding acceptance limitations.
+
 ## Instructions for Future AI Coding Agents
 
 All AI coding agents working in this repository **must strictly observe** the following rules:
