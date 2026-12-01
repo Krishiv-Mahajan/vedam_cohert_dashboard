@@ -46,6 +46,23 @@ insert into public.role_grants (
 ) on conflict do nothing;
 
 -- Resolve D07 in this test transaction to allow submitted application fixtures
+insert into public.policies (id, key, title) values
+  ('a0500000-0000-0000-0000-000000000001', 'consent', 'Consent Policy')
+on conflict do nothing;
+
+insert into public.policy_versions (
+  id, policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+) values (
+  'a0600000-0000-0000-0000-000000000001',
+  'a0500000-0000-0000-0000-000000000001',
+  1,
+  'approved',
+  'a0000000-0000-0000-0000-000000000005',
+  'a0000000-0000-0000-0000-000000000006',
+  now(),
+  now()
+) on conflict do nothing;
+
 update public.policy_decisions
 set status = 'resolved',
     resolved_by_version_id = (
@@ -196,14 +213,14 @@ select lives_ok(
 
 -- Test 9b: Transition to needs_information without reason is rejected
 select throws_matching(
-  $$ select public.decide_application('a1500000-0000-0000-0000-000000000008', 'needs_information', '   ') $$,
+  $$ select public.decide_application('a1500000-0000-0000-0000-000000000003', 'needs_information', '   ') $$,
   'A non-empty reason is required',
   'Test 9b: Transition to needs_information without non-empty reason is rejected'
 );
 
 -- Test 9c: Transition to declined without reason is rejected
 select throws_matching(
-  $$ select public.decide_application('a1500000-0000-0000-0000-000000000008', 'declined', null) $$,
+  $$ select public.decide_application('a1500000-0000-0000-0000-000000000003', 'declined', null) $$,
   'A non-empty reason is required',
   'Test 9c: Transition to declined without reason is rejected'
 );
