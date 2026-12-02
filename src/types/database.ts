@@ -7183,6 +7183,14 @@ export type Database = {
         Args: { p_request_id: string; p_variant_id: string };
         Returns: string;
       };
+      reserve_reward_confirmed: {
+        Args: {
+          p_expected_snapshot: Json;
+          p_request_id: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
       resolve_repository_classifications: {
         Args: { p_at?: string; p_repository_ids: string[] };
         Returns: {
