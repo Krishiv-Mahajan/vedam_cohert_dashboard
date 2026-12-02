@@ -7,6 +7,48 @@
 
 ---
 
+## F18 Qodo review remediation — 2026-12-02
+
+PR #27 adds safe shared authorization diagnostics, catalogue error codes and
+sanitized diagnostic trace locations, meaningful drawer focus restoration, and
+a scoped identifier-only F33 inventory preview RPC. The earlier platform-admin
+empty-catalogue finding was not reproducible; four RLS regressions preserve
+published-only admin reads without widening access. The new migration is
+`20261201183458_f18_review_read_compatibility.sql`; public types include its wrapper.
+Krishiv should review the Identity/F33/shared contract touch points before merge.
+See the implementation log and updated PR2 security review for 38 catalogue/import
+tests, three real-browser component scenarios and 160 relevant database checks.
+The seven fixture failures, dependency advisories and full-app Google acceptance
+remain open; the isolated browser harness does not bypass application auth.
+
+## F18 PR2 integration status — 2026-12-01
+
+PR #27 now includes the updated `module/wallets-rewards` base (`b8cefb4`),
+including merged wallet PR #24. Both F17 and F18 documentation histories are
+preserved. This status supersedes the earlier local-only/no-PR notes below;
+catalogue code and its security migration are unchanged by the conflict resolution.
+The dependency advisories, baseline fixture failures and Google browser acceptance
+remain documented limitations.
+
+## Local F18 security hardening — 2026-12-01
+
+The later [PR2 security review](PR2_SECURITY_REVIEW.md) supersedes the initial
+no-schema-change implementation note below. A local-only migration now aligns
+catalogue Data API SELECT authorization with Rewards membership/staff capability;
+31 database checks and 32 catalogue tests pass. Five inherited dependency audit
+entries (two underlying advisories) remain unresolved. No PR has been raised.
+
+## Local F18 catalogue implementation — 2026-12-01
+
+Local work on `feat/f18-rewards-catalogue` adds `/rewards/catalogue` independently
+of PR1. It reads published merchandise/benefits, approved terms, exact variants
+and the caller's available VC under session/RLS and Rewards capability checks.
+No reservation mutations, schema changes, invented reward kinds or live policy
+resolutions are included. See the latest implementation-log entry for test
+commands, the 29 new tests and 13 new transactional database checks. The seven
+base fixture failures and authenticated Google browser acceptance remain open.
+Per the user, this work has not been committed, pushed or raised as a PR.
+
 ## F17 review updates — 2026-12-01
 
 PR #24's wallet route now applies the parent Rewards capability gate before any

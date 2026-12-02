@@ -2,6 +2,43 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR2 Qodo remediation — 2026-12-02
+
+- Addressed Qodo findings 2–5 on PR #27: meaningful keyboard focus fallback for direct/removed-opener detail views; non-identifying authorization diagnostics and generic error returns; catalogue diagnostic codes/categories plus sanitized source-location traces for unexpected failures; authorized inventory import key lookup that fails closed instead of labelling unreadable existing SKUs as new.
+- Finding 1 did not reproduce: existing permissive publication policies already admit platform admins after the restrictive capability check. Added four database regressions for published item/variant/approved-term visibility and immediate revocation; no redundant permissive policies or broader access were added.
+- Added migration `20261201183458_f18_review_read_compatibility.sql` without rewriting the applied catalogue migration. A private, narrowly authorized SECURITY DEFINER helper checks current global admin/governance or global/matching-cohort curriculum grants and returns only requested existing SKU/UUID identifiers (maximum 1000 per call). The public wrapper is SECURITY INVOKER. Anonymous/PUBLIC execution is revoked; no stock/price/terms exposure or write is added. Applied locally only.
+- Cross-owner touch points for Krishiv review: shared Identity authorization diagnostics/error string and its existing test, the F33 import action/new key loader, the public RPC contract and generated types. Grant eligibility and import permissions are unchanged. The user requested remediation of all review findings; owner review remains required before merging.
+- Validation: 38 catalogue/import tests, 39 wallet regressions, 44 existing auth checks, 23 existing import checks, 3 isolated real-Chromium/Radix keyboard scenarios and 160 relevant pgTAP assertions pass (47 catalogue/import security checks). Full database run remains FAIL in the same seven baseline fixture files: 24 files / 539 executed assertions. No failing suite was skipped or weakened; one auth test expecting raw error text was updated to require its sanitized replacement.
+- `npm run check`, production build and local security advisor pass. Public types regenerated, retaining only the new RPC and preserving unrelated existing nullable contracts. No dependency changes, hosted migration, database reset or fake application auth. The browser harness tests the real drawer in isolation; authenticated full-app Google acceptance remains pending. Dependency advisories and baseline fixture fixes remain separate.
+
+## PR2 base synchronization — 2026-12-01
+
+- Merged `module/wallets-rewards` at `b8cefb4`, which now includes merged PR #24. Resolved only the two engineering-document conflicts by retaining both F17 and F18 entries.
+- Post-merge validation passed: `npm run check`, production build, 32 catalogue tests, 39 wallet tests and 116 relevant database assertions. Staged secret scan found no leaks.
+- PR #27 supersedes the earlier local-only status notes below. Its catalogue code and security migration remain unchanged; the PR is being prepared for review with existing dependency advisories, seven baseline database fixture failures and Google browser acceptance documented.
+
+## Local PR2 security audit — 2026-12-01
+
+- Found and reproduced an inherited database authorization gap: the page denied unadmitted users, but direct authenticated Data API reads returned published items, variants and terms. Three new denial assertions failed before the fix.
+- Added local-only versioned migration `20261201055228_f18_catalogue_read_authorization.sql`: restrictive SELECT capability gates on all three catalogue tables and a narrowly granted private SECURITY INVOKER helper reading existing RLS-protected memberships/grants. Existing writes and valid member/staff reads are preserved; no live policy decision or role grant was created.
+- Expanded validation to 32 catalogue tests and 31 catalogue pgTAP checks. Serial execution of wallet/rewards, security hardening, F37 and catalogue suites passes 116 checks. Full suite remains 24 files / 523 assertions with the same seven existing fixture failures. Local security advisor reports no issues.
+- Post-fix `npm run check` and production build passed. Redacted scan found zero findings in 463 committable files; local secrets remain untracked and absent from browser assets.
+- Dependency audit separately reports five inherited affected package entries / two advisories (critical Windows-specific cross-spawn command injection and moderate minimatch pattern DoS). No package/lockfile upgrade was made. See [PR2_SECURITY_REVIEW.md](PR2_SECURITY_REVIEW.md) for scope, reproduction, patch versions and remaining work.
+- Public type regeneration was checked; unrelated nullable RPC argument changes were not retained because the migration changes only a private helper and policies. No reset, remote deployment, commit, push or PR was performed.
+
+## Local PR2 implementation — F18 rewards catalogue (2026-12-01)
+
+- **Branch/base:** `feat/f18-rewards-catalogue` from `module/wallets-rewards` at `608476f`. Independent of PR1; all changes remain local and uncommitted. The user explicitly requested no PR be raised or branch pushed.
+- Added `/rewards/catalogue` and a link inside the existing Rewards hub, with name search, schema-backed merchandise/benefit filters, published-only item pages, an accessible Radix item drawer and explicit option/size selection. Item and option lists each have validated timestamp/ID keyset pagination. Closing details preserves catalogue filters; focus is restored to the opening control when still connected.
+- Added session-derived own-VC reads and the same Rewards capability gate as the parent route. Staff catalogue queries still explicitly filter published items/variants. Draft items, planning quantities and another member's balance are not projected into the member catalogue.
+- Approved terms display their actual version, hold duration, collection window, cancellation and exchange rules. Missing/superseded/malformed terms never acquire fabricated defaults. Missing/zero/invalid prices never become free offers; unknown stock/balances remain unknown. A missing or foreign variant never falls back to another size.
+- Scope is read-only catalogue browsing and checks. No reservation write or new award/policy API was introduced; the transactional F19 confirmation flow remains PR3. The schema has only `merchandise` and `benefit`, so passes/experiences use existing benefit records rather than an invented `experience` enum.
+- **Validation:** 29 new tests passed (20 query/domain, 7 rendered states, 2 real local Auth boundary checks); 20 existing benefit tests passed; 81 relevant pgTAP checks passed across existing wallet/rewards/F37 files and the new 13-check catalogue/RLS suite. `npm run check` passed without warnings after correcting drawer focus restoration. Production build passed; the redacted secret scan found zero findings across 461 committable files. Local credentials remain ignored/untracked and absent from browser assets.
+- New SQL tests are self-contained and roll back all test users, policy fixtures, stock and wallets. The temporary Auth API fixture was deleted. Verified zero Auth users and zero persisted F18 fixture policies after testing; no database reset or live policy resolution performed.
+- **Known baseline:** full `npm run db:test` ran 24 files / 505 assertions and remains FAIL due to the same seven pre-existing reporting/identity/placement fixture errors. New F18 database checks pass; no existing failures were disabled or edited. Krishiv's separate fix work is not merged into this local branch.
+- **Local smoke check:** dev server on `http://127.0.0.1:3002`; login HTTP 200; catalogue and filtered/detail URLs HTTP 307 to login when unauthenticated. Authenticated Google browser acceptance, including interactive drawer focus/keyboard checks, remains pending credentials. Server-rendered detail states are tested separately and are not claimed as full browser acceptance.
+- **Reproduce:** `RUN_LOCAL_CATALOGUE_TESTS=1 node --env-file=.env.local src/features/rewards/__tests__/run-catalogue-tests.mjs`; `supabase test db supabase/tests/database/22_f18_catalogue_read_scope.test.sql`; `npm run check`; `npm run build`.
+
 ## PR1 review remediation — 2026-12-01
 
 - Addressed the four changes requested by Krishiv on PR #24 without resuming PR2.
