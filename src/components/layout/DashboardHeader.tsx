@@ -14,14 +14,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
-import type { NavigationModel } from "./resolve-navigation";
+import type { ClientNavigationModel } from "./resolve-navigation";
 
 interface DashboardHeaderProps {
   user?: {
     email?: string;
     displayName?: string;
   };
-  navigationModel?: NavigationModel;
+  navigationModel?: ClientNavigationModel;
   isStaff?: boolean;
   isStudent?: boolean;
   roleDescription?: string;

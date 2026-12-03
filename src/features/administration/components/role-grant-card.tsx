@@ -6,6 +6,8 @@ import {
   ChevronUp,
   Shield,
   Calendar,
+  Clock,
+  Globe,
   CheckCircle2,
   XCircle,
   ShieldOff,
@@ -23,6 +25,116 @@ interface RoleGrantCardProps {
   onRevoke: (grant: RoleGrantItem) => void;
 }
 
+export function formatScopePresentation(
+  scopeType: string,
+  scopeId?: string | null,
+) {
+  switch (scopeType) {
+    case "global":
+      return {
+        label: "Global",
+        detail: "All Cohorts, Tracks & Pods",
+        className: "bg-blue-50 text-blue-700 ring-1 ring-blue-600/20",
+      };
+    case "cohort":
+      return {
+        label: "Cohort",
+        detail: scopeId ? `Cohort ${scopeId.slice(0, 8)}...` : "Cohort Scoped",
+        className: "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20",
+      };
+    case "track":
+      return {
+        label: "Track",
+        detail: scopeId ? `Track ${scopeId.slice(0, 8)}...` : "Track Scoped",
+        className: "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-600/20",
+      };
+    case "cohort_track":
+      return {
+        label: "Cohort Track",
+        detail: scopeId ? `Target ${scopeId.slice(0, 8)}...` : "Cohort Track",
+        className: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-600/20",
+      };
+    case "pod":
+      return {
+        label: "Pod",
+        detail: scopeId ? `Pod ${scopeId.slice(0, 8)}...` : "Pod Scoped",
+        className: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20",
+      };
+    case "repository":
+      return {
+        label: "Repository",
+        detail: scopeId
+          ? `Repo ${scopeId.slice(0, 8)}...`
+          : "Repository Scoped",
+        className: "bg-slate-50 text-slate-700 ring-1 ring-slate-600/20",
+      };
+    case "project":
+      return {
+        label: "Project",
+        detail: scopeId
+          ? `Project ${scopeId.slice(0, 8)}...`
+          : "Project Scoped",
+        className: "bg-violet-50 text-violet-700 ring-1 ring-violet-600/20",
+      };
+    default:
+      return {
+        label: scopeType,
+        detail: scopeId ? `ID ${scopeId.slice(0, 8)}...` : "",
+        className: "bg-gray-50 text-gray-700 ring-1 ring-gray-600/20",
+      };
+  }
+}
+
+export function formatExpiryCountdown(validUntil?: string | null) {
+  if (!validUntil) {
+    return {
+      text: "Indefinite / Permanent",
+      isExpiringSoon: false,
+      isExpired: false,
+    };
+  }
+  const expiryTime = new Date(validUntil).getTime();
+  const now = Date.now();
+  const diffMs = expiryTime - now;
+
+  if (diffMs <= 0) {
+    const daysAgo = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60 * 24));
+    return {
+      text: daysAgo === 0 ? "Expired today" : `Expired ${daysAgo}d ago`,
+      isExpiringSoon: false,
+      isExpired: true,
+    };
+  }
+
+  const hoursRemaining = Math.floor(diffMs / (1000 * 60 * 60));
+  const daysRemaining = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (daysRemaining === 0) {
+    return {
+      text:
+        hoursRemaining <= 1
+          ? "Expires in <1h"
+          : `Expires in ${hoursRemaining}h`,
+      isExpiringSoon: true,
+      isExpired: false,
+    };
+  }
+
+  if (daysRemaining <= 7) {
+    return {
+      text: `Expires in ${daysRemaining}d`,
+      isExpiringSoon: true,
+      isExpired: false,
+    };
+  }
+
+  return {
+    text: `Expires in ${daysRemaining}d`,
+    isExpiringSoon: false,
+    isExpired: false,
+  };
+}
+
 export function RoleGrantCard({
   grant,
   currentUserId,
@@ -33,8 +145,10 @@ export function RoleGrantCard({
 }: RoleGrantCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const isGrantee = currentUserId === grant.user_id;
-  const isRequester = currentUserId === grant.requested_by;
+  const isGrantee = Boolean(currentUserId && currentUserId === grant.user_id);
+  const isRequester = Boolean(
+    currentUserId && currentUserId === grant.requested_by,
+  );
 
   // Separation of duties and role checks:
   // 1. Only governance can decide, and caller cannot be grantee or requester
@@ -46,6 +160,9 @@ export function RoleGrantCard({
 
   const granteeName =
     grant.grantee?.full_name || grant.grantee?.display_name || "Unknown Member";
+
+  const scopeInfo = formatScopePresentation(grant.scope_type, grant.scope_id);
+  const expiryInfo = formatExpiryCountdown(grant.valid_until);
 
   const formatDate = (isoString?: string | null) => {
     if (!isoString) return "Indefinite / Permanent";
@@ -82,24 +199,40 @@ export function RoleGrantCard({
                   Senior
                 </span>
               )}
+              {/* Scope Badge */}
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${scopeInfo.className}`}
+              >
+                {grant.scope_type === "global" && <Globe className="h-3 w-3" />}
+                <span>{scopeInfo.label}</span>
+              </span>
               <RoleGrantStatusBadge
                 status={grant.status}
-                isExpired={grant.isExpired}
+                isExpired={grant.isExpired || expiryInfo.isExpired}
               />
+              {/* Expiring Soon Pill */}
+              {grant.status === "active" && expiryInfo.isExpiringSoon && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-600/20">
+                  <Clock className="h-3 w-3 text-amber-600" />
+                  {expiryInfo.text}
+                </span>
+              )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
               <span className="flex items-center gap-1">
-                <span className="font-medium text-gray-600">Scope:</span>{" "}
-                <span className="capitalize">{grant.scope_type}</span>
-                {grant.scope_id && (
-                  <span className="font-mono text-[10px] text-gray-400">
-                    ({grant.scope_id.slice(0, 8)}...)
-                  </span>
-                )}
+                <span className="font-medium text-gray-600">Scope Target:</span>{" "}
+                <span>{scopeInfo.detail}</span>
               </span>
               <span className="flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 text-gray-400" />
-                <span>Expires: {formatDate(grant.valid_until)}</span>
+                <span>
+                  Expires: {formatDate(grant.valid_until)}
+                  {grant.valid_until && !expiryInfo.isExpired && (
+                    <span className="ml-1 text-gray-400">
+                      ({expiryInfo.text})
+                    </span>
+                  )}
+                </span>
               </span>
             </div>
           </div>
@@ -129,24 +262,26 @@ export function RoleGrantCard({
             </>
           )}
 
-          {grant.status === "active" && !grant.isExpired && (
-            <>
-              {canRevoke ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onRevoke(grant)}
-                  className="h-8 border-rose-200 text-xs text-rose-700 hover:bg-rose-50"
-                >
-                  Revoke
-                </Button>
-              ) : (
-                <span className="text-[11px] text-gray-400 italic">
-                  {isGrantee ? "Self-revocation forbidden" : "Gov/Admin only"}
-                </span>
-              )}
-            </>
-          )}
+          {grant.status === "active" &&
+            !grant.isExpired &&
+            !expiryInfo.isExpired && (
+              <>
+                {canRevoke ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onRevoke(grant)}
+                    className="h-8 border-rose-200 text-xs text-rose-700 hover:bg-rose-50"
+                  >
+                    Revoke
+                  </Button>
+                ) : (
+                  <span className="text-[11px] text-gray-400 italic">
+                    {isGrantee ? "Self-revocation forbidden" : "Gov/Admin only"}
+                  </span>
+                )}
+              </>
+            )}
 
           <button
             type="button"
@@ -184,6 +319,12 @@ export function RoleGrantCard({
                   {grant.user_id}
                 </span>
               </div>
+              <div className="text-gray-600">
+                <span className="font-medium text-gray-500">Scope Type:</span>{" "}
+                <span className="font-semibold text-gray-800 capitalize">
+                  {grant.scope_type}
+                </span>
+              </div>
               {grant.scope_id && (
                 <div className="text-gray-600">
                   <span className="font-medium text-gray-500">
@@ -218,6 +359,17 @@ export function RoleGrantCard({
               <div className="text-gray-600">
                 <span className="font-medium text-gray-500">Active From:</span>{" "}
                 <span>{formatDate(grant.valid_from)}</span>
+              </div>
+              <div className="text-gray-600">
+                <span className="font-medium text-gray-500">Validity:</span>{" "}
+                <span>
+                  {formatDate(grant.valid_until)}{" "}
+                  {grant.valid_until && (
+                    <span className="font-medium text-gray-700">
+                      ({expiryInfo.text})
+                    </span>
+                  )}
+                </span>
               </div>
               <div className="text-gray-600">
                 <span className="font-medium text-gray-500">

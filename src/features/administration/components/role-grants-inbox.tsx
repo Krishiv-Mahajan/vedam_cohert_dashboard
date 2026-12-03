@@ -12,10 +12,12 @@ import {
   Info,
   Inbox,
   RefreshCw,
+  UserPlus,
 } from "lucide-react";
 import { RoleGrantCard } from "./role-grant-card";
 import { DecideRoleGrantDialog } from "./decide-role-grant-dialog";
 import { RevokeRoleGrantDialog } from "./revoke-role-grant-dialog";
+import { RequestRoleGrantDialog } from "./request-role-grant-dialog";
 import { EmptyState } from "@/components/shared/EmptyState";
 import {
   APP_ROLES,
@@ -72,6 +74,10 @@ export function RoleGrantsInbox({
   const [grantToRevoke, setGrantToRevoke] = useState<RoleGrantItem | null>(
     null,
   );
+  const [isRequestDialogOpen, setIsRequestDialogOpen] =
+    useState<boolean>(false);
+
+  const isGovOrAdmin = isGovernance || isPlatformAdmin;
 
   const updateQueryParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams?.toString() ?? "");
@@ -173,8 +179,19 @@ export function RoleGrantsInbox({
           })}
         </div>
 
-        {/* Refresh Action */}
+        {/* Action Controls */}
         <div className="flex items-center gap-2">
+          {isGovOrAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsRequestDialogOpen(true)}
+              disabled={isNavigating}
+              className="flex items-center gap-1.5 rounded-lg bg-purple-900 px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-purple-800 disabled:opacity-50"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Request Role Grant</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRefresh}
@@ -327,6 +344,8 @@ export function RoleGrantsInbox({
           isOpen={Boolean(grantToDecide)}
           onClose={() => setGrantToDecide(null)}
           onSuccess={handleRefresh}
+          currentUserId={currentUserId}
+          isGovernance={isGovernance}
         />
       )}
 
@@ -337,6 +356,23 @@ export function RoleGrantsInbox({
           isOpen={Boolean(grantToRevoke)}
           onClose={() => setGrantToRevoke(null)}
           onSuccess={handleRefresh}
+          currentUserId={currentUserId}
+          isGovOrAdmin={isGovOrAdmin}
+        />
+      )}
+
+      {/* Request Role Grant Dialog */}
+      {isRequestDialogOpen && (
+        <RequestRoleGrantDialog
+          isOpen={isRequestDialogOpen}
+          onClose={() => setIsRequestDialogOpen(false)}
+          onSuccess={() => {
+            handleTabChange("pending");
+            handleRefresh();
+          }}
+          currentUserId={currentUserId}
+          isGovernance={isGovernance}
+          isPlatformAdmin={isPlatformAdmin}
         />
       )}
     </div>

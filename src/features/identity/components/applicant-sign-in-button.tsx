@@ -24,7 +24,7 @@ export function ApplicantSignInButton({
 
       const callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`;
 
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: callbackUrl,
@@ -32,10 +32,17 @@ export function ApplicantSignInButton({
       });
 
       if (error) {
+        console.error("[APPLICANT_SIGN_IN_ERROR]", error);
         setLoading(false);
         setErrorMsg("Failed to initiate sign-in. Please try again.");
+        return;
       }
-    } catch {
+
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      console.error("[APPLICANT_SIGN_IN_UNEXPECTED]", err);
       setLoading(false);
       setErrorMsg("Failed to initiate sign-in. Please try again.");
     }

@@ -142,6 +142,63 @@ export function OnboardingChecklist() {
           );
         })}
       </div>
+
+      {/* Setup Support & Alternatives Panel (Feature Book F04 Rule) */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </div>
+          <div className="space-y-2 text-xs">
+            <h4 className="font-semibold text-blue-950">
+              Setup Failure Alternative &amp; Environment Accommodations
+            </h4>
+            <p className="leading-relaxed text-blue-900">
+              Per cohort policy, local workstation issues (unsupported hardware,
+              operating system limitations, or virtualization restrictions) must
+              not prevent you from participating in workshops or diagnostics.
+              The following supported alternatives are available:
+            </p>
+            <ul className="list-disc space-y-1 pl-4 text-blue-800">
+              <li>
+                <strong className="text-blue-950">
+                  Cloud Workstation (Codespaces):{" "}
+                </strong>
+                A pre-configured browser-based development container with Node,
+                Git, Docker, and Supabase CLI is available on demand.
+              </li>
+              <li>
+                <strong className="text-blue-950">
+                  Lightweight Local Fallback:{" "}
+                </strong>
+                If Docker Desktop cannot run on your machine, you can connect
+                directly to the cohort shared sandbox database without local
+                virtualization.
+              </li>
+              <li>
+                <strong className="text-blue-950">
+                  Technical Accommodation:{" "}
+                </strong>
+                If you encounter unresolvable environment errors, submit an
+                environment assistance request or contact your pod mentor for
+                one-on-one debugging support.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

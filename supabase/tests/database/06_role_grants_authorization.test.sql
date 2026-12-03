@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(31);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -236,6 +236,81 @@ select throws_ok(
              repeat('x', 1001), '00000000-0000-0000-0000-0000000000a1', now()) $$,
   '23514', null,
   'Test 8b: Direct insert with over-length revoke_reason violates check constraint'
+);
+
+-- ---------------------------------------------------------------------------
+-- Section 9: Scope integrity constraints (role_grants_scope_check)
+-- ---------------------------------------------------------------------------
+
+select throws_ok(
+  $$ insert into public.role_grants (user_id, role, scope_type, scope_id, reason, requested_by, status)
+     values ('00000000-0000-0000-0000-0000000000b1', 'mentor', 'global', '00000000-0000-0000-0000-0000000000c1'::uuid, 'invalid global',
+             '00000000-0000-0000-0000-0000000000a3', 'pending_approval') $$,
+  '23514', null,
+  'Test 9a: Global scope with non-null scope_id violates role_grants_scope_check'
+);
+
+select throws_ok(
+  $$ insert into public.role_grants (user_id, role, scope_type, scope_id, reason, requested_by, status)
+     values ('00000000-0000-0000-0000-0000000000b1', 'mentor', 'cohort', null, 'invalid cohort',
+             '00000000-0000-0000-0000-0000000000a3', 'pending_approval') $$,
+  '23503', null,
+  'Test 9b: Non-global scope with null scope_id is rejected by validate_grant_scope'
+);
+
+-- ---------------------------------------------------------------------------
+-- Section 10: Senior flag role restriction (role_grants_senior_check)
+-- ---------------------------------------------------------------------------
+
+select throws_ok(
+  $$ insert into public.role_grants (user_id, role, scope_type, is_senior, reason, requested_by, status)
+     values ('00000000-0000-0000-0000-0000000000b1', 'mentor', 'global', true, 'senior mentor',
+             '00000000-0000-0000-0000-0000000000a3', 'pending_approval') $$,
+  '23514', null,
+  'Test 10a: Setting is_senior=true on non-scorer role violates role_grants_senior_check'
+);
+
+-- ---------------------------------------------------------------------------
+-- Section 11: Validity interval check (role_grants_validity_check)
+-- ---------------------------------------------------------------------------
+
+select throws_ok(
+  $$ insert into public.role_grants (user_id, role, scope_type, valid_from, valid_until, reason, requested_by, status)
+     values ('00000000-0000-0000-0000-0000000000b1', 'mentor', 'global', now(), now() - interval '1 day', 'past validity',
+             '00000000-0000-0000-0000-0000000000a3', 'pending_approval') $$,
+  '23514', null,
+  'Test 11a: Setting valid_until <= valid_from violates role_grants_validity_check'
+);
+
+-- ---------------------------------------------------------------------------
+-- Section 12: Immutability & deletion prevention (role_grants_forbid_delete)
+-- ---------------------------------------------------------------------------
+
+select throws_like(
+  $$ delete from public.role_grants where id = '00000000-0000-0000-0000-000000000001' $$,
+  '%DELETE on public.role_grants is not allowed%',
+  'Test 12a: Direct DELETE on role_grants is blocked by role_grants_forbid_delete'
+);
+
+-- ---------------------------------------------------------------------------
+-- Section 13: State transition guard (guard_role_grant_update)
+-- ---------------------------------------------------------------------------
+
+select throws_like(
+  $$ update public.role_grants set status = 'active' where id = '00000000-0000-0000-0000-000000000011' $$,
+  '%Invalid role grant transition revoked -> active%',
+  'Test 13a: Revived grant from revoked to active is blocked by guard_role_grant_update'
+);
+
+reset role;
+insert into public.role_grants (id, user_id, role, scope_type, reason, requested_by, status, decided_by, decided_at, decision_reason)
+values ('00000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000b1', 'mentor', 'global', 'initial',
+        '00000000-0000-0000-0000-0000000000a3', 'rejected', '00000000-0000-0000-0000-0000000000a1', now(), 'rejected');
+
+select throws_like(
+  $$ update public.role_grants set status = 'active' where id = '00000000-0000-0000-0000-000000000099' $$,
+  '%Invalid role grant transition rejected -> active%',
+  'Test 13b: Revived grant from rejected to active is blocked by guard_role_grant_update'
 );
 
 select * from finish();

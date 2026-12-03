@@ -43,7 +43,7 @@ export function LoginCard({
         }
       }
 
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: callbackUrl,
@@ -51,10 +51,17 @@ export function LoginCard({
       });
 
       if (error) {
+        console.error("[LOGIN_SIGN_IN_ERROR]", error);
         setInternalLoading(false);
         setErrorMsg("not_registered");
+        return;
       }
-    } catch {
+
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      console.error("[LOGIN_UNEXPECTED_ERROR]", err);
       setInternalLoading(false);
       setErrorMsg("not_registered");
     }

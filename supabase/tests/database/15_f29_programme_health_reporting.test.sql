@@ -26,37 +26,37 @@ insert into public.profiles (id, full_name, display_name) values
 on conflict (id) do nothing;
 
 -- Cohort 1 & Cohort 2
-insert into public.cohorts (id, code, name, intake_number, status) values
-  ('c0000000-0000-0000-0000-000000000001', 'C01', 'Cohort Alpha', 1, 'active'),
-  ('c0000000-0000-0000-0000-000000000002', 'C02', 'Cohort Beta', 2, 'active')
+insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years) values
+  ('c0000000-0000-0000-0000-000000000001', 'C01', 'Cohort Alpha', 1, 'active', array[1, 2]::smallint[]),
+  ('c0000000-0000-0000-0000-000000000002', 'C02', 'Cohort Beta', 2, 'active', array[1]::smallint[])
 on conflict (id) do nothing;
 
 -- Tracks
-insert into public.tracks (id, code, title) values
-  ('t0000000-0000-0000-0000-000000000001', 'BACKEND', 'Backend Engineering'),
-  ('t0000000-0000-0000-0000-000000000002', 'FRONTEND', 'Frontend Engineering')
+insert into public.tracks (id, code, name) values
+  ('d0000000-0000-0000-0000-000000000001', 'backend', 'Backend Engineering'),
+  ('d0000000-0000-0000-0000-000000000002', 'frontend', 'Frontend Engineering')
 on conflict (id) do nothing;
 
 -- Cohort Tracks
 insert into public.cohort_tracks (id, cohort_id, track_id, capacity) values
-  ('ct000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 't0000000-0000-0000-0000-000000000001', 30),
-  ('ct000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 't0000000-0000-0000-0000-000000000002', 30)
+  ('c1000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 30),
+  ('c1000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000002', 30)
 on conflict (id) do nothing;
 
 -- Role grants
 insert into public.role_grants (id, user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at) values
   -- Governance Global
   ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-0000000000a1', 'governance', 'global', null, 'bootstrap',
-   '00000000-0000-0000-0000-0000000000a2', 'active', '00000000-0000-0000-0000-0000000000a2', now()),
+   '00000000-0000-0000-0000-0000000000a2', 'active', '00000000-0000-0000-0000-0000000000a3', now()),
   -- Platform Admin Global
   ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-0000000000a2', 'platform_admin', 'global', null, 'bootstrap',
-   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a1', now()),
+   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a3', now()),
   -- Curriculum Lead (Cohort Alpha only)
   ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-0000000000a3', 'curriculum_lead', 'cohort', 'c0000000-0000-0000-0000-000000000001', 'bootstrap',
-   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a1', now()),
+   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a2', now()),
   -- Track Lead (Cohort Alpha, Backend track)
-  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000a4', 'track_lead', 'cohort_track', 'ct000000-0000-0000-0000-000000000001', 'bootstrap',
-   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a1', now())
+  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-0000000000a4', 'track_lead', 'cohort_track', 'c1000000-0000-0000-0000-000000000001', 'bootstrap',
+   '00000000-0000-0000-0000-0000000000a1', 'active', '00000000-0000-0000-0000-0000000000a2', now())
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
@@ -108,12 +108,12 @@ select throws_matching(
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}';
 
 select lives_ok(
-  $$ select public.get_programme_health_reporting_data('c0000000-0000-0000-0000-000000000001'::uuid, 't0000000-0000-0000-0000-000000000001'::uuid) $$,
+  $$ select public.get_programme_health_reporting_data('c0000000-0000-0000-0000-000000000001'::uuid, 'd0000000-0000-0000-0000-000000000001'::uuid) $$,
   'Test 4a: Scoped Track Lead can query reporting data for assigned cohort and track'
 );
 
 select throws_matching(
-  $$ select public.get_programme_health_reporting_data('c0000000-0000-0000-0000-000000000001'::uuid, 't0000000-0000-0000-0000-000000000002'::uuid) $$,
+  $$ select public.get_programme_health_reporting_data('c0000000-0000-0000-0000-000000000001'::uuid, 'd0000000-0000-0000-0000-000000000002'::uuid) $$,
   'Unauthorized: Caller does not hold programme reporting authority',
   'Test 4b: Scoped Track Lead is DENIED querying reporting data for foreign track'
 );
@@ -196,23 +196,33 @@ select is(
 -- ---------------------------------------------------------------------------
 
 -- Insert 3 active students into Cohort Beta to trigger small-group suppression (< 5)
+reset role;
+
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-0000000000s1', 's1@test.local'),
-  ('00000000-0000-0000-0000-0000000000s2', 's2@test.local'),
-  ('00000000-0000-0000-0000-0000000000s3', 's3@test.local')
+  ('00000000-0000-0000-0000-0000000000c1', 's1@test.local'),
+  ('00000000-0000-0000-0000-0000000000c2', 's2@test.local'),
+  ('00000000-0000-0000-0000-0000000000c3', 's3@test.local')
 on conflict (id) do nothing;
 
 insert into public.profiles (id, full_name, display_name) values
-  ('00000000-0000-0000-0000-0000000000s1', 'Student 1', 'S1'),
-  ('00000000-0000-0000-0000-0000000000s2', 'Student 2', 'S2'),
-  ('00000000-0000-0000-0000-0000000000s3', 'Student 3', 'S3')
+  ('00000000-0000-0000-0000-0000000000c1', 'Student 1', 'S1'),
+  ('00000000-0000-0000-0000-0000000000c2', 'Student 2', 'S2'),
+  ('00000000-0000-0000-0000-0000000000c3', 'Student 3', 'S3')
 on conflict (id) do nothing;
 
-insert into public.cohort_memberships (id, cohort_id, user_id, status) values
-  ('00000000-0000-0000-0000-0000000000m1', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000s1', 'active'),
-  ('00000000-0000-0000-0000-0000000000m2', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000s2', 'active'),
-  ('00000000-0000-0000-0000-0000000000m3', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000s3', 'active')
+insert into public.applications (id, applicant_id, cohort_id, academic_year, status) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000c1', 'c0000000-0000-0000-0000-000000000002', 1, 'draft'),
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000c2', 'c0000000-0000-0000-0000-000000000002', 1, 'draft'),
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000c3', 'c0000000-0000-0000-0000-000000000002', 1, 'draft')
 on conflict (id) do nothing;
+
+insert into public.cohort_memberships (id, cohort_id, user_id, application_id, academic_year, status) values
+  ('00000000-0000-0000-0000-0000000000d1', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000e1', 1, 'active'),
+  ('00000000-0000-0000-0000-0000000000d2', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000e2', 1, 'active'),
+  ('00000000-0000-0000-0000-0000000000d3', 'c0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000e3', 1, 'active')
+on conflict (id) do nothing;
+
+set local role authenticated;
 
 select is(
   (public.get_programme_health_reporting_data('c0000000-0000-0000-0000-000000000002'::uuid)->'mentor_load'->>'workload_distribution'),
