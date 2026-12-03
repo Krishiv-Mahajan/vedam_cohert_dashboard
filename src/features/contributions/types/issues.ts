@@ -173,15 +173,21 @@ export function parseEffectivePeriod(value: unknown): ParsedEffectivePeriod {
   };
 }
 
+// Offset must be a complete PostgreSQL-accepted form (Z, ±HH, ±HHMM,
+// ±HHMMSS, ±HH:MM or ±HH:MM:SS). Mixed spellings like +0530:00 and non-ASCII
+// whitespace such as non-breaking spaces never match, so malformed cursors
+// fail validation up front instead of reaching PostgreSQL (SQLSTATE 22007 /
+// 22009) and surfacing as a generic internal error (Issues #29, #30).
 const POSTGRES_TIMESTAMPTZ_RE =
-  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?\s*(?:(Z|z)|([+-])(\d{2})(?::?(\d{2})(?::(\d{2}))?)?)$/;
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))? *(?:(Z|z)|([+-])(?:(\d{2}):(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?(\d{2})?))$/;
 
 /**
  * Parses a PostgreSQL `timestamptz` / ISO-8601 timestamp string into exact UTC
  * epoch microseconds (`bigint`), normalizing timezone offsets and rounding
  * >6 fractional digits using PostgreSQL-compatible round-half-to-even (`rint`).
- * Returns `null` for malformed dates, out-of-range clock/offset fields, or
- * strings without an explicit timezone specifier.
+ * Returns `null` for malformed dates, out-of-range clock/offset fields,
+ * strings without an explicit timezone specifier, mixed offset spellings
+ * (e.g. `+0530:00`), or non-ASCII whitespace such as non-breaking spaces.
  */
 export function parseTimestampMicros(value: unknown): bigint | null {
   if (typeof value !== "string") {
@@ -203,9 +209,12 @@ export function parseTimestampMicros(value: unknown): bigint | null {
   const frac = match[7] ?? "";
   const isUtcZ = Boolean(match[8]);
   const tzSignChar = match[9];
-  const tzHourStr = match[10];
-  const tzMinStr = match[11];
-  const tzSecStr = match[12];
+  // Colon-style offsets (±HH:MM[:SS]) capture groups 10-12; compact offsets
+  // (±HH[MM[SS]]) capture groups 13-15.
+  const isColonOffset = match[10] !== undefined;
+  const tzHourStr = isColonOffset ? match[10] : match[13];
+  const tzMinStr = isColonOffset ? match[11] : match[14];
+  const tzSecStr = isColonOffset ? match[12] : match[15];
 
   if (
     year < 1 ||
