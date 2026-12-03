@@ -1875,6 +1875,46 @@ async function runHistoryQueryUnitTests() {
         parseTimestampMicros("2026-11-22 10:00:00+16:00") === null,
       "Test 9n (PR #20 Qodo): parseTimestampMicros matches PostgreSQL rint half-to-even rounding, second carry, calendar bounds, and ±15:00 TZ ceiling",
     );
+
+    // Test 9o (Issue #29): non-breaking spaces (\u00a0) inside cursor timestamps must
+    // reject up front with the invalid-cursor validation error, never reaching
+    // PostgreSQL timestamptz_in (SQLSTATE 22007 -> generic internal_error)
+    assert(
+      resolveEffectivePeriodCursorAnchor(
+        '["2026-11-22 10:00:00\u00a0+00",)',
+      ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22\u00a010:00:00+00",)',
+        ) === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+00","2026-11-22 11:00:00\u00a0+00")',
+        ) === null &&
+        parseTimestampMicros("2026-11-22 10:00:00\u00a0+00") === null &&
+        parseTimestampMicros("2026-11-22\u00a010:00:00+00") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+00") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00 +00") !== null,
+      "Test 9o (Issue #29): non-breaking spaces anywhere inside a cursor timestamp reject up front (invalid-cursor validation error), while plain ASCII spacing still parses",
+    );
+
+    // Test 9p (Issue #30): mixed/malformed timezone offsets must reject up front
+    // instead of reaching PostgreSQL DecodeTimezone (SQLSTATE 22009), while every
+    // complete PostgreSQL-accepted offset form still parses
+    assert(
+      parseTimestampMicros("2026-11-22 10:00:00+0530:00") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05:300") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05:") === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05:3") === null &&
+        resolveEffectivePeriodCursorAnchor(
+          '["2026-11-22 10:00:00+0530:00",)',
+        ) === null &&
+        parseTimestampMicros("2026-11-22 10:00:00+0530") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05:30") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05:30:00") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00+053000") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00+05") !== null &&
+        parseTimestampMicros("2026-11-22 10:00:00Z") !== null,
+      "Test 9p (Issue #30): mixed timezone offsets like +0530:00 reject up front (invalid-cursor validation error) while Z, ±HH, ±HHMM, ±HHMMSS, ±HH:MM and ±HH:MM:SS all still parse",
+    );
   }
 }
 
