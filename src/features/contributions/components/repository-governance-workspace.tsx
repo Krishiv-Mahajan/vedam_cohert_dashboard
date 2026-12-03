@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -117,6 +117,10 @@ export function RepositoryGovernanceWorkspace({
     Record<string, RepoHistoryViewState>
   >({});
   const [banner, setBanner] = useState<string | null>(null);
+  // Monotonic per-repository request tokens: only the latest history request
+  // for a repository may write state, so a slow stale response can never
+  // overwrite newer state (Issue #19).
+  const historyRequestTokenRef = useRef<Record<string, number>>({});
 
   const { permissions } = initialData;
 
@@ -163,6 +167,10 @@ export function RepositoryGovernanceWorkspace({
     append: boolean,
     beforeEffectivePeriod: string | null = null,
   ) => {
+    const requestToken =
+      (historyRequestTokenRef.current[repositoryId] ?? 0) + 1;
+    historyRequestTokenRef.current[repositoryId] = requestToken;
+
     setHistoryByRepo((prev) => {
       const existing = prev[repositoryId];
       return {
@@ -189,6 +197,12 @@ export function RepositoryGovernanceWorkspace({
       offset,
       beforeEffectivePeriod,
     });
+
+    // Drop stale responses: a newer request for this repository now owns the
+    // state, so this response must not overwrite it (Issue #19).
+    if (historyRequestTokenRef.current[repositoryId] !== requestToken) {
+      return;
+    }
 
     if (result.ok) {
       setHistoryByRepo((prev) => {
