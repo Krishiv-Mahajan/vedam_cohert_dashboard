@@ -170,13 +170,15 @@ export async function closeOwnSupportCase(
       return { success: false, error: "Authentication required." };
     }
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("support_cases")
       .update({
         status: "closed",
         closed_at: new Date().toISOString(),
       })
-      .eq("id", caseId);
+      .eq("id", caseId)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       return {
@@ -185,9 +187,17 @@ export async function closeOwnSupportCase(
       };
     }
 
+    if (!updated) {
+      return {
+        success: false,
+        error:
+          "Support case not found or you do not have permission to close it.",
+      };
+    }
+
     revalidatePath("/support");
     revalidatePath("/work/support");
-    return { success: true, id: caseId, message: "Support case closed." };
+    return { success: true, id: updated.id, message: "Support case closed." };
   } catch (err) {
     console.error("[closeOwnSupportCase] Error:", err);
     return { success: false, error: "An unexpected error occurred." };
@@ -291,10 +301,12 @@ export async function updateSupportCaseStatus(
       updatePayload.outcome = outcome.trim().slice(0, 5000) || null;
     }
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("support_cases")
       .update(updatePayload)
-      .eq("id", caseId);
+      .eq("id", caseId)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       return {
@@ -303,11 +315,19 @@ export async function updateSupportCaseStatus(
       };
     }
 
+    if (!updated) {
+      return {
+        success: false,
+        error:
+          "Support case not found or you are not assigned to update this case.",
+      };
+    }
+
     revalidatePath("/work/support");
     revalidatePath("/support");
     return {
       success: true,
-      id: caseId,
+      id: updated.id,
       message: `Case status updated to ${status.replace("_", " ")}.`,
     };
   } catch (err) {

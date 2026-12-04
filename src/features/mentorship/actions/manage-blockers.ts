@@ -153,14 +153,16 @@ export async function closeOwnBlocker(
     }
 
     const now = new Date().toISOString();
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("blockers")
       .update({
         status: "closed",
         learner_confirmed_at: now,
         closed_at: now,
       })
-      .eq("id", blockerId);
+      .eq("id", blockerId)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       return {
@@ -169,11 +171,19 @@ export async function closeOwnBlocker(
       };
     }
 
+    if (!updated) {
+      return {
+        success: false,
+        error:
+          "Blocker not found or you do not have permission to close this blocker.",
+      };
+    }
+
     revalidatePath("/app/pod");
     revalidatePath("/work/pod-blockers");
     return {
       success: true,
-      id: blockerId,
+      id: updated.id,
       message: "Blocker confirmed and closed.",
     };
   } catch (err) {
@@ -221,10 +231,12 @@ export async function triageBlocker(
       updatePayload.escalated_at = now;
     }
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("blockers")
       .update(updatePayload)
-      .eq("id", input.blockerId);
+      .eq("id", input.blockerId)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       return {
@@ -233,19 +245,38 @@ export async function triageBlocker(
       };
     }
 
+    if (!updated) {
+      return {
+        success: false,
+        error:
+          "Blocker not found or you do not have permission to triage this blocker.",
+      };
+    }
+
     if (input.note?.trim()) {
-      await supabase.from("blocker_updates").insert({
-        blocker_id: input.blockerId,
-        author_id: user.id,
-        body: input.note.trim().slice(0, 5000),
-      });
+      const { error: noteError } = await supabase
+        .from("blocker_updates")
+        .insert({
+          blocker_id: input.blockerId,
+          author_id: user.id,
+          body: input.note.trim().slice(0, 5000),
+        });
+
+      if (noteError) {
+        return {
+          success: false,
+          error:
+            noteError.message ||
+            "Blocker status was updated, but failed to record your note.",
+        };
+      }
     }
 
     revalidatePath("/app/pod");
     revalidatePath("/work/pod-blockers");
     return {
       success: true,
-      id: input.blockerId,
+      id: updated.id,
       message: `Blocker marked as ${input.status.replace("_", " ")}.`,
     };
   } catch (err) {

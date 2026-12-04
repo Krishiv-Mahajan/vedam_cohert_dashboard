@@ -40,9 +40,10 @@ export default async function PlacementsManagerPage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(
-      `/login?returnTo=/work/placements${cohortId ? `?cohortId=${cohortId}` : ""}`,
-    );
+    const returnTo = cohortId
+      ? `/work/placements?cohortId=${encodeURIComponent(cohortId)}`
+      : "/work/placements";
+    redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
   const auth = await getUserAuthorization(supabase, user.id);
