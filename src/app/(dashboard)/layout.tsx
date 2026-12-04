@@ -2,11 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import {
-  DashboardHeader,
-  PublicFooter,
-  resolveNavigation,
-} from "@/components/layout";
+import { DashboardSidebarLayout, resolveNavigation } from "@/components/layout";
 
 /**
  * Shared Protected Server Layout for all dashboard routes.
@@ -59,19 +55,17 @@ export default async function DashboardLayout({
   const navigationModel = resolveNavigation(authResult);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
-      <DashboardHeader
-        user={{
-          email: user.email,
-          displayName,
-        }}
-        navigationModel={navigationModel}
-        isStaff={authResult.isStaff}
-        isStudent={authResult.isStudent}
-        roleDescription={navigationModel.roleBadge.label}
-      />
-      <div className="flex-1">{children}</div>
-      <PublicFooter />
-    </div>
+    <DashboardSidebarLayout
+      user={{
+        email: user.email,
+        displayName,
+      }}
+      navigationModel={navigationModel}
+      isStaff={authResult.isStaff}
+      isStudent={authResult.isStudent}
+      roleDescription={navigationModel.roleBadge.label}
+    >
+      {children}
+    </DashboardSidebarLayout>
   );
 }

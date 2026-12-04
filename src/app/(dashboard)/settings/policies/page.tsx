@@ -91,45 +91,41 @@ export default async function SettingsPoliciesPage({
     ]);
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <main className="mx-auto max-w-6xl">
+      <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Policy Versioning &amp; Approvals (F32)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Maintain explicit, versioned, and effective-dated policy rules,
-            conduct governance reviews, and manage the launch decisions
-            register.
-          </p>
+      {/* Title */}
+      <div className="mb-6">
+        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Policy Versioning &amp; Approvals (F32)
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Maintain explicit, versioned, and effective-dated policy rules,
+          conduct governance reviews, and manage the launch decisions register.
+        </p>
+      </div>
+
+      {/* Governance Authority Notice if not governance */}
+      {!isGovernance && (
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+          <span className="font-semibold">Notice:</span> You are viewing the
+          policy catalogue under read-only permissions. Creating policy drafts,
+          submitting reviews, approving versions, and recording comments require
+          an active <strong>governance</strong> role grant.
         </div>
+      )}
 
-        {/* Governance Authority Notice if not governance */}
-        {!isGovernance && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
-            <span className="font-semibold">Notice:</span> You are viewing the
-            policy catalogue under read-only permissions. Creating policy
-            drafts, submitting reviews, approving versions, and recording
-            comments require an active <strong>governance</strong> role grant.
-          </div>
-        )}
-
-        {/* Policies Inbox Desk */}
-        <PoliciesInbox
-          policies={policies}
-          activeVersions={activeVersions}
-          versionsResult={versionsResult}
-          decisions={decisions}
-          activeTab={activeTab}
-          selectedStatus={status}
-          selectedPolicyId={policyId}
-          isGovernance={isGovernance}
-        />
-      </main>
-    </div>
+      {/* Policies Inbox Desk */}
+      <PoliciesInbox
+        policies={policies}
+        activeVersions={activeVersions}
+        versionsResult={versionsResult}
+        decisions={decisions}
+        activeTab={activeTab}
+        selectedStatus={status}
+        selectedPolicyId={policyId}
+        isGovernance={isGovernance}
+      />
+    </main>
   );
 }

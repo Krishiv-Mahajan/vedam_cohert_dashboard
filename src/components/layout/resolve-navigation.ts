@@ -110,9 +110,15 @@ export function resolveNavigation(
   const activeRoles = auth.activeRoles || [];
 
   // 1. Primary Navigation Construction (Student Baseline First)
-  const primaryItems: NavItem[] = [{ href: "/welcome", label: "Overview" }];
+  // For enrolled students, Overview directs to the Student Home workspace (/app).
+  // Pure staff or unenrolled users direct to /welcome.
+  const overviewHref = caps.isEnrolledStudent ? "/app" : "/welcome";
+  const primaryItems: NavItem[] = [{ href: overviewHref, label: "Dashboard" }];
 
   if (caps.isEnrolledStudent) {
+    primaryItems.push({ href: "/app/roadmap", label: "Roadmap" });
+    primaryItems.push({ href: "/app/missions", label: "Missions" });
+    primaryItems.push({ href: "/app/sessions", label: "Sessions" });
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
   }
 
@@ -154,6 +160,42 @@ export function resolveNavigation(
       href: "/settings/roles",
       label: "Admin Desks",
       description: "Roles, governance policies, data imports, and system audit",
+    });
+  }
+
+  if (caps.canReviews) {
+    adminWorkspaceItems.push({
+      href: "/work/reviews",
+      label: "Mentor Reviews",
+      description:
+        "Review learning mission submissions from your assigned pods",
+    });
+  }
+
+  if (caps.canCurriculum) {
+    adminWorkspaceItems.push({
+      href: "/work/curriculum",
+      label: "Curriculum Editor",
+      description:
+        "Manage 180-day missions, track syllabus, and workload budgets",
+    });
+  }
+
+  if (caps.canSessionsOps) {
+    adminWorkspaceItems.push({
+      href: "/work/sessions",
+      label: "Session Ops",
+      description:
+        "Speaker liaison, session delivery logistics, and backup practicals",
+    });
+  }
+
+  if (caps.canContent) {
+    adminWorkspaceItems.push({
+      href: "/admin/content",
+      label: "Content Publishing",
+      description:
+        "Draft, preview, publish, and withdraw public announcements and cohort resources",
     });
   }
 

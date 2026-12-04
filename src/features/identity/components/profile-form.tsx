@@ -50,9 +50,9 @@ export function ProfileForm({ profile }: ProfileFormProps) {
       onSubmit={handleSubmit}
       className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-8"
     >
-      <div>
+      <div className="border-b border-gray-100 pb-5">
         <h3 className="text-lg font-bold text-gray-900">Personal Profile</h3>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 min-h-[2rem] text-xs text-gray-500">
           Update your public member profile details. These details are visible
           to your pod and cohort members.
         </p>
@@ -98,60 +98,65 @@ export function ProfileForm({ profile }: ProfileFormProps) {
         </p>
       </div>
 
-      {/* Full Name */}
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <label
-            htmlFor="full_name"
-            className="block text-xs font-medium text-gray-700"
-          >
-            Full Name
-          </label>
-          <span className="text-[11px] text-gray-400">
-            {fullName.length}/200
-          </span>
+      {/* Name Details (2-column grid for clean proportions) */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        {/* Full Name */}
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label
+              htmlFor="full_name"
+              className="block text-xs font-medium text-gray-700"
+            >
+              Full Name
+            </label>
+            <span className="text-[11px] text-gray-400">
+              {fullName.length}/200
+            </span>
+          </div>
+          <input
+            id="full_name"
+            type="text"
+            maxLength={200}
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="e.g. Aditi Sharma"
+            className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          />
+          {fieldErrors.full_name && (
+            <p className="mt-1 text-xs text-rose-600">
+              {fieldErrors.full_name}
+            </p>
+          )}
         </div>
-        <input
-          id="full_name"
-          type="text"
-          maxLength={200}
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-          placeholder="e.g. Aditi Sharma"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
-        />
-        {fieldErrors.full_name && (
-          <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>
-        )}
-      </div>
 
-      {/* Display Name */}
-      <div>
-        <div className="mb-1 flex items-center justify-between">
-          <label
-            htmlFor="display_name"
-            className="block text-xs font-medium text-gray-700"
-          >
-            Preferred Display Name / Nickname
-          </label>
-          <span className="text-[11px] text-gray-400">
-            {displayName.length}/80
-          </span>
+        {/* Display Name */}
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label
+              htmlFor="display_name"
+              className="block text-xs font-medium text-gray-700"
+            >
+              Preferred Display Name / Nickname
+            </label>
+            <span className="text-[11px] text-gray-400">
+              {displayName.length}/80
+            </span>
+          </div>
+          <input
+            id="display_name"
+            type="text"
+            maxLength={80}
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="e.g. Adi"
+            className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          />
+          {fieldErrors.display_name && (
+            <p className="mt-1 text-xs text-rose-600">
+              {fieldErrors.display_name}
+            </p>
+          )}
         </div>
-        <input
-          id="display_name"
-          type="text"
-          maxLength={80}
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          placeholder="e.g. Adi"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
-        />
-        {fieldErrors.display_name && (
-          <p className="mt-1 text-xs text-rose-600">
-            {fieldErrors.display_name}
-          </p>
-        )}
       </div>
 
       {/* Bio */}

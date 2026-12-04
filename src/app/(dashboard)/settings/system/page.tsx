@@ -44,29 +44,26 @@ export default async function SettingsSystemPage() {
   const health = await getSystemHealth();
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content */}
-      <main className="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <main className="mx-auto max-w-6xl space-y-6">
+      <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            System Settings &amp; Health (A08)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Review technical infrastructure configuration, integration
-            parameters, and live system health.
-          </p>
-        </div>
+      {/* Title */}
+      <div className="mb-6">
+        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          System Settings &amp; Health (A08)
+        </h1>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Review technical infrastructure configuration, integration parameters,
+          and live system health.
+        </p>
+      </div>
 
-        <SystemSettingsView
-          settings={settings}
-          health={health}
-          canManageSettings={canManageSettings}
-          canInspectSettings={canInspectSettings}
-        />
-      </main>
-    </div>
+      <SystemSettingsView
+        settings={settings}
+        health={health}
+        canManageSettings={canManageSettings}
+        canInspectSettings={canInspectSettings}
+      />
+    </main>
   );
 }

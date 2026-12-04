@@ -16,53 +16,55 @@ export function IdentityLinkCards({
   const isGitHubLinked = githubAccount?.status === "active";
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-8">
+      <div className="border-b border-gray-100 pb-5">
         <h3 className="text-lg font-bold text-gray-900">
-          Linked Accounts & Identities
+          Linked Accounts &amp; Identities
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 min-h-[2rem] text-xs text-gray-500">
           Manage your verified external identities. Feature F02 connects your
           institutional affiliation and open-source contributions to your cohort
           record.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5">
+      <div className="space-y-5">
         {/* Card 1: Google Authentication (Primary) */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 font-bold text-purple-600">
-                G
+        <div className="flex flex-col justify-between space-y-4 rounded-xl border border-gray-100 bg-slate-50/60 p-4.5 sm:p-5">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 font-bold text-purple-600">
+                  G
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-900">
+                    Google Account
+                  </h4>
+                  <p className="text-xs text-gray-500">
+                    Primary Authentication Provider
+                  </p>
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-semibold text-gray-900">
-                  Google Account
-                </h4>
-                <p className="text-xs text-gray-500">
-                  Primary Authentication Provider
-                </p>
-              </div>
+
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Connected
+              </span>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Connected
-            </span>
-          </div>
-
-          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
-            <span className="font-medium text-gray-500">Logged in as: </span>
-            <strong className="text-gray-900">{userEmail}</strong>
+            <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+              <span className="font-medium text-gray-500">Logged in as: </span>
+              <strong className="break-all text-gray-900">{userEmail}</strong>
+            </div>
           </div>
         </div>
 
         {/* Card 2: Institutional Affiliation */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
-          <div className="flex items-start justify-between">
+        <div className="flex flex-col justify-between space-y-4 rounded-xl border border-gray-100 bg-slate-50/60 p-4.5 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-bold text-blue-600">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-bold text-blue-600">
                 🏛️
               </div>
               <div>
@@ -76,12 +78,12 @@ export function IdentityLinkCards({
             </div>
 
             {isInstitutionalVerified ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Verified
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-700 ring-1 ring-amber-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Unlinked · Decision D08
               </span>
@@ -89,7 +91,7 @@ export function IdentityLinkCards({
           </div>
 
           {isInstitutionalVerified && institutionalIdentity ? (
-            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1 rounded-lg border border-gray-100 bg-white p-3 text-xs text-gray-700 shadow-2xs">
               <div>
                 <span className="font-medium text-gray-500">Institution: </span>
                 <strong className="text-gray-900">
@@ -153,10 +155,10 @@ export function IdentityLinkCards({
         </div>
 
         {/* Card 3: GitHub Account Linking */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
-          <div className="flex items-start justify-between">
+        <div className="flex flex-col justify-between space-y-4 rounded-xl border border-gray-100 bg-slate-50/60 p-4.5 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-900 font-bold text-white">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-900 font-bold text-white">
                 <svg
                   className="h-5 w-5"
                   fill="currentColor"
@@ -180,12 +182,12 @@ export function IdentityLinkCards({
             </div>
 
             {isGitHubLinked ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 Active
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-700 ring-1 ring-amber-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Unlinked · Decision D08
               </span>
@@ -193,7 +195,7 @@ export function IdentityLinkCards({
           </div>
 
           {isGitHubLinked && githubAccount ? (
-            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1 rounded-lg border border-gray-100 bg-white p-3 text-xs text-gray-700 shadow-2xs">
               <div>
                 <span className="font-medium text-gray-500">Username: </span>
                 <strong className="text-gray-900">

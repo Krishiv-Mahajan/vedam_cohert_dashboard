@@ -4,24 +4,24 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  User,
   ShieldCheck,
   GraduationCap,
   Scale,
   FileSpreadsheet,
   History,
   Settings,
+  Newspaper,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const adminDesks = [
-  { href: "/settings/profile", label: "Personal Profile", icon: User },
   { href: "/settings/roles", label: "Roles & Access", icon: ShieldCheck },
   { href: "/settings/cohorts", label: "Cohorts & Tracks", icon: GraduationCap },
   { href: "/settings/policies", label: "Policies & Governance", icon: Scale },
   { href: "/settings/imports", label: "Data Imports", icon: FileSpreadsheet },
   { href: "/settings/audit", label: "Audit Trail", icon: History },
   { href: "/settings/system", label: "System", icon: Settings },
+  { href: "/admin/content", label: "Content", icon: Newspaper },
 ];
 
 export interface AdminSubNavCapabilities {
@@ -31,6 +31,7 @@ export interface AdminSubNavCapabilities {
   canImports?: boolean;
   canAudit?: boolean;
   canSystem?: boolean;
+  canContent?: boolean;
 }
 
 interface AdminSubNavProps {
@@ -42,7 +43,6 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
   const pathname = usePathname();
 
   const visibleDesks = adminDesks.filter((desk) => {
-    if (desk.href === "/settings/profile") return true;
     if (!capabilities) return true;
     if (desk.href === "/settings/roles") return Boolean(capabilities.canRoles);
     if (desk.href === "/settings/cohorts")
@@ -54,6 +54,7 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
     if (desk.href === "/settings/audit") return Boolean(capabilities.canAudit);
     if (desk.href === "/settings/system")
       return Boolean(capabilities.canSystem);
+    if (desk.href === "/admin/content") return Boolean(capabilities.canContent);
     return false;
   });
 
