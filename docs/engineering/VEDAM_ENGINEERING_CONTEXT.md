@@ -7,6 +7,25 @@
 
 ---
 
+## PR5 draft preparation — 2026-12-04
+
+The user authorized draft publication with title prefix `[PR5]` and label `PR5`.
+PR4 #35 remains open at `7402f9f`; the draft targets `module/wallets-rewards` per
+the repository workflow and explicitly requires PR4 to merge first. Until then
+the module comparison includes PR4; the description links a PR5-only comparison.
+The new PR5 commit contains only the preserved inventory delta, not duplicated
+PR4 file edits. After PR4 merges, synchronize and verify the standalone diff
+before ready-for-review. Existing validation and acceptance limits are carried
+into the draft; no remote migration or merge is authorized. Details:
+[PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
+
+## PR5 synchronization with reviewed PR4 — 2026-12-04
+
+- Fast-forwarded the local PR5 branch to existing PR4 head `7402f9f`, preserving all uncommitted inventory work. PR4 #35 remains open; PR5 now has a local dependency on that reviewed base. No new PR5 commit, push or PR. Reconcile the actual merged PR4 base before any standalone publication.
+- Preserved inventory list/history pagination when opening records and returning after saves; cleared only incompatible SKU-specific cursors. Added validated page-level login return targets retaining durable request IDs and selections. Shared Identity OAuth navigation remains outside this module.
+- Added a new versioned correction aligning receipt audit notes with trimmed stored checker notes; applied old migrations were not edited. Added real SQL receiving-to-reservation-to-PR4-handover coverage proving one debit/stock issue, retained quarantine and unchanged XP. RPC signatures and privileges remain unchanged.
+- Revalidated on the combined base: 18 PR5 and 44 PR4 application/Auth tests, 103 earlier feature regressions, 59 PR5 plus 59 PR4 database assertions, four inventory and three fulfillment concurrency scenarios, two inventory and four fulfillment Chromium cases, check/build and security advisor. Isolated clean reset passed; full DB remains red only in the same seven fixture files (27 files, 683 executed assertions). See [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md) for evidence and remaining acceptance limits. Historical initial-build notes below are superseded where they describe the base or test counts.
+
 ## PR4 review follow-up — 2026-12-04
 
 PR4 #35 now retains fulfillment queue state/page in receipt links and fixes the
@@ -59,6 +78,20 @@ closed; retries preserve one debit/movement and existing reasons/consent. No
 new expiry schedule or machine-readable policy cutoffs were invented. See
 [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md) for validation, source/dependency
 boundaries and unresolved acceptance limits.
+
+## Initial local F20 inventory receiving — 2026-12-04
+
+PR5 is implemented locally in `vedam-inventory-pr5`, branch
+`feat/f20-inventory-receiving`, from module head `43fc52e` (PR3 merged).
+It covers merchandise drafts/variants, proposals, delivery/QC, independent
+receipt decisions, checked-stock publication, per-variant counters, complete
+item totals and stock history. PR4 #35 was still open and its fulfillment code
+is not carried here. Count reconciliation is PR6. No PR5 commit/push/PR exists.
+When authorized to publish, target `module/wallets-rewards`, prefix `[PR5]` and
+add the `PR5` label. Read [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md) for scope,
+security contracts, local migration history, validation and acceptance limits.
+The seven existing fixture failures, out-of-module SQL lint audit-call error,
+OAuth staff acceptance and inherited dependency advisories remain open.
 
 ## PR3 review scope correction — 2026-12-04
 

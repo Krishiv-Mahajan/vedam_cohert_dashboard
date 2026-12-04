@@ -2,6 +2,25 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR5 draft preparation — 2026-12-04
+
+The user authorized draft publication with title prefix `[PR5]` and label `PR5`.
+PR4 #35 remains open at `7402f9f`; the draft targets `module/wallets-rewards` per
+the repository workflow and explicitly requires PR4 to merge first. Until then
+the module comparison includes PR4; the description links a PR5-only comparison.
+The new PR5 commit contains only the preserved inventory delta, not duplicated
+PR4 file edits. After PR4 merges, synchronize and verify the standalone diff
+before ready-for-review. Existing validation and acceptance limits are carried
+into the draft; no remote migration or merge is authorized. Details:
+[PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
+
+## PR5 synchronization with reviewed PR4 — 2026-12-04
+
+- Fast-forwarded the local PR5 branch to existing PR4 head `7402f9f`, preserving all uncommitted inventory work. PR4 #35 remains open; PR5 now has a local dependency on that reviewed base. No new PR5 commit, push or PR. Reconcile the actual merged PR4 base before any standalone publication.
+- Preserved inventory list/history pagination when opening records and returning after saves; cleared only incompatible SKU-specific cursors. Added validated page-level login return targets retaining durable request IDs and selections. Shared Identity OAuth navigation remains outside this module.
+- Added a new versioned correction aligning receipt audit notes with trimmed stored checker notes; applied old migrations were not edited. Added real SQL receiving-to-reservation-to-PR4-handover coverage proving one debit/stock issue, retained quarantine and unchanged XP. RPC signatures and privileges remain unchanged.
+- Revalidated on the combined base: 18 PR5 and 44 PR4 application/Auth tests, 103 earlier feature regressions, 59 PR5 plus 59 PR4 database assertions, four inventory and three fulfillment concurrency scenarios, two inventory and four fulfillment Chromium cases, check/build and security advisor. Isolated clean reset passed; full DB remains red only in the same seven fixture files (27 files, 683 executed assertions). See [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md) for evidence and remaining acceptance limits. Historical initial-build notes below are superseded where they describe the base or test counts.
+
 ## PR4 review follow-up — 2026-12-04
 
 - Preserved queue state/cursor in selected-receipt links; added navigation regression coverage for open/overdue/closed pages. The member-page login fallback retains validated reservation/substitution query values in a local encoded return target.
@@ -29,6 +48,14 @@ A chronological record of engineering implementation tasks, architectural decisi
 - Validation: 38 PR4 query/render/real Auth/Data API checks pass, plus existing PR3 26, PR2 38 and PR1 39. Seven relevant pgTAP files pass 242 checks, including 56 new lifecycle checks. Three real PostgreSQL races pass: duplicate handover, cancel vs handover, and last substitute vs new reservation; no oversell/double debit/XP loss. Four isolated Chromium scenarios cover verified acknowledgment/pending/retry, exact explicit substitution consent, manual expiry and self/terminal/inconsistent-hold suppression.
 - Final local checks: zero secret findings across 523 committable paths; actual service-role value absent from browser/uploadable assets. `.env.local` is ignored/untracked, mode `0600`. Dev server `http://127.0.0.1:3004`: login 200, both new private routes redirect anonymous requests to login (307). PR3 was rechecked and remains open at `a04b086`.
 - `npm run check`, production build and local database security advisor pass. Full database suite remains FAIL only in the same seven fixture files (26 files / 621 executed assertions). Public types were regenerated; PR4 changes no public signatures and unrelated nullable-RPC drift was excluded, preserving the pending PR3 ABI. Dependencies unchanged. Shared local stack is at 44 migrations; no reset/hosted deployment. Temporary Auth users/disposable test databases were cleaned up. Full authenticated Google/browser acceptance, inherited dependency advisories and shared expiry scheduling remain pending. See [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
+## Local PR5 — F20 inventory receiving (2026-12-04)
+
+- Created `vedam-inventory-pr5` / `feat/f20-inventory-receiving` from module head `43fc52e` after PR3 merged. PR4 #35 was still open; its pending fulfillment code is not included. No commit, push or PR created. Future publication uses the `[PR5]` title prefix and `PR5` label.
+- Built staff merchandise drafts/variants, proposals, delivery/QC, independent receipt checking, positive pricing/publication, item-wide stock totals and paginated receipt/movement history. Durable request IDs and actor-bound retries avoid duplicate records/stock; explicit checker consent and retained failed-form input support safe retries. Unaccepted units add no stock; damaged units stay quarantined. PR6 reconciliation remains separate.
+- Added two versioned migrations, narrowly granted command RPCs, RLS-preserving totals and generated public types. Applied only locally after rollback-transaction checks. Kept the shared PR4 migration/history intact; did not reset the database or deploy remotely. No shared Identity/admin changes, dependencies, fake app grants or service-role app client.
+- Validation: 12 PR5 application/Auth tests, 48 pgTAP assertions, four isolated concurrent-session scenarios, two Chromium component scenarios, existing wallet/catalogue/reservation suites (39/38/26), and anonymous route redirects pass. Full DB run remains red in the same seven pre-existing fixture files (26 files, 613 assertions executed). SQL lint reports two harmless PR5 unused role-check variables and the existing out-of-module audit-call error. `npm run check` and production build are part of final verification.
+- Secret scan found no real credentials; a private-key header literal in an existing security-rejection test is a fixture. Local env remains ignored/untracked, mode 0600; actual service key is absent from committable files/browser assets. OAuth staff acceptance and inherited dependency advisories remain pending. Details/reproduction: [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
 
 ## PR3 review scope correction — 2026-12-04
 

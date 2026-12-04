@@ -1,0 +1,171 @@
+# PR5 — F20 merchandise inventory receiving (local review)
+
+**4 December 2026. Draft publication authorized; contribution sequence PR5.**
+
+Branch: `feat/f20-inventory-receiving`, worktree `vedam-inventory-pr5`.
+Local base: reviewed PR4 commit `7402f9f` (`feat/f19-fulfillment-lifecycle`).
+Originally created from module head `43fc52e` (merged PR3 #28). PR4 #35 is still
+open. The user requested local synchronization with its reviewed fixes; this
+branch was fast-forwarded to existing PR4 history and all uncommitted PR5 work
+was preserved. This draft publishes only the inventory delta as a new commit
+on that reviewed base; PR4 remains a separate prerequisite.
+
+Draft target: `module/wallets-rewards`; title prefix `[PR5]`, label `PR5`.
+**Merge PR4 #35 first.** While PR4 is open, the module comparison also includes
+its unmerged commits. Review the PR5-only delta against `7402f9f` or use the
+[PR5-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff19-fulfillment-lifecycle...feat%2Ff20-inventory-receiving).
+After PR4 merges, synchronize this branch with its actual merged result, verify
+that the module PR diff contains only PR5 and rerun applicable checks before
+marking ready. This draft does not authorize a merge or hosted migration.
+The contribution sequence label is separate from GitHub's issue number.
+
+## Synchronization with PR4 review — 4 December 2026
+
+- Preserved reviewed PR4 queue state/cursors, sanitized P4001 errors and normalized
+  handover/audit notes without changing PR4 files on this branch.
+- Applied the same navigation correction to inventory: opening a SKU preserves
+  the list page; selecting another SKU clears only that SKU's receipt/movement
+  cursors. First-page links clear only the relevant cursor. Successful saves
+  return to the selected SKU without discarding its current page.
+- Inventory page-level login fallbacks retain validated draft/record request IDs,
+  item/variant selections and pagination in an encoded local return target.
+  Shared Identity proxy/OAuth navigation is outside this module; complete Google
+  acceptance remains pending. Malformed cursors, duplicate query values and
+  supplied external return targets are rejected.
+- Added `20261204153048_f20_inventory_receipt_note_normalization.sql`, making the
+  checker audit reason identical to the trimmed stored check note. Previously
+  applied PR5 migrations remain byte-for-byte intact. Existing missing-record
+  P5001 handling, independent checking, ACLs and stock/ledger semantics remain.
+- Added an actual SQL workflow from PR5 draft/proposal/delivery/check/publication
+  through member reservation and PR4 ready/acknowledged handover/retry. It proves
+  one physical issue, one final debit, preserved quarantine and unchanged XP.
+
+## Requirements and implementation
+
+Sources: Feature Book F20, the contribution plan, TEAM_DEVELOPMENT ownership,
+GIT_WORKFLOW, DATABASE_GUIDE and API_CONVENTIONS. This belongs to Anuruddha's
+Module 6. No Identity/admin implementation or new dependencies are introduced.
+
+- Merchandise item/size drafts and optional positive VC prices. Unknown price
+  remains null; draft creation atomically creates item and first SKU.
+- Separate append-only planning proposals with quantities, optional unit cost
+  and notes. Proposals never credit received or available stock.
+- Delivery/QC records with delivered, accepted, damaged and unaccepted counts.
+  Accepted plus damaged cannot exceed delivered; inspection notes are required.
+  Pending deliveries add no stock.
+- Reuse `confirm_inventory_receipt`: a different current global rewards
+  custodian explicitly confirms or rejects the inspection. Finance alone cannot
+  receive/check. Confirmed accepted units become available; damaged units count
+  as received and quarantined; unaccepted remainder and rejected receipts add
+  no stock. NULL decisions, conflicting retries and counter overflow fail closed.
+- Price/publish only eligible physical variants against existing approved terms,
+  resolved D05 and independently checked accepted stock. Other sizes stay draft.
+  Existing published terms/price cannot silently change through these commands.
+- Stock counters per variant, complete item-wide totals, paginated SKU/receipt/
+  movement history and latest 20 planning records. Movement IDs and bigint totals
+  travel as text to preserve precision. Available equals received minus reserved,
+  fulfilled and quarantined quantities.
+
+Routes: `/rewards/inventory`, `/rewards/inventory/draft`, and
+`/rewards/inventory/record`. Draft/proposal/delivery forms obtain durable UUIDs
+in their URLs. Retrying the same actor and intent recovers the existing record;
+reusing the ID with changed details is rejected. Forms retain input following
+interrupted responses, disable submission while pending/saved, and require an
+explicit independent decision and consent. Changed review records reset consent.
+
+Count corrections, reconciliation and quarantine-release/adjustment workflows
+belong to PR6. Existing F37 provider workflows and policy drafting are untouched.
+
+## Authorization and database changes
+
+Three PR5 local migrations:
+
+- `20261204102548_f20_inventory_receiving.sql`: narrow authenticated command
+  wrappers and guarded private helpers; canonical checker retry/overflow hardening.
+- `20261204103520_f20_inventory_item_totals.sql`: read-only SECURITY INVOKER
+  aggregate under caller RLS and an explicit global inventory capability check.
+- `20261204153048_f20_inventory_receipt_note_normalization.sql`: keeps checker
+  audit notes normalized exactly like the stored receipt notes.
+
+Draft/plan/price/publish/read require a current global rewards custodian or
+finance lead. Delivery/check require a global rewards custodian. Scoped grants,
+admin/governance role names and UI visibility do not grant these capabilities.
+All actors derive from verified Auth and `auth.uid()`. Unknown input fields are
+rejected. Commands use the cookie-session client, never the service-role client.
+Public command wrappers are SECURITY INVOKER with individually granted private
+helpers; no blanket private grants or RLS relaxation. The existing checker stays
+SECURITY DEFINER with a capability check. Logs contain only operation and fixed
+error classification, never raw database messages, identities or inspection notes.
+
+The shared local stack already contained PR4's original migration and PR5's
+first two migrations. On synchronization, applied only the reviewed PR4
+correction and new PR5 note-normalization migration. Local history now matches
+this worktree (48 migrations). No history repair, shared reset or hosted operation.
+The new normalization was tested transactionally before application. Generated
+public types were regenerated for comparison; the follow-ups change no RPC ABI.
+Only PR5 contracts remain in the types diff; unrelated nullable contracts persist.
+
+A separate local Supabase PostgreSQL project on port 55522 was initialized and
+reset from the combined PR4/PR5 migration files. This clean reset passed and
+included no copied source user data. Full pgTAP and race verification ran against
+this isolated stack, which is removed with its volumes afterward. Shared local
+Supabase and the independent PR4 worktree/remote PR remain intact.
+
+## Validation
+
+- `npm run check` and production build: pass (final verification recorded below).
+- PR5 application tests: 18 passed, including real local Auth rejection and
+  direct RPC/RLS denial for a genuine unprivileged account. The temporary Auth
+  account was deleted. No application session/grants were fabricated.
+- PR5 pgTAP: 59 assertions pass (118 together with PR4’s 59). Includes proposals versus stock, actor-bound
+  retries, independent checking, quarantine, rejection, atomic failures,
+  publication, item totals, revoked authority, overflow rollback, trimmed audits
+  and the complete receiving-to-handover integration.
+- Four real concurrent-session scenarios pass in a disposable schema-only local
+  database: duplicate drafts, duplicate deliveries, duplicate checks, and
+  competing confirm/reject decisions. One outcome, stock update and audit event;
+  the temporary database is dropped in `finally`. No source user data copied.
+- Two isolated Chromium form scenarios pass: explicit decision/consent, pending
+  and saved disabling, same-intent retry, and reset after changed review. Router
+  and command adapters are test doubles; these are component tests.
+- Existing real local fulfillment/wallet/catalogue/reservation suites:
+  44 + 39 + 38 + 26 passed. PR4’s three database races and four Chromium
+  control scenarios also pass on the combined base.
+- Anonymous requests to all three new routes redirect to login (307).
+- Full DB suite after isolated clean reset: 27 files / 683 executed assertions; FAIL in the same seven
+  existing fixture files: 15 F29; 16/17/18 F04; 19 F03; 20 F02; 21 F08. All other
+  files, including PR5 and existing security/rewards tests, pass. This is not a
+  claim of a green repository-wide DB suite.
+- Database lint: no new SQL errors; two PR5 unused `v_actor` variable warnings
+  (initializers enforce role checks). Existing warnings remain, and existing
+  `update_cohort_track_capacity` calls a nonexistent `private.record_audit`
+  signature (42883). This is outside Module 6.
+- Pattern scan of committable files and exact local service-key comparison:
+  no real secrets found; one header-only security-test fixture was reviewed.
+  Actual service key is absent from browser assets. `.env.local` is ignored,
+  untracked and mode `0600`. No package/lock changes. Remote publication is authorized only for this draft;
+  database changes remain local.
+
+Google OAuth full-app staff acceptance remains pending development credentials,
+as previously agreed. Real database role tests and component browser checks do
+not replace that acceptance. Fresh `npm audit` reports 11 affected package entries (one critical, ten moderate), arising from four advisories in cross-spawn and minimatch. These are inherited by the unchanged lockfile and are not fixed here.
+This local build can be reviewed, but the remaining repository-wide failures
+and authenticated acceptance limitations must be carried into any eventual draft.
+
+## Reproduce
+
+```sh
+npm ci
+npm run check
+npm run build
+RUN_LOCAL_INVENTORY_TESTS=1 node --env-file=.env.local src/features/rewards/__tests__/run-inventory-tests.mjs
+supabase test db supabase/tests/database/25_f20_inventory_receiving.test.sql
+python3 src/features/rewards/__tests__/run-inventory-concurrency.py
+INVENTORY_BROWSER_TOOLS=/absolute/path/to/external-tools node src/features/rewards/__tests__/run-inventory-form-browser.mjs
+npm run db:test
+```
+
+Concurrency runner requires the running local Docker Supabase container with
+PR5 migrations applied. Browser runner uses optional external Playwright/esbuild
+and Chromium; these are not application dependencies. Do not use a hosted or
+production database for fixtures.
