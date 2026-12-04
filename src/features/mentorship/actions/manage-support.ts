@@ -403,6 +403,14 @@ export async function grantSupportAccommodation(
     return { success: false, error: "Adjusted due date is required." };
   }
 
+  const parsedDueTimestamp = Date.parse(input.extendedDueAt);
+  if (Number.isNaN(parsedDueTimestamp)) {
+    return {
+      success: false,
+      error: "Please provide a valid adjusted due date.",
+    };
+  }
+
   try {
     const supabase = await createClient();
     const {
@@ -427,7 +435,7 @@ export async function grantSupportAccommodation(
       {
         p_membership_id: input.membershipId,
         p_mission_id: input.missionId,
-        p_extended_due_at: new Date(input.extendedDueAt).toISOString(),
+        p_extended_due_at: new Date(parsedDueTimestamp).toISOString(),
         p_support_case_id: input.caseId,
         p_visible_reason: visibleReason,
       },
