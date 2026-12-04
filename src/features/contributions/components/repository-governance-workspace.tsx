@@ -845,6 +845,10 @@ export function RepositoryGovernanceWorkspace({
             if (expandedRepoId === updatedRepoId) {
               void loadRepoHistoryPage(updatedRepoId, 0, false);
             } else {
+              // Invalidate any in-flight history request so its pre-update
+              // response cannot repopulate the cache we are clearing here.
+              historyRequestTokenRef.current[updatedRepoId] =
+                (historyRequestTokenRef.current[updatedRepoId] ?? 0) + 1;
               setHistoryByRepo((prev) => {
                 const next = { ...prev };
                 delete next[updatedRepoId];
