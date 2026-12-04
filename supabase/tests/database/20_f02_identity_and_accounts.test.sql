@@ -219,6 +219,23 @@ select throws_matching(
 );
 
 -- Resolve D08 within this test transaction to test post-ratification invariants
+insert into public.policies (id, key, title) values
+  ('f2050000-0000-0000-0000-000000000001', 'identity_auth', 'Authentication and GitHub Access Policy')
+on conflict do nothing;
+
+insert into public.policy_versions (
+  id, policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+) values (
+  'f2060000-0000-0000-0000-000000000001',
+  'f2050000-0000-0000-0000-000000000001',
+  1,
+  'approved',
+  'f2000000-0000-0000-0000-000000000005',
+  'f2000000-0000-0000-0000-000000000006',
+  now(),
+  now()
+) on conflict do nothing;
+
 update public.policy_decisions
 set status = 'resolved',
     resolved_by_version_id = (select id from public.policy_versions limit 1),

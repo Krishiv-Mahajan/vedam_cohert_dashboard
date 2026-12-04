@@ -28,6 +28,23 @@ insert into public.cohorts (id, code, name, intake_number, eligible_academic_yea
   ('f1000000-0000-0000-0000-000000000001', 'FTEST', 'Guard Test Cohort', 997, array[1]::smallint[])
 on conflict do nothing;
 
+insert into public.policies (id, key, title) values
+  ('f0500000-0000-0000-0000-000000000001', 'consent', 'Consent Policy')
+on conflict do nothing;
+
+insert into public.policy_versions (
+  id, policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+) values (
+  'f0600000-0000-0000-0000-000000000001',
+  'f0500000-0000-0000-0000-000000000001',
+  1,
+  'approved',
+  'f0000000-0000-0000-0000-000000000001',
+  'f0000000-0000-0000-0000-000000000002',
+  now(),
+  now()
+) on conflict do nothing;
+
 insert into public.applications (
   id, applicant_id, cohort_id, academic_year, status, consent_policy_version_id, consent_given_at, decided_by, decided_at
 ) values (

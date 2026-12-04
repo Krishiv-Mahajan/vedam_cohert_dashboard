@@ -37,10 +37,10 @@ on conflict do nothing;
 -- Track 3: Systems & DevOps (capacity = 10)
 -- Cohort B Track: Web & Apps
 insert into public.cohort_tracks (id, cohort_id, track_id, capacity, status) values
-  ('b2000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', '9dd8e287-ab70-4036-b444-f7a008a11146', 1, 'open'),
-  ('b2000000-0000-0000-0000-000000000002', 'b1000000-0000-0000-0000-000000000001', 'db07ec3a-6a0f-4085-b326-9bb9c395d9ad', 10, 'open'),
-  ('b2000000-0000-0000-0000-000000000003', 'b1000000-0000-0000-0000-000000000001', '455db731-fb00-437c-baa6-76636cbf0171', 10, 'closed'),
-  ('b2000000-0000-0000-0000-000000000004', 'b1000000-0000-0000-0000-000000000002', '9dd8e287-ab70-4036-b444-f7a008a11146', 10, 'open')
+  ('b2000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', (select id from public.tracks where code = 'web_apps'), 1, 'open'),
+  ('b2000000-0000-0000-0000-000000000002', 'b1000000-0000-0000-0000-000000000001', (select id from public.tracks where code = 'python_ai'), 10, 'open'),
+  ('b2000000-0000-0000-0000-000000000003', 'b1000000-0000-0000-0000-000000000001', (select id from public.tracks where code = 'systems_devops'), 10, 'closed'),
+  ('b2000000-0000-0000-0000-000000000004', 'b1000000-0000-0000-0000-000000000002', (select id from public.tracks where code = 'web_apps'), 10, 'open')
 on conflict do nothing;
 
 -- Role grants
@@ -57,6 +57,23 @@ insert into public.role_grants (
 on conflict do nothing;
 
 -- Resolve D07 in this test transaction for application consent
+insert into public.policies (id, key, title) values
+  ('b0500000-0000-0000-0000-000000000001', 'consent', 'Consent Policy')
+on conflict do nothing;
+
+insert into public.policy_versions (
+  id, policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+) values (
+  'b0600000-0000-0000-0000-000000000001',
+  'b0500000-0000-0000-0000-000000000001',
+  1,
+  'approved',
+  'b0000000-0000-0000-0000-000000000008',
+  'b0000000-0000-0000-0000-000000000009',
+  now(),
+  now()
+) on conflict do nothing;
+
 update public.policy_decisions
 set status = 'resolved',
     resolved_by_version_id = (
