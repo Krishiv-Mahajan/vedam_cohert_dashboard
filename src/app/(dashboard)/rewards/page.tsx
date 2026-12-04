@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { canOperateFulfillment } from "@/features/rewards/utils/fulfillment";
 import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -86,6 +87,7 @@ export default async function RewardsPage() {
         allReservations={allReservationsRes.data}
         isD05Resolved={termsRes.isD05Resolved}
         canManage={canManage}
+        canFulfill={canOperateFulfillment(auth)}
         isMember={isMember}
         userRoleLabels={userRoles}
       />

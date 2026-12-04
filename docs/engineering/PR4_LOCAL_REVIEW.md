@@ -1,0 +1,173 @@
+# PR4 local review — 2 December 2026
+
+Draft publication authorized on 4 December 2026. Contribution sequence label:
+`PR4`; title prefix: `[PR4]`. The GitHub PR number is a separate identifier.
+
+## Publication base update — 4 December 2026
+
+PR3 #28 is now merged. This branch has been fast-forwarded to the module head
+`43fc52e`, and only the preserved PR4 delta was reapplied. The restored source tree
+was verified byte-for-byte against its pre-sync Git snapshot. No PR3 implementation
+is included as new work in this PR. Earlier pending-dependency/local-only notes
+below are historical and superseded by this update. The prerequisite is satisfied;
+no "merge PR3 first" blocker is needed in the draft description.
+
+## Revalidation after PR3 scope update — 4 December 2026
+
+Compared updated PR3 `cf1dc34` with original prerequisite `a04b086`: only Git
+history/documentation changed; application/database code is identical. Brought
+PR3's revised scope notes into this worktree while preserving PR4's own entries.
+`git diff cf1dc34` now isolates PR4 implementation and documentation without
+reverting PR3's updated review notes. No PR4 implementation changes were needed.
+
+Fresh validation passed: PR4 **38**, PR3 **26**, PR2 **38** and PR1 **39**
+feature/Auth/API tests; **242** relevant database assertions; **3** concurrency
+scenarios; **4** browser-control scenarios; check/build; secret scan (523 paths,
+zero findings); local database security advisor (no issues). Full DB suite remains
+**FAIL** only in the same seven baseline fixture files, with 26 files / 621
+executed assertions. Temporary Auth users/test databases were cleaned up.
+
+**Readiness:** implementation passes local validation, but PR3 remains open with
+reviewer re-approval pending. Wait for PR3 to merge, synchronize this worktree with
+the merged module base and confirm a PR4-only diff before raising a standalone
+PR4. Opening against the current module now would repeat the PR3 scope problem
+by including its unmerged prerequisite. Full authenticated Google/browser
+acceptance and previously documented baseline/advisory limits still apply.
+No commit, push, hosted migration or PR creation occurred during this recheck.
+
+## Branch and dependency
+
+Worktree: `vedam-fulfillment-pr4`; branch: `feat/f19-fulfillment-lifecycle`.
+Created from `origin/module/wallets-rewards` at `fad0dab` (PR2 merged).
+PR3 #28 is now at `cf1dc34`, after its scope synchronization with the module.
+Its application/database code is unchanged from `a04b086`; the local dependency
+notes have been updated to match `cf1dc34`. PR3 remains open with reviewer
+re-approval pending. Its original incremental patch was applied as local
+working-tree content without a merge/cherry-pick commit.
+New files use intent-to-add entries so they are visible in local review diffs.
+No file content has been staged for commit.
+
+To inspect PR4 separately from its pending PR3 dependency:
+
+```bash
+git diff cf1dc34 --stat
+git diff cf1dc34
+```
+
+Before publishing, reconcile PR3's actual merged result and retain only PR4's
+incremental changes. Do not blindly commit the combined working tree against an
+unmerged module base. The PR3 worktree/branch and remote PRs were not modified.
+
+## Implemented behavior
+
+- `/rewards/fulfillment`: global custodian queue for open holds, past-deadline
+  holds and recorded outcomes, with selected receipts and keyset pagination.
+- `/rewards/reservations/manage`: own-scoped cancellation and exact substitution
+  agreement, paginated published same-item choices, recorded terms and hold state.
+- Ready-for-collection recording; independent physical verification and explicit
+  member acknowledgment before final debit; staff failed-handover recovery;
+  member/custodian cancellation; custodian expiry after the recorded deadline.
+- A substitute never defaults to the first option and requires the owner's
+  explicit agreement. It retains the reservation's original VC price. The
+  original unit/VC stay held; agreement alone does not reserve another unit.
+  Replacement availability is rechecked at handover, with no automatic fallback.
+- Actual ready/consent/acknowledgment timestamps, current readable option labels/SKUs, and stored option/debit references are
+  shown alongside the original receipt. Unknown/mismatched holds expose no
+  mutation controls. A passed deadline never implies a released hold.
+
+The permission gate intentionally matches the existing global `rewards_custodian`
+RPC requirement. Finance, governance, platform administration and cohort/track
+custodian grants alone do not permit this operations desk. A custodian who is
+also the reserving member cannot fulfill that request. Member routes stay
+owner-filtered even when staff RLS grants broader reads.
+
+## Database hardening
+
+`20261202120010_f19_fulfillment_lifecycle_hardening.sql` replaces the existing
+module-owned RPC bodies and explicit command grants. No applied migration was
+edited; no public signature or new table was introduced. Local stack: 44
+migrations. Other worktrees share this local stack; no hosted deployment/reset.
+
+- Ready/fulfillment/release/agreement retries preserve existing results and do
+  not duplicate debit, movement or audit events. Release retries retain the
+  original closure reason; agreement events preserve consent history.
+- FALSE or NULL acknowledgment, blank verification notes, custodian self-handover
+  and expired handovers are denied. Fulfillment rechecks deadline after resource
+  locking and requires an active hold matching the reserved VC price.
+- Replacement must still be a published same-item option with available stock
+  under locks. An unavailable substitute leaves the original hold untouched.
+- Releases validate their outcome, reason, authority and active hold, then release
+  stock/VC together. Terminal transitions cannot be rewritten as another outcome.
+- PUBLIC/anonymous execution is explicitly revoked on all four commands. Current
+  custodian/owner checks derive identity from Auth, not user-editable metadata.
+  Existing service-role expiry compatibility is retained; app code uses session
+  clients and no service-role mutation client.
+
+Server actions reject forged actors, wallet/price/role fields and absent consent,
+recheck permissions and ownership, use only canonical RPCs and return sanitized
+errors. Logs record fixed operations and validated codes. An unverified/missing
+handover debit reference is an uncertain outcome requiring a receipt refresh.
+Public type generation was verified: only pending PR3's existing ABI is needed;
+unrelated generated nullable-RPC changes were excluded. Dependencies unchanged.
+
+## Executed validation
+
+| Check                                                     | Result                                                                                                          |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| PR4 query/render/real Auth and direct Data API boundaries | 38 passed                                                                                                       |
+| Existing PR3 / PR2 / PR1 feature regressions              | 26 / 38 / 39 passed                                                                                             |
+| Seven relevant pgTAP suites                               | 242 passed, including 56 lifecycle checks                                                                       |
+| Real concurrent PostgreSQL sessions                       | 3 passed: duplicate fulfillment, cancellation versus handover, substitute versus new reservation                |
+| Isolated real Chromium controls                           | 4 passed: verified handover/pending/retry, explicit option agreement, manual expiry, suppressed unsafe controls |
+| `npm run check`                                           | Passed                                                                                                          |
+| `npm run build`                                           | Passed                                                                                                          |
+| Local database security advisor                           | No findings                                                                                                     |
+| Full database run                                         | FAIL: same seven baseline fixture files; 26 files / 621 executed assertions                                     |
+
+Secret review found zero findings across 523 committable paths. The actual local
+service-role value was absent from committable files and browser assets.
+`.env.local` remains ignored/untracked with mode `0600`. Local dev server:
+`http://127.0.0.1:3004`; login returns 200, and both new private routes return
+307 redirects to login for anonymous requests.
+
+Database fixtures roll back. Race tests restore schema only (no user data) to a
+disposable local database, preserve original object owners and drop it in
+`finally`. Temporary Auth users are signed out/deleted. Post-test checks found
+zero Auth users and zero `pr4_test_*` databases.
+
+Browser tests run actual controls with controlled command/router adapters; real
+Auth/API denials and real SQL authorization/races are tested separately. This is
+not a claim of complete authenticated end-to-end app acceptance.
+
+## Remaining boundaries
+
+PR3 must settle/merge before publication. The seven owner-managed fixture errors,
+inherited dependency advisories and full authenticated Google/browser acceptance
+remain open. No failing suite was removed or weakened.
+
+Expiry is manual here. No cron, shared worker or integration contract was added;
+automatic expiry requires the existing team scheduling coordination. Cancellation
+uses the canonical active/unfulfilled reservation command. Approved collection,
+cancellation and exchange text remains visible; no arbitrary cutoff is inferred
+from free text or hard-coded as programme policy.
+
+## Reproduce
+
+With local Supabase running and `.env.local` configured privately:
+
+```bash
+npm ci
+supabase migration up
+RUN_LOCAL_FULFILLMENT_TESTS=1 node --env-file=.env.local src/features/rewards/__tests__/run-fulfillment-tests.mjs
+python3 src/features/rewards/__tests__/run-fulfillment-concurrency.py
+supabase test db supabase/tests/database/02_contributions_wallets_rewards.test.sql supabase/tests/database/03_security_hardening.test.sql supabase/tests/database/08_f33_import_pipeline.test.sql supabase/tests/database/12_f37_future_benefits_activation.test.sql supabase/tests/database/22_f18_catalogue_read_scope.test.sql supabase/tests/database/23_f19_reservation_confirmation.test.sql supabase/tests/database/24_f19_fulfillment_lifecycle.test.sql
+npm run check
+npm run build
+```
+
+Optional browser tooling (`playwright` + `esbuild`, including the matching Chromium
+headless shell) stays outside the repository:
+
+```bash
+FULFILLMENT_BROWSER_TOOLS=/path/to/external/tools node src/features/rewards/__tests__/run-fulfillment-browser.mjs
+```
