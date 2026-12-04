@@ -2,6 +2,12 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR4 review follow-up — 2026-12-04
+
+- Preserved queue state/cursor in selected-receipt links; added navigation regression coverage for open/overdue/closed pages. The member-page login fallback retains validated reservation/substitution query values in a local encoded return target.
+- Added corrective migration `20261204145304_f19_fulfillment_review_fixes.sql`: missing fulfillment returns sanitized P4001; verification notes and audit reasons are trimmed. The applied original migration, ABI, privileges, separation of duties, locks and settlement semantics are unchanged.
+- Fresh checks: 44 lifecycle application/Auth/API tests, 59 lifecycle SQL assertions (245 across seven relevant files), 103 existing feature regressions, three isolated database races, four Chromium control scenarios, check/build and security advisor pass. Clean reset of a separate local PostgreSQL stack passed; the full post-reset suite reproduces only the same seven known fixture failures (26 files, 624 assertions). No hosted CI workflow exists. Shared local DB and PR5 worktree remain intact. See [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
 ## PR4 draft preparation and sequence tracking — 2026-12-04
 
 - User authorized draft publication and requested visible planned PR numbering from now on. Use GitHub label `PR4` and `[PR4]` title prefix for this contribution; subsequent planned task PRs should use their own sequence number, separate from GitHub's repository-wide PR ID.

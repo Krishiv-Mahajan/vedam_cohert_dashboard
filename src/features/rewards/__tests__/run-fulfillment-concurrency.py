@@ -7,11 +7,12 @@ throwaway database, which is dropped in finally even if an assertion fails.
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json
+import os
 import subprocess
 import threading
 import uuid
 
-CONTAINER = "supabase_db_vedam_cohert_dashboard"
+CONTAINER = os.environ.get("PR4_DATABASE_CONTAINER", "supabase_db_vedam_cohert_dashboard")
 REPO = Path(__file__).resolve().parents[4]
 DATABASE = "pr4_test_" + uuid.uuid4().hex[:12]
 

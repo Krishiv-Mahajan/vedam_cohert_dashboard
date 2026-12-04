@@ -124,7 +124,7 @@ export function FulfillmentView({ data }: { data: Data }) {
               >
                 <Link
                   className="inline-flex min-h-11 items-center font-semibold text-primary underline"
-                  href={fulfillmentHref(row.id)}
+                  href={fulfillmentHref(row.id, data.query)}
                 >
                   {snapshot.success
                     ? `${snapshot.data.item} — ${snapshot.data.variant}`

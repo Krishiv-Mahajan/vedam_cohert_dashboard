@@ -7,6 +7,17 @@
 
 ---
 
+## PR4 review follow-up — 2026-12-04
+
+PR4 #35 now retains fulfillment queue state/page in receipt links and fixes the
+member-page login fallback. A separate corrective migration returns sanitized
+P4001 for a missing handover record and trims stored verification/audit notes;
+the applied original migration and public ABI stay intact. The reviewer-requested
+clean reset passed in a separate local stack; full DB tests reproduce the seven
+known fixture failures (26 files, 624 assertions). Updated feature/SQL/race/browser
+checks pass. Shared local data and PR5 changes remain untouched. Full evidence:
+[PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
 ## Contribution sequence labels and PR4 draft base — 2026-12-04
 
 User preference: from PR4 onward, each planned contribution PR must carry a

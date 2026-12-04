@@ -1,3 +1,4 @@
+import { managementLoginHref } from "@/features/rewards/utils/fulfillment";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +14,7 @@ export default async function Page({
   const input = await searchParams;
   const result = await loadMemberLifecycle(await createClient(), input);
   if (!result.ok && result.code === "unauthenticated")
-    redirect("/login?returnTo=%2Frewards%2Freservations");
+    redirect(managementLoginHref(input));
   if (!result.ok && result.code === "forbidden") redirect("/access-denied");
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">

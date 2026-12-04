@@ -1,3 +1,4 @@
+import { fulfillmentHref, managementLoginHref } from "../utils/fulfillment";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -407,5 +408,62 @@ describe("PR4 queue presentation", () => {
     assert.doesNotMatch(html, /<script>/);
     assert.match(html, /&lt;script&gt;/);
     assert.match(html, /Member reference/);
+  });
+});
+
+describe("PR4 reviewed navigation", () => {
+  for (const state of ["open", "overdue", "closed"] as const) {
+    it(`preserves ${state} and the active page when opening a receipt`, () => {
+      const before = `${row.created_at}~${ids.reservation}`;
+      const html = renderToStaticMarkup(
+        React.createElement(FulfillmentView, {
+          data: {
+            rows: [{ ...row, user_id: ids.peer }],
+            detail: null,
+            detailMissing: false,
+            nextCursor: null,
+            query: { state, before },
+          },
+        }),
+      );
+      const href = fulfillmentHref(ids.reservation, { state, before });
+      assert.ok(html.includes(href.replaceAll("&", "&amp;")));
+      const url = new URL(href, "https://test.local");
+      assert.equal(url.searchParams.get("reservation"), ids.reservation);
+      assert.equal(url.searchParams.get("state"), state);
+      assert.equal(url.searchParams.get("before"), before);
+    });
+  }
+  it("omits an absent queue cursor", () => {
+    const url = new URL(
+      fulfillmentHref(ids.reservation, { state: "closed" }),
+      "https://test.local",
+    );
+    assert.equal(url.searchParams.get("state"), "closed");
+    assert.equal(url.searchParams.has("before"), false);
+  });
+  it("returns login to the exact managed receipt and substitution page", () => {
+    const input = {
+      reservation: ids.reservation,
+      variantsBefore: `${row.created_at}~${ids.reservation}`,
+    };
+    const login = new URL(managementLoginHref(input), "https://test.local");
+    const back = new URL(
+      login.searchParams.get("returnTo")!,
+      "https://test.local",
+    );
+    assert.equal(back.pathname, "/rewards/reservations/manage");
+    assert.equal(back.searchParams.get("reservation"), input.reservation);
+    assert.equal(back.searchParams.get("variantsBefore"), input.variantsBefore);
+  });
+  it("rejects unvalidated return targets", () => {
+    for (const input of [
+      { reservation: "https://evil.test" },
+      { reservation: ids.reservation, returnTo: "https://evil.test" },
+      { reservation: [ids.reservation] },
+    ]) {
+      const login = new URL(managementLoginHref(input), "https://test.local");
+      assert.equal(login.searchParams.get("returnTo"), "/rewards/reservations");
+    }
   });
 });

@@ -1,7 +1,7 @@
 -- F19 PR4: transaction-local real membership/award/stock fixtures only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(59);
 -- BEGIN PR4 FIXTURES
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
 -- a disposable database. Never run this as a seed or against a hosted database.
@@ -171,7 +171,12 @@ select lives_ok($$select public.mark_reservation_ready((select id from pg_temp.p
 select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',false)$$,'22023',null,'False acknowledgment cannot settle a hold');
 select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',null)$$,'22023',null,'NULL cannot bypass member acknowledgment');
 select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),' ',true)$$,'22023',null,'Handover requires a nonempty verification note');
-select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'Member verified; acknowledged',true)$$,'Independent acknowledged handover settles the hold');
+select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'  Member verified; acknowledged  ',true)$$,'Independent acknowledged handover settles the hold');
+select is((select verification_note from public.reward_reservations where id=(select id from pr4_ids where name='handover')),'Member verified; acknowledged','Direct RPC stores trimmed verification notes');
+reset role;
+select is((select reason from public.audit_events where action='rewards.reservation.fulfilled' and entity_id=(select id from pr4_ids where name='handover')),'Member verified; acknowledged','Audit reason uses the same normalized verification note');
+set local role authenticated;
+select throws_ok($$select public.fulfill_reservation('ffffffff-ffff-4fff-8fff-ffffffffffff','checked',true)$$,'P4001','Reservation unavailable','Missing reservation returns the mapped lifecycle error without identifiers');
 select is(public.fulfill_reservation((select id from pr4_ids where name='handover'),'retry',true),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pr4_ids where name='handover')),'Repeated fulfillment returns the original debit');
 select throws_ok($$select public.release_reservation((select id from pg_temp.pr4_ids where name='handover'),'failed','late failure')$$,'P4001',null,'Fulfillment cannot be released as an unfulfilled hold');
 reset role;

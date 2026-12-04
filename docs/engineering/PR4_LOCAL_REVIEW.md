@@ -3,6 +3,46 @@
 Draft publication authorized on 4 December 2026. Contribution sequence label:
 `PR4`; title prefix: `[PR4]`. The GitHub PR number is a separate identifier.
 
+## Review follow-up — 4 December 2026
+
+Addresses Krishiv's review on PR4 #35:
+
+- Queue receipt links retain the active open/overdue/closed state and the current
+  `before` cursor. Regression tests exercise all three states and an absent cursor.
+- Missing `fulfill_reservation` records now return sanitized `P4001`. Stored
+  verification notes and their audit reasons both use `btrim`.
+- The manage-page login fallback preserves the validated reservation ID and
+  substitution cursor in an encoded local `returnTo`. Unvalidated inputs cannot
+  supply a return target. This is the page fallback; shared Identity proxy/OAuth
+  navigation remains outside this module and full Google acceptance is pending.
+- The correction is in new migration
+  `20261204145304_f19_fulfillment_review_fixes.sql`. The already-applied original
+  migration is unchanged. Only the fulfillment body changes; its public ABI,
+  grants, role checks, lock order, retry/debit and stock semantics are preserved.
+  Public types were regenerated for comparison; no ABI/type changes are needed.
+
+Fresh verification: **44** lifecycle application/real Auth/API tests; **59**
+PR4 pgTAP checks; **245** assertions across the seven relevant DB files;
+**103** wallet/catalogue/reservation regressions; **3** concurrency cases against
+an isolated database containing this correction; **4** Chromium control cases;
+`npm run check`; production build; security advisor (**no findings**).
+
+A separate local Supabase PostgreSQL project on port **55422** was initialized
+from this branch's migrations, then reset cleanly with `supabase db reset`.
+No PR5 migrations or user data were copied. Clean reset **passed**. The full
+post-reset DB suite executed **26 files / 624 assertions** and reproduced only
+the same seven pre-existing fixture failures (15 F29; 16/17/18 F04; 19 F03; 20 F02;
+21 F08). Every other file, including the updated lifecycle suite, passed.
+No repository GitHub Actions workflow is configured; these are actual local
+checks, not a claim of green hosted CI. The shared stack and PR5 worktree were
+not reset or changed. The isolated stack/volumes are removed after verification.
+
+For isolated race verification the runner accepts `PR4_DATABASE_CONTAINER`;
+without it the existing local container default is retained. Secret review and
+final diff checks run before publishing this follow-up. Existing full-app Google
+acceptance and dependency advisory limitations still apply. Historical evidence
+below describes the original build, not the current dependency status.
+
 ## Publication base update — 4 December 2026
 
 PR3 #28 is now merged. This branch has been fast-forwarded to the module head
