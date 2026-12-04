@@ -314,6 +314,15 @@ export function CatalogueDetailView({
           </dl>
         )}
       </section>
+      {state.ready && selected && (
+        <Button asChild className="min-h-11">
+          <Link
+            href={`/rewards/reserve?${new URLSearchParams({ item: detail.item.id, variant: selected.id })}`}
+          >
+            Review reservation and terms
+          </Link>
+        </Button>
+      )}
       <section aria-labelledby="catalogue-terms">
         <h3 id="catalogue-terms" className="text-lg font-semibold">
           Offer terms

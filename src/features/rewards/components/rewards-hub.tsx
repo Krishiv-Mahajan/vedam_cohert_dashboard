@@ -97,6 +97,10 @@ export function RewardsHub({
         <Link href="/rewards/catalogue">Browse all rewards &amp; sizes</Link>
       </Button>
 
+      <Button asChild variant="outline" className="min-h-11">
+        <Link href="/rewards/reservations">My reservation requests</Link>
+      </Button>
+
       {/* Wallet Balance Cards (Feature F17 / F18 / F37) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">

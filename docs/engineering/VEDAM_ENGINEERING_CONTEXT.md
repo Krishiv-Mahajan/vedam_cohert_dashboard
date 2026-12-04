@@ -7,6 +7,29 @@
 
 ---
 
+## PR3 review scope correction — 2026-12-04
+
+PR3 #28 is now synchronized with module head `fad0dab`, which includes merged
+PR2 #27. A normal conflict-free merge preserves history and isolates F19 in the
+PR comparison. No application/database code changed during this review response;
+existing F18 catalogue/security implementation belongs to the module base.
+Only the F19 integration links, reservation flow, migration/tests and relevant
+documentation should appear in PR3. PR4 remains separate local work and has not
+been included. See the implementation log and PR3 review document for validation.
+
+## Local F19 reservation flow — 2026-12-02
+
+Local-only PR3 work is in `vedam-reservations-pr3` on
+`feat/f19-reservation-flow`, temporarily including PR2 `bc0899a` until its merge.
+The two new routes are `/rewards/reserve` (explicit exact-option price/terms
+consent with durable request IDs) and `/rewards/reservations` (own requests and
+snapshotted receipts/actual holds). New `reserve_reward_confirmed` delegates to
+the existing command after atomic review/idempotency checks; migration
+`20261201184621_f19_reservation_confirmation.sql` is applied locally only.
+No new commit or push was made. PR4 owns the remaining staff/release/substitution
+lifecycle. See [PR3_LOCAL_REVIEW.md](PR3_LOCAL_REVIEW.md) for local tests, concurrency
+proof, browser-component scope and remaining baseline/Google acceptance limits.
+
 ## F18 Qodo review remediation — 2026-12-02
 
 PR #27 adds safe shared authorization diagnostics, catalogue error codes and
