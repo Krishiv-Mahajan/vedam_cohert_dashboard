@@ -2,6 +2,12 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR3 review scope correction — 2026-12-04
+
+- Incorporated module head `fad0dab` (merged PR2 #27) into `feat/f19-reservation-flow` through a normal merge, preserving published history. This addresses Krishiv's request that PR3 be independently reviewable as F19 reservation work rather than including F18 routes, migrations and prior remediation.
+- The merge was conflict-free and changed no application/database code; only the dependency/scope documentation was refreshed. PR3 retains the small catalogue/hub links into reservation review/history, its own new reservation RPC migration and tests. No F18 migration or shared Identity/import implementation is newly introduced by PR3.
+- Validation for this scope correction: `npm run check`, production build and staged secret scan passed; original feature/SQL/concurrency evidence and known acceptance limits remain in [PR3_LOCAL_REVIEW.md](PR3_LOCAL_REVIEW.md). No database reset, migration deployment or PR4 change was included. Reviewer approval remains pending.
+
 ## Local PR3 — F19 reservation confirmation/history (2026-12-02)
 
 - Created local worktree `vedam-reservations-pr3` and task branch `feat/f19-reservation-flow` from `origin/module/wallets-rewards` (`b8cefb4`), then fast-forwarded to PR2's existing `bc0899a` for its catalogue dependency. PR2 remains open. No new commit, push or PR3 was created; current task edits remain uncommitted.

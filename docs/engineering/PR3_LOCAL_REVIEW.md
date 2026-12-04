@@ -1,17 +1,22 @@
 # PR3 local review — 2 December 2026
 
-Validation snapshot captured before publication. Draft publication is now authorized;
-PR2 remains open, so the draft targets `module/wallets-rewards` with an explicit
-PR2 dependency. Its diff includes PR2 until that prerequisite merges.
+## Review scope update — 4 December 2026
+
+PR2 #27 is merged. PR3 now incorporates the current `module/wallets-rewards`
+head `fad0dab`, addressing the review request to separate F18 catalogue/security
+work from this reservation change. History is preserved through a normal merge;
+no rebase or force-push is used. No application or database code changed during
+this scope correction.
 
 ## Branch and scope
 
 Worktree: `vedam-reservations-pr3`, branch `feat/f19-reservation-flow`.
-Created from module head `b8cefb4`, then fast-forwarded to existing PR2
-`bc0899a` for its pending catalogue dependency. The three inherited commits are
-PR2 history. The module head and PR2 status were rechecked before publication;
-PR3 must wait for PR2 to merge. Reconcile the branch with the actual merged result
-before marking PR3 ready for review.
+Initially created from module head `b8cefb4` with PR2 `bc0899a` as a temporary
+dependency; now synchronized with the module branch containing merged PR2.
+The PR's comparison is against that module base and should include only the
+F19 reservation implementation and its documentation. The validation evidence
+below records the original local feature checks; scope-update check/build are
+recorded in the implementation log.
 
 Planned PR3 covers member confirmation and request/history screens. Staff
 handover/final debit, cancellation/release and substitution belong to PR4.

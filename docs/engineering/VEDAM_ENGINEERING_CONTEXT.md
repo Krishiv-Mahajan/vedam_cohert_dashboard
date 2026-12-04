@@ -7,6 +7,16 @@
 
 ---
 
+## PR3 review scope correction — 2026-12-04
+
+PR3 #28 is now synchronized with module head `fad0dab`, which includes merged
+PR2 #27. A normal conflict-free merge preserves history and isolates F19 in the
+PR comparison. No application/database code changed during this review response;
+existing F18 catalogue/security implementation belongs to the module base.
+Only the F19 integration links, reservation flow, migration/tests and relevant
+documentation should appear in PR3. PR4 remains separate local work and has not
+been included. See the implementation log and PR3 review document for validation.
+
 ## Local F19 reservation flow — 2026-12-02
 
 Local-only PR3 work is in `vedam-reservations-pr3` on
