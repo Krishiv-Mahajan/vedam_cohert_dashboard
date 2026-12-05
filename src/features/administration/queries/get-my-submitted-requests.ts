@@ -1,0 +1,141 @@
+import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { isAuthorizedForApprovals } from "../utils/approvals-authorization";
+import type {
+  ApprovalFilterOptions,
+  ApprovalRequestItem,
+  PaginatedResult,
+} from "../types/approvals";
+
+/**
+ * Retrieves approval requests submitted by the current authenticated user.
+ *
+ * Enforces RLS:
+ * - Policy 'approval requests: requesters read own' guarantees callers only receive
+ *   rows where requested_by matches their auth.uid().
+ */
+interface ApprovalRow {
+  id: string;
+  kind: ApprovalRequestItem["kind"];
+  title: string;
+  summary: string | null;
+  subject_table: string | null;
+  subject_id: string | null;
+  cohort_id: string | null;
+  approver_role: ApprovalRequestItem["approver_role"];
+  request_version: number;
+  status: ApprovalRequestItem["status"];
+  requested_by: string;
+  created_at: string;
+  updated_at: string;
+  cohorts?: { name: string } | { name: string }[] | null;
+}
+
+export async function getMySubmittedRequests(
+  options: ApprovalFilterOptions = {},
+): Promise<PaginatedResult<ApprovalRequestItem>> {
+  const page = Math.max(1, options.page ?? 1);
+  const limit = Math.min(100, Math.max(1, options.limit ?? 20));
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { items: [], total: 0, page, limit, totalPages: 0 };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
+      return { items: [], total: 0, page, limit, totalPages: 0 };
+    }
+
+    let query = supabase
+      .from("approval_requests")
+      .select(
+        `
+        id,
+        kind,
+        title,
+        summary,
+        subject_table,
+        subject_id,
+        cohort_id,
+        approver_role,
+        request_version,
+        status,
+        requested_by,
+        created_at,
+        updated_at,
+        cohorts ( name )
+      `,
+        { count: "exact" },
+      )
+      .eq("requested_by", user.id)
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (options.status) {
+      query = query.eq("status", options.status);
+    }
+
+    if (options.kind) {
+      query = query.eq("kind", options.kind);
+    }
+
+    if (options.cohortId) {
+      query = query.eq("cohort_id", options.cohortId);
+    }
+
+    const { data, count, error } = await query;
+
+    if (error || !data) {
+      return { items: [], total: 0, page, limit, totalPages: 0 };
+    }
+
+    const total = count ?? data.length;
+    const totalPages = Math.ceil(total / limit);
+
+    const items: ApprovalRequestItem[] = (data as unknown as ApprovalRow[]).map(
+      (row) => {
+        const cohort = Array.isArray(row.cohorts)
+          ? row.cohorts[0]
+          : row.cohorts;
+
+        return {
+          id: row.id,
+          kind: row.kind,
+          title: row.title,
+          summary: row.summary,
+          subject_table: row.subject_table,
+          subject_id: row.subject_id,
+          cohort_id: row.cohort_id,
+          cohort_name: cohort?.name ?? null,
+          approver_role: row.approver_role,
+          request_version: row.request_version,
+          status: row.status,
+          requested_by: row.requested_by,
+          requester_name: "You",
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        };
+      },
+    );
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  } catch {
+    return { items: [], total: 0, page, limit, totalPages: 0 };
+  }
+}

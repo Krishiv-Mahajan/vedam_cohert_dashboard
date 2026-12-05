@@ -1,0 +1,191 @@
+import { z } from "zod";
+import type { Database } from "@/types/database";
+
+export type RewardItemStatus =
+  Database["public"]["Enums"]["reward_item_status"];
+export type RewardVariantStatus =
+  Database["public"]["Enums"]["reward_variant_status"];
+export type ReservationStatus =
+  Database["public"]["Enums"]["reservation_status"];
+export type OfferTermsStatus =
+  Database["public"]["Enums"]["offer_terms_status"];
+
+const uuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    "Invalid UUID format",
+  );
+
+// ---------------------------------------------------------------------------
+// Zod Validation Schemas
+// ---------------------------------------------------------------------------
+
+export const ProposeFutureBenefitSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Benefit name is required")
+    .max(200, "Benefit name cannot exceed 200 characters"),
+  description: z
+    .string()
+    .trim()
+    .max(2000, "Description cannot exceed 2000 characters")
+    .optional()
+    .nullable(),
+  sku: z
+    .string()
+    .trim()
+    .min(1, "SKU is required")
+    .max(64, "SKU cannot exceed 64 characters")
+    .regex(
+      /^[A-Za-z0-9_-]+$/,
+      "SKU must contain only letters, numbers, hyphens, and underscores",
+    ),
+  label: z
+    .string()
+    .trim()
+    .min(1, "Variant label is required")
+    .max(100, "Variant label cannot exceed 100 characters"),
+  vcPrice: z
+    .number()
+    .int("VC price must be a whole number")
+    .positive("VC price must be greater than zero"),
+  notes: z
+    .string()
+    .trim()
+    .max(2000, "Notes cannot exceed 2000 characters")
+    .optional()
+    .nullable(),
+});
+
+export type ProposeFutureBenefitInput = z.infer<
+  typeof ProposeFutureBenefitSchema
+>;
+
+export const ConfirmFutureBenefitSchema = z.object({
+  itemId: uuidSchema,
+  variantId: uuidSchema,
+  allotmentQty: z
+    .number()
+    .int("Allotment must be a whole number")
+    .positive("Confirmed allotment must be at least 1 pass"),
+  notes: z
+    .string()
+    .trim()
+    .min(3, "Substantive provider verification notes required (min 3 chars)")
+    .max(2000, "Notes cannot exceed 2000 characters"),
+});
+
+export type ConfirmFutureBenefitInput = z.infer<
+  typeof ConfirmFutureBenefitSchema
+>;
+
+export const PublishFutureBenefitSchema = z.object({
+  itemId: uuidSchema,
+  offerTermsId: uuidSchema,
+});
+
+export type PublishFutureBenefitInput = z.infer<
+  typeof PublishFutureBenefitSchema
+>;
+
+export const ReserveBenefitSchema = z.object({
+  variantId: uuidSchema,
+  requestId: z
+    .string()
+    .min(8, "Request ID must be at least 8 characters")
+    .max(128, "Request ID cannot exceed 128 characters"),
+});
+
+export type ReserveBenefitInput = z.infer<typeof ReserveBenefitSchema>;
+
+export const ProviderFailureRefundSchema = z.object({
+  reservationId: uuidSchema,
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Traceable refund requires explanation (min 5 chars)")
+    .max(2000, "Reason cannot exceed 2000 characters"),
+});
+
+export type ProviderFailureRefundInput = z.infer<
+  typeof ProviderFailureRefundSchema
+>;
+
+// ---------------------------------------------------------------------------
+// Domain Models
+// ---------------------------------------------------------------------------
+
+export interface BenefitVariantItem {
+  id: string;
+  itemId: string;
+  sku: string;
+  label: string;
+  vcPrice: number | null;
+  status: RewardVariantStatus;
+  receivedQty: number;
+  reservedQty: number;
+  fulfilledQty: number;
+  quarantinedQty: number;
+  availableQty: number;
+  createdAt: string;
+}
+
+export interface BenefitOfferTerms {
+  id: string;
+  versionNumber: number;
+  status: OfferTermsStatus;
+  holdDuration: string;
+  collectionWindow: string | null;
+  cancellationTerms: string;
+  exchangeRules: string | null;
+  draftedByName: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+}
+
+export interface FutureBenefitItem {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: "benefit";
+  status: RewardItemStatus;
+  offerTermsId: string | null;
+  terms: BenefitOfferTerms | null;
+  providerConfirmedBy: string | null;
+  providerConfirmedByName: string | null;
+  providerConfirmedAt: string | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  variants: BenefitVariantItem[];
+}
+
+export interface BenefitReservationItem {
+  id: string;
+  requestId: string;
+  userId: string;
+  userName: string | null;
+  userEmail: string | null;
+  walletId: string;
+  variantId: string;
+  variantLabel: string;
+  itemName: string;
+  vcPrice: number;
+  status: ReservationStatus;
+  expiresAt: string;
+  readyAt: string | null;
+  fulfilledAt: string | null;
+  closedAt: string | null;
+  closeReason: string | null;
+  refundTransactionId: string | null;
+  createdAt: string;
+}
+
+export interface MemberWalletBalance {
+  walletId: string;
+  vcPosted: number;
+  vcHeld: number;
+  vcAvailable: number;
+}

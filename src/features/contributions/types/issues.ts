@@ -1,0 +1,802 @@
+import { z } from "zod";
+import type { Database } from "@/types/database";
+import {
+  CLASSIFICATION_STATE_BATCH_SIZE,
+  GOVERNANCE_ISSUE_LIMIT,
+  GOVERNANCE_REPOSITORY_LIMIT,
+  ISSUE_BANK_LIMIT,
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+  REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+  TRACK_LIMIT,
+  chunkArray,
+  doesIssueUrlMatchRepository,
+  evaluateIssueClaimPolicy,
+  formatEligibilityDate,
+  getClassificationLifecycleStatus,
+  getPeriodState,
+  isValidGitHubIssueUrl,
+  parseTimestampMs,
+  resolveClassificationTimeline,
+  safeGitHubUrl,
+  takeBounded,
+  type ClassificationLifecycleStatus,
+  type IssueClaimPolicyState,
+  type IssueClaimsPolicyInput,
+  type PeriodState,
+  type PolicyVersionLike,
+  type RepositoryCategory,
+} from "../utils/issue-domain";
+
+export {
+  CLASSIFICATION_STATE_BATCH_SIZE,
+  GOVERNANCE_ISSUE_LIMIT,
+  GOVERNANCE_REPOSITORY_LIMIT,
+  ISSUE_BANK_LIMIT,
+  REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
+  REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+  TRACK_LIMIT,
+  chunkArray,
+  doesIssueUrlMatchRepository,
+  evaluateIssueClaimPolicy,
+  formatEligibilityDate,
+  getClassificationLifecycleStatus,
+  getPeriodState,
+  isValidGitHubIssueUrl,
+  parseTimestampMs,
+  resolveClassificationTimeline,
+  safeGitHubUrl,
+  takeBounded,
+  type ClassificationLifecycleStatus,
+  type IssueClaimPolicyState,
+  type IssueClaimsPolicyInput,
+  type PeriodState,
+  type PolicyVersionLike,
+  type RepositoryCategory,
+};
+
+export type CuratedIssueStatus =
+  Database["public"]["Enums"]["curated_issue_status"];
+export type MissionDifficulty =
+  Database["public"]["Enums"]["mission_difficulty"];
+export type IssueClaimStatus =
+  Database["public"]["Enums"]["issue_claim_status"];
+export type SyncStatus = Database["public"]["Enums"]["sync_status"];
+
+export const REPOSITORY_CATEGORIES = [
+  "practice",
+  "listed",
+  "verified",
+] as const satisfies readonly RepositoryCategory[];
+
+export const CURATED_ISSUE_STATUSES = [
+  "open",
+  "closed",
+  "stale",
+] as const satisfies readonly CuratedIssueStatus[];
+
+export const MISSION_DIFFICULTIES = [
+  "foundation",
+  "standard",
+  "stretch",
+] as const satisfies readonly MissionDifficulty[];
+
+export const ISSUE_CLAIM_STATUSES = [
+  "active",
+  "released",
+  "expired",
+  "completed",
+] as const satisfies readonly IssueClaimStatus[];
+
+export const SYNC_STATUSES = [
+  "ok",
+  "retrying",
+  "rate_limited",
+  "unavailable",
+  "manual_review",
+] as const satisfies readonly SyncStatus[];
+
+// ============================================================================
+// Standard Action Result Contract (docs/API_CONVENTIONS.md)
+// ============================================================================
+
+export type ActionErrorCode =
+  | "unauthorized"
+  | "forbidden"
+  | "validation_error"
+  | "not_found"
+  | "conflict"
+  | "policy_blocked"
+  | "internal_error";
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      code: ActionErrorCode;
+      message: string;
+      fieldErrors?: Record<string, string[]>;
+    };
+
+// ============================================================================
+// Domain Helpers — Effective Period, Eligibility & Stale Claim Logic
+// ============================================================================
+
+export interface ParsedEffectivePeriod {
+  start: string | null;
+  end: string | null;
+  isOpenEnded: boolean;
+  raw: string;
+}
+
+/**
+ * Parses PostgreSQL tstzrange text representation returned by PostgREST,
+ * e.g. `["2026-11-22 10:00:00+00",)` or `["2026-11-22 10:00:00+00","2026-11-25 10:00:00+00")`.
+ */
+export function parseEffectivePeriod(value: unknown): ParsedEffectivePeriod {
+  if (typeof value !== "string") {
+    return { start: null, end: null, isOpenEnded: false, raw: "" };
+  }
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "empty" || trimmed.length < 3) {
+    return { start: null, end: null, isOpenEnded: false, raw: trimmed };
+  }
+
+  const first = trimmed[0];
+  const last = trimmed[trimmed.length - 1];
+  if ((first !== "[" && first !== "(") || (last !== "]" && last !== ")")) {
+    return { start: null, end: null, isOpenEnded: false, raw: trimmed };
+  }
+
+  const inner = trimmed.slice(1, -1);
+  const commaIdx = inner.indexOf(",");
+  if (commaIdx === -1) {
+    return { start: null, end: null, isOpenEnded: false, raw: trimmed };
+  }
+
+  const cleanBound = (segment: string): string | null => {
+    const cleaned = segment.trim().replace(/^"|"$/g, "").trim();
+    if (!cleaned || cleaned === "infinity" || cleaned === "-infinity") {
+      return null;
+    }
+    const ms = parseTimestampMs(cleaned);
+    return ms === null ? cleaned : new Date(ms).toISOString();
+  };
+
+  const start = cleanBound(inner.slice(0, commaIdx));
+  const end = cleanBound(inner.slice(commaIdx + 1));
+
+  return {
+    start,
+    end,
+    isOpenEnded: end === null && start !== null,
+    raw: trimmed,
+  };
+}
+
+export interface RepositoryEligibilityMeta {
+  category: RepositoryCategory | null;
+  label: string;
+  shortBadge: string;
+  rewardNotice: string;
+  isRewardEligible: boolean;
+}
+
+/**
+ * Provides authoritative F11 eligibility wording.
+ * - Practice issues NEVER promise VC (R11.2).
+ * - Listed issues clarify they are not yet verified for VC.
+ * - Verified issues note merge-time eligibility and active policy gates without promising awards.
+ */
+export function getRepositoryEligibilityMeta(
+  category: RepositoryCategory | null,
+): RepositoryEligibilityMeta {
+  switch (category) {
+    case "practice":
+      return {
+        category: "practice",
+        label: "Practice",
+        shortBadge: "Learning only · No VC",
+        rewardNotice:
+          "Practice repository for skill building only. Practice issues never earn VC or contribution awards.",
+        isRewardEligible: false,
+      };
+    case "listed":
+      return {
+        category: "listed",
+        label: "Listed",
+        shortBadge: "Community listed · Not yet VC eligible",
+        rewardNotice:
+          "Community-listed repository. Contributions here cannot earn VC until the repository receives independent verified status.",
+        isRewardEligible: false,
+      };
+    case "verified":
+      return {
+        category: "verified",
+        label: "Verified",
+        shortBadge: "Verified · Effective-dated",
+        rewardNotice:
+          "Verified repository. Eligibility is checked on the PR merge date against approved policies; displaying an issue does not guarantee an award.",
+        isRewardEligible: true,
+      };
+    default:
+      return {
+        category: null,
+        label: "Unclassified",
+        shortBadge: "Unclassified · Not eligible",
+        rewardNotice:
+          "This repository has no active eligibility classification and is not eligible for contribution rewards.",
+        isRewardEligible: false,
+      };
+  }
+}
+
+export type DerivedClaimState =
+  "unclaimed" | "active_mine" | "active_other" | "stale_reclaimable";
+
+export interface IssueClaimSummary {
+  id: string;
+  issueId: string;
+  status: IssueClaimStatus;
+  note: string | null;
+  claimedAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  isOwnClaim: boolean;
+  isExpiredActive: boolean;
+}
+
+/**
+ * Evaluates local claim coordination state for an issue (R11.3).
+ * An active claim whose expiresAt <= now is visibly flagged as stale and reclaimable.
+ */
+export function deriveIssueClaimState(
+  activeClaim: Pick<
+    IssueClaimSummary,
+    "status" | "expiresAt" | "isOwnClaim"
+  > | null,
+  nowMs: number = Date.now(),
+): { state: DerivedClaimState; isExpiredActive: boolean } {
+  if (!activeClaim || activeClaim.status !== "active") {
+    return { state: "unclaimed", isExpiredActive: false };
+  }
+
+  const expiresMs = parseTimestampMs(activeClaim.expiresAt);
+  const isExpiredActive = expiresMs !== null && expiresMs <= nowMs;
+
+  if (isExpiredActive) {
+    return { state: "stale_reclaimable", isExpiredActive: true };
+  }
+
+  return {
+    state: activeClaim.isOwnClaim ? "active_mine" : "active_other",
+    isExpiredActive: false,
+  };
+}
+
+// ============================================================================
+// Domain Read Models
+// ============================================================================
+
+export interface TrackOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface RepositoryClassificationRecord {
+  id: string;
+  repositoryId: string;
+  category: RepositoryCategory;
+  effectiveStart: string | null;
+  effectiveEnd: string | null;
+  rawEffectivePeriod: string;
+  periodState: PeriodState;
+  lifecycleStatus: ClassificationLifecycleStatus;
+  isRevocation: boolean;
+  reason: string;
+  endReason: string | null;
+  policyVersionId: string | null;
+  createdAt: string;
+}
+
+export interface RepositoryClassificationState {
+  repositoryId: string;
+  current: RepositoryClassificationRecord | null;
+  scheduled: RepositoryClassificationRecord | null;
+  historyCount: number;
+  revocationCount: number;
+}
+
+export interface RepositoryClassificationHistoryPage {
+  repositoryId: string;
+  items: RepositoryClassificationRecord[];
+  totalCount: number;
+  remainingOlderCount: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+  nextBeforeEffectivePeriod: string | null;
+}
+
+export interface RepositorySummary {
+  id: string;
+  githubRepoId: number;
+  fullName: string;
+  htmlUrl: string;
+  isArchived: boolean;
+  isDeleted: boolean;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  lastSyncError: string | null;
+  currentClassification: RepositoryClassificationRecord | null;
+  scheduledClassification: RepositoryClassificationRecord | null;
+  historyCount: number;
+  revocationCount: number;
+}
+
+export interface CuratedIssueItem {
+  id: string;
+  repositoryId: string;
+  githubIssueNumber: number;
+  title: string;
+  htmlUrl: string;
+  trackId: string | null;
+  trackName: string | null;
+  difficulty: MissionDifficulty | null;
+  scopeNotes: string | null;
+  setupNotes: string | null;
+  acceptanceCriteria: string | null;
+  status: CuratedIssueStatus;
+  lastCheckedAt: string | null;
+  updatedAt: string;
+  repository: {
+    id: string;
+    fullName: string;
+    htmlUrl: string;
+    isArchived: boolean;
+    isDeleted: boolean;
+    syncStatus: SyncStatus;
+    category: RepositoryCategory | null;
+    eligibilityEffectiveFrom: string | null;
+  };
+  activeClaim: IssueClaimSummary | null;
+  claimState: DerivedClaimState;
+}
+
+export interface IssueBankData {
+  issues: CuratedIssueItem[];
+  tracks: TrackOption[];
+  repositories: Array<{
+    id: string;
+    fullName: string;
+    category: RepositoryCategory | null;
+    isArchived: boolean;
+    isDeleted: boolean;
+  }>;
+  hasActiveMembership: boolean;
+  claimPolicy: IssueClaimPolicyState;
+  truncated: boolean;
+  error?: string;
+}
+
+export interface RepositoryGovernancePermissions {
+  canAccessW05: boolean;
+  canClassifyGlobal: boolean;
+  classifiableRepositoryIds: string[];
+  canCurateGlobal: boolean;
+  curatableTrackIds: string[];
+  curatableRepositoryIds: string[];
+}
+
+export interface ActiveRoleGrantRef {
+  role: Database["public"]["Enums"]["app_role"];
+  scope_type: Database["public"]["Enums"]["grant_scope_type"];
+  scope_id: string | null;
+}
+
+/**
+ * Derives UI-facing W05 capability flags from the user's active role grants.
+ * Database RLS ("curated issues: curators manage") and public.classify_repository
+ * remain the authoritative authorization boundary on every write.
+ */
+export function deriveW05Permissions(
+  activeRoles: ActiveRoleGrantRef[],
+): RepositoryGovernancePermissions {
+  let canClassifyGlobal = false;
+  const classifiableRepoSet = new Set<string>();
+  let canCurateGlobal = false;
+  const curatableTrackSet = new Set<string>();
+  const curatableRepoSet = new Set<string>();
+
+  for (const grant of activeRoles) {
+    if (grant.role === "technical_lead" || grant.role === "verification_lead") {
+      if (grant.scope_type === "global") {
+        canClassifyGlobal = true;
+      } else if (grant.scope_type === "repository" && grant.scope_id) {
+        classifiableRepoSet.add(grant.scope_id);
+      }
+    }
+
+    if (grant.role === "track_lead" || grant.role === "technical_lead") {
+      if (grant.scope_type === "global") {
+        canCurateGlobal = true;
+      } else if (grant.scope_type === "track" && grant.scope_id) {
+        curatableTrackSet.add(grant.scope_id);
+      } else if (grant.scope_type === "repository" && grant.scope_id) {
+        curatableRepoSet.add(grant.scope_id);
+      }
+    }
+  }
+
+  const canAccessW05 =
+    canClassifyGlobal ||
+    classifiableRepoSet.size > 0 ||
+    canCurateGlobal ||
+    curatableTrackSet.size > 0 ||
+    curatableRepoSet.size > 0;
+
+  return {
+    canAccessW05,
+    canClassifyGlobal,
+    classifiableRepositoryIds: Array.from(classifiableRepoSet),
+    canCurateGlobal,
+    curatableTrackIds: Array.from(curatableTrackSet),
+    curatableRepositoryIds: Array.from(curatableRepoSet),
+  };
+}
+
+export interface RepositoryGovernanceData {
+  repositories: RepositorySummary[];
+  issues: CuratedIssueItem[];
+  tracks: TrackOption[];
+  permissions: RepositoryGovernancePermissions;
+  repositoriesTruncated: boolean;
+  issuesTruncated: boolean;
+  error?: string;
+}
+
+// ============================================================================
+// Zod v4 Input Validation Schemas (strict — reject unknown fields)
+// ============================================================================
+
+/**
+ * Client payload for claiming an issue.
+ * SECURITY: Never accepts membershipId from the client; the Server Action
+ * resolves the caller's active cohort membership strictly server-side.
+ */
+export const claimIssueInputSchema = z
+  .object({
+    issueId: z.string().uuid("Invalid issue identifier."),
+    note: z
+      .string()
+      .trim()
+      .max(1000, "Coordination note cannot exceed 1,000 characters.")
+      .optional()
+      .nullable()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+  })
+  .strict();
+
+export type ClaimIssueInput = z.input<typeof claimIssueInputSchema>;
+
+export const releaseIssueClaimInputSchema = z
+  .object({
+    claimId: z.string().uuid("Invalid claim identifier."),
+    status: z.enum(["released", "completed"], {
+      message: "Claim status must be 'released' or 'completed'.",
+    }),
+    note: z
+      .string()
+      .trim()
+      .max(1000, "Coordination note cannot exceed 1,000 characters.")
+      .optional()
+      .nullable()
+      .transform((v) =>
+        v === undefined ? undefined : v && v.length > 0 ? v : null,
+      ),
+  })
+  .strict();
+
+export type ReleaseIssueClaimInput = z.input<
+  typeof releaseIssueClaimInputSchema
+>;
+
+export const classifyRepositoryInputSchema = z
+  .object({
+    repositoryId: z.string().uuid("Invalid repository identifier."),
+    category: z.enum(REPOSITORY_CATEGORIES, {
+      message: "Category must be practice, listed, or verified.",
+    }),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Provide a clear reason (at least 3 characters).")
+      .max(2000, "Reason cannot exceed 2,000 characters."),
+    effectiveFrom: z
+      .string()
+      .datetime({
+        offset: true,
+        message: "Effective start must be a valid ISO-8601 timestamp.",
+      })
+      .optional()
+      .nullable(),
+    policyVersionId: z
+      .string()
+      .uuid("Invalid policy version identifier.")
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type ClassifyRepositoryInput = z.input<
+  typeof classifyRepositoryInputSchema
+>;
+
+export const repositoryClassificationHistoryInputSchema = z
+  .object({
+    repositoryId: z.string().uuid("Invalid repository identifier."),
+    limit: z
+      .number()
+      .int("History page size must be a whole number.")
+      .min(1, "History page size must be at least 1.")
+      .max(
+        REPOSITORY_HISTORY_MAX_PAGE_SIZE,
+        `History page size cannot exceed ${REPOSITORY_HISTORY_MAX_PAGE_SIZE}.`,
+      )
+      .optional()
+      .default(REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE),
+    offset: z
+      .number()
+      .int("History offset must be a whole number.")
+      .min(0, "History offset cannot be negative.")
+      .max(100000, "History offset exceeds supported pagination range.")
+      .optional()
+      .default(0),
+    beforeEffectivePeriod: z
+      .string()
+      .trim()
+      .refine((val) => parseEffectivePeriod(val).start !== null, {
+        message: "Invalid effective period pagination cursor.",
+      })
+      .optional()
+      .nullable(),
+  })
+  .strict();
+
+export type RepositoryClassificationHistoryInput = z.input<
+  typeof repositoryClassificationHistoryInputSchema
+>;
+
+export const upsertCuratedIssueInputSchema = z
+  .object({
+    id: z.string().uuid("Invalid curated issue identifier.").optional(),
+    repositoryId: z.string().uuid("Select a registered repository."),
+    githubIssueNumber: z
+      .number()
+      .int("GitHub issue number must be a whole number.")
+      .positive("GitHub issue number must be greater than zero."),
+    title: z
+      .string()
+      .trim()
+      .min(1, "Title is required.")
+      .max(300, "Title cannot exceed 300 characters."),
+    htmlUrl: z.string().trim().refine(isValidGitHubIssueUrl, {
+      message:
+        "Provide a valid HTTPS GitHub issue URL (https://github.com/owner/repo/issues/123).",
+    }),
+    trackId: z.string().uuid("Invalid track identifier.").nullable().optional(),
+    difficulty: z
+      .enum(MISSION_DIFFICULTIES, {
+        message: "Difficulty must be foundation, standard, or stretch.",
+      })
+      .nullable()
+      .optional(),
+    scopeNotes: z
+      .string()
+      .trim()
+      .max(10000, "Scope notes cannot exceed 10,000 characters.")
+      .nullable()
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    setupNotes: z
+      .string()
+      .trim()
+      .max(10000, "Setup notes cannot exceed 10,000 characters.")
+      .nullable()
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    acceptanceCriteria: z
+      .string()
+      .trim()
+      .max(10000, "Acceptance criteria cannot exceed 10,000 characters.")
+      .nullable()
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : null)),
+    status: z.enum(CURATED_ISSUE_STATUSES, {
+      message: "Status must be open, closed, or stale.",
+    }),
+  })
+  .strict();
+
+export type UpsertCuratedIssueInput = z.input<
+  typeof upsertCuratedIssueInputSchema
+>;
+
+// ============================================================================
+// Postgres / RPC Error Mapping (Safe Client Messages — Never Leak SQL)
+// ============================================================================
+
+export interface DbErrorLike {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
+export function mapContributionDbError(error: DbErrorLike): {
+  code: ActionErrorCode;
+  message: string;
+} {
+  const pgCode = error.code ?? "";
+  const msg = error.message ?? "";
+  const lower = msg.toLowerCase();
+
+  // Curated issue identity immutability trigger (must run before generic checks)
+  if (
+    lower.includes("curated issue repository and issue number are immutable")
+  ) {
+    return {
+      code: "validation_error",
+      message:
+        "Repository and issue number cannot change for an existing curated issue.",
+    };
+  }
+
+  if (
+    pgCode === "22P02" ||
+    lower.includes("invalid effective period pagination cursor")
+  ) {
+    return {
+      code: "validation_error",
+      message: "Invalid pagination cursor.",
+    };
+  }
+
+  // Issue claims policy gate ONLY (never misclassify unrelated policy decisions)
+  if (
+    lower.includes("blocked: no approved issue_claims policy") ||
+    lower.includes("blocked: policy value claim_days") ||
+    lower.includes("issue_claims.claim_days must be a positive integer")
+  ) {
+    return {
+      code: "policy_blocked",
+      message:
+        "Issue claiming is currently paused until Governance approves a valid issue claim duration policy (issue_claims).",
+    };
+  }
+
+  // Authorization / RLS / Immutability guard denials
+  if (pgCode === "42501" || lower.includes("row-level security")) {
+    if (lower.includes("own membership")) {
+      return {
+        code: "forbidden",
+        message: "Claims can only be created from your own active membership.",
+      };
+    }
+    if (lower.includes("immutable") || lower.includes("server-managed")) {
+      return {
+        code: "forbidden",
+        message: "Claim identity and timing fields cannot be modified.",
+      };
+    }
+    return {
+      code: "forbidden",
+      message:
+        "You do not hold the required scoped role grant or membership permission for this action.",
+    };
+  }
+
+  // Concurrency / unique conflicts
+  if (pgCode === "23505") {
+    if (lower.includes("issue_claims_one_active_idx")) {
+      return {
+        code: "conflict",
+        message:
+          "This issue already has an active claim from another member. Pick another open issue or wait until the current claim expires.",
+      };
+    }
+    if (lower.includes("curated_issues_key")) {
+      return {
+        code: "conflict",
+        message:
+          "That GitHub issue number is already curated for this repository.",
+      };
+    }
+    return {
+      code: "conflict",
+      message: "This record conflicts with an existing entry.",
+    };
+  }
+
+  // Domain validation & state transition guards from RPCs/triggers
+  if (lower.includes("archived repository")) {
+    return {
+      code: "conflict",
+      message:
+        "This issue belongs to an archived repository and cannot be claimed.",
+    };
+  }
+
+  if (lower.includes("deleted repository")) {
+    return {
+      code: "conflict",
+      message:
+        "This issue belongs to a deleted repository and cannot be claimed.",
+    };
+  }
+
+  if (lower.includes("changed repository during claim")) {
+    return {
+      code: "conflict",
+      message:
+        "This issue changed repository while claiming. Refresh the issue bank and try again.",
+    };
+  }
+
+  if (lower.includes("is not open")) {
+    return {
+      code: "conflict",
+      message: "Only open issues can be claimed.",
+    };
+  }
+
+  if (lower.includes("only active members can claim")) {
+    return {
+      code: "forbidden",
+      message: "Only active cohort members can claim issues.",
+    };
+  }
+
+  if (
+    lower.includes("cannot start retroactively") ||
+    lower.includes("cannot end retroactively")
+  ) {
+    return {
+      code: "validation_error",
+      message:
+        "Repository eligibility dates cannot be retroactive. Choose the current time or a future effective timestamp.",
+    };
+  }
+
+  if (lower.includes("repository is already")) {
+    return {
+      code: "conflict",
+      message: "The repository is already classified under that category.",
+    };
+  }
+
+  if (pgCode === "23503") {
+    return {
+      code: "not_found",
+      message: "The referenced repository, track, or issue could not be found.",
+    };
+  }
+
+  return {
+    code: "internal_error",
+    message: "The operation could not be completed. Please try again.",
+  };
+}
+
+export function flattenZodErrors(error: z.ZodError): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.length > 0 ? issue.path.join(".") : "_form";
+    if (!fieldErrors[key]) {
+      fieldErrors[key] = [];
+    }
+    fieldErrors[key].push(issue.message);
+  }
+  return fieldErrors;
+}

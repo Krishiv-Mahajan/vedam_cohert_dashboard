@@ -6909,6 +6909,7 @@ export type Database = {
       approve_policy_version: {
         Args: {
           p_effective_from: string;
+          p_resolution_notes?: string;
           p_resolves_decisions?: string[];
           p_version_id: string;
         };
@@ -6921,6 +6922,16 @@ export type Database = {
           p_reason?: string;
         };
         Returns: undefined;
+      };
+      assess_diagnostic_attempt: {
+        Args: {
+          p_attempt_id: string;
+          p_feedback: string;
+          p_pathway: Database["public"]["Enums"]["readiness_pathway"];
+          p_reason?: string;
+          p_reattempt_plan?: string;
+        };
+        Returns: Json;
       };
       assign_appeal_panelist: {
         Args: { p_appeal_id: string; p_panelist_id: string };
@@ -6956,6 +6967,10 @@ export type Database = {
         Args: { p_assignee_id: string; p_case_id: string; p_reason: string };
         Returns: string;
       };
+      cancel_import_job: {
+        Args: { p_job_id: string; p_reason?: string };
+        Returns: undefined;
+      };
       claim_issue: {
         Args: { p_issue_id: string; p_membership_id: string; p_note?: string };
         Returns: string;
@@ -6982,6 +6997,15 @@ export type Database = {
           p_transcript_summary?: string;
         };
         Returns: string;
+      };
+      confirm_future_benefit: {
+        Args: {
+          p_allotment_qty: number;
+          p_item_id: string;
+          p_notes: string;
+          p_variant_id: string;
+        };
+        Returns: Json;
       };
       confirm_inventory_receipt: {
         Args: { p_confirm: boolean; p_notes?: string; p_receipt_id: string };
@@ -7038,6 +7062,7 @@ export type Database = {
         Args: { p_publication_id: string; p_reason: string };
         Returns: undefined;
       };
+      execute_import_job: { Args: { p_job_id: string }; Returns: Json };
       finalize_contribution_claim: {
         Args: {
           p_claim_id: string;
@@ -7057,6 +7082,10 @@ export type Database = {
           p_verification_note: string;
         };
         Returns: string;
+      };
+      get_programme_health_reporting_data: {
+        Args: { p_cohort_id: string; p_track_id?: string | null };
+        Returns: Json;
       };
       grant_deadline_extension: {
         Args: {
@@ -7081,9 +7110,28 @@ export type Database = {
         };
         Returns: string;
       };
+      process_benefit_provider_failure: {
+        Args: { p_reason: string; p_reservation_id: string };
+        Returns: Json;
+      };
+      propose_future_benefit: {
+        Args: {
+          p_description: string;
+          p_label: string;
+          p_name: string;
+          p_notes?: string;
+          p_sku: string;
+          p_vc_price: number;
+        };
+        Returns: Json;
+      };
       publish_content_version: {
         Args: { p_version_id: string };
         Returns: undefined;
+      };
+      publish_future_benefit: {
+        Args: { p_item_id: string; p_offer_terms_id: string };
+        Returns: Json;
       };
       publish_mission_version: {
         Args: { p_version_id: string };
@@ -7129,6 +7177,40 @@ export type Database = {
         Args: { p_request_id: string; p_variant_id: string };
         Returns: string;
       };
+      resolve_repository_classifications: {
+        Args: { p_at?: string; p_repository_ids: string[] };
+        Returns: {
+          current_category: Database["public"]["Enums"]["repository_category"];
+          current_created_at: string;
+          current_effective_period: unknown;
+          current_end_reason: string;
+          current_id: string;
+          current_is_revocation: boolean;
+          current_policy_version_id: string;
+          current_reason: string;
+          history_count: number;
+          repository_id: string;
+          revocation_count: number;
+          scheduled_category: Database["public"]["Enums"]["repository_category"];
+          scheduled_created_at: string;
+          scheduled_effective_period: unknown;
+          scheduled_end_reason: string;
+          scheduled_id: string;
+          scheduled_is_revocation: boolean;
+          scheduled_policy_version_id: string;
+          scheduled_reason: string;
+        }[];
+      };
+      revise_approval_request: {
+        Args: {
+          p_payload?: Json;
+          p_reason?: string;
+          p_request_id: string;
+          p_summary?: string;
+          p_title: string;
+        };
+        Returns: string;
+      };
       revoke_role_grant: {
         Args: { p_grant_id: string; p_reason: string };
         Returns: undefined;
@@ -7150,6 +7232,22 @@ export type Database = {
         };
         Returns: undefined;
       };
+      start_diagnostic_reattempt: {
+        Args: { p_membership_id: string };
+        Returns: Json;
+      };
+      submit_approval_request: {
+        Args: {
+          p_cohort_id?: string;
+          p_kind: Database["public"]["Enums"]["approval_kind"];
+          p_payload?: Json;
+          p_subject_id?: string;
+          p_subject_table?: string;
+          p_summary?: string;
+          p_title: string;
+        };
+        Returns: string;
+      };
       submit_claim_review: {
         Args: {
           p_assignment_id: string;
@@ -7168,6 +7266,19 @@ export type Database = {
           p_project_id: string;
           p_reason: string;
         };
+        Returns: string;
+      };
+      update_cohort_track_capacity: {
+        Args: {
+          p_capacity: number | null;
+          p_cohort_id: string;
+          p_cohort_track_id: string;
+          p_status: Database["public"]["Enums"]["cohort_track_status"];
+        };
+        Returns: Database["public"]["Tables"]["cohort_tracks"]["Row"];
+      };
+      withdraw_approval_request: {
+        Args: { p_reason: string; p_request_id: string };
         Returns: string;
       };
       withdraw_content: {
