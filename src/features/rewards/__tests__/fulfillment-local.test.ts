@@ -82,6 +82,7 @@ describe(
         caller.rpc("fulfill_reservation", {
           p_reservation_id: id,
           p_verification_note: "Fixture check",
+          p_verified_variant_id: id,
           p_member_acknowledged: true,
         }),
         caller.rpc("agree_to_substitute", {

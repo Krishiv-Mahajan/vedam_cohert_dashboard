@@ -7131,6 +7131,7 @@ export type Database = {
           p_member_acknowledged: boolean;
           p_reservation_id: string;
           p_verification_note: string;
+          p_verified_variant_id?: string;
         };
         Returns: string;
       };

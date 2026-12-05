@@ -13,11 +13,13 @@ function ActionForm({
   reservationId,
   options = [],
   heldPrice = 0,
+  verifiedVariantId,
 }: {
   operation: LifecycleCommand["operation"];
   reservationId: string;
   options?: LifecycleDetail["options"];
   heldPrice?: number;
+  verifiedVariantId?: string;
 }) {
   const router = useRouter();
   const [result, action, pending] = useActionState<
@@ -30,6 +32,7 @@ function ActionForm({
         ? {
             ...common,
             verificationNote: form.get("reason"),
+            verifiedVariantId,
             memberAcknowledged: form.get("acknowledgment") === "on",
           }
         : operation === "substitute"
@@ -52,6 +55,10 @@ function ActionForm({
       };
     }
   }, null);
+  const mustReconfirm =
+    operation === "fulfill" &&
+    result?.ok === false &&
+    result.code === "changed";
   const labels = {
     ready: "Mark ready for collection",
     fulfill: "Confirm acknowledged handover",
@@ -66,7 +73,7 @@ function ActionForm({
       className="space-y-4 rounded-xl border border-border p-5"
     >
       <h3 className="font-semibold">{labels[operation]}</h3>
-      <fieldset disabled={pending} className="space-y-4">
+      <fieldset disabled={pending || mustReconfirm} className="space-y-4">
         {operation === "substitute" && (
           <>
             <label className="block text-sm">
@@ -241,7 +248,11 @@ export function LifecycleControls({
             hold?.status === "active" &&
             !detail.isOwn &&
             !replacementUnavailable && (
-              <ActionForm operation="fulfill" reservationId={row.id} />
+              <ActionForm
+                operation="fulfill"
+                reservationId={row.id}
+                verifiedVariantId={row.substitute_variant_id ?? row.variant_id}
+              />
             )}
           {detail.isOwn && (
             <p>
