@@ -23,6 +23,6 @@ jobs:
           OPENAI_KEY: ${{ secrets.NVIDIA_API_KEY }}
           OPENAI__API_BASE: "https://integrate.api.nvidia.com/v1"
           # Update to any NVIDIA NIM model ID available on your key
-          CONFIG__MODEL: "openai/z-ai/glm-5.3-flash"
+          CONFIG__MODEL: "openai/nvidia/nemotron-3-ultra-550b-a55b"
           CONFIG__CUSTOM_MODEL_MAX_TOKENS: "128000"
           CONFIG__FALLBACK_MODELS: "[]"
