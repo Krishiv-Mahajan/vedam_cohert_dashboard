@@ -52,39 +52,23 @@ export async function submitSupportCase(
       return { success: false, error: "Authentication required." };
     }
 
-    const { data: createdCase, error: caseError } = await supabase
-      .from("support_cases")
-      .insert({
-        requester_id: user.id,
-        cohort_id: input.cohortId || null,
-        membership_id: input.membershipId || null,
-        kind: input.kind,
-        status: "open",
-      })
-      .select("id")
-      .single();
+    const { data: caseId, error: rpcError } = await supabase.rpc(
+      "open_support_case",
+      {
+        p_kind: input.kind,
+        p_summary: summary,
+        p_description: composedDescription || undefined,
+        p_contact_preference:
+          input.contactPreference?.trim().slice(0, 500) || undefined,
+        p_cohort_id: input.cohortId || undefined,
+        p_membership_id: input.membershipId || undefined,
+      },
+    );
 
-    if (caseError || !createdCase) {
+    if (rpcError || !caseId) {
       return {
         success: false,
-        error: caseError?.message || "Failed to create support case.",
-      };
-    }
-
-    const { error: detailsError } = await supabase
-      .from("support_case_details")
-      .insert({
-        case_id: createdCase.id,
-        summary,
-        description: composedDescription || null,
-        contact_preference:
-          input.contactPreference?.trim().slice(0, 500) || null,
-      });
-
-    if (detailsError) {
-      return {
-        success: false,
-        error: detailsError.message || "Failed to save case details.",
+        error: rpcError?.message || "Failed to submit support case.",
       };
     }
 
@@ -92,7 +76,7 @@ export async function submitSupportCase(
     revalidatePath("/work/support");
     return {
       success: true,
-      id: createdCase.id,
+      id: caseId,
       message:
         "Your confidential support request has been submitted safely to the Welfare & Support team.",
     };
