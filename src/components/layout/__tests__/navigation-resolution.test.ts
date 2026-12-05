@@ -77,6 +77,7 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
     "/settings/roles",
   ]);
 
@@ -249,7 +250,7 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
   assert.deepStrictEqual(
     adminHrefs,
-    ["/approvals", "/settings/cohorts", "/settings/roles"],
+    ["/approvals", "/settings/cohorts", "/work/placements", "/settings/roles"],
     "Admin desks must be grouped distinctly without displacing student links",
   );
 
@@ -344,9 +345,13 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
     "/settings/profile",
   ]);
 
-  // Admin desks grouped: has Approvals and Cohorts, but NOT global Admin Desks
+  // Admin desks grouped: has Approvals, Cohorts, and Placements, but NOT global Admin Desks
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
-  assert.deepStrictEqual(adminHrefs, ["/approvals", "/settings/cohorts"]);
+  assert.deepStrictEqual(adminHrefs, [
+    "/approvals",
+    "/settings/cohorts",
+    "/work/placements",
+  ]);
   assert(!adminHrefs.includes("/settings/roles"));
 
   // Scope enforcement
@@ -406,6 +411,7 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
     "/settings/roles",
   ]);
 
@@ -467,6 +473,7 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
     "/settings/roles",
   ]);
 

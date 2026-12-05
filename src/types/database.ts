@@ -7101,6 +7101,17 @@ export type Database = {
         Args: { p_reservation_id: string };
         Returns: undefined;
       };
+      open_support_case: {
+        Args: {
+          p_cohort_id?: string;
+          p_contact_preference?: string;
+          p_description?: string;
+          p_kind: Database["public"]["Enums"]["support_case_kind"];
+          p_membership_id?: string;
+          p_summary: string;
+        };
+        Returns: string;
+      };
       place_in_track: {
         Args: {
           p_cohort_track_id: string;
