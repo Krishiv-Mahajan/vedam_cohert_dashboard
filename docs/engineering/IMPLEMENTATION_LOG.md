@@ -2,6 +2,12 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR5 verified-variant compatibility — 2026-12-05
+
+- Merged PR4 fix `7923a73` normally into the published PR5 branch, preserving history and the `[PR5]` label/draft sequence. PR4 #35 remains an unmerged prerequisite; keep PR5 #36 draft and reconcile the actual merged base before ready-for-review.
+- Updated PR5's two handover/retry calls to supply the physically verified variant ID. Added rejection checks for omitted/wrong variants and verified the VC hold remains active after rejection. Receiving, planning, publishing, quarantine, RLS and the three PR5 migrations are unchanged.
+- Current validation covers 18 PR5 + 46 PR4 application/Auth tests and 103 earlier regressions; 62 PR5 + 71 PR4 focused SQL assertions; four inventory + four fulfillment races; two inventory + five fulfillment Chromium scenarios; check/build and an isolated clean reset. Full DB suite still reproduces only the same seven fixture failures (27 files, 698 executed assertions). Evidence and remaining limits: [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
+
 ## PR5 draft preparation — 2026-12-04
 
 The user authorized draft publication with title prefix `[PR5]` and label `PR5`.

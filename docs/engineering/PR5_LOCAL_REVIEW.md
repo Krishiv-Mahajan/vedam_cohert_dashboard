@@ -1,9 +1,10 @@
 # PR5 — F20 merchandise inventory receiving (local review)
 
-**4 December 2026. Draft publication authorized; contribution sequence PR5.**
+**5 December 2026. Draft [PR5 #36](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/36); contribution sequence PR5.**
 
 Branch: `feat/f20-inventory-receiving`, worktree `vedam-inventory-pr5`.
-Local base: reviewed PR4 commit `7402f9f` (`feat/f19-fulfillment-lifecycle`).
+Current PR4 dependency: fix commit `7923a73` (`feat/f19-fulfillment-lifecycle`),
+merged normally into this branch to preserve the published PR5 history.
 Originally created from module head `43fc52e` (merged PR3 #28). PR4 #35 is still
 open. The user requested local synchronization with its reviewed fixes; this
 branch was fast-forwarded to existing PR4 history and all uncommitted PR5 work
@@ -12,12 +13,27 @@ on that reviewed base; PR4 remains a separate prerequisite.
 
 Draft target: `module/wallets-rewards`; title prefix `[PR5]`, label `PR5`.
 **Merge PR4 #35 first.** While PR4 is open, the module comparison also includes
-its unmerged commits. Review the PR5-only delta against `7402f9f` or use the
+its unmerged commits. Review the PR5-only delta against `7923a73` or use the
 [PR5-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff19-fulfillment-lifecycle...feat%2Ff20-inventory-receiving).
 After PR4 merges, synchronize this branch with its actual merged result, verify
 that the module PR diff contains only PR5 and rerun applicable checks before
 marking ready. This draft does not authorize a merge or hosted migration.
 The contribution sequence label is separate from GitHub's issue number.
+
+## Verified-variant compatibility — 5 December 2026
+
+Merged PR4 fix `7923a73` without rebasing or force-pushing published history.
+The inherited handover form/action now sends its rendered verified variant ID;
+the RPC compares it under the reservation lock and rejects missing or changed
+IDs with P4005 before settlement. Refresh requires renewed verification and
+acknowledgment; matching committed retries return the original debit.
+
+PR5's receiving-to-handover test now explicitly passes the checked SKU's variant
+ID on both initial handover and retry. Three added assertions reject omitted or
+incorrect verified IDs and confirm that the VC hold remains active after those
+rejections. Successful handover still issues one unit, debits once, preserves
+quarantine and leaves XP unchanged. No inventory-domain behavior, PR5 migration,
+authorization boundary or dependency changed in this compatibility update.
 
 ## Synchronization with PR4 review — 4 December 2026
 
@@ -100,7 +116,7 @@ error classification, never raw database messages, identities or inspection note
 The shared local stack already contained PR4's original migration and PR5's
 first two migrations. On synchronization, applied only the reviewed PR4
 correction and new PR5 note-normalization migration. Local history now matches
-this worktree (48 migrations). No history repair, shared reset or hosted operation.
+this worktree (49 migrations), including the latest PR4 verified-variant migration. No history repair, shared reset or hosted operation.
 The new normalization was tested transactionally before application. Generated
 public types were regenerated for comparison; the follow-ups change no RPC ABI.
 Only PR5 contracts remain in the types diff; unrelated nullable contracts persist.
@@ -117,7 +133,7 @@ Supabase and the independent PR4 worktree/remote PR remain intact.
 - PR5 application tests: 18 passed, including real local Auth rejection and
   direct RPC/RLS denial for a genuine unprivileged account. The temporary Auth
   account was deleted. No application session/grants were fabricated.
-- PR5 pgTAP: 59 assertions pass (118 together with PR4’s 59). Includes proposals versus stock, actor-bound
+- PR5 pgTAP: 62 assertions pass (133 together with PR4’s 71). Includes proposals versus stock, actor-bound
   retries, independent checking, quarantine, rejection, atomic failures,
   publication, item totals, revoked authority, overflow rollback, trimmed audits
   and the complete receiving-to-handover integration.
@@ -129,10 +145,10 @@ Supabase and the independent PR4 worktree/remote PR remain intact.
   and saved disabling, same-intent retry, and reset after changed review. Router
   and command adapters are test doubles; these are component tests.
 - Existing real local fulfillment/wallet/catalogue/reservation suites:
-  44 + 39 + 38 + 26 passed. PR4’s three database races and four Chromium
+  46 + 39 + 38 + 26 passed. PR4’s four database races and five Chromium
   control scenarios also pass on the combined base.
 - Anonymous requests to all three new routes redirect to login (307).
-- Full DB suite after isolated clean reset: 27 files / 683 executed assertions; FAIL in the same seven
+- Full DB suite after isolated clean reset: 27 files / 698 executed assertions; FAIL in the same seven
   existing fixture files: 15 F29; 16/17/18 F04; 19 F03; 20 F02; 21 F08. All other
   files, including PR5 and existing security/rewards tests, pass. This is not a
   claim of a green repository-wide DB suite.
@@ -148,7 +164,7 @@ Supabase and the independent PR4 worktree/remote PR remain intact.
 
 Google OAuth full-app staff acceptance remains pending development credentials,
 as previously agreed. Real database role tests and component browser checks do
-not replace that acceptance. Fresh `npm audit` reports 11 affected package entries (one critical, ten moderate), arising from four advisories in cross-spawn and minimatch. These are inherited by the unchanged lockfile and are not fixed here.
+not replace that acceptance. The last recorded `npm audit` reports 11 affected package entries (one critical, ten moderate), arising from four advisories in cross-spawn and minimatch. These are inherited by the unchanged lockfile and are not fixed here.
 This local build can be reviewed, but the remaining repository-wide failures
 and authenticated acceptance limitations must be carried into any eventual draft.
 

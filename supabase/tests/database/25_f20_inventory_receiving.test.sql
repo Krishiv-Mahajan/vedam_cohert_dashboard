@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(62);
 -- BEGIN F20 FIXTURES
 
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
@@ -216,8 +216,11 @@ set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","
 select lives_ok($$insert into pg_temp.pr5_handover select public.reserve_reward_confirmed(v.id,'pr5-received-stock-handover',jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules)) from public.reward_variants v join public.reward_items i on i.id=v.item_id join public.reward_offer_terms t on t.id=i.offer_terms_id where v.id='50000000-0000-0000-0000-000000000001'$$,'Member reserves independently checked PR5 stock through the existing reservation RPC');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.mark_reservation_ready((select id from pg_temp.pr5_handover))$$,'Received merchandise can enter the PR4 ready queue');
-select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr5_handover),'  PR5 handover verified  ',true)$$,'Independent acknowledged PR4 handover settles PR5 stock');
-select is(public.fulfill_reservation((select id from pg_temp.pr5_handover),'retry',true),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pg_temp.pr5_handover)),'PR4 retry recovers the same debit after PR5 receiving');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr5_handover),'Missing verified option',true)$$,'P4005',null,'PR5 handover cannot omit the verified option');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr5_handover),'Wrong reviewed size',true,'50000000-0000-0000-0000-000000000002')$$,'P4005',null,'PR5 stock cannot settle against a different verified variant');
+select is((select status::text from public.vc_holds where reservation_id=(select id from pg_temp.pr5_handover)),'active','Rejected verified-variant attempts preserve the PR5 VC hold');
+select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr5_handover),'  PR5 handover verified  ',true,'50000000-0000-0000-0000-000000000001')$$,'Independent acknowledged PR4 handover settles PR5 stock');
+select is(public.fulfill_reservation((select id from pg_temp.pr5_handover),'retry',true,'50000000-0000-0000-0000-000000000001'),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pg_temp.pr5_handover)),'PR4 retry recovers the same debit after PR5 receiving');
 reset role;
 select is((select verification_note from public.reward_reservations where id=(select id from pr5_handover)),'PR5 handover verified','Integrated handover retains the reviewed PR4 note normalization');
 select results_eq($$select received_qty,reserved_qty,fulfilled_qty,quarantined_qty,available_qty from public.reward_variants where sku='PR5-A'$$,$$select 8,0,1,2,5$$,'Handover updates fulfilled stock while damaged units remain quarantined');
