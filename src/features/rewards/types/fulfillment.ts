@@ -10,6 +10,7 @@ export const lifecycleCommandSchema = z.discriminatedUnion("operation", [
     .object({
       operation: z.literal("fulfill"),
       reservationId: uuid,
+      verifiedVariantId: uuid,
       verificationNote: reason,
       memberAcknowledged: z.literal(true),
     })

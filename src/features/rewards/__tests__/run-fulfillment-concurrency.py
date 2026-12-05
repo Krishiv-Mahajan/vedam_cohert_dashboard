@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import threading
+import time
 import uuid
 
 CONTAINER = os.environ.get("PR4_DATABASE_CONTAINER", "supabase_db_vedam_cohert_dashboard")
@@ -74,7 +75,7 @@ commit;""", required=False)
     first=reserve("b1",20,"pr4-double-fulfillment","Retry option")
     assert first.returncode==0,first.stderr
     first_id=receipt(first)
-    statement=f"select public.fulfill_reservation('{first_id}','Verified independent handover',true);"
+    statement=f"select public.fulfill_reservation('{first_id}','Verified independent handover',true,'42000000-0000-0000-0000-000000000020');"
     with ThreadPoolExecutor(max_workers=2) as pool:
         barrier=threading.Barrier(2)
         results=list(pool.map(lambda _:transition("c4",statement,barrier),range(2)))
@@ -89,7 +90,7 @@ commit;""", required=False)
     cancel_id=receipt(cancel)
     with ThreadPoolExecutor(max_workers=2) as pool:
         barrier=threading.Barrier(2)
-        future_fulfill=pool.submit(transition,"c4",f"select public.fulfill_reservation('{cancel_id}','Verified handover',true);",barrier)
+        future_fulfill=pool.submit(transition,"c4",f"select public.fulfill_reservation('{cancel_id}','Verified handover',true,'42000000-0000-0000-0000-000000000019');",barrier)
         future_cancel=pool.submit(transition,"b1",f"select public.release_reservation('{cancel_id}','cancelled','Member cancellation');",barrier)
         results=[future_fulfill.result(),future_cancel.result()]
     assert sum(result.returncode==0 for result in results)==1,[r.stderr for r in results]
@@ -109,7 +110,7 @@ commit;""", required=False)
     assert agreed.returncode==0,agreed.stderr
     with ThreadPoolExecutor(max_workers=2) as pool:
         barrier=threading.Barrier(2)
-        future_fulfill=pool.submit(transition,"c4",f"select public.fulfill_reservation('{sub_id}','Verified agreed substitute',true);",barrier)
+        future_fulfill=pool.submit(transition,"c4",f"select public.fulfill_reservation('{sub_id}','Verified agreed substitute',true,'42000000-0000-0000-0000-000000000020');",barrier)
         future_reserve=pool.submit(reserve,"b2",20,"pr4-last-substitute-unit","Retry option",barrier)
         results=[future_fulfill.result(),future_reserve.result()]
     assert sum(result.returncode==0 for result in results)==1,[r.stderr for r in results]
@@ -123,6 +124,36 @@ commit;""", required=False)
     assert sql("select sum(amount) from public.xp_transactions;").stdout.strip()=="400"
     print("PASS: a substitute handover racing a new reservation cannot oversell; losing hold is preserved")
 
+    # Force the member change to commit while fulfillment waits for its row lock.
+    sql("update public.reward_variants set received_qty=fulfilled_qty+reserved_qty+quarantined_qty+2 where sku in ('F19-LAST','F19-RETRY');")
+    stale=reserve("b1",19,"pr4-verified-variant-race","Last unit")
+    assert stale.returncode==0,stale.stderr
+    stale_id=receipt(stale)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        member=pool.submit(sql,f"""begin;
+set local application_name='pr4_verified_variant_change';
+set local role authenticated;
+set local request.jwt.claims to '{{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}}';
+select public.agree_to_substitute('{stale_id}','42000000-0000-0000-0000-000000000020');
+select pg_sleep(1);
+commit;""")
+        for _ in range(100):
+            if sql("select exists(select 1 from pg_stat_activity where application_name='pr4_verified_variant_change' and wait_event='PgSleep');").stdout.strip()=="t":
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("Member did not hold the reservation lock")
+        handover=pool.submit(transition,"c4",f"select public.fulfill_reservation('{stale_id}','Verified original option',true,'42000000-0000-0000-0000-000000000019');")
+        assert member.result().returncode==0
+        outcome=handover.result()
+    assert outcome.returncode!=0 and 'Verified handover option changed' in outcome.stderr,outcome.stderr
+    assert sql(f"select count(*) from public.vc_transactions where reservation_id='{stale_id}';").stdout.strip()=="0"
+    assert sql(f"select count(*) from public.stock_movements where reservation_id='{stale_id}' and movement='fulfillment';").stdout.strip()=="0"
+    assert sql(f"select status::text from public.vc_holds where reservation_id='{stale_id}';").stdout.strip()=="active"
+    refreshed=transition("c4",f"select public.fulfill_reservation('{stale_id}','Reverified current option',true,'42000000-0000-0000-0000-000000000020');")
+    assert refreshed.returncode==0,refreshed.stderr
+    assert sql(f"select count(*) from public.vc_transactions where reservation_id='{stale_id}';").stdout.strip()=="1"
+    print("PASS: handover waiting on a member substitution rejects the stale verified option; reconfirmation settles once")
 finally:
     if created:
         sql(f'drop database "{DATABASE}" with (force);', "postgres")

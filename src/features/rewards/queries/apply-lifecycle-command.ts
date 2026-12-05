@@ -92,6 +92,7 @@ export async function applyLifecycleCommand(
       response = await db.rpc("fulfill_reservation", {
         p_reservation_id: command.reservationId,
         p_verification_note: command.verificationNote,
+        p_verified_variant_id: command.verifiedVariantId,
         p_member_acknowledged: command.memberAcknowledged,
       });
     else if (command.operation === "substitute")
@@ -147,6 +148,13 @@ export async function applyLifecycleCommand(
         code: "invalid",
         message:
           "A valid reason or verified handover acknowledgment is required.",
+      };
+    if (code === "P4005")
+      return {
+        ok: false,
+        code: "changed",
+        message:
+          "The handover option changed. Refresh the receipt, verify the current option and reconfirm acknowledgment before handing it over.",
       };
     if (code === "P4001")
       return {

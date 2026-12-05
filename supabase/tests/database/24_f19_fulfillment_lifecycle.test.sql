@@ -1,7 +1,7 @@
 -- F19 PR4: transaction-local real membership/award/stock fixtures only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(71);
 -- BEGIN PR4 FIXTURES
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
 -- a disposable database. Never run this as a seed or against a hosted database.
@@ -132,7 +132,7 @@ create temporary table pr4_snapshots as select v.id,jsonb_build_object(
 grant select on pr4_snapshots to authenticated;
 create temporary table pr4_ids(name text primary key,id uuid);
 grant select,insert on pr4_ids to authenticated;
-select ok(not has_function_privilege('anon','public.fulfill_reservation(uuid,text,boolean)','EXECUTE'),'Anonymous handover is not callable');
+select ok(not has_function_privilege('anon','public.fulfill_reservation(uuid,text,boolean,uuid)','EXECUTE'),'Anonymous handover is not callable');
 select ok(not has_function_privilege('anon','public.agree_to_substitute(uuid,uuid)','EXECUTE'),'Anonymous substitution agreement is not callable');
 select ok(not has_function_privilege('anon','public.mark_reservation_ready(uuid)','EXECUTE'),'Anonymous preparation is not callable');
 select ok(not has_function_privilege('anon','public.release_reservation(uuid,public.reservation_status,text)','EXECUTE'),'Anonymous release is not callable');
@@ -164,20 +164,23 @@ insert into pr4_ids values('handover',public.reserve_reward_confirmed('42000000-
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
 select throws_ok($$select public.mark_reservation_ready((select id from pg_temp.pr4_ids where name='handover'))$$,'42501',null,'Finance permission alone cannot prepare handover');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',true)$$,'42501',null,'Platform administration is not custodian authority');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',true,'42000000-0000-0000-0000-000000000020')$$,'42501',null,'Platform administration is not custodian authority');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.mark_reservation_ready((select id from pg_temp.pr4_ids where name='handover'))$$,'Custodian marks ready for collection');
 select lives_ok($$select public.mark_reservation_ready((select id from pg_temp.pr4_ids where name='handover'))$$,'Repeated ready notification is idempotent');
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',false)$$,'22023',null,'False acknowledgment cannot settle a hold');
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',null)$$,'22023',null,'NULL cannot bypass member acknowledgment');
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),' ',true)$$,'22023',null,'Handover requires a nonempty verification note');
-select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'  Member verified; acknowledged  ',true)$$,'Independent acknowledged handover settles the hold');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',false,'42000000-0000-0000-0000-000000000020')$$,'22023',null,'False acknowledgment cannot settle a hold');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',null,'42000000-0000-0000-0000-000000000020')$$,'22023',null,'NULL cannot bypass member acknowledgment');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),' ',true,'42000000-0000-0000-0000-000000000020')$$,'22023',null,'Handover requires a nonempty verification note');
+
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',true)$$,'P4005',null,'Omitting the verified option cannot bypass the guard');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'checked',true,null)$$,'P4005',null,'NULL verified option fails closed');
+select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='handover'),'  Member verified; acknowledged  ',true,'42000000-0000-0000-0000-000000000020')$$,'Independent acknowledged handover settles the hold');
 select is((select verification_note from public.reward_reservations where id=(select id from pr4_ids where name='handover')),'Member verified; acknowledged','Direct RPC stores trimmed verification notes');
 reset role;
 select is((select reason from public.audit_events where action='rewards.reservation.fulfilled' and entity_id=(select id from pr4_ids where name='handover')),'Member verified; acknowledged','Audit reason uses the same normalized verification note');
 set local role authenticated;
-select throws_ok($$select public.fulfill_reservation('ffffffff-ffff-4fff-8fff-ffffffffffff','checked',true)$$,'P4001','Reservation unavailable','Missing reservation returns the mapped lifecycle error without identifiers');
-select is(public.fulfill_reservation((select id from pr4_ids where name='handover'),'retry',true),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pr4_ids where name='handover')),'Repeated fulfillment returns the original debit');
+select throws_ok($$select public.fulfill_reservation('ffffffff-ffff-4fff-8fff-ffffffffffff','checked',true,'42000000-0000-0000-0000-000000000019')$$,'P4001','Reservation unavailable','Missing reservation returns the mapped lifecycle error without identifiers');
+select is(public.fulfill_reservation((select id from pr4_ids where name='handover'),'retry',true,'42000000-0000-0000-0000-000000000020'),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pr4_ids where name='handover')),'Repeated fulfillment returns the original debit');
 select throws_ok($$select public.release_reservation((select id from pg_temp.pr4_ids where name='handover'),'failed','late failure')$$,'P4001',null,'Fulfillment cannot be released as an unfulfilled hold');
 reset role;
 select is((select count(*) from public.audit_events where action='rewards.reservation.ready' and entity_id=(select id from pr4_ids where name='handover')),1::bigint,'Ready retries do not duplicate audit events');
@@ -193,7 +196,7 @@ reset role;
 update public.reward_reservations set expires_at=now()-interval '1 minute' where id=(select id from pr4_ids where name='expire');
 set local role authenticated;
 select throws_ok($$select public.mark_reservation_ready((select id from pg_temp.pr4_ids where name='expire'))$$,'P4002',null,'Expired requests cannot become ready');
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='expire'),'checked',true)$$,'P4002',null,'Past-deadline handover cannot debit VC');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='expire'),'checked',true,'42000000-0000-0000-0000-000000000019')$$,'P4002',null,'Past-deadline handover cannot debit VC');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select throws_ok($$select public.agree_to_substitute((select id from pg_temp.pr4_ids where name='expire'),'42000000-0000-0000-0000-000000000020')$$,'P4002',null,'Expired requests cannot add substitute consent');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
@@ -211,17 +214,48 @@ select lives_ok($$select public.agree_to_substitute((select id from pg_temp.pr4_
 reset role;
 select is((select count(*) from public.audit_events where action='rewards.reservation.substitute_agreed' and entity_id=(select id from pr4_ids where name='substitute')),1::bigint,'Substitution consent is auditable without duplicate events');
 select results_eq($$select reserved_qty,fulfilled_qty from public.reward_variants where sku='F19-COST'$$,$$ values (0,0)$$,'Agreement alone does not reserve or fulfill the substitute');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Verified original before member changed it',true,'42000000-0000-0000-0000-000000000019')$$,'P4005',null,'Changing original to substitute invalidates the custodian review');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select public.agree_to_substitute((select id from pg_temp.pr4_ids where name='substitute'),'42000000-0000-0000-0000-000000000020');
+select public.agree_to_substitute((select id from pg_temp.pr4_ids where name='substitute'),'42000000-0000-0000-0000-000000000021');
+reset role;
+create temporary table pr4_stale_snapshot as
+select (select to_jsonb(r) from public.reward_reservations r where id=(select id from pr4_ids where name='substitute')) reservation,
+ (select to_jsonb(h) from public.vc_holds h where reservation_id=(select id from pr4_ids where name='substitute')) hold,
+ (select jsonb_agg(to_jsonb(v) order by id) from public.reward_variants v) stock,
+ (select count(*) from public.vc_transactions) debits,
+ (select count(*) from public.stock_movements) movements,
+ (select count(*) from public.audit_events) audits;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Verified previous substitute',true,'42000000-0000-0000-0000-000000000020')$$,'P4005',null,'Changing one substitute to another invalidates the verified option');
+reset role;
+select is((select to_jsonb(r) from public.reward_reservations r where id=(select id from pr4_ids where name='substitute')),(select reservation from pr4_stale_snapshot),'Stale handover preserves the entire reservation');
+select is((select to_jsonb(h) from public.vc_holds h where reservation_id=(select id from pr4_ids where name='substitute')),(select hold from pr4_stale_snapshot),'Stale handover preserves the active VC hold');
+select is((select jsonb_agg(to_jsonb(v) order by id) from public.reward_variants v),(select stock from pr4_stale_snapshot),'Stale handover preserves all stock counters');
+select is((select count(*) from public.vc_transactions),(select debits from pr4_stale_snapshot),'Stale handover posts no debit');
+select is((select count(*) from public.stock_movements),(select movements from pr4_stale_snapshot),'Stale handover records no stock movement');
+select is((select count(*) from public.audit_events),(select audits from pr4_stale_snapshot),'Stale handover records no fulfillment audit');
+
 update public.reward_variants set quarantined_qty=1 where sku='F19-COST';
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'checked',true)$$,'P4004',null,'Substitute availability is rechecked under lock at handover');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'checked',true,'42000000-0000-0000-0000-000000000021')$$,'P4004',null,'Substitute availability is rechecked under lock at handover');
 reset role;
 select is((select status::text from public.vc_holds where reservation_id=(select id from pr4_ids where name='substitute')),'active','Unavailable substitute leaves the original hold intact');
 update public.reward_variants set quarantined_qty=0 where sku='F19-COST';
 set local role authenticated;
-select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Verified agreed substitute',true)$$,'Confirmed substitute is fulfilled after stock recovery');
+select lives_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Verified agreed substitute',true,'42000000-0000-0000-0000-000000000021')$$,'Confirmed substitute is fulfilled after stock recovery');
 reset role;
 select is((select amount from public.vc_transactions where reservation_id=(select id from pr4_ids where name='substitute')),-30,'Substitution retains the agreed reservation VC price');
+set local role authenticated;
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Stale retry',true,'42000000-0000-0000-0000-000000000020')$$,'P4005',null,'Completed retry must match the actually issued variant');
+select is(public.fulfill_reservation((select id from pg_temp.pr4_ids where name='substitute'),'Same verified retry',true,'42000000-0000-0000-0000-000000000021'),(select debit_transaction_id from public.vc_holds where reservation_id=(select id from pg_temp.pr4_ids where name='substitute')),'Correct verified retry returns the original debit');
+reset role;
+
 select is((select available_qty from public.reward_variants where sku='F19-LAST'),1,'Substitute handover releases the original unit');
 select is((select fulfilled_qty from public.reward_variants where sku='F19-COST'),1,'Exactly the agreed substitute is issued');
 set local role authenticated;
@@ -236,7 +270,7 @@ values('00000000-0000-0000-0000-0000000000b1','rewards_custodian','global','PR4 
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 insert into pr4_ids values('self',public.reserve_reward_confirmed('42000000-0000-0000-0000-000000000019','pr4-self-request',(select snapshot from pg_temp.pr4_snapshots where id='42000000-0000-0000-0000-000000000019')));
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='self'),'self',true)$$,'42501',null,'Dual-role members cannot fulfill their own reservation');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='self'),'self',true,'42000000-0000-0000-0000-000000000019')$$,'42501',null,'Dual-role members cannot fulfill their own reservation');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select public.release_reservation((select id from pr4_ids where name='self'),'cancelled','Fixture cleanup');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
@@ -245,7 +279,7 @@ reset role;
 update public.vc_holds set status='released',closed_at=now() where reservation_id=(select id from pr4_ids where name='inconsistent');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
-select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='inconsistent'),'checked',true)$$,'P4003',null,'Inconsistent hold cannot cause an extra debit');
+select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr4_ids where name='inconsistent'),'checked',true,'42000000-0000-0000-0000-000000000019')$$,'P4003',null,'Inconsistent hold cannot cause an extra debit');
 select throws_ok($$select public.release_reservation((select id from pg_temp.pr4_ids where name='inconsistent'),'failed','reconcile')$$,'P4003',null,'Inconsistent hold requires reconciliation instead of false release success');
 reset role;
 select is((select count(*) from public.vc_transactions where kind='redemption_debit'),2::bigint,'Only the two acknowledged handovers posted debits');

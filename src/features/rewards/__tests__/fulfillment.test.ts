@@ -18,6 +18,7 @@ const fulfill = {
   operation: "fulfill",
   reservationId: ids.reservation,
   verificationNote: "Checked in person",
+  verifiedVariantId: ids.variant,
   memberAcknowledged: true,
 };
 const cancel = {
@@ -38,6 +39,8 @@ describe("PR4 action authorization and contracts", () => {
       { ...fulfill, memberAcknowledged: false },
       { ...fulfill, memberAcknowledged: null },
       { ...fulfill, verificationNote: " " },
+      { ...fulfill, verifiedVariantId: undefined },
+      { ...fulfill, verifiedVariantId: "bad" },
       { ...cancel, walletId: ids.peer },
       { ...cancel, reason: "x".repeat(1001) },
       { ...substitute, memberAgreed: false },
@@ -134,6 +137,7 @@ describe("PR4 action authorization and contracts", () => {
       {
         p_reservation_id: ids.reservation,
         p_verification_note: "Checked in person",
+        p_verified_variant_id: ids.variant,
         p_member_acknowledged: true,
       },
     );
@@ -167,6 +171,7 @@ describe("PR4 action authorization and contracts", () => {
     ["P4002", "expired"],
     ["P4003", "hold_invalid"],
     ["P4004", "substitute_unavailable"],
+    ["P4005", "changed"],
     ["42501", "forbidden"],
     ["22023", "invalid"],
     ["XX000", "uncertain"],
@@ -466,4 +471,18 @@ describe("PR4 reviewed navigation", () => {
       assert.equal(login.searchParams.get("returnTo"), "/rewards/reservations");
     }
   });
+});
+
+it("preserves the rendered verified ID instead of deriving the latest substitute on submission", async () => {
+  const { db, requests } = lifecycleClient({
+    role: "rewards_custodian",
+    own: false,
+    rows: [{ ...row, substitute_variant_id: ids.otherVariant }],
+  });
+  await applyLifecycleCommand(db, fulfill);
+  assert.equal(
+    requests.find((r) => r.url.pathname.includes("/rpc/"))?.body
+      ?.p_verified_variant_id,
+    ids.variant,
+  );
 });
