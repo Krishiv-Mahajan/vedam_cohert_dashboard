@@ -58,7 +58,7 @@ try {
             namespace: "form-action",
           }));
           build.onLoad({ filter: /.*/, namespace: "form-action" }, () => ({
-            contents: `export async function updateInventory(input){window.calls.push(input);await new Promise(r=>setTimeout(r,250));if(window.calls.length===1)return {ok:false,message:'Response interrupted. Retry the same request.'};return {ok:true}}`,
+            contents: `import {inventoryInput} from "@/features/rewards/types/inventory"; export async function updateInventory(input){if(!inventoryInput.safeParse(input).success)return {ok:false,message:"Invalid inventory command"};window.calls.push(input);await new Promise(r=>setTimeout(r,250));if(window.calls.length===1)return {ok:false,message:'Response interrupted. Retry the same request.'};return {ok:true}}`,
           }));
           build.onResolve({ filter: /^next\/navigation$/ }, () => ({
             path: "router",

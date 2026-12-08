@@ -1,4 +1,9 @@
 import {
+  inventoryQuerySchema,
+  inventoryDraftQuerySchema,
+  inventoryRecordQuerySchema,
+} from "../types/inventory";
+import {
   memberLifecycleQuerySchema,
   fulfillmentQuerySchema,
   type FulfillmentResult,
@@ -48,17 +53,22 @@ export function managementLoginHref(input: unknown) {
 
 /** Identity proxy integration: retain only validated reward navigation context. */
 export function rewardLoginReturnTo(pathname: string, search: URLSearchParams) {
-  if (
-    !["/rewards/reservations/manage", "/rewards/fulfillment"].includes(pathname)
-  )
-    return pathname;
+  const schema =
+    pathname === "/rewards/fulfillment"
+      ? fulfillmentQuerySchema
+      : pathname === "/rewards/reservations/manage"
+        ? memberLifecycleQuerySchema
+        : pathname === "/rewards/inventory"
+          ? inventoryQuerySchema
+          : pathname === "/rewards/inventory/draft"
+            ? inventoryDraftQuerySchema
+            : pathname === "/rewards/inventory/record"
+              ? inventoryRecordQuerySchema
+              : null;
+  if (!schema) return pathname;
   const keys = [...search.keys()];
   if (new Set(keys).size !== keys.length) return pathname;
-  const input = Object.fromEntries(search);
-  const parsed =
-    pathname === "/rewards/fulfillment"
-      ? fulfillmentQuerySchema.safeParse(input)
-      : memberLifecycleQuerySchema.safeParse(input);
+  const parsed = schema.safeParse(Object.fromEntries(search));
   if (!parsed.success) return pathname;
   return `${pathname}?${new URLSearchParams(parsed.data)}`;
 }

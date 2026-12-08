@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(67);
 -- BEGIN F20 FIXTURES
 
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
@@ -214,6 +214,11 @@ grant all on pr5_handover to authenticated;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select lives_ok($$insert into pg_temp.pr5_handover select public.reserve_reward_confirmed(v.id,'pr5-received-stock-handover',jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules)) from public.reward_variants v join public.reward_items i on i.id=v.item_id join public.reward_offer_terms t on t.id=i.offer_terms_id where v.id='50000000-0000-0000-0000-000000000001'$$,'Member reserves independently checked PR5 stock through the existing reservation RPC');
+select isnt(public.get_owned_reservation_item((select id from pg_temp.pr5_handover)),null::uuid,'PR5 owner can resolve the received item through the scoped lookup');
+select throws_ok($$select public.agree_to_substitute((select id from pg_temp.pr5_handover),'50000000-0000-0000-0000-000000000001')$$,'P4006',null,'Legacy PR5 consent cannot omit the displayed version');
+select lives_ok($$select public.agree_to_substitute((select id from pg_temp.pr5_handover),'50000000-0000-0000-0000-000000000001',0)$$,'Received stock accepts version-bound exact option consent');
+select lives_ok($$select public.agree_to_substitute((select id from pg_temp.pr5_handover),'50000000-0000-0000-0000-000000000001',0)$$,'Received-stock consent retry is idempotent');
+select is((select substitute_consent_version from public.reward_reservations where id=(select id from pg_temp.pr5_handover)),1,'Consent retry advances version once before handover');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.mark_reservation_ready((select id from pg_temp.pr5_handover))$$,'Received merchandise can enter the PR4 ready queue');
 select throws_ok($$select public.fulfill_reservation((select id from pg_temp.pr5_handover),'Missing verified option',true)$$,'P4005',null,'PR5 handover cannot omit the verified option');

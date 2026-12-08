@@ -1,11 +1,29 @@
 // Exercise the actual Next.js proxy against the local app, without auth bypasses.
 import assert from "node:assert/strict";
-const base = process.env.PR4_APP_URL ?? "http://127.0.0.1:3004";
+const base = process.env.PR4_APP_URL ?? "http://127.0.0.1:3005";
 const origin = new URL(base);
 assert.ok(["127.0.0.1", "localhost"].includes(origin.hostname));
 const reservation = "19100000-0000-4000-8000-000000000001";
 const cursor = `2026-12-01T00:00:00Z~${reservation}`;
 const cases = [
+  [
+    "/rewards/inventory",
+    {
+      variant: reservation,
+      after: "SKU-M",
+      before: "9223372036854775807",
+      receipts: reservation,
+    },
+  ],
+  ["/rewards/inventory/draft", { item: reservation, request: reservation }],
+  [
+    "/rewards/inventory/record",
+    { variant: reservation, kind: "delivery", request: reservation },
+  ],
+  [
+    "/rewards/inventory/record",
+    { variant: reservation, kind: "plan", request: reservation },
+  ],
   ["/rewards/reservations/manage", { reservation, variantsBefore: cursor }],
   ...["open", "overdue", "closed"].map((state) => [
     "/rewards/fulfillment",
@@ -42,6 +60,28 @@ for (const query of [
     "/rewards/reservations/manage",
   );
 }
+for (const path of [
+  "/rewards/inventory",
+  "/rewards/inventory/draft",
+  "/rewards/inventory/record",
+]) {
+  for (const query of [
+    "variant=invalid",
+    `variant=${reservation}&variant=${reservation}`,
+    "returnTo=https://evil.test",
+    "before=9223372036854775808",
+    "kind=unknown",
+    "request=invalid",
+  ]) {
+    const response = await fetch(`${base}${path}?${query}`, {
+      redirect: "manual",
+    });
+    assert.equal(response.status, 307);
+    const login = new URL(response.headers.get("location"), base);
+    assert.deepEqual([...login.searchParams.keys()], ["returnTo"]);
+    assert.equal(login.searchParams.get("returnTo"), path);
+  }
+}
 console.log(
-  "PASS: 8 real proxy redirects preserve validated context and discard malformed/injected input",
+  "PASS: 30 real proxy redirects preserve validated context and discard malformed/injected input",
 );

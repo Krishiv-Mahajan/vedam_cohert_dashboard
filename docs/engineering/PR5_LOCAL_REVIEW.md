@@ -1,9 +1,9 @@
 # PR5 — F20 merchandise inventory receiving (local review)
 
-**5 December 2026. Draft [PR5 #36](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/36); contribution sequence PR5.**
+**8 December 2026. Draft [PR5 #36](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/36); contribution sequence PR5.**
 
 Branch: `feat/f20-inventory-receiving`, worktree `vedam-inventory-pr5`.
-Current PR4 dependency: fix commit `7923a73` (`feat/f19-fulfillment-lifecycle`),
+Current PR4 dependency: fix commit `5742016` (`feat/f19-fulfillment-lifecycle`),
 merged normally into this branch to preserve the published PR5 history.
 Originally created from module head `43fc52e` (merged PR3 #28). PR4 #35 is still
 open. The user requested local synchronization with its reviewed fixes; this
@@ -13,12 +13,55 @@ on that reviewed base; PR4 remains a separate prerequisite.
 
 Draft target: `module/wallets-rewards`; title prefix `[PR5]`, label `PR5`.
 **Merge PR4 #35 first.** While PR4 is open, the module comparison also includes
-its unmerged commits. Review the PR5-only delta against `7923a73` or use the
+its unmerged commits. Review the PR5-only delta against `5742016` or use the
 [PR5-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff19-fulfillment-lifecycle...feat%2Ff20-inventory-receiving).
 After PR4 merges, synchronize this branch with its actual merged result, verify
 that the module PR diff contains only PR5 and rerun applicable checks before
 marking ready. This draft does not authorize a merge or hosted migration.
 The contribution sequence label is separate from GitHub's issue number.
+
+## Latest PR4 compatibility and edge-case audit — 8 December 2026
+
+Merged PR4 `5742016` normally, preserving published history. Its consent-version
+lock/replay guard, stock-lock deadline recheck, owned retired-item resolution,
+verified handover and actual proxy fixes are inherited. Earlier PR5 migrations
+remain unchanged; no new PR5 migration or inventory API contract is needed.
+
+The same proxy issue affected all three inventory routes. Extended the existing
+validated reward return-target helper for workspace, draft and record schemas.
+It preserves list/SKU/history cursors, item/variant, delivery/plan kind and durable
+request UUIDs through sign-in. Duplicate/unknown/malformed values and external
+target injection are discarded. Existing role/ownership checks remain in place.
+The actual proxy regression runner defaults to PR5's port 3005 and checks 30
+redirect cases. Inventory browser command adapters now validate the real schema.
+
+Added five SQL assertions to the received-stock → handover workflow: owned-item
+resolution, legacy missing-version rejection, explicit version-bound consent,
+immediate retry, and exactly one version advance. Existing independent receipt
+checking, actor-bound request retries, immutable competing outcomes, overflow,
+quarantine, one-time stock issue/debit and unchanged XP assertions still pass.
+Inherited PR4 tests cover stale A → B → retry A/ABA, retired-original substitution,
+peer denial, reconfirmation and expiry while waiting for stock locks.
+
+Fresh checks passed:
+
+- **18** PR5 and **50** PR4 app/Auth tests, plus **103** earlier regressions.
+- **348** assertions across nine relevant DB suites, including **67** PR5 and
+  **95** PR4 lifecycle/review assertions.
+- **10** concurrency scenarios (4 inventory + 6 lifecycle), **8** browser scenarios
+  (2 inventory + 6 lifecycle), and **30** actual proxy redirect checks.
+- `npm run check`, production build, isolated clean migration reset and database
+  security advisor (no issues). No shared stack reset or hosted schema change.
+- Full clean DB suite: **28 files / 727 executed assertions**; only the same seven
+  baseline fixture files fail (15 F29, 16/17/18 F04, 19 F03, 20 F02, 21 F08).
+- No real credentials found in committable files or actual local secrets in
+  browser assets; env remains ignored/untracked, mode 0600. Dependencies unchanged.
+
+The isolated database/volumes and concurrency fixtures were cleaned up. PR4 and
+local PR6 worktrees were not modified. Keep PR5 draft and merge PR4 #35 first;
+then synchronize with the actual merged base and obtain another developer's
+approval. Google OAuth acceptance and inherited advisories remain pending.
+Historical sections below record earlier verification and are superseded here.
 
 ## Verified-variant compatibility — 5 December 2026
 

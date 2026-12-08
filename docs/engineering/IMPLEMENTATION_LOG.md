@@ -2027,3 +2027,13 @@ reset/security advisor passed. Full DB run retains the same seven baseline
 fixture failures (27 files/660 assertions). Details and limitations:
 `docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
 PR5/PR6 unchanged. Another developer must approve before merge.
+
+## PR5 compatibility update — 8 December 2026
+
+Merged reviewed PR4 5742016 normally; extended validated proxy context to all
+three inventory routes and added versioned consent integration assertions.
+18 inventory/50 lifecycle/103 earlier app checks, 348 DB assertions, 10 races,
+8 browser scenarios and 30 actual proxy redirects passed, as did check/build,
+clean reset and security advisor. Full DB: same seven baseline failures
+(28 files/727 assertions). PR5 remains draft, depends on PR4 #35 merging first.
+Evidence: `docs/engineering/PR5_LOCAL_REVIEW.md`. PR6 unchanged.
