@@ -1,4 +1,8 @@
-import { fulfillmentHref, managementLoginHref } from "../utils/fulfillment";
+import {
+  rewardLoginReturnTo,
+  fulfillmentHref,
+  managementLoginHref,
+} from "../utils/fulfillment";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -30,6 +34,7 @@ const substitute = {
   operation: "substitute",
   reservationId: ids.reservation,
   substituteVariantId: ids.otherVariant,
+  expectedConsentVersion: 0,
   memberAgreed: true,
 };
 describe("PR4 action authorization and contracts", () => {
@@ -44,6 +49,9 @@ describe("PR4 action authorization and contracts", () => {
       { ...cancel, walletId: ids.peer },
       { ...cancel, reason: "x".repeat(1001) },
       { ...substitute, memberAgreed: false },
+      ...[undefined, null, -1, 0.5, "0", 2147483648].map(
+        (expectedConsentVersion) => ({ ...substitute, expectedConsentVersion }),
+      ),
       { ...substitute, substituteVariantId: "invalid" },
     ]) {
       const { db, requests } = lifecycleClient();
@@ -120,6 +128,7 @@ describe("PR4 action authorization and contracts", () => {
       {
         p_reservation_id: ids.reservation,
         p_substitute_variant_id: ids.otherVariant,
+        p_expected_consent_version: 0,
       },
     );
   });
@@ -172,6 +181,7 @@ describe("PR4 action authorization and contracts", () => {
     ["P4003", "hold_invalid"],
     ["P4004", "substitute_unavailable"],
     ["P4005", "changed"],
+    ["P4006", "changed"],
     ["42501", "forbidden"],
     ["22023", "invalid"],
     ["XX000", "uncertain"],
@@ -281,7 +291,7 @@ describe("PR4 query privacy and scope", () => {
     assert.equal(result.ok, true);
     if (result.ok) {
       assert.equal(result.data.original, null);
-      assert.deepEqual(result.data.options, []);
+      assert.equal(result.data.options[0]?.id, ids.otherVariant);
       assert.equal(result.data.hold?.status, "active");
     }
   });
@@ -484,5 +494,68 @@ it("preserves the rendered verified ID instead of deriving the latest substitute
     requests.find((r) => r.url.pathname.includes("/rpc/"))?.body
       ?.p_verified_variant_id,
     ids.variant,
+  );
+});
+
+describe("PR4 proxy context contract", () => {
+  it("preserves validated receipt, filters and cursors", () => {
+    const cursor = `${row.created_at}~${ids.reservation}`;
+    for (const [path, query] of [
+      [
+        "/rewards/reservations/manage",
+        { reservation: ids.reservation, variantsBefore: cursor },
+      ],
+      [
+        "/rewards/fulfillment",
+        { reservation: ids.reservation, state: "closed", before: cursor },
+      ],
+    ] as const) {
+      const result = rewardLoginReturnTo(path, new URLSearchParams(query));
+      assert.equal(
+        new URL(result, "https://local.test").searchParams.get("reservation"),
+        ids.reservation,
+      );
+    }
+  });
+  it("rejects injected targets, duplicate parameters and invalid context", () => {
+    for (const query of [
+      "reservation=bad",
+      "returnTo=https://evil.test",
+      `reservation=${ids.reservation}&reservation=${ids.peer}`,
+      `reservation=${ids.reservation}&before=invalid`,
+    ]) {
+      assert.equal(
+        rewardLoginReturnTo(
+          "/rewards/reservations/manage",
+          new URLSearchParams(query),
+        ),
+        "/rewards/reservations/manage",
+      );
+    }
+    assert.equal(
+      rewardLoginReturnTo(
+        "/settings",
+        new URLSearchParams("returnTo=//evil.test"),
+      ),
+      "/settings",
+    );
+  });
+});
+
+it("sanitizes a failed owned-item resolution and does not issue an unscoped option query", async () => {
+  const { db, requests } = lifecycleClient({
+    originalMissing: true,
+    rpcError: { code: "XX000", message: "private database details" },
+  });
+  const result = await loadMemberLifecycle(db, {
+    reservation: ids.reservation,
+  });
+  assert.equal(result.ok, false);
+  assert.ok(!JSON.stringify(result).includes("private database details"));
+  assert.ok(
+    !requests.some(
+      ({ url }) =>
+        url.pathname.endsWith("reward_variants") && !url.searchParams.has("id"),
+    ),
   );
 });

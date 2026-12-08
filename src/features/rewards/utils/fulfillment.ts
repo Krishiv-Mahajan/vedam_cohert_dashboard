@@ -1,5 +1,6 @@
 import {
   memberLifecycleQuerySchema,
+  fulfillmentQuerySchema,
   type FulfillmentResult,
 } from "../types/fulfillment";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
@@ -43,4 +44,21 @@ export function managementLoginHref(input: unknown) {
     ? `/rewards/reservations/manage?${new URLSearchParams(parsed.data)}`
     : "/rewards/reservations";
   return `/login?${new URLSearchParams({ returnTo })}`;
+}
+
+/** Identity proxy integration: retain only validated reward navigation context. */
+export function rewardLoginReturnTo(pathname: string, search: URLSearchParams) {
+  if (
+    !["/rewards/reservations/manage", "/rewards/fulfillment"].includes(pathname)
+  )
+    return pathname;
+  const keys = [...search.keys()];
+  if (new Set(keys).size !== keys.length) return pathname;
+  const input = Object.fromEntries(search);
+  const parsed =
+    pathname === "/rewards/fulfillment"
+      ? fulfillmentQuerySchema.safeParse(input)
+      : memberLifecycleQuerySchema.safeParse(input);
+  if (!parsed.success) return pathname;
+  return `${pathname}?${new URLSearchParams(parsed.data)}`;
 }
