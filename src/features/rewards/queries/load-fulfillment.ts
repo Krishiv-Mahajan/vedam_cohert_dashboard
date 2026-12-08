@@ -18,7 +18,7 @@ import {
   lifecycleDiagnostic,
 } from "../utils/fulfillment";
 const fields =
-  "id,request_id,variant_id,vc_price,terms_snapshot,status,expires_at,created_at,closed_at,close_reason,ready_at,substitute_variant_id,substitute_agreed_at,fulfilled_variant_id,fulfilled_at,member_acknowledged_at" as const;
+  "id,request_id,variant_id,vc_price,terms_snapshot,status,expires_at,created_at,closed_at,close_reason,ready_at,substitute_variant_id,substitute_agreed_at,substitute_consent_version,fulfilled_variant_id,fulfilled_at,member_acknowledged_at" as const;
 const variantFields =
   "id,item_id,sku,label,status,available_qty,created_at" as const;
 const failed = (operation: string, error?: unknown): LifecycleFailure => {
@@ -49,6 +49,14 @@ async function detailData(
   ]);
   if (hold.error) return failed("hold", hold.error);
   if (original.error) return failed("original_option", original.error);
+  let itemId = original.data?.item_id;
+  if (!itemId && isOwn) {
+    const resolved = await db.rpc("get_owned_reservation_item", {
+      p_reservation_id: row.id,
+    });
+    if (resolved.error) return failed("owned_item", resolved.error);
+    itemId = resolved.data ?? undefined;
+  }
   const linkedIds = [
     ...new Set(
       [row.substitute_variant_id, row.fulfilled_variant_id].filter(
@@ -57,12 +65,12 @@ async function detailData(
     ),
   ];
   const linked =
-    original.data && linkedIds.length
+    itemId && linkedIds.length
       ? await db
           .from("reward_variants")
           .select(variantFields)
           .in("id", linkedIds)
-          .eq("item_id", original.data.item_id)
+          .eq("item_id", itemId)
       : { data: [], error: null };
   if (linked.error) return failed("linked_option", linked.error);
   const optionFor = (id: string | null) =>
@@ -72,14 +80,14 @@ async function detailData(
   let options: LifecycleDetail["options"] = [];
   let nextVariantCursor: string | null = null;
   if (
-    original.data &&
+    itemId &&
     isOwn &&
     ["reserved", "ready_for_collection"].includes(row.status)
   ) {
     let lookup = db
       .from("reward_variants")
       .select(variantFields)
-      .eq("item_id", original.data.item_id)
+      .eq("item_id", itemId)
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })

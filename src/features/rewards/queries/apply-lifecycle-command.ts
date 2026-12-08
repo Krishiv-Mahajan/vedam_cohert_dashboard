@@ -99,6 +99,7 @@ export async function applyLifecycleCommand(
       response = await db.rpc("agree_to_substitute", {
         p_reservation_id: command.reservationId,
         p_substitute_variant_id: command.substituteVariantId,
+        p_expected_consent_version: command.expectedConsentVersion,
       });
     else
       response = await db.rpc("release_reservation", {
@@ -148,6 +149,13 @@ export async function applyLifecycleCommand(
         code: "invalid",
         message:
           "A valid reason or verified handover acknowledgment is required.",
+      };
+    if (code === "P4006")
+      return {
+        ok: false,
+        code: "changed",
+        message:
+          "Your substitute agreement changed. Refresh the reservation and explicitly reconfirm the current choice.",
       };
     if (code === "P4005")
       return {

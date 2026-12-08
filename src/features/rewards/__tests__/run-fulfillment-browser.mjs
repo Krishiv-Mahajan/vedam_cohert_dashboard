@@ -35,13 +35,13 @@ try {
       import {lifecycleDetail} from './src/features/rewards/__tests__/fulfillment-fixtures';
       window.calls=[];window.refreshCalls=0;
       const mode=new URLSearchParams(location.search).get('mode')||'staff';
-      const detail={...lifecycleDetail,isOwn:mode==='self'||mode==='member',
+      const detail={...lifecycleDetail,isOwn:mode==='self'||mode.startsWith('member'),
         deadlinePassed:mode==='expired',agreedOption:mode==='unavailable'?{...lifecycleDetail.options[0],available_qty:0}:null,
         row:{...lifecycleDetail.row,substitute_variant_id:mode==='unavailable'?lifecycleDetail.options[0].id:null,status:mode==='closed'?'fulfilled':mode==='prepare'?'reserved':'ready_for_collection'},
         hold:mode==='missing'?null:lifecycleDetail.hold};
       function Harness(){const [current,setCurrent]=useState(detail);
-        window.reloadReview=()=>setCurrent(previous=>({...previous,agreedOption:previous.options[0],row:{...previous.row,substitute_variant_id:previous.options[0].id}}));
-        return <LifecycleDetailView detail={current} mode={mode==='member'?'member':'staff'}/>;
+        window.reloadReview=()=>setCurrent(previous=>({...previous,agreedOption:previous.options[0],row:{...previous.row,substitute_variant_id:previous.options[0].id,substitute_consent_version:previous.row.substitute_consent_version+1}}));
+        return <LifecycleDetailView detail={current} mode={mode.startsWith('member')?'member':'staff'}/>;
       }
       createRoot(document.getElementById('root')).render(<Harness/>);
       `,
@@ -66,7 +66,7 @@ try {
             }),
           );
           build.onLoad({ filter: /.*/, namespace: "form-action" }, () => ({
-            contents: `export async function reservationLifecycle(input){window.calls.push(input);await new Promise(r=>setTimeout(r,300));if(location.search.includes('mode=stale')&&window.calls.length===1)return {ok:false,code:'changed',message:'The handover option changed. Refresh and reconfirm'};if(input.operation==='fulfill'&&window.calls.length===1)return {ok:false,code:'uncertain',message:'Refresh before retrying'};return {ok:true,debitId:'19200000-0000-4000-8000-000000000001'}}`,
+            contents: `import {lifecycleCommandSchema} from "@/features/rewards/types/fulfillment"; export async function reservationLifecycle(input){if(!lifecycleCommandSchema.safeParse(input).success)return {ok:false,code:"invalid",message:"Invalid command contract"};window.calls.push(input);await new Promise(r=>setTimeout(r,300));if((location.search.includes('mode=stale')||location.search.includes('mode=member-stale'))&&window.calls.length===1)return {ok:false,code:'changed',message:'The handover option changed. Refresh and reconfirm'};if(input.operation==='fulfill'&&window.calls.length===1)return {ok:false,code:'uncertain',message:'Refresh before retrying'};return {ok:true,debitId:'19200000-0000-4000-8000-000000000001'}}`,
           }));
           build.onResolve({ filter: /^next\/navigation$/ }, () => ({
             path: "router",
@@ -212,6 +212,43 @@ try {
   );
   console.log(
     "PASS: substitution never defaults to the first option and requires explicit member agreement",
+  );
+
+  assert.equal(consent.expectedConsentVersion, 0);
+  await page.goto(address + "?mode=member-stale");
+  const staleConsent = page
+    .locator("form")
+    .filter({ has: page.getByRole("combobox") });
+  await staleConsent
+    .getByRole("combobox")
+    .selectOption("30000000-0000-4000-8000-000000000002");
+  await staleConsent.getByRole("checkbox").check();
+  await staleConsent
+    .getByRole("button", { name: "Record my exact option agreement" })
+    .click();
+  await staleConsent.getByRole("alert").waitFor();
+  assert.equal(await staleConsent.getByRole("combobox").isDisabled(), true);
+  await staleConsent
+    .getByRole("button", { name: "Refresh reservation" })
+    .click();
+  await page.waitForFunction(
+    () => document.querySelector('select[name="variant"]')?.value === "",
+  );
+  assert.equal(await staleConsent.getByRole("checkbox").isChecked(), false);
+  await staleConsent
+    .getByRole("combobox")
+    .selectOption("30000000-0000-4000-8000-000000000002");
+  await staleConsent.getByRole("checkbox").check();
+  await staleConsent
+    .getByRole("button", { name: "Record my exact option agreement" })
+    .click();
+  await staleConsent.getByRole("status").waitFor();
+  assert.equal(
+    await page.evaluate(() => window.calls[1].expectedConsentVersion),
+    1,
+  );
+  console.log(
+    "PASS: stale consent disables retries; refreshed version requires a fresh exact choice and acknowledgment",
   );
 
   await page.goto(address + "?mode=expired");

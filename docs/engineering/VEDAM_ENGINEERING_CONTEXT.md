@@ -584,3 +584,15 @@ Operations depending on unresolved decisions are blocked at the database level b
 12. **Task 11:** F38 Operational Approvals Inbox (Module 10).
 13. **Task 12:** F33 Programme Planning Data Import Engine (Module 10).
 14. **Task 13:** F29/F34 Programme Health Reporting & Audit Trail Viewer (Module 10).
+
+## PR4 local review audit — 8 December 2026
+
+Re-audited published fixes 7402f9f/7923a73. Added local consent-version replay
+protection, deadline recheck after stock locks, validated proxy return context and
+owner-scoped retired-original item resolution; documented migration chain.
+50 lifecycle and 103 earlier app/Auth checks, 281 DB assertions, six races, six
+browser scenarios and eight actual proxy redirects passed; check/build/clean
+reset/security advisor passed. Full DB run retains the same seven baseline
+fixture failures (27 files/660 assertions). Details and limitations:
+`docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
+PR5/PR6 unchanged. Another developer must approve before merge.

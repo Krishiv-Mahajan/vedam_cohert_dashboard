@@ -2015,3 +2015,15 @@ into the draft; no remote migration or merge is authorized. Details:
   - Database triggers on `institutional_identities`, `github_accounts`, and `applications` enforce `private.assert_decision_resolved('D08')` and `'D07'`. Because D07 and D08 are currently open, live records cannot yet be inserted into those tables.
 - **Next Recommended Task:**
   - Task 02: Establish Persistent Engineering Context (Create `VEDAM_ENGINEERING_CONTEXT.md` and `IMPLEMENTATION_LOG.md`).
+
+## PR4 local review audit — 8 December 2026
+
+Re-audited published fixes 7402f9f/7923a73. Added local consent-version replay
+protection, deadline recheck after stock locks, validated proxy return context and
+owner-scoped retired-original item resolution; documented migration chain.
+50 lifecycle and 103 earlier app/Auth checks, 281 DB assertions, six races, six
+browser scenarios and eight actual proxy redirects passed; check/build/clean
+reset/security advisor passed. Full DB run retains the same seven baseline
+fixture failures (27 files/660 assertions). Details and limitations:
+`docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
+PR5/PR6 unchanged. Another developer must approve before merge.

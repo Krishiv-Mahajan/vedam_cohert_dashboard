@@ -1,5 +1,101 @@
 # PR4 local review — 2 December 2026
 
+## Complete review follow-up audit — 8 December 2026
+
+This section supersedes historical readiness/counts below. PR4 #35 remains open.
+Commits `7402f9f` and `7923a73` contain the earlier published review fixes. The
+8 December follow-ups described here are included in this review-fix commit.
+No PR5/PR6 worktree or remote branch was changed.
+
+### Every review-driven change
+
+1. Queue receipt links preserve `state` and `before`, including closed/overdue
+   views and links without a cursor (`7402f9f`).
+2. Missing fulfillment records return mapped `P4001`; verification notes and
+   audit reasons are trimmed (`7402f9f`, new corrective migration).
+3. Manage-page login fallback preserves a validated reservation and options
+   cursor (`7402f9f`). This alone did not fix the upstream proxy; see item 6.
+4. Handover binds the form's verified variant to the effective option under the
+   reservation lock (`7923a73`). Missing/stale IDs fail closed with `P4005`;
+   refresh resets acknowledgment/note; matching retries retain the original debit.
+5. Latest substitute consent is versioned under the same reservation lock. The
+   form submits its displayed version; an immediate same-transition retry is
+   idempotent, while A → B → retry A and stale ABA requests return `P4006`.
+   Refresh resets the exact choice and acknowledgment. Forged/missing versions,
+   peers and terminal/expired requests remain denied. Deadline is rechecked after
+   stock-lock waits, an additional edge case identified during this audit.
+6. The actual Identity proxy now preserves validated context for the two PR4
+   routes: reservation, selected receipt, queue state and relevant cursor. It
+   discards duplicate/unknown/malformed parameters and removes original query
+   parameters from the outer login URL. Other protected return targets retain
+   their pathname behavior. This is the only shared Identity touch point,
+   addressing Krishiv's explicit proxy finding; his review is still required.
+7. When member RLS hides the retired original, an owner-only RPC resolves its
+   item ID. Eligible sibling reads still use catalogue RLS, status filtering and
+   keyset pagination. It exposes no retired variant metadata or peer item ID.
+   A failed lookup is sanitized and cannot lead to an unscoped catalogue read.
+8. The migration dependency chain is documented here and in the new migration.
+   Earlier applied migrations are unchanged; do not squash/reorder/cherry-pick
+   corrective migrations independently from their prerequisites/application.
+
+The automated review's verified-variant comment describes the intended existing
+behavior; no second workaround is necessary. Staff-only member UUID display stays
+on the guarded custodian desk for member verification; member views strip peer
+identifiers. No security boundary was broadened to silence those observations.
+
+### Migration and deployment contract
+
+Apply in timestamp order: `20261202120010` → `20261204145304` →
+`20261205061756` → `20261208062124_f19_consent_version_and_owned_item.sql`.
+Fulfillment uses four arguments including verified variant. Substitution now uses
+three arguments including expected consent version; omitted versions default NULL
+and fail closed. The obsolete two-argument overload is removed. The new item
+lookup grants authenticated execution only and checks `auth.uid()` ownership.
+PUBLIC/anon execution is revoked; fixed search paths and database authorization
+remain in place. Public types were compared with isolated local generation;
+the item lookup explicitly models its legitimate null result for unavailable IDs.
+Deploy schema before the matching application; older consent forms must refresh.
+PR5 and local PR6 will need this change propagated and retested separately.
+
+### Fresh verification
+
+- **50** lifecycle application/Auth/API tests passed; **103** earlier wallet,
+  catalogue and reservation regressions passed (39/38/26).
+- **281** assertions across eight relevant DB suites passed, including **95**
+  lifecycle/review edge assertions (71 existing + 24 new).
+- **6** real concurrent PostgreSQL cases passed: duplicate fulfillment;
+  cancel versus fulfill; substitute fulfillment versus new reservation; stale
+  handover waiting for consent; competing consent from one version; expiry while
+  consent waits for stock locks. Races use a disposable schema-only database.
+- **6** Chromium control scenarios passed, covering pending/retry semantics,
+  stale verified variants, explicit selection, stale consent refresh/reset,
+  expiry and suppressed unsafe operations. Browser adapters now validate the real
+  command schema before returning a controlled result.
+- **8** actual Next.js proxy redirects passed: four valid receipt/filter/cursor
+  destinations and four malformed/injected/duplicate query cases.
+- `npm run check`, production build, isolated clean migration reset and local
+  database security advisor passed (advisor: no findings).
+- Full clean DB run: **27 files / 660 executed assertions**, FAIL only in the
+  same seven baseline fixture files: 15 F29, 16/17/18 F04, 19 F03, 20 F02, 21 F08.
+  No failing suite was skipped or weakened.
+- Credential scan: 528 committable paths, zero real credential findings; actual
+  local secrets absent from browser assets. `.env.local` ignored/untracked, 0600.
+  The existing administration test's private-key header is a deliberate rejection
+  fixture, not a key. Dependencies and lockfile unchanged.
+
+Reproduce browser/proxy checks with the existing external tooling and local server:
+
+```bash
+FULFILLMENT_BROWSER_TOOLS=/tmp/vedam-pr2-review-tools node src/features/rewards/__tests__/run-fulfillment-browser.mjs
+PR4_APP_URL=http://127.0.0.1:3004 node src/features/rewards/__tests__/run-fulfillment-proxy.mjs
+```
+
+These are tested boundaries, not a guarantee that every possible edge case is
+exhausted. Full Google OAuth acceptance remains pending development credentials
+as previously agreed; proxy redirects were tested against the running application.
+Inherited dependency advisories remain outside this scoped fix. Repository rules
+require another developer's approval before merge; further review cannot be waived.
+
 Draft publication authorized on 4 December 2026. Contribution sequence label:
 `PR4`; title prefix: `[PR4]`. The GitHub PR number is a separate identifier.
 

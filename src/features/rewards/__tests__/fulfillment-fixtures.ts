@@ -34,6 +34,7 @@ export const lifecycleRecord: LifecycleRecord = {
   ready_at: at,
   substitute_variant_id: null,
   substitute_agreed_at: null,
+  substitute_consent_version: 0,
   fulfilled_variant_id: null,
   fulfilled_at: null,
   member_acknowledged_at: null,
@@ -104,9 +105,11 @@ export function lifecycleClient(
             : Response.json(
                 "rpcData" in config
                   ? config.rpcData
-                  : table === "fulfill_reservation"
-                    ? lifecycleIds.debit
-                    : null,
+                  : table === "get_owned_reservation_item"
+                    ? lifecycleIds.item
+                    : table === "fulfill_reservation"
+                      ? lifecycleIds.debit
+                      : null,
               );
         if (config.fail === table)
           return Response.json(

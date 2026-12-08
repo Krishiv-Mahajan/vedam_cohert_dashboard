@@ -106,7 +106,7 @@ commit;""", required=False)
     substitute=reserve("b1",19,"pr4-substitute-vs-reserve","Last unit")
     assert substitute.returncode==0,substitute.stderr
     sub_id=receipt(substitute)
-    agreed=transition("b1",f"select public.agree_to_substitute('{sub_id}','42000000-0000-0000-0000-000000000020');")
+    agreed=transition("b1",f"select public.agree_to_substitute('{sub_id}','42000000-0000-0000-0000-000000000020',0);")
     assert agreed.returncode==0,agreed.stderr
     with ThreadPoolExecutor(max_workers=2) as pool:
         barrier=threading.Barrier(2)
@@ -134,7 +134,7 @@ commit;""", required=False)
 set local application_name='pr4_verified_variant_change';
 set local role authenticated;
 set local request.jwt.claims to '{{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}}';
-select public.agree_to_substitute('{stale_id}','42000000-0000-0000-0000-000000000020');
+select public.agree_to_substitute('{stale_id}','42000000-0000-0000-0000-000000000020',0);
 select pg_sleep(1);
 commit;""")
         for _ in range(100):
@@ -154,6 +154,34 @@ commit;""")
     assert refreshed.returncode==0,refreshed.stderr
     assert sql(f"select count(*) from public.vc_transactions where reservation_id='{stale_id}';").stdout.strip()=="1"
     print("PASS: handover waiting on a member substitution rejects the stale verified option; reconfirmation settles once")
+    sql("update public.reward_variants set received_qty=fulfilled_qty+reserved_qty+quarantined_qty+5 where sku in ('F19-LAST','F19-RETRY');")
+    consent_receipt=reserve("b2",19,"pr4-consent-race","Last unit")
+    assert consent_receipt.returncode==0,consent_receipt.stderr
+    consent_id=receipt(consent_receipt)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        barrier=threading.Barrier(2)
+        a=pool.submit(transition,"b2",f"select public.agree_to_substitute('{consent_id}','42000000-0000-0000-0000-000000000020',0);",barrier)
+        b=pool.submit(transition,"b2",f"select public.agree_to_substitute('{consent_id}','42000000-0000-0000-0000-000000000021',0);",barrier)
+        outcomes=[a.result(),b.result()]
+    assert sum(r.returncode==0 for r in outcomes)==1,[r.stderr for r in outcomes]
+    assert sql(f"select substitute_consent_version from public.reward_reservations where id='{consent_id}';").stdout.strip()=="1"
+    assert sql(f"select count(*) from public.audit_events where entity_id='{consent_id}' and action='rewards.reservation.substitute_agreed';").stdout.strip()=="1"
+    print("PASS: simultaneous different consent commands from one displayed version have exactly one winner")
+    sql(f"update public.reward_reservations set expires_at=clock_timestamp()+interval '1 second' where id='{consent_id}';")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        locker=pool.submit(sql,"""begin; set local application_name='pr4_consent_stock_wait';
+select 1 from public.reward_variants where id='42000000-0000-0000-0000-000000000019' for update;
+select pg_sleep(2); commit;""")
+        for _ in range(100):
+            if sql("select exists(select 1 from pg_stat_activity where application_name='pr4_consent_stock_wait' and wait_event='PgSleep');").stdout.strip()=="t": break
+            time.sleep(0.02)
+        else: raise AssertionError("Stock lock was not acquired")
+        waiting=pool.submit(transition,"b2",f"select public.agree_to_substitute('{consent_id}','42000000-0000-0000-0000-000000000019',1);")
+        assert locker.result().returncode==0
+        expired=waiting.result()
+    assert expired.returncode!=0 and 'Reservation expired' in expired.stderr,expired.stderr
+    assert sql(f"select substitute_consent_version from public.reward_reservations where id='{consent_id}';").stdout.strip()=="1"
+    print("PASS: consent waiting on stock locks rechecks deadline and leaves expired agreement unchanged")
 finally:
     if created:
         sql(f'drop database "{DATABASE}" with (force);', "postgres")

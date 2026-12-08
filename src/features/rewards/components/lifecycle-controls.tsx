@@ -14,12 +14,14 @@ function ActionForm({
   options = [],
   heldPrice = 0,
   verifiedVariantId,
+  expectedConsentVersion,
 }: {
   operation: LifecycleCommand["operation"];
   reservationId: string;
   options?: LifecycleDetail["options"];
   heldPrice?: number;
   verifiedVariantId?: string;
+  expectedConsentVersion?: number;
 }) {
   const router = useRouter();
   const [result, action, pending] = useActionState<
@@ -39,6 +41,7 @@ function ActionForm({
           ? {
               ...common,
               substituteVariantId: form.get("variant"),
+              expectedConsentVersion,
               memberAgreed: form.get("acknowledgment") === "on",
             }
           : operation === "ready"
@@ -56,7 +59,7 @@ function ActionForm({
     }
   }, null);
   const mustReconfirm =
-    operation === "fulfill" &&
+    ["fulfill", "substitute"].includes(operation) &&
     result?.ok === false &&
     result.code === "changed";
   const labels = {
@@ -195,6 +198,7 @@ export function LifecycleControls({
     row.id,
     row.status,
     row.substitute_variant_id,
+    row.substitute_consent_version,
     hold?.status,
   ]);
   const choices = detail.options.filter(
@@ -228,6 +232,7 @@ export function LifecycleControls({
                 operation="substitute"
                 reservationId={row.id}
                 heldPrice={row.vc_price}
+                expectedConsentVersion={row.substitute_consent_version}
                 options={choices}
               />
             )}

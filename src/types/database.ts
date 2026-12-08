@@ -5326,6 +5326,7 @@ export type Database = {
           request_id: string;
           status: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at: string | null;
+          substitute_consent_version: number;
           substitute_variant_id: string | null;
           terms_snapshot: NonNullable<Json>;
           unit_disposition: string | null;
@@ -5354,6 +5355,7 @@ export type Database = {
           request_id: string;
           status?: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at?: string | null;
+          substitute_consent_version?: number;
           substitute_variant_id?: string | null;
           terms_snapshot: NonNullable<Json>;
           unit_disposition?: string | null;
@@ -5381,6 +5383,7 @@ export type Database = {
           request_id?: string;
           status?: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at?: string | null;
+          substitute_consent_version?: number;
           substitute_variant_id?: string | null;
           terms_snapshot?: NonNullable<Json>;
           unit_disposition?: string | null;
@@ -6947,8 +6950,16 @@ export type Database = {
         Args: { p_appeal_id: string; p_delay_reason?: string };
         Returns: undefined;
       };
+      get_owned_reservation_item: {
+        Args: { p_reservation_id: string };
+        Returns: string | null;
+      };
       agree_to_substitute: {
-        Args: { p_reservation_id: string; p_substitute_variant_id: string };
+        Args: {
+          p_reservation_id: string;
+          p_substitute_variant_id: string;
+          p_expected_consent_version?: number;
+        };
         Returns: undefined;
       };
       approve_cohort_calendar: {

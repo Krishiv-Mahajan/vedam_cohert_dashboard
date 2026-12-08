@@ -29,6 +29,7 @@ export const lifecycleCommandSchema = z.discriminatedUnion("operation", [
       operation: z.literal("substitute"),
       reservationId: uuid,
       substituteVariantId: uuid,
+      expectedConsentVersion: z.number().int().min(0).max(2147483647),
       memberAgreed: z.literal(true),
     })
     .strict(),
@@ -54,6 +55,7 @@ export type LifecycleRecord = ReservationRecord &
     | "ready_at"
     | "substitute_variant_id"
     | "substitute_agreed_at"
+    | "substitute_consent_version"
     | "fulfilled_variant_id"
     | "fulfilled_at"
     | "member_acknowledged_at"
