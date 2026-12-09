@@ -564,3 +564,31 @@ describe("F18 review diagnostic regressions", () => {
     }
   });
 });
+
+it("excludes suspended variants even when staff RLS allows broader inventory reads", async () => {
+  const { db, requests } = client({
+    staffOnly: true,
+    transform: (table, _url, data) =>
+      table === "role_grants"
+        ? [
+            {
+              id: ids.user,
+              role: "finance_lead",
+              scope_type: "global",
+              scope_id: null,
+              valid_until: null,
+            },
+          ]
+        : data,
+  });
+  assert.equal((await loadRewardCatalogue(db, { item: ids.item })).ok, true);
+  const reads = requests.filter((r) =>
+    r.url.pathname.endsWith("reward_variants"),
+  );
+  assert.ok(reads.length > 0);
+  assert.ok(
+    reads.every(
+      (r) => r.url.searchParams.get("reconciliation_blocked") === "eq.false",
+    ),
+  );
+});

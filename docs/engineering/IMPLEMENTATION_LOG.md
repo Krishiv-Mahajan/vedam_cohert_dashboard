@@ -2,6 +2,13 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## Local PR6 — F20 stock reconciliation (2026-12-06)
+
+- Created `vedam-stock-pr6` / `feat/f20-stock-reconciliation` from PR5 `5fb5df4`, including PR4's verified handover guard. PR4 #35 remains open; PR5 #36 remains draft. No PR6 commit, push, label or PR created. Future publication must reconcile their actual merged bases and use `[PR6]` / `PR6` against `module/wallets-rewards`.
+- Built physical-count observations, mismatch suspensions, independent reconciliation, and quarantine/release/write-off/count corrections through the canonical stock-adjustment lifecycle. Reuses the existing F38 stock-exception submission/decision contract and approval desk without a parallel approval ledger or shared-module edits. Exact approval/source snapshots, current roles, recusal, stock capacity and retry safeguards remain database-enforced.
+- Mismatches stop new reservations, preparation, substitution and handover while preserving active VC/stock holds; explicit release remains possible. Owner-scoped boolean reads explain suspensions without exposing private count evidence or peer reservations. Count replacement retains history and does not silently reopen stock.
+- Validation: 10 PR6 application/Auth tests, 79 SQL assertions, four real concurrency cases, two new browser form cases, existing inventory/fulfillment/catalogue/reservation/wallet suites (18/48/39/26/39), nine existing browser scenarios, check/build, clean reset and security advisor. Full DB remains red only in the seven existing fixture files (28 files, 777 assertions executed). Inherited SQL lint/audit-call and dependency advisories, and Google staff acceptance remain pending. See [PR6_LOCAL_REVIEW.md](PR6_LOCAL_REVIEW.md) for scope, security contracts and reproduction.
+
 ## PR5 verified-variant compatibility — 2026-12-05
 
 - Merged PR4 fix `7923a73` normally into the published PR5 branch, preserving history and the `[PR5]` label/draft sequence. PR4 #35 remains an unmerged prerequisite; keep PR5 #36 draft and reconcile the actual merged base before ready-for-review.
@@ -2047,3 +2054,22 @@ notes. Fresh validation: 171 app/Auth tests, 348 DB assertions, 10 races, 8 brow
 cases, 30 proxy redirects, check/build/reset/security scan passed. Full database
 suite retains seven baseline fixture failures (28 files/727 assertions).
 See `docs/engineering/PR5_LOCAL_REVIEW.md`; PR6 unchanged.
+
+## PR6 local compatibility update — 8 December 2026
+
+Preserved local PR6 and advanced its base to PR5 c3223e2/PR4 5742016. Combined
+consent and suspension guards, extended reconciliation proxy context, and added
+blocked-consent integration assertions/schema validation in browser checks.
+184 app/Auth tests, 431 DB assertions, 14 races, 12 browser cases and 45 actual
+proxy redirects passed; check/build/clean reset/security advisor passed. Full
+DB: same seven baseline fixture failures (29 files/810 assertions). Evidence:
+`docs/engineering/PR6_LOCAL_REVIEW.md`. No PR6 commit/push/PR; PR4/PR5 unchanged.
+
+## PR6 draft preparation — 9 December 2026
+
+User authorized PR6 draft after implementation audit. Base synchronized with
+PR5 4a8ab6e; PR4 merged, PR5 #36 remains the merge prerequisite. No new code gap
+found. Fresh checks: 184 app/Auth, 431 DB assertions, 14 races, 12 browser cases,
+45 proxy redirects, check/build/reset/security scan passed. Full DB keeps the
+same seven baseline fixture failures (29 files/810 assertions). Draft title
+prefix/label PR6; target module/wallets-rewards. See PR6_LOCAL_REVIEW.md.

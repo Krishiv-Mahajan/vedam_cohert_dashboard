@@ -35,13 +35,15 @@ try {
       import {lifecycleDetail} from './src/features/rewards/__tests__/fulfillment-fixtures';
       window.calls=[];window.refreshCalls=0;
       const mode=new URLSearchParams(location.search).get('mode')||'staff';
-      const detail={...lifecycleDetail,isOwn:mode==='self'||mode.startsWith('member'),
+      const detail={...lifecycleDetail,stockSuspended:mode==='suspended_member',original:mode==='suspended_member'?null:{...lifecycleDetail.original,reconciliation_blocked:mode==='suspended'},isOwn:mode==='self'||mode.startsWith('member')||mode==='suspended_member',
+
         deadlinePassed:mode==='expired',agreedOption:mode==='unavailable'?{...lifecycleDetail.options[0],available_qty:0}:null,
         row:{...lifecycleDetail.row,substitute_variant_id:mode==='unavailable'?lifecycleDetail.options[0].id:null,status:mode==='closed'?'fulfilled':mode==='prepare'?'reserved':'ready_for_collection'},
         hold:mode==='missing'?null:lifecycleDetail.hold};
       function Harness(){const [current,setCurrent]=useState(detail);
         window.reloadReview=()=>setCurrent(previous=>({...previous,agreedOption:previous.options[0],row:{...previous.row,substitute_variant_id:previous.options[0].id,substitute_consent_version:previous.row.substitute_consent_version+1}}));
-        return <LifecycleDetailView detail={current} mode={mode.startsWith('member')?'member':'staff'}/>;
+        return <LifecycleDetailView detail={current} mode={(mode.startsWith('member')||mode==='suspended_member')?'member':'staff'}/>;
+
       }
       createRoot(document.getElementById('root')).render(<Harness/>);
       `,
@@ -186,6 +188,58 @@ try {
   );
   console.log(
     "PASS: stale option blocks resubmission; refresh resets consent and sends the newly verified variant",
+  );
+
+  await page.goto(address + "?mode=suspended");
+  assert.equal(
+    await page
+      .getByRole("button", {
+        name: "Confirm acknowledged handover",
+        exact: true,
+      })
+      .count(),
+    0,
+  );
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "physical count mismatch" })
+    .waitFor();
+  assert.ok(
+    await page
+      .getByRole("button", {
+        name: "Cancel reservation and release hold",
+        exact: true,
+      })
+      .isVisible(),
+  );
+  console.log(
+    "PASS: count suspension hides handover but retains explicit release",
+  );
+
+  await page.goto(address + "?mode=suspended_member");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "physical count mismatch" })
+    .waitFor();
+  assert.ok(
+    await page
+      .getByRole("button", {
+        name: "Cancel reservation and release hold",
+        exact: true,
+      })
+      .isVisible(),
+  );
+  assert.equal(
+    await page
+      .getByRole("button", {
+        name: "Record my exact option agreement",
+        exact: true,
+      })
+      .count(),
+    0,
+  );
+  console.log(
+    "PASS: owner-visible suspension remains clear even when catalogue metadata is hidden",
   );
 
   await page.goto(address + "?mode=member");

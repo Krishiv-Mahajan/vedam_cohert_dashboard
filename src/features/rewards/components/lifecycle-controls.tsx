@@ -186,6 +186,11 @@ export function LifecycleControls({
         required; no automatic release or debit is assumed.
       </p>
     );
+  const stockSuspended = Boolean(
+    detail.stockSuspended ||
+    detail.original?.reconciliation_blocked ||
+    detail.agreedOption?.reconciliation_blocked,
+  );
   const replacementUnavailable = Boolean(
     row.substitute_variant_id &&
     row.substitute_variant_id !== row.variant_id &&
@@ -200,6 +205,7 @@ export function LifecycleControls({
     row.substitute_variant_id,
     row.substitute_consent_version,
     hold?.status,
+    stockSuspended,
   ]);
   const choices = detail.options.filter(
     (option) =>
@@ -208,6 +214,13 @@ export function LifecycleControls({
   );
   return (
     <section className="space-y-5" aria-label="Reservation controls" key={key}>
+      {stockSuspended && (
+        <p role="alert">
+          A physical count mismatch suspends this stock. Handover, preparation
+          and new substitution are paused. The VC/stock hold remains active;
+          explicit cancellation or expiry can release it.
+        </p>
+      )}
       {deadlinePassed && (
         <p role="status">
           The recorded collection deadline has passed. No handover or new
@@ -226,6 +239,7 @@ export function LifecycleControls({
         <>
           <ActionForm operation="cancel" reservationId={row.id} />
           {!deadlinePassed &&
+            !stockSuspended &&
             hold?.status === "active" &&
             choices.length > 0 && (
               <ActionForm
@@ -236,7 +250,7 @@ export function LifecycleControls({
                 options={choices}
               />
             )}
-          {!deadlinePassed && choices.length === 0 && (
+          {!deadlinePassed && !stockSuspended && choices.length === 0 && (
             <p>
               No readable available replacement options on this page.
               Cancellation remains available.
@@ -245,10 +259,11 @@ export function LifecycleControls({
         </>
       ) : (
         <>
-          {!deadlinePassed && row.status === "reserved" && (
+          {!deadlinePassed && !stockSuspended && row.status === "reserved" && (
             <ActionForm operation="ready" reservationId={row.id} />
           )}
           {!deadlinePassed &&
+            !stockSuspended &&
             row.status === "ready_for_collection" &&
             hold?.status === "active" &&
             !detail.isOwn &&

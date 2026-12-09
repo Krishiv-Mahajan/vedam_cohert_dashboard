@@ -1,11 +1,23 @@
 // Exercise the actual Next.js proxy against the local app, without auth bypasses.
 import assert from "node:assert/strict";
-const base = process.env.PR4_APP_URL ?? "http://127.0.0.1:3005";
+const base = process.env.PR4_APP_URL ?? "http://127.0.0.1:3006";
 const origin = new URL(base);
 assert.ok(["127.0.0.1", "localhost"].includes(origin.hostname));
 const reservation = "19100000-0000-4000-8000-000000000001";
 const cursor = `2026-12-01T00:00:00Z~${reservation}`;
 const cases = [
+  [
+    "/rewards/inventory/reconcile",
+    { variant: reservation, countsBefore: cursor, adjustmentsBefore: cursor },
+  ],
+  [
+    "/rewards/inventory/reconcile/record",
+    { variant: reservation, kind: "count", request: reservation },
+  ],
+  [
+    "/rewards/inventory/reconcile/record",
+    { variant: reservation, kind: "adjustment", request: reservation },
+  ],
   [
     "/rewards/inventory",
     {
@@ -61,6 +73,8 @@ for (const query of [
   );
 }
 for (const path of [
+  "/rewards/inventory/reconcile",
+  "/rewards/inventory/reconcile/record",
   "/rewards/inventory",
   "/rewards/inventory/draft",
   "/rewards/inventory/record",
@@ -83,5 +97,5 @@ for (const path of [
   }
 }
 console.log(
-  "PASS: 30 real proxy redirects preserve validated context and discard malformed/injected input",
+  "PASS: 45 real proxy redirects preserve validated context and discard malformed/injected input",
 );

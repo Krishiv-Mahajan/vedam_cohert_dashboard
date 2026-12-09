@@ -117,6 +117,18 @@ export default async function InventoryPage({
           <h2 className="text-2xl font-semibold">
             {v.reward_items.name} · {v.sku} · {v.label}
           </h2>
+          {v.reconciliation_blocked && (
+            <p role="alert">
+              Physical count mismatch: new reservations and handover are
+              suspended. Existing holds remain active.
+            </p>
+          )}
+          <Link
+            className="underline"
+            href={`/rewards/inventory/reconcile?variant=${v.id}`}
+          >
+            Physical counts &amp; stock exceptions
+          </Link>
           <p>
             Status: {v.status} · Price:{" "}
             {v.vc_price === null ? "unknown" : `${v.vc_price} VC`}
@@ -183,42 +195,46 @@ export default async function InventoryPage({
               returnTo={href()}
             />
           )}
-          {v.status !== "published" && v.status !== "retired" && (
-            <section className="space-y-3">
-              <h3 className="font-semibold">Publication terms</h3>
-              {!tr?.data?.length && (
-                <p>No approved terms. Publication remains blocked.</p>
-              )}
-              {tr?.data?.map((t) => (
-                <article key={t.id} className="rounded border p-3">
-                  <h4 className="font-semibold">Version {t.version_number}</h4>
-                  <p>Hold duration: {String(t.hold_duration)}</p>
-                  <p>Collection: {t.collection_window}</p>
-                  <p>Cancellation: {t.cancellation_terms}</p>
-                  <p>Exchange: {t.exchange_rules}</p>
-                </article>
-              ))}
-              <InventoryForm
-                key={`publish-${JSON.stringify([v, tr?.data])}`}
-                base={{ op: "publish", variantId: v.id }}
-                fields={[
-                  {
-                    name: "termsId",
-                    label: "Approved terms version",
-                    type: "select",
-                    required: true,
-                    options: tr?.data?.map((t) => ({
-                      value: t.id,
-                      label: `Version ${t.version_number}`,
-                    })),
-                  },
-                ]}
-                label="Publish this variant"
-                consent="I reviewed these approved terms and checked stock for this variant. Publication also requires resolved policy D05."
-                returnTo={href()}
-              />
-            </section>
-          )}
+          {v.status !== "published" &&
+            v.status !== "retired" &&
+            !v.reconciliation_blocked && (
+              <section className="space-y-3">
+                <h3 className="font-semibold">Publication terms</h3>
+                {!tr?.data?.length && (
+                  <p>No approved terms. Publication remains blocked.</p>
+                )}
+                {tr?.data?.map((t) => (
+                  <article key={t.id} className="rounded border p-3">
+                    <h4 className="font-semibold">
+                      Version {t.version_number}
+                    </h4>
+                    <p>Hold duration: {String(t.hold_duration)}</p>
+                    <p>Collection: {t.collection_window}</p>
+                    <p>Cancellation: {t.cancellation_terms}</p>
+                    <p>Exchange: {t.exchange_rules}</p>
+                  </article>
+                ))}
+                <InventoryForm
+                  key={`publish-${JSON.stringify([v, tr?.data])}`}
+                  base={{ op: "publish", variantId: v.id }}
+                  fields={[
+                    {
+                      name: "termsId",
+                      label: "Approved terms version",
+                      type: "select",
+                      required: true,
+                      options: tr?.data?.map((t) => ({
+                        value: t.id,
+                        label: `Version ${t.version_number}`,
+                      })),
+                    },
+                  ]}
+                  label="Publish this variant"
+                  consent="I reviewed these approved terms and checked stock for this variant. Publication also requires resolved policy D05."
+                  returnTo={href()}
+                />
+              </section>
+            )}
           <section className="space-y-3">
             <h3 className="text-xl font-semibold">
               Delivery and independent checks
