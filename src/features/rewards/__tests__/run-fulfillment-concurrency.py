@@ -124,16 +124,22 @@ commit;""", required=False)
     assert sql("select sum(amount) from public.xp_transactions;").stdout.strip()=="400"
     print("PASS: a substitute handover racing a new reservation cannot oversell; losing hold is preserved")
 
+    # Keep scenarios independent: preserve/assert losing holds above, then release
+    # unfinished test requests through the real owner command before the next race.
+    for user, request in [("b1", "pr4-substitute-vs-reserve"), ("b2", "pr4-last-substitute-unit")]:
+        cleanup=transition(user,f"select public.release_reservation(id,'cancelled','Race fixture cleanup') from public.reward_reservations where request_id='{request}' and status in ('reserved','ready_for_collection');")
+        assert cleanup.returncode==0,cleanup.stderr
+
     # Force the member change to commit while fulfillment waits for its row lock.
     sql("update public.reward_variants set received_qty=fulfilled_qty+reserved_qty+quarantined_qty+2 where sku in ('F19-LAST','F19-RETRY');")
-    stale=reserve("b1",19,"pr4-verified-variant-race","Last unit")
+    stale=reserve("b2",19,"pr4-verified-variant-race","Last unit")
     assert stale.returncode==0,stale.stderr
     stale_id=receipt(stale)
     with ThreadPoolExecutor(max_workers=2) as pool:
         member=pool.submit(sql,f"""begin;
 set local application_name='pr4_verified_variant_change';
 set local role authenticated;
-set local request.jwt.claims to '{{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}}';
+set local request.jwt.claims to '{{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}}';
 select public.agree_to_substitute('{stale_id}','42000000-0000-0000-0000-000000000020',0);
 select pg_sleep(1);
 commit;""")

@@ -15,7 +15,11 @@ marking ready. This draft does not authorize merging or hosted migrations.
 Rechecked physical counts, exact source-bound F38 approvals, independent checking,
 immutable retry outcomes, stale snapshots, stock capacity and held/quarantined
 units, suspension/explicit release, owner-only visibility and validated proxy
-navigation against current PR4/PR5. No additional implementation gap found.
+navigation against current PR4/PR5. No additional application implementation gap found. The final concurrency run
+exposed race-dependent fixture wallet exhaustion. The runner now asserts the
+losing holds, explicitly releases unfinished requests through owner commands,
+and uses the second member for the later handover scenario. No grants or wallet
+balances were fabricated to make the test pass.
 Preserved PR6 work while advancing its base; resolved documentation overlaps
 without changing existing migrations or prerequisite implementation. Updated
 stale prerequisite and local-only notes; historical sections below describe
