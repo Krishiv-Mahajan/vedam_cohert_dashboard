@@ -390,12 +390,12 @@ set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c4",
 
 select lives_ok(
   $$ select public.fulfill_reservation(
-       (select id from public.reward_reservations where request_id = 'request-0001'), 'ID checked', true) $$,
+       (select id from public.reward_reservations where request_id = 'request-0001'), 'ID checked', true, '42000000-0000-0000-0000-000000000001') $$,
   'a custodian confirms the handover'
 );
 
 select is(
-  public.fulfill_reservation((select id from public.reward_reservations where request_id = 'request-0001'), 'retry', true),
+  public.fulfill_reservation((select id from public.reward_reservations where request_id = 'request-0001'), 'retry', true, '42000000-0000-0000-0000-000000000001'),
   (select debit_transaction_id from public.vc_holds h
    join public.reward_reservations r on r.id = h.reservation_id where r.request_id = 'request-0001'),
   'retrying fulfilment returns the original debit'

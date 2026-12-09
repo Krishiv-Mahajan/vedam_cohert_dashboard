@@ -382,7 +382,8 @@ select public.mark_reservation_ready((select id from public.reward_reservations 
 select public.fulfill_reservation(
   (select id from public.reward_reservations where request_id = 'req-pass-001'),
   'Code verified and digital pass issued',
-  true
+  true,
+  (select id from public.reward_variants where sku='BEN-TECHCONF-2027')
 );
 
 select is(

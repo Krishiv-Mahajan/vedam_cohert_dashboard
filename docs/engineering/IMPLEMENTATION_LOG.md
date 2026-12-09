@@ -2,6 +2,34 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR4 review follow-up — 2026-12-04
+
+- Preserved queue state/cursor in selected-receipt links; added navigation regression coverage for open/overdue/closed pages. The member-page login fallback retains validated reservation/substitution query values in a local encoded return target.
+- Added corrective migration `20261204145304_f19_fulfillment_review_fixes.sql`: missing fulfillment returns sanitized P4001; verification notes and audit reasons are trimmed. The applied original migration, ABI, privileges, separation of duties, locks and settlement semantics are unchanged.
+- Fresh checks: 44 lifecycle application/Auth/API tests, 59 lifecycle SQL assertions (245 across seven relevant files), 103 existing feature regressions, three isolated database races, four Chromium control scenarios, check/build and security advisor pass. Clean reset of a separate local PostgreSQL stack passed; the full post-reset suite reproduces only the same seven known fixture failures (26 files, 624 assertions). No hosted CI workflow exists. Shared local DB and PR5 worktree remain intact. See [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
+## PR4 draft preparation and sequence tracking — 2026-12-04
+
+- User authorized draft publication and requested visible planned PR numbering from now on. Use GitHub label `PR4` and `[PR4]` title prefix for this contribution; subsequent planned task PRs should use their own sequence number, separate from GitHub's repository-wide PR ID.
+- PR3 #28 has merged into `module/wallets-rewards` at `43fc52e`. Preserved the PR4-only patch, fast-forwarded this local branch to the merged module base and reapplied only that patch. Verified the restored working tree against its pre-sync snapshot; no application work was lost or duplicated. PR4's diff excludes PR3 implementation.
+- Existing revalidation evidence remains applicable because source/database code is unchanged by base synchronization. Draft description records the satisfied prerequisite, implemented lifecycle, test evidence and remaining acceptance limits; no hosted migration or merge is authorized by draft publication.
+
+## PR4 revalidation against updated PR3 — 2026-12-04
+
+- Verified PR3 `cf1dc34` changes only history/documentation relative to `a04b086`; no application/schema change needs porting. Updated local prerequisite notes while preserving PR4's implementation and log entries. `git diff cf1dc34` isolates PR4; PR3's updated review document is identical to the remote version.
+- Reran validation: PR4 38, PR3 26, PR2 38, PR1 39 feature/Auth/API checks; 242 relevant pgTAP assertions; three real concurrency scenarios; four browser-control scenarios; check/build; secret scan (523 committable paths, zero findings); database security advisor (no findings). Full DB remains FAIL only in the same seven fixture files (26 files / 621 executed assertions). Zero temporary Auth users/test databases remain; no shared database reset or hosted changes.
+- Implementation is locally ready for draft review once its prerequisite settles, but a clean standalone PR4 should wait for PR3's merge into the module. Do not publish the combined dependency working tree now or repeat PR3's earlier oversized comparison. No commit, push or PR4 creation. See [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
+## Local PR4 — F19 fulfillment lifecycle (2026-12-02)
+
+- Created `vedam-fulfillment-pr4` on `feat/f19-fulfillment-lifecycle` from module head `fad0dab` (merged PR2). PR3 #28 remains open at `a04b086`; its `bc0899a..a04b086` patch was applied locally without committing so this build can use reservation/history screens. No PR3 branch, shared branch or remote was changed. Intent-to-add entries make new files visible to local diffs; no content is staged for commit. `git diff a04b086` isolates PR4-only changes. Reconcile with PR3's actual merged result before publishing.
+- Added the global-custodian-only `/rewards/fulfillment` queue (open/overdue/closed, keyset pagination, selected receipt) and own-scoped `/rewards/reservations/manage`. Controls cover ready, independent acknowledged handover/final debit, member cancellation, staff failed handover, manual expiry and explicit same-item substitute agreement. Reasons, physical verification note and member acknowledgment are required where applicable. Selected option starts blank; unknown/mismatched holds expose no mutation controls. Recorded receipts/hold/debit references remain authoritative.
+- Added locally applied `20261202120010_f19_fulfillment_lifecycle_hardening.sql` replacing only existing module RPC bodies/ACLs, never editing applied migrations. Ready, fulfillment, release and agreement retries preserve recorded outcomes without duplicate ledger/stock/audit events. Expired handover and NULL acknowledgment fail closed; owner identity is explicit for consent; custodians cannot fulfill their own request. Handovers validate active matching VC holds and recheck the exact agreed substitute's stock under locks. Cancellation/release stays atomic; changing state, inconsistent holds and unavailable substitutes produce safe errors. PUBLIC/anonymous command execution is explicitly revoked; existing service-role expiry compatibility is retained without adding a worker.
+- Permissions match the existing global custodian RPC contract, not broad administration visibility. Member reads are explicitly owner-filtered even for staff with broader RLS. Command inputs reject client actor/wallet/price/role fields, diagnostics omit raw SQL/messages/identity and uncertain responses require receipt refresh. A missing debit ID never becomes a claimed settlement. Deadline display is computed by the server loader; database time is authoritative at mutation.
+- Validation: 38 PR4 query/render/real Auth/Data API checks pass, plus existing PR3 26, PR2 38 and PR1 39. Seven relevant pgTAP files pass 242 checks, including 56 new lifecycle checks. Three real PostgreSQL races pass: duplicate handover, cancel vs handover, and last substitute vs new reservation; no oversell/double debit/XP loss. Four isolated Chromium scenarios cover verified acknowledgment/pending/retry, exact explicit substitution consent, manual expiry and self/terminal/inconsistent-hold suppression.
+- Final local checks: zero secret findings across 523 committable paths; actual service-role value absent from browser/uploadable assets. `.env.local` is ignored/untracked, mode `0600`. Dev server `http://127.0.0.1:3004`: login 200, both new private routes redirect anonymous requests to login (307). PR3 was rechecked and remains open at `a04b086`.
+- `npm run check`, production build and local database security advisor pass. Full database suite remains FAIL only in the same seven fixture files (26 files / 621 executed assertions). Public types were regenerated; PR4 changes no public signatures and unrelated nullable-RPC drift was excluded, preserving the pending PR3 ABI. Dependencies unchanged. Shared local stack is at 44 migrations; no reset/hosted deployment. Temporary Auth users/disposable test databases were cleaned up. Full authenticated Google/browser acceptance, inherited dependency advisories and shared expiry scheduling remain pending. See [PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
 ## PR3 review scope correction — 2026-12-04
 
 - Incorporated module head `fad0dab` (merged PR2 #27) into `feat/f19-reservation-flow` through a normal merge, preserving published history. This addresses Krishiv's request that PR3 be independently reviewable as F19 reservation work rather than including F18 routes, migrations and prior remediation.
@@ -1954,3 +1982,15 @@ A chronological record of engineering implementation tasks, architectural decisi
   - Database triggers on `institutional_identities`, `github_accounts`, and `applications` enforce `private.assert_decision_resolved('D08')` and `'D07'`. Because D07 and D08 are currently open, live records cannot yet be inserted into those tables.
 - **Next Recommended Task:**
   - Task 02: Establish Persistent Engineering Context (Create `VEDAM_ENGINEERING_CONTEXT.md` and `IMPLEMENTATION_LOG.md`).
+
+## PR4 local review audit — 8 December 2026
+
+Re-audited published fixes 7402f9f/7923a73. Added local consent-version replay
+protection, deadline recheck after stock locks, validated proxy return context and
+owner-scoped retired-original item resolution; documented migration chain.
+50 lifecycle and 103 earlier app/Auth checks, 281 DB assertions, six races, six
+browser scenarios and eight actual proxy redirects passed; check/build/clean
+reset/security advisor passed. Full DB run retains the same seven baseline
+fixture failures (27 files/660 assertions). Details and limitations:
+`docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
+PR5/PR6 unchanged. Another developer must approve before merge.

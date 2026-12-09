@@ -7,6 +7,59 @@
 
 ---
 
+## PR4 review follow-up — 2026-12-04
+
+PR4 #35 now retains fulfillment queue state/page in receipt links and fixes the
+member-page login fallback. A separate corrective migration returns sanitized
+P4001 for a missing handover record and trims stored verification/audit notes;
+the applied original migration and public ABI stay intact. The reviewer-requested
+clean reset passed in a separate local stack; full DB tests reproduce the seven
+known fixture failures (26 files, 624 assertions). Updated feature/SQL/race/browser
+checks pass. Shared local data and PR5 changes remain untouched. Full evidence:
+[PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
+## Contribution sequence labels and PR4 draft base — 2026-12-04
+
+User preference: from PR4 onward, each planned contribution PR must carry a
+GitHub label `PR<n>` and a `[PR<n>]` title prefix so the delivery sequence remains
+visible. This sequence is distinct from GitHub's repository-wide PR number.
+Current contribution: **PR4**, F19 fulfillment lifecycle; the next planned task is
+PR5 inventory receiving when explicitly requested.
+
+PR3 #28 has now merged. PR4 is prepared from module head `43fc52e` with only its
+own delta; earlier pending-PR3 warnings are historical. The preserved source tree
+was verified against its pre-sync snapshot. Draft publication is authorized;
+review approval, merge and hosted deployment remain separate actions.
+
+## PR4 prerequisite revalidation — 2026-12-04
+
+Updated PR3 `cf1dc34` has the same application/database code as `a04b086`; only
+its merge/scope notes changed. Local PR4 incorporates those revised notes and
+passes fresh feature, SQL, concurrency, browser-control, check/build and secret
+validation. `git diff cf1dc34` isolates PR4. PR3 is still open and requires
+reviewer re-approval: wait for its merge and synchronize the module base before
+publishing a clean standalone PR4. Full DB retains the same seven fixture
+failures; full authenticated browser acceptance remains pending. No commit or
+push was made during this revalidation.
+
+## Local F19 fulfillment lifecycle — 2026-12-02
+
+PR4 is local-only in `vedam-fulfillment-pr4` on `feat/f19-fulfillment-lifecycle`,
+created from module `fad0dab` with PR3 `a04b086` carried as an uncommitted
+working-tree dependency. No new commit or push was made. `git diff a04b086`
+shows PR4-specific edits (new paths use intent-to-add entries).
+
+`/rewards/fulfillment` requires a current global rewards custodian grant;
+`/rewards/reservations/manage` is own-scoped. The existing ready, handover,
+release and substitution RPCs are hardened through new migration
+`20261202120010_f19_fulfillment_lifecycle_hardening.sql`. It is applied locally
+only, bringing the shared local stack to 44 migrations. Expired handovers, NULL
+acknowledgment, self-fulfillment, wrong holds and unavailable substitutes fail
+closed; retries preserve one debit/movement and existing reasons/consent. No
+new expiry schedule or machine-readable policy cutoffs were invented. See
+[PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md) for validation, source/dependency
+boundaries and unresolved acceptance limits.
+
 ## PR3 review scope correction — 2026-12-04
 
 PR3 #28 is now synchronized with module head `fad0dab`, which includes merged
@@ -492,3 +545,15 @@ Operations depending on unresolved decisions are blocked at the database level b
 12. **Task 11:** F38 Operational Approvals Inbox (Module 10).
 13. **Task 12:** F33 Programme Planning Data Import Engine (Module 10).
 14. **Task 13:** F29/F34 Programme Health Reporting & Audit Trail Viewer (Module 10).
+
+## PR4 local review audit — 8 December 2026
+
+Re-audited published fixes 7402f9f/7923a73. Added local consent-version replay
+protection, deadline recheck after stock locks, validated proxy return context and
+owner-scoped retired-original item resolution; documented migration chain.
+50 lifecycle and 103 earlier app/Auth checks, 281 DB assertions, six races, six
+browser scenarios and eight actual proxy redirects passed; check/build/clean
+reset/security advisor passed. Full DB run retains the same seven baseline
+fixture failures (27 files/660 assertions). Details and limitations:
+`docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
+PR5/PR6 unchanged. Another developer must approve before merge.

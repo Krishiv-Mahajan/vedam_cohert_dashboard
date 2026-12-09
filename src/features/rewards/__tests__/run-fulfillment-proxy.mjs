@@ -1,0 +1,47 @@
+// Exercise the actual Next.js proxy against the local app, without auth bypasses.
+import assert from "node:assert/strict";
+const base = process.env.PR4_APP_URL ?? "http://127.0.0.1:3004";
+const origin = new URL(base);
+assert.ok(["127.0.0.1", "localhost"].includes(origin.hostname));
+const reservation = "19100000-0000-4000-8000-000000000001";
+const cursor = `2026-12-01T00:00:00Z~${reservation}`;
+const cases = [
+  ["/rewards/reservations/manage", { reservation, variantsBefore: cursor }],
+  ...["open", "overdue", "closed"].map((state) => [
+    "/rewards/fulfillment",
+    { reservation, state, before: cursor },
+  ]),
+];
+for (const [path, query] of cases) {
+  const response = await fetch(`${base}${path}?${new URLSearchParams(query)}`, {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 307);
+  const login = new URL(response.headers.get("location"), base);
+  assert.equal(login.origin, origin.origin);
+  assert.equal(login.pathname, "/login");
+  assert.deepEqual([...login.searchParams.keys()], ["returnTo"]);
+  const destination = new URL(login.searchParams.get("returnTo"), base);
+  assert.equal(destination.pathname, path);
+  for (const [key, value] of Object.entries(query))
+    assert.equal(destination.searchParams.get(key), value);
+}
+for (const query of [
+  "reservation=invalid",
+  `reservation=${reservation}&returnTo=https://evil.test`,
+  `reservation=${reservation}&reservation=${reservation}`,
+  `reservation=${reservation}&variantsBefore=invalid`,
+]) {
+  const response = await fetch(`${base}/rewards/reservations/manage?${query}`, {
+    redirect: "manual",
+  });
+  const login = new URL(response.headers.get("location"), base);
+  assert.deepEqual([...login.searchParams.keys()], ["returnTo"]);
+  assert.equal(
+    login.searchParams.get("returnTo"),
+    "/rewards/reservations/manage",
+  );
+}
+console.log(
+  "PASS: 8 real proxy redirects preserve validated context and discard malformed/injected input",
+);

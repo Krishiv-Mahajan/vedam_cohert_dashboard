@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { managementHref } from "../utils/fulfillment";
 import {
   reservationSnapshotSchema,
   type ReservationsResult,
@@ -48,8 +49,8 @@ export function ReservationReceipt({
       </p>
       <p className="text-sm text-muted-foreground">
         Reserved and ready-for-collection requests hold stock and VC. Final
-        debit occurs only at confirmed fulfillment. This page does not perform
-        handover, release or substitution.
+        debit occurs only at confirmed fulfillment. Use the appropriate member
+        or custodian controls to manage handover, release or substitution.
       </p>
     </section>
   );
@@ -77,6 +78,15 @@ export function ReservationsView({ data }: { data: Data }) {
           )}
         />
       )}
+      {data.detail &&
+        ["reserved", "ready_for_collection"].includes(data.detail.status) && (
+          <Link
+            className="inline-flex min-h-11 items-center text-primary underline"
+            href={managementHref(data.detail.id)}
+          >
+            Manage this reservation
+          </Link>
+        )}
       {data.rows.length === 0 ? (
         <p>No recorded requests on this page.</p>
       ) : (
