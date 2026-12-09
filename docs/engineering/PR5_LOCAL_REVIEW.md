@@ -1,24 +1,31 @@
 # PR5 — F20 merchandise inventory receiving (local review)
 
-**8 December 2026. Draft [PR5 #36](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/36); contribution sequence PR5.**
+**Ready-for-review preparation — 9 December 2026. Contribution PR5 #36.**
 
-Branch: `feat/f20-inventory-receiving`, worktree `vedam-inventory-pr5`.
-Current PR4 dependency: fix commit `5742016` (`feat/f19-fulfillment-lifecycle`),
-merged normally into this branch to preserve the published PR5 history.
-Originally created from module head `43fc52e` (merged PR3 #28). PR4 #35 is still
-open. The user requested local synchronization with its reviewed fixes; this
-branch was fast-forwarded to existing PR4 history and all uncommitted PR5 work
-was preserved. This draft publishes only the inventory delta as a new commit
-on that reviewed base; PR4 remains a separate prerequisite.
+Branch `feat/f20-inventory-receiving`, target `module/wallets-rewards`.
+PR4 #35 merged as `425a803` on 9 December. Its merged files match `5742016`.
+Merged the actual module head normally; PR5 now has a standalone inventory diff.
+The PR5-only inventory proxy extension and test cases are intentional.
 
-Draft target: `module/wallets-rewards`; title prefix `[PR5]`, label `PR5`.
-**Merge PR4 #35 first.** While PR4 is open, the module comparison also includes
-its unmerged commits. Review the PR5-only delta against `5742016` or use the
-[PR5-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff19-fulfillment-lifecycle...feat%2Ff20-inventory-receiving).
-After PR4 merges, synchronize this branch with its actual merged result, verify
-that the module PR diff contains only PR5 and rerun applicable checks before
-marking ready. This draft does not authorize a merge or hosted migration.
-The contribution sequence label is separate from GitHub's issue number.
+Audited every PR4 review: queue filters/cursors; P4001 and note trimming; verified
+handover and reconfirmation; stale A → B → retry A/ABA consent; actual proxy
+return context; retired-original substitution; migration ordering; and staff-only
+member reference privacy. All implementations remain present with regression
+coverage. No additional code fix was required. Removed stale prerequisite notes
+from the current PR description. Earlier sections below are historical.
+
+Fresh checks: 18 inventory + 50 lifecycle + 103 earlier application/Auth tests;
+348 DB assertions across nine relevant suites; 10 real concurrency scenarios;
+8 browser scenarios; 30 actual proxy redirects; check/build; isolated clean reset;
+security advisor (no findings); secret scan (552 paths, zero real findings).
+Full DB: same seven baseline fixture failures, 28 files/727 executed assertions.
+No test was skipped or weakened. Actual local secrets are absent from browser
+assets; env ignored/untracked, 0600. Dependencies unchanged.
+
+Ready for another developer's review, with known baseline fixture failures,
+inherited dependency advisories and deferred full Google OAuth acceptance
+explicitly disclosed. Targeted edge cases pass; this is not a guarantee of
+exhaustive coverage or permission to merge without approval. PR6 is unchanged.
 
 ## Latest PR4 compatibility and edge-case audit — 8 December 2026
 

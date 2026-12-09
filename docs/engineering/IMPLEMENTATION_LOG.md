@@ -2037,3 +2037,13 @@ three inventory routes and added versioned consent integration assertions.
 clean reset and security advisor. Full DB: same seven baseline failures
 (28 files/727 assertions). PR5 remains draft, depends on PR4 #35 merging first.
 Evidence: `docs/engineering/PR5_LOCAL_REVIEW.md`. PR6 unchanged.
+
+## PR5 review readiness — 9 December 2026
+
+PR4 #35 merged at 425a803; its files match reviewed 5742016. Merged actual module
+head into PR5 normally and verified the inventory-only diff. All PR4 review fixes
+remain present; no new implementation gap found. Updated dependency/readiness
+notes. Fresh validation: 171 app/Auth tests, 348 DB assertions, 10 races, 8 browser
+cases, 30 proxy redirects, check/build/reset/security scan passed. Full database
+suite retains seven baseline fixture failures (28 files/727 assertions).
+See `docs/engineering/PR5_LOCAL_REVIEW.md`; PR6 unchanged.
