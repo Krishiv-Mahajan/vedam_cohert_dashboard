@@ -7041,8 +7041,20 @@ export type Database = {
           reserved: string;
         }[];
       };
+      rollover_merchandise_terms: {
+        Args: {
+          p_item_id: string;
+          p_previous_terms_id: string;
+          p_terms_id: string;
+        };
+        Returns: undefined;
+      };
       publish_received_merchandise: {
-        Args: { p_terms_id: string; p_variant_id: string };
+        Args: {
+          p_expected_vc_price: number;
+          p_terms_id: string;
+          p_variant_id: string;
+        };
         Returns: undefined;
       };
       price_inventory_variant: {

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(94);
 -- BEGIN PR6 FIXTURES
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
 -- a disposable database. Never run this as a seed or against a hosted database.
@@ -255,5 +255,33 @@ select throws_ok($$select public.decide_stock_adjustment('61000000-0000-4000-800
 select is((select status::text from public.stock_adjustments where id='61000000-0000-4000-8000-000000000006'),'pending_check','Failed application leaves request awaiting a valid check');
 reset role;
 select is((select count(*) from public.vc_transactions where kind='redemption_debit'),0::bigint,'All inventory operations leave final VC debit untouched');
+-- PR5's reviewed-price publish and item rollover must compose with the PR6 gate.
+insert into public.reward_offer_terms(id,version_number,hold_duration,collection_window,cancellation_terms,exchange_rules,drafted_by)
+values ('40000000-0000-0000-0000-000000000020',20,interval '2 days','Updated collection','Updated cancellation','Updated exchange','00000000-0000-0000-0000-0000000000c4');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.create_inventory_draft('63000000-0000-4000-8000-000000000001','PR6-ROLL','Rollover draft',
+  p_item_id=>'41000000-0000-0000-0000-000000000019',p_vc_price=>25)$$,'Draft a remaining size for the published item');
+select lives_ok($$select public.record_inventory_delivery('62000000-0000-4000-8000-000000000006','63000000-0000-4000-8000-000000000001',2,2,0,'New size delivery')$$,'Record checked stock for the remaining size');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c5","role":"authenticated"}';
+select lives_ok($$select public.confirm_inventory_receipt('62000000-0000-4000-8000-000000000006',true,'Independent check')$$,'Independently confirm remaining stock');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.record_stock_count('60000000-0000-4000-8000-000000000005','63000000-0000-4000-8000-000000000001',1,'One unit unaccounted for',
+  '{"received_qty":2,"reserved_qty":0,"fulfilled_qty":0,"quarantined_qty":0}')$$,'Suspend the draft size on a count discrepancy');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
+select lives_ok($$select public.approve_offer_terms('40000000-0000-0000-0000-000000000020')$$,'Independently approve replacement terms');
+select lives_ok($$select public.rollover_merchandise_terms('41000000-0000-0000-0000-000000000019',
+  '40000000-0000-0000-0000-000000000019','40000000-0000-0000-0000-000000000020')$$,'Rollover can change item terms while a size stays suspended');
+select is((select reconciliation_blocked from public.reward_variants where sku='PR6-ROLL'),true,'Rollover leaves the suspension in place');
+select throws_ok($$select public.publish_received_merchandise('63000000-0000-4000-8000-000000000001',
+  '40000000-0000-0000-0000-000000000020',25)$$,'P6006',null,'Even an exact reviewed price and approved terms cannot publish suspended stock');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.record_stock_count('60000000-0000-4000-8000-000000000006','63000000-0000-4000-8000-000000000001',2,'Refreshed physical observation',
+  '{"received_qty":2,"reserved_qty":0,"fulfilled_qty":0,"quarantined_qty":0}','60000000-0000-4000-8000-000000000005')$$,'Record the corrected physical observation');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c5","role":"authenticated"}';
+select lives_ok($$select public.reconcile_stock_count('60000000-0000-4000-8000-000000000006','Independent physical confirmation')$$,'Independent reconciliation clears the gate');
+select lives_ok($$select public.publish_received_merchandise('63000000-0000-4000-8000-000000000001',
+  '40000000-0000-0000-0000-000000000020',25)$$,'Publish with current reviewed price after reconciliation');
+reset role;
 select * from finish();
 rollback;

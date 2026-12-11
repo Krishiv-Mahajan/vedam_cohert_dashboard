@@ -59,11 +59,6 @@ export const reconciliationInput = z.discriminatedUnion("op", [
     reviewed: z.literal(true),
   }),
 ]);
-export const reconciliationRecordQuery = z.strictObject({
-  variant: id,
-  kind: z.enum(["count", "adjustment"]),
-  request: id.optional(),
-});
 export type StockSnapshot = z.infer<typeof stockSnapshotSchema>;
 export function stockSnapshot(row: StockSnapshot): StockSnapshot {
   return {
@@ -86,4 +81,10 @@ export const reconciliationQuery = z.strictObject({
     .max(128)
     .refine((value) => catalogueCursor(value).success)
     .optional(),
+});
+
+export type ReconciliationQuery = z.infer<typeof reconciliationQuery>;
+export const reconciliationRecordQuery = reconciliationQuery.extend({
+  kind: z.enum(["count", "adjustment"]),
+  request: id.optional(),
 });

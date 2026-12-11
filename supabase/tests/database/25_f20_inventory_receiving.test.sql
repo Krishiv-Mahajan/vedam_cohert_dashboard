@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(67);
+select plan(98);
 -- BEGIN F20 FIXTURES
 
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
@@ -144,7 +144,12 @@ select throws_ok($$select public.create_inventory_draft('50000000-0000-0000-0000
 select is((select count(*) from public.reward_items where name='Other'),0::bigint,'No orphan item after duplicate SKU');
 select lives_ok($$select public.create_inventory_draft('50000000-0000-0000-0000-000000000002','PR5-B','Large',p_item_id=>(select item_id from public.reward_variants where sku='PR5-A'))$$,'Add another size');
 select lives_ok($$select public.record_inventory_plan('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',100,12.34,'Proposal only')$$,'Record plan');
-select lives_ok($$select public.record_inventory_plan('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',100,12.34,'Proposal only')$$,'Plan retry');
+update public.inventory_plans set proposed_quantity=101 where id='51000000-0000-0000-0000-000000000001';
+delete from public.inventory_plans where id='51000000-0000-0000-0000-000000000001';
+select is((select proposed_quantity from public.inventory_plans where id='51000000-0000-0000-0000-000000000001'),100,'Staff cannot edit or delete a manual proposal');
+select throws_ok($$insert into public.inventory_plans (variant_id,proposed_quantity) values ('50000000-0000-0000-0000-000000000001',100)$$,'42501',null,'Staff must append proposals through the command');
+select lives_ok($$select public.record_inventory_plan('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',100,12.34,'Proposal only')$$,'Plan retry after rejected mutations');
+select throws_ok($$select public.record_inventory_plan('51000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',101,12.34,'Proposal only')$$,'P5002',null,'Changed quantity cannot reuse proposal ID');
 select is((select available_qty from public.reward_variants where sku='PR5-A'),0,'Proposed 100 units are unavailable');
 select throws_ok($$select public.record_inventory_plan('51000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000001',1,1.234)$$,'22023',null,'Do not silently round cost');
 select lives_ok($$select public.record_inventory_delivery('52000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',10,6,2,'Two damaged; two not accepted')$$,'Record actual delivery');
@@ -155,7 +160,7 @@ select throws_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
 select throws_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000001',true,'Finance')$$,'42501',null,'Finance alone cannot check');
 select throws_ok($$select public.record_inventory_delivery('52000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000001',1,1,0,'Finance')$$,'42501',null,'Finance alone cannot receive');
-select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019')$$,'P5003',null,'Unreceived stock cannot publish');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',25)$$,'P5003',null,'Unreceived stock cannot publish');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c5","role":"authenticated"}';
 select throws_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000001',null,'Missing decision')$$,'22023',null,'NULL decision denied');
 select lives_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000001',true,'  Independent check  ')$$,'Independent custodian confirms');
@@ -168,13 +173,18 @@ set local role authenticated;
 select results_eq($$select received_qty,quarantined_qty,available_qty from public.reward_variants where sku='PR5-A'$$,$$select 8,2,6$$,'Only accepted units available; damaged units quarantined');
 select is((select count(*) from public.stock_movements where receipt_id='52000000-0000-0000-0000-000000000001'),2::bigint,'Exactly receipt and quarantine movements');
 select throws_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000001',false,'Reverse')$$,'P5001',null,'Cannot rewrite check decision');
-select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019')$$,'P5003',null,'Null price cannot publish');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',25)$$,'P5003',null,'Null price cannot publish');
 select lives_ok($$select public.price_inventory_variant('50000000-0000-0000-0000-000000000001',25)$$,'Set positive price');
-select lives_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019')$$,'Publish checked variant');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',null)$$,'22023',null,'Missing reviewed price cannot publish');
+select lives_ok($$select public.price_inventory_variant('50000000-0000-0000-0000-000000000001',50)$$,'Reprice after old publication review');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',25)$$,'P5004',null,'Stale publication cannot publish a different price');
+select throws_ok($$update public.reward_variants set status='published' where sku='PR5-A'$$,'42501',null,'Direct variant write cannot bypass publication review');
+select lives_ok($$select public.price_inventory_variant('50000000-0000-0000-0000-000000000001',25)$$,'Return to fixture price for existing handover checks');
+select lives_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',25)$$,'Publish checked variant');
 select is((select status::text from public.reward_variants where sku='PR5-B'),'draft','Other size stays unpublished');
 select results_eq($$select * from public.get_inventory_item_totals((select item_id from public.reward_variants where sku='PR5-A'))$$,$$select '8'::text,'0'::text,'0'::text,'2'::text,'6'::text$$,'Item totals include every variant and reconcile with stock counters');
 select throws_ok($$select public.price_inventory_variant('50000000-0000-0000-0000-000000000001',30)$$,'P5001',null,'Published price cannot be changed');
-select lives_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019')$$,'Publication retry');
+select lives_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000019',25)$$,'Publication retry');
 select lives_ok($$select public.record_inventory_delivery('52000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000002',3,2,1,'Reject fixture')$$,'Second delivery');
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000002',false,'Rejected')$$,'Independent rejection');
@@ -195,6 +205,15 @@ set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c5","
 select throws_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000003',true,'Overflow')$$,'22003',null,'Overflow rolls back complete check');
 select is((select status::text from public.inventory_receipts where id='52000000-0000-0000-0000-000000000003'),'pending_check','Overflow preserves pending receipt');
 select is((select count(*) from public.stock_movements where receipt_id='52000000-0000-0000-0000-000000000003'),0::bigint,'Overflow creates no movements');
+reset role;
+-- Restore the untouched starting stock after the overflow fixture above.
+update public.reward_variants set received_qty=0 where sku='PR5-B';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.record_inventory_delivery('52000000-0000-0000-0000-000000000004','50000000-0000-0000-0000-000000000002',2,2,0,'Large checked stock')$$,'Receive stock for remaining size');
+select lives_ok($$select public.price_inventory_variant('50000000-0000-0000-0000-000000000002',30)$$,'Price remaining size');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c5","role":"authenticated"}';
+select lives_ok($$select public.confirm_inventory_receipt('52000000-0000-0000-0000-000000000004',true,'Independent check for Large')$$,'Independently confirm remaining size');
 reset role;
 reset role;
 update public.role_grants set status='revoked',revoke_reason='Fixture revocation',revoked_at=now(),revoked_by='00000000-0000-0000-0000-0000000000a1' where user_id='00000000-0000-0000-0000-0000000000c5';
@@ -235,5 +254,59 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select results_eq($$select vc_posted,vc_held,vc_available,xp_total from public.wallet_balances$$,$$select 75::bigint,0::bigint,75::bigint,200::bigint$$,'PR5 receiving plus PR4 fulfillment debits VC only at handover and preserves XP');
 reset role;
+-- Keep a second reservation active across the terms update.
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select lives_ok($$select public.reserve_reward_confirmed(v.id,'pr5-active-before-rollover',
+  jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,
+    'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules))
+  from public.reward_variants v join public.reward_items i on i.id=v.item_id
+  join public.reward_offer_terms t on t.id=i.offer_terms_id where v.sku='PR5-A'$$,'Create an active reservation before rollover');
+reset role;
+
+-- Existing reservation predates the rollover. Its snapshot must stay byte-for-byte identical.
+create temp table pr5_old_snapshot as select terms_snapshot from public.reward_reservations
+  where id=(select id from pr5_handover);
+insert into public.reward_offer_terms(id,version_number,hold_duration,collection_window,cancellation_terms,exchange_rules,drafted_by)
+values ('40000000-0000-0000-0000-000000000020',20,interval '2 days','New collection','New cancellation','New exchange','00000000-0000-0000-0000-0000000000c4');
+select throws_ok($$update public.inventory_plans set notes='Tamper' where id='51000000-0000-0000-0000-000000000001'$$,'P0001',null,'Manual proposal cannot be edited even through a privileged write');
+select throws_ok($$delete from public.inventory_plans where id='51000000-0000-0000-0000-000000000001'$$,'P0001',null,'Manual proposal ID cannot be freed by deletion');
+select is(to_regprocedure('public.publish_received_merchandise(uuid,uuid)'),null::regprocedure,'Unreviewed legacy publication signature removed');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
+select throws_ok($$select public.rollover_merchandise_terms((select item_id from public.reward_variants where sku='PR5-A'),
+  '40000000-0000-0000-0000-000000000019','40000000-0000-0000-0000-000000000020')$$,'P5003',null,'Cannot move to draft terms');
+select lives_ok($$select public.approve_offer_terms('40000000-0000-0000-0000-000000000020')$$,'Approve replacement through normal independent review');
+select throws_ok($$update public.reward_items set offer_terms_id='40000000-0000-0000-0000-000000000020'
+  where id=(select item_id from public.reward_variants where sku='PR5-A')$$,'42501',null,'Direct write cannot bypass reviewed rollover');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000002',
+  '40000000-0000-0000-0000-000000000019',30)$$,'P5003',null,'Superseded terms cannot publish a remaining size');
+select throws_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000002',
+  '40000000-0000-0000-0000-000000000020',30)$$,'P5001',null,'New terms require explicit item rollover');
+select lives_ok($$select public.rollover_merchandise_terms((select item_id from public.reward_variants where sku='PR5-A'),
+  '40000000-0000-0000-0000-000000000019','40000000-0000-0000-0000-000000000020')$$,'Explicitly move existing item to approved terms');
+select lives_ok($$select public.rollover_merchandise_terms((select item_id from public.reward_variants where sku='PR5-A'),
+  '40000000-0000-0000-0000-000000000019','40000000-0000-0000-0000-000000000020')$$,'Exact rollover replay is safe');
+select lives_ok($$select public.publish_received_merchandise('50000000-0000-0000-0000-000000000002',
+  '40000000-0000-0000-0000-000000000020',30)$$,'Remaining size publishes after rollover');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select throws_ok($$select public.rollover_merchandise_terms('41000000-0000-0000-0000-000000000019',
+  '40000000-0000-0000-0000-000000000019','40000000-0000-0000-0000-000000000020')$$,'42501',null,'Member cannot roll over item terms');
+select throws_ok($$select public.reserve_reward_confirmed('50000000-0000-0000-0000-000000000002','pr5-after-rollover',
+  '{"item":"Shirt","variant":"Large","vc_price":30,"terms_version":19,"hold_duration":"1 day","collection_window":"Fixture collection","cancellation_terms":"Fixture cancellation","exchange_rules":"Member agreement required"}'::jsonb)$$,
+  'P1901',null,'Stale member terms cannot create a reservation after rollover');
+select lives_ok($$select public.reserve_reward_confirmed(v.id,'pr5-after-rollover',
+  jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,
+    'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules))
+  from public.reward_variants v join public.reward_items i on i.id=v.item_id
+  join public.reward_offer_terms t on t.id=i.offer_terms_id where v.sku='PR5-B'$$,'Current terms permit a new reservation');
+reset role;
+select is((select terms_snapshot from public.reward_reservations where id=(select id from pr5_handover)),
+  (select terms_snapshot from pr5_old_snapshot),'Existing reservation keeps original terms');
+select is((select terms_snapshot->>'terms_version' from public.reward_reservations where request_id='pr5-active-before-rollover'),'19','Active reservation still observes original terms');
+select is((select h.status::text from public.vc_holds h join public.reward_reservations r on r.id=h.reservation_id
+  where r.request_id='pr5-active-before-rollover'),'active','Rollover leaves the existing VC hold active');
+select is((select terms_snapshot->>'terms_version' from public.reward_reservations where request_id='pr5-after-rollover'),'20','New reservation stores replacement version');
+select is((select count(*) from public.audit_events where action='inventory.merchandise.terms_rolled_over'),1::bigint,'Rollover replay produces one audit event');
 select * from finish();
 rollback;

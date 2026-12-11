@@ -76,6 +76,13 @@ export async function submitInventory(
           return db.rpc("publish_received_merchandise", {
             p_variant_id: v.variantId,
             p_terms_id: v.termsId,
+            p_expected_vc_price: v.expectedPrice,
+          });
+        case "rollover_terms":
+          return db.rpc("rollover_merchandise_terms", {
+            p_item_id: v.itemId,
+            p_previous_terms_id: v.previousTermsId,
+            p_terms_id: v.termsId,
           });
         case "check":
           return db.rpc("confirm_inventory_receipt", {
@@ -115,6 +122,8 @@ export async function submitInventory(
         "This request ID already belongs to different details. Recover the original record or begin a new request.",
       P5003:
         "Publication requires approved terms, resolved policy, a positive VC price and independently checked accepted stock.",
+      P5004:
+        "The VC price changed during review. Refresh and confirm the current price.",
       P0001:
         "The required inventory capability or programme policy is unavailable.",
       "42501":

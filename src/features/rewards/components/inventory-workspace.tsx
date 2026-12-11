@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { inventoryQuerySchema, type InventoryQuery } from "../types/inventory";
 import { inventoryContext } from "@/features/rewards/queries/inventory-context";
 import { InventoryForm } from "@/features/rewards/components/inventory-form";
-import { inventoryHref } from "@/features/rewards/utils/inventory";
+import {
+  inventoryHref,
+  inventoryDraftHref,
+  inventoryRecordHref,
+} from "@/features/rewards/utils/inventory";
 export default async function InventoryPage({
   searchParams,
 }: {
@@ -74,6 +78,19 @@ export default async function InventoryPage({
     : [];
   if ([mr, rr, pr, tr].some((r) => r?.error))
     throw Error("Inventory history unavailable");
+  const previousTermsId = v?.reward_items.offer_terms_id;
+  const approvedTerms = tr?.data ?? [];
+  const itemPublished = v?.reward_items.status === "published";
+  const publicationTerms = itemPublished
+    ? approvedTerms.filter((term) => term.id === previousTermsId)
+    : approvedTerms;
+  const rollover =
+    itemPublished &&
+    previousTermsId &&
+    !publicationTerms.length &&
+    approvedTerms.length === 1
+      ? approvedTerms[0]
+      : null;
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
       <Link href="/rewards" className="underline">
@@ -85,7 +102,7 @@ export default async function InventoryPage({
         remain quarantined. Available = received − reserved − fulfilled −
         quarantined.
       </p>
-      <Link href="/rewards/inventory/draft" className="underline">
+      <Link href={inventoryDraftHref(p)} className="underline">
         Draft new merchandise
       </Link>
       <section className="space-y-2">
@@ -159,20 +176,20 @@ export default async function InventoryPage({
             <nav className="flex flex-wrap gap-4">
               <Link
                 className="underline"
-                href={`/rewards/inventory/draft?item=${v.item_id}`}
+                href={inventoryDraftHref(p, v.item_id)}
               >
                 Add draft variant
               </Link>
               <Link
                 className="underline"
-                href={`/rewards/inventory/record?variant=${v.id}&kind=plan`}
+                href={inventoryRecordHref(p, v.id, "plan")}
               >
                 Record proposal
               </Link>
               {access.receive && (
                 <Link
                   className="underline"
-                  href={`/rewards/inventory/record?variant=${v.id}&kind=delivery`}
+                  href={inventoryRecordHref(p, v.id, "delivery")}
                 >
                   Record delivery and QC
                 </Link>
@@ -195,46 +212,77 @@ export default async function InventoryPage({
               returnTo={href()}
             />
           )}
-          {v.status !== "published" &&
-            v.status !== "retired" &&
-            !v.reconciliation_blocked && (
-              <section className="space-y-3">
-                <h3 className="font-semibold">Publication terms</h3>
-                {!tr?.data?.length && (
-                  <p>No approved terms. Publication remains blocked.</p>
-                )}
-                {tr?.data?.map((t) => (
-                  <article key={t.id} className="rounded border p-3">
-                    <h4 className="font-semibold">
-                      Version {t.version_number}
-                    </h4>
-                    <p>Hold duration: {String(t.hold_duration)}</p>
-                    <p>Collection: {t.collection_window}</p>
-                    <p>Cancellation: {t.cancellation_terms}</p>
-                    <p>Exchange: {t.exchange_rules}</p>
-                  </article>
-                ))}
-                <InventoryForm
-                  key={`publish-${JSON.stringify([v, tr?.data])}`}
-                  base={{ op: "publish", variantId: v.id }}
-                  fields={[
-                    {
-                      name: "termsId",
-                      label: "Approved terms version",
-                      type: "select",
-                      required: true,
-                      options: tr?.data?.map((t) => ({
-                        value: t.id,
-                        label: `Version ${t.version_number}`,
-                      })),
-                    },
-                  ]}
-                  label="Publish this variant"
-                  consent="I reviewed these approved terms and checked stock for this variant. Publication also requires resolved policy D05."
-                  returnTo={href()}
-                />
-              </section>
-            )}
+          {v.status !== "retired" && v.reward_items.status !== "retired" && (
+            <section className="space-y-3">
+              <h3 className="font-semibold">Publication terms</h3>
+              {!tr?.data?.length && (
+                <p>No approved terms. Publication remains blocked.</p>
+              )}
+              {tr?.data?.map((t) => (
+                <article key={t.id} className="rounded border p-3">
+                  <h4 className="font-semibold">Version {t.version_number}</h4>
+                  <p>Hold duration: {String(t.hold_duration)}</p>
+                  <p>Collection: {t.collection_window}</p>
+                  <p>Cancellation: {t.cancellation_terms}</p>
+                  <p>Exchange: {t.exchange_rules}</p>
+                </article>
+              ))}
+              {rollover && previousTermsId ? (
+                <>
+                  <p>
+                    Update this item to the approved terms before publishing
+                    another size. The change applies to new reservations for
+                    every size. Existing reservations keep their recorded terms.
+                    {v.reconciliation_blocked &&
+                      " This size remains suspended until its physical count is reconciled."}
+                  </p>
+                  <InventoryForm
+                    key={`rollover-${v.item_id}-${previousTermsId}-${rollover.id}`}
+                    base={{
+                      op: "rollover_terms",
+                      itemId: v.item_id,
+                      previousTermsId,
+                      termsId: rollover.id,
+                    }}
+                    fields={[]}
+                    label={`Move item to terms version ${rollover.version_number}`}
+                    consent="I reviewed these terms for all sizes of this item."
+                    returnTo={href()}
+                  />
+                </>
+              ) : v.status !== "published" &&
+                !v.reconciliation_blocked &&
+                publicationTerms.length > 0 ? (
+                v.vc_price === null ? (
+                  <p>Set a VC price before publishing this variant.</p>
+                ) : (
+                  <InventoryForm
+                    key={`publish-${v.id}-${v.vc_price}-${publicationTerms.map((t) => t.id).join(",")}`}
+                    base={{
+                      op: "publish",
+                      variantId: v.id,
+                      expectedPrice: v.vc_price,
+                    }}
+                    fields={[
+                      {
+                        name: "termsId",
+                        label: "Approved terms version",
+                        type: "select",
+                        required: true,
+                        options: publicationTerms.map((t) => ({
+                          value: t.id,
+                          label: `Version ${t.version_number}`,
+                        })),
+                      },
+                    ]}
+                    label="Publish this variant"
+                    consent={`I reviewed the terms, checked stock and the price of ${v.vc_price} VC for this variant.`}
+                    returnTo={href()}
+                  />
+                )
+              ) : null}
+            </section>
+          )}
           <section className="space-y-3">
             <h3 className="text-xl font-semibold">
               Delivery and independent checks

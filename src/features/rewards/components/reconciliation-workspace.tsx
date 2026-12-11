@@ -8,6 +8,10 @@ import {
 } from "../types/reconciliation";
 import { InventoryForm } from "./inventory-form";
 import { updateReconciliation } from "../actions/update-reconciliation";
+import {
+  reconciliationHref,
+  reconciliationRecordHref,
+} from "../utils/inventory";
 export default async function ReconciliationWorkspace({
   searchParams,
 }: {
@@ -66,7 +70,7 @@ export default async function ReconciliationWorkspace({
   if (c.error || a.error || current.error)
     throw Error("Stock history unavailable");
   const href = (changes: Partial<typeof q> = {}) =>
-    `/rewards/inventory/reconcile?${new URLSearchParams(Object.entries({ ...q, ...changes }).filter((entry): entry is [string, string] => typeof entry[1] === "string"))}`;
+    reconciliationHref({ ...q, ...changes });
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6">
       <Link className="underline" href={`/rewards/inventory?variant=${v.id}`}>
@@ -97,13 +101,13 @@ export default async function ReconciliationWorkspace({
         <nav className="flex gap-5">
           <Link
             className="underline"
-            href={`/rewards/inventory/reconcile/record?variant=${v.id}&kind=count`}
+            href={reconciliationRecordHref(q, "count")}
           >
             Record or refresh physical count
           </Link>
           <Link
             className="underline"
-            href={`/rewards/inventory/reconcile/record?variant=${v.id}&kind=adjustment`}
+            href={reconciliationRecordHref(q, "adjustment")}
           >
             Request stock exception
           </Link>

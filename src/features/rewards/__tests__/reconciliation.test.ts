@@ -6,9 +6,15 @@ import {
   reconciliationInput,
   stockSnapshot,
   reconciliationQuery,
+  reconciliationRecordQuery,
 } from "../types/reconciliation";
 import { submitReconciliation } from "../queries/submit-reconciliation";
-import { inventoryLoginHref, inventorySavedHref } from "../utils/inventory";
+import {
+  inventoryLoginHref,
+  inventorySavedHref,
+  reconciliationHref,
+  reconciliationRecordHref,
+} from "../utils/inventory";
 import { lifecycleClient, lifecycleIds as ids } from "./fulfillment-fixtures";
 const snapshot = {
   received_qty: 10,
@@ -207,3 +213,38 @@ function reconciliationClient(
   db.auth.getUser = source.db.auth.getUser;
   return { db, requests };
 }
+
+test("Count and adjustment forms retain both history cursors after save", () => {
+  const cursor = `2026-12-01T00:00:00Z~${ids.reservation}`;
+  const q = {
+    variant: ids.variant,
+    countsBefore: cursor,
+    adjustmentsBefore: cursor,
+  };
+  const read = (href: string) =>
+    Object.fromEntries(new URL(href, "https://inventory.local").searchParams);
+  for (const kind of ["count", "adjustment"] as const) {
+    const entry = reconciliationRecordQuery.parse(
+      read(reconciliationRecordHref(q, kind)),
+    );
+    const form = reconciliationRecordQuery.parse(
+      read(reconciliationRecordHref(entry, kind, ids.reservation)),
+    );
+    assert.equal(form.request, ids.reservation);
+    assert.equal(
+      inventorySavedHref(reconciliationHref(form), ids.variant),
+      reconciliationHref(q),
+    );
+    assert.equal(
+      inventorySavedHref(reconciliationHref(form), ids.otherVariant),
+      reconciliationHref({ variant: ids.otherVariant }),
+    );
+  }
+  assert.equal(
+    inventorySavedHref(
+      `${reconciliationHref(q)}&countsBefore=${encodeURIComponent(cursor)}`,
+    ),
+    "/rewards/inventory",
+  );
+  assert.equal(inventorySavedHref("http://["), "/rewards/inventory");
+});

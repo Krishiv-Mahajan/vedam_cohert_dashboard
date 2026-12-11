@@ -3,12 +3,36 @@
 **Draft publication authorized — 9 December 2026. Contribution PR6.**
 
 Worktree `vedam-stock-pr6`; branch `feat/f20-stock-reconciliation`.
-Based on PR5 `4a8ab6e`. PR4 #35 is merged (`425a803`); PR5 #36 is open for
+Based on PR5 `00ddbcc`. PR4 #35 is merged (`425a803`); PR5 #36 is open for
 review. **Merge PR5 first.** Draft target: `module/wallets-rewards`, title prefix
 `[PR6]`, label `PR6`. While PR5 is unmerged the module diff includes PR5; use
 [the PR6-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff20-inventory-receiving...feat%2Ff20-stock-reconciliation).
 Synchronize with PR5's actual merged result and verify standalone scope before
 marking ready. This draft does not authorize merging or hosted migrations.
+
+## Local compatibility update with PR5 review fixes — 11 December 2026
+
+Integrated PR5 commit `00ddbcc` and reconciled the shared forms and navigation
+helpers. The draft remains open while PR5 is under review. When PR5 merges,
+synchronize with the actual merged branch before marking PR6 ready.
+
+- Terms rollover stays available for the item while a size is suspended. The
+  reviewed-price publication command still respects the PR6 variant gate.
+  pgTAP verifies the gate after rollover, denial with current terms and the
+  exact price, and publication after an independent reconciliation.
+- Count and adjustment routes keep both history cursors through sign-in, the
+  request-ID redirect, save, and recovery of an already recorded request.
+  Switching variants clears the previous variant's history cursors.
+- Manual proposal immutability, F33 import retries, draft/record navigation,
+  and the reviewed-price signature come from PR5. No new PR6 migration was
+  required.
+
+Local verification passed 187 app/Auth tests, 473 focused DB assertions
+(including 94 PR6), 16 concurrent database scenarios and 12 browser control
+scenarios. Six authenticated live form journeys and 45 proxy redirects also
+passed. Check, build, isolated clean reset, security advisor and credential scan
+passed. The full DB run executed 852 assertions across 29 files and reproduced
+the same seven baseline fixture failures. Google OAuth remains pending.
 
 ## Publication audit — 9 December 2026
 

@@ -1,32 +1,31 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { redirect, notFound } from "next/navigation";
-import { z } from "zod";
 import { inventoryContext } from "@/features/rewards/queries/inventory-context";
 import {
   InventoryForm,
   type InventoryField,
 } from "@/features/rewards/components/inventory-form";
+import { inventoryRecordQuerySchema } from "../types/inventory";
+import {
+  inventoryHref,
+  inventoryRecordHref,
+  inventoryWorkspaceQuery,
+} from "../utils/inventory";
 export default async function RecordPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const p = await searchParams;
-  const { db, access } = await inventoryContext("record", p);
-  if (
-    !z.uuid().safeParse(p.variant).success ||
-    typeof p.variant !== "string" ||
-    (p.kind !== "plan" && p.kind !== "delivery")
-  )
-    notFound();
+  const input = await searchParams;
+  const { db, access } = await inventoryContext("record", input);
+  const parsed = inventoryRecordQuerySchema.safeParse(input);
+  if (!parsed.success) notFound();
+  const p = parsed.data;
   if (p.kind === "delivery" && !access.receive) redirect("/access-denied");
+  const returnTo = inventoryHref(inventoryWorkspaceQuery(p));
   if (!p.request)
-    redirect(
-      `/rewards/inventory/record?variant=${p.variant}&kind=${p.kind}&request=${randomUUID()}`,
-    );
-  if (!z.uuid().safeParse(p.request).success || typeof p.request !== "string")
-    notFound();
+    redirect(inventoryRecordHref(p, p.variant, p.kind, randomUUID()));
   const { data: v, error } = await db
     .from("reward_variants")
     .select("id,sku,label,reward_items!inner(kind,status)")
@@ -89,7 +88,7 @@ export default async function RecordPage({
         ];
   return (
     <main className="mx-auto max-w-2xl space-y-5 p-6">
-      <Link href={`/rewards/inventory?variant=${v.id}`} className="underline">
+      <Link href={returnTo} className="underline">
         Inventory
       </Link>
       <h1 className="text-2xl font-bold">
@@ -106,7 +105,7 @@ export default async function RecordPage({
         base={{ op: p.kind, requestId: p.request, variantId: v.id }}
         fields={fields}
         label={p.kind === "plan" ? "Record proposal" : "Record delivery"}
-        returnTo={`/rewards/inventory?variant=${v.id}`}
+        returnTo={returnTo}
       />
     </main>
   );

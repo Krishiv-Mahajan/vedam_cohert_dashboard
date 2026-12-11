@@ -8,6 +8,10 @@ import {
 } from "../types/reconciliation";
 import { InventoryForm, type InventoryField } from "./inventory-form";
 import { updateReconciliation } from "../actions/update-reconciliation";
+import {
+  reconciliationHref,
+  reconciliationRecordHref,
+} from "../utils/inventory";
 export default async function ReconciliationRecordPage({
   searchParams,
 }: {
@@ -18,11 +22,8 @@ export default async function ReconciliationRecordPage({
   const q = parsed.data;
   const { db, user, access } = await inventoryContext("reconcile_record", q);
   if (!access.receive) redirect("/access-denied");
-  if (!q.request)
-    redirect(
-      `/rewards/inventory/reconcile/record?${new URLSearchParams({ variant: q.variant, kind: q.kind, request: randomUUID() })}`,
-    );
-  const back = `/rewards/inventory/reconcile?variant=${q.variant}`;
+  if (!q.request) redirect(reconciliationRecordHref(q, q.kind, randomUUID()));
+  const back = reconciliationHref(q);
   const existing =
     q.kind === "count"
       ? await db

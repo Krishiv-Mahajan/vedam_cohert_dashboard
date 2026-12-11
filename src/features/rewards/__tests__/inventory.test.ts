@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inventoryInput } from "../types/inventory";
+import {
+  inventoryInput,
+  inventoryDraftQuerySchema,
+  inventoryRecordQuerySchema,
+} from "../types/inventory";
 import {
   inventoryAccess,
   movementCursor,
   inventoryHref,
+  inventoryDraftHref,
+  inventoryRecordHref,
+  inventoryWorkspaceQuery,
   inventorySavedHref,
   inventoryLoginHref,
 } from "../utils/inventory";
@@ -57,7 +64,7 @@ test("Publication and checking need explicit consent and decision", () => {
   for (const op of ["publish", "check"]) {
     const v =
       op === "publish"
-        ? { op, variantId: id, termsId: id }
+        ? { op, variantId: id, termsId: id, expectedPrice: 25 }
         : { op, receiptId: id, confirm: false, notes: "Check" };
     assert.ok(!inventoryInput.safeParse(v).success);
     assert.ok(inventoryInput.safeParse({ ...v, reviewed: true }).success);
@@ -353,4 +360,80 @@ test("Navigation rejects forged return targets, invalid cursors and repeated que
     inventorySavedHref("https://evil.test/rewards/inventory?variant=" + id),
     "/rewards/inventory",
   );
+});
+
+test("Publication forwards the reviewed price and maps stale price to refresh", async () => {
+  const c = client("rewards_custodian", "global", { code: "P5004" });
+  const command = { op: "publish", variantId: id, termsId: id, reviewed: true };
+  for (const expectedPrice of [undefined, 0, -1, 2.5, "25"]) {
+    assert.equal(
+      (await submitInventory(c.db, { ...command, expectedPrice })).ok,
+      false,
+    );
+  }
+  assert.deepEqual(c.calls, []);
+  const result = await submitInventory(c.db, { ...command, expectedPrice: 25 });
+  assert.deepEqual(c.calls, [
+    {
+      name: "publish_received_merchandise",
+      args: {
+        p_variant_id: id,
+        p_terms_id: id,
+        p_expected_vc_price: 25,
+      },
+    },
+  ]);
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.message, /VC price changed.*Refresh/);
+});
+
+test("Inventory form links preserve workspace context across request IDs and save", () => {
+  const workspace = {
+    variant: id,
+    after: "SKU & 50",
+    before: "9007199254740993",
+    receipts: id,
+  };
+  const savedId = "50000000-0000-4000-8000-000000000002";
+  const read = (href: string) =>
+    Object.fromEntries(new URL(href, "https://inventory.local").searchParams);
+  for (const kind of ["plan", "delivery"] as const) {
+    const entry = inventoryRecordQuerySchema.parse(
+      read(inventoryRecordHref(workspace, id, kind)),
+    );
+    const form = inventoryRecordQuerySchema.parse(
+      read(inventoryRecordHref(entry, id, kind, savedId)),
+    );
+    assert.deepEqual(inventoryWorkspaceQuery(form), workspace);
+    assert.equal(
+      inventorySavedHref(inventoryHref(inventoryWorkspaceQuery(form)), id),
+      inventoryHref(workspace),
+    );
+  }
+  for (const item of [undefined, id]) {
+    const entry = inventoryDraftQuerySchema.parse(
+      read(inventoryDraftHref(workspace, item)),
+    );
+    const form = inventoryDraftQuerySchema.parse(
+      read(inventoryDraftHref(entry, item, savedId)),
+    );
+    assert.deepEqual(inventoryWorkspaceQuery(form), workspace);
+    assert.deepEqual(
+      read(
+        inventorySavedHref(
+          inventoryHref(inventoryWorkspaceQuery(form)),
+          savedId,
+        ),
+      ),
+      {
+        variant: savedId,
+        after: workspace.after,
+      },
+    );
+  }
+  assert.deepEqual(read(inventoryRecordHref(workspace, savedId, "plan")), {
+    variant: savedId,
+    after: workspace.after,
+    kind: "plan",
+  });
 });

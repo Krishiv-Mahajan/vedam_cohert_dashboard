@@ -5,6 +5,12 @@ const origin = new URL(base);
 assert.ok(["127.0.0.1", "localhost"].includes(origin.hostname));
 const reservation = "19100000-0000-4000-8000-000000000001";
 const cursor = `2026-12-01T00:00:00Z~${reservation}`;
+const formContext = {
+  variant: reservation,
+  after: "SKU & 50",
+  before: "9007199254740993",
+  receipts: reservation,
+};
 const cases = [
   [
     "/rewards/inventory/reconcile",
@@ -12,11 +18,23 @@ const cases = [
   ],
   [
     "/rewards/inventory/reconcile/record",
-    { variant: reservation, kind: "count", request: reservation },
+    {
+      variant: reservation,
+      kind: "count",
+      request: reservation,
+      countsBefore: cursor,
+      adjustmentsBefore: cursor,
+    },
   ],
   [
     "/rewards/inventory/reconcile/record",
-    { variant: reservation, kind: "adjustment", request: reservation },
+    {
+      variant: reservation,
+      kind: "adjustment",
+      request: reservation,
+      countsBefore: cursor,
+      adjustmentsBefore: cursor,
+    },
   ],
   [
     "/rewards/inventory",
@@ -27,14 +45,17 @@ const cases = [
       receipts: reservation,
     },
   ],
-  ["/rewards/inventory/draft", { item: reservation, request: reservation }],
   [
-    "/rewards/inventory/record",
-    { variant: reservation, kind: "delivery", request: reservation },
+    "/rewards/inventory/draft",
+    { ...formContext, item: reservation, request: reservation },
   ],
   [
     "/rewards/inventory/record",
-    { variant: reservation, kind: "plan", request: reservation },
+    { ...formContext, kind: "delivery", request: reservation },
+  ],
+  [
+    "/rewards/inventory/record",
+    { ...formContext, kind: "plan", request: reservation },
   ],
   ["/rewards/reservations/manage", { reservation, variantsBefore: cursor }],
   ...["open", "overdue", "closed"].map((state) => [
