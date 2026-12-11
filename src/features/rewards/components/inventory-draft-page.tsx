@@ -1,27 +1,30 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { redirect, notFound } from "next/navigation";
-import { z } from "zod";
 import { inventoryContext } from "@/features/rewards/queries/inventory-context";
 import {
   InventoryForm,
   type InventoryField,
 } from "@/features/rewards/components/inventory-form";
+import { inventoryDraftQuerySchema } from "../types/inventory";
+import {
+  inventoryHref,
+  inventoryDraftHref,
+  inventoryWorkspaceQuery,
+} from "../utils/inventory";
 export default async function DraftPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const p = await searchParams;
-  const { db } = await inventoryContext("draft", p);
-  if (p.item !== undefined && !z.uuid().safeParse(p.item).success) notFound();
-  const item = typeof p.item === "string" ? p.item : undefined;
-  if (!p.request)
-    redirect(
-      `/rewards/inventory/draft?request=${randomUUID()}${item ? `&item=${item}` : ""}`,
-    );
-  if (!z.uuid().safeParse(p.request).success || typeof p.request !== "string")
-    notFound();
+  const input = await searchParams;
+  const { db } = await inventoryContext("draft", input);
+  const parsed = inventoryDraftQuerySchema.safeParse(input);
+  if (!parsed.success) notFound();
+  const p = parsed.data;
+  const item = p.item;
+  const returnTo = inventoryHref(inventoryWorkspaceQuery(p));
+  if (!p.request) redirect(inventoryDraftHref(p, item, randomUUID()));
   let name = "New merchandise item";
   if (item) {
     const { data, error } = await db
@@ -75,7 +78,7 @@ export default async function DraftPage({
   ];
   return (
     <main className="mx-auto max-w-2xl space-y-5 p-6">
-      <Link href="/rewards/inventory" className="underline">
+      <Link href={returnTo} className="underline">
         Inventory
       </Link>
       <h1 className="text-2xl font-bold">{name}</h1>
@@ -91,6 +94,7 @@ export default async function DraftPage({
         }}
         fields={fields}
         label="Save draft"
+        returnTo={returnTo}
       />
     </main>
   );

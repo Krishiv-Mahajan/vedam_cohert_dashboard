@@ -51,8 +51,18 @@ export const inventoryInput = z.discriminatedUnion("op", [
     op: z.literal("publish"),
     variantId: id,
     termsId: id,
+    expectedPrice: price,
     reviewed: z.literal(true),
   }),
+  z
+    .strictObject({
+      op: z.literal("rollover_terms"),
+      itemId: id,
+      previousTermsId: id,
+      termsId: id,
+      reviewed: z.literal(true),
+    })
+    .refine((value) => value.previousTermsId !== value.termsId),
   z.strictObject({
     op: z.literal("check"),
     receiptId: id,
@@ -79,11 +89,11 @@ export const inventoryQuerySchema = z.strictObject({
   before: movementId.optional(),
   receipts: id.optional(),
 });
-export const inventoryDraftQuerySchema = z.strictObject({
+export const inventoryDraftQuerySchema = inventoryQuerySchema.extend({
   item: id.optional(),
   request: id.optional(),
 });
-export const inventoryRecordQuerySchema = z.strictObject({
+export const inventoryRecordQuerySchema = inventoryQuerySchema.extend({
   variant: id,
   kind: z.enum(["plan", "delivery"]),
   request: id.optional(),

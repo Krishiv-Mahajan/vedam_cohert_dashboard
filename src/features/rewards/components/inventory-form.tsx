@@ -22,7 +22,7 @@ export function InventoryForm({
   consent,
   returnTo = "/rewards/inventory",
 }: {
-  base: Record<string, string>;
+  base: Record<string, string | number>;
   fields: InventoryField[];
   label: string;
   consent?: string;

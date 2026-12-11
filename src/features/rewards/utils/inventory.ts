@@ -39,11 +39,65 @@ export function inventoryHref(
   const search = params.toString();
   return `/rewards/inventory${search ? `?${search}` : ""}`;
 }
+/** Pass only workspace keys when returning from a draft or record form. */
+export function inventoryWorkspaceQuery({
+  variant,
+  after,
+  before,
+  receipts,
+}: InventoryQuery): InventoryQuery {
+  return { variant, after, before, receipts };
+}
+
+export function inventoryDraftHref(
+  query: InventoryQuery,
+  item?: string,
+  request?: string,
+) {
+  return inventoryFormPath("draft", {
+    ...inventoryWorkspaceQuery(query),
+    item,
+    request,
+  });
+}
+
+export function inventoryRecordHref(
+  query: InventoryQuery,
+  variant: string,
+  kind: "plan" | "delivery",
+  request?: string,
+) {
+  const context = inventoryWorkspaceQuery(query);
+  if (context.variant !== variant) {
+    delete context.before;
+    delete context.receipts;
+  }
+  return inventoryFormPath("record", { ...context, variant, kind, request });
+}
+
+function inventoryFormPath(
+  page: "draft" | "record",
+  fields: Record<string, string | undefined>,
+) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) params.set(key, value);
+  }
+  return `/rewards/inventory/${page}${params.size ? `?${params}` : ""}`;
+}
+
 export function inventorySavedHref(returnTo: string, variantId?: string) {
-  const url = new URL(returnTo, "https://inventory.local");
+  let url: URL;
+  try {
+    url = new URL(returnTo, "https://inventory.local");
+  } catch {
+    return inventoryHref();
+  }
   const parsed =
     url.origin === "https://inventory.local" &&
-    url.pathname === "/rewards/inventory"
+    url.pathname === "/rewards/inventory" &&
+    new Set(url.searchParams.keys()).size ===
+      [...url.searchParams.keys()].length
       ? inventoryQuerySchema.safeParse(Object.fromEntries(url.searchParams))
       : null;
   const query = parsed?.success ? parsed.data : {};

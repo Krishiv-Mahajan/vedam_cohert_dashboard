@@ -27,6 +27,49 @@ inherited dependency advisories and deferred full Google OAuth acceptance
 explicitly disclosed. Targeted edge cases pass; this is not a guarantee of
 exhaustive coverage or permission to merge without approval. PR6 is unchanged.
 
+## PR5 reviewer follow-up — 11 December 2026
+
+- Merchandise terms rollover is an explicit, audited item action. It requires
+  the reviewed superseded source and an approved destination under locks.
+  Existing reservations keep their snapshots and active holds. Once rolled over,
+  another independently received size can publish. New reservations use the
+  replacement terms.
+- Publication binds the rendered VC price to the locked variant. A different
+  price returns P5004 and requires refresh and confirmation. The old two-argument
+  RPC is removed. Direct Data API writes cannot bypass publication or rollover.
+- Manual proposals are append-only, including their request IDs. Rewards staff
+  retain scoped reads and create proposals through the command. F33 retains its
+  existing import upsert. Concurrent retries create one proposal.
+- Draft and record routes preserve validated SKU, receipt and movement cursors
+  through sign-in, request-ID redirects, refresh and saves. The list cursor
+  survives a new variant selection. History cursors reset when their SKU changes.
+
+The follow-up is in new migration
+`20261211141200_f20_inventory_review_followups.sql`. Apply it before serving the
+updated publication form. Earlier applied migrations are unchanged. The public
+TypeScript signatures were compared against types generated from the clean stack.
+
+Local verification:
+
+- 173 application/Auth tests, 379 relevant DB assertions including 98 PR5
+  assertions, and 12 real PostgreSQL concurrency scenarios passed.
+- Eight browser control scenarios, four live authenticated workspace → form →
+  refresh → save → return journeys, and 30 live proxy redirects passed.
+- Check, production build, clean migration reset and security advisor passed.
+  A scan found no local credentials in committable files or built JS.
+- Full DB suite: 28 files and 758 executed assertions. The same seven existing
+  fixture files failed. Google OAuth remains pending. Live browser tests use
+  local password sessions and invoke the actual server actions.
+
+The live navigation runner is
+`src/features/rewards/__tests__/run-inventory-navigation-browser.mjs`.
+Set `INVENTORY_BROWSER_TOOLS` to an external Playwright installation and
+`PR5_NAV_SUPABASE_WORKDIR` to a disposable Supabase workdir with project ID
+`vedam_pr5_review` and API port 56321. Start the local database, Auth and Data
+API there and build Next.js against its loopback URL and local anon key before
+running the script. It starts the built app on port 3015. Stop or reset the
+disposable project after the run to remove the synthetic data.
+
 ## Latest PR4 compatibility and edge-case audit — 8 December 2026
 
 Merged PR4 `5742016` normally, preserving published history. Its consent-version
