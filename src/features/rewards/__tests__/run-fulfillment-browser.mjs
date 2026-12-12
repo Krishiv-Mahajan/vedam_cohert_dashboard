@@ -35,10 +35,11 @@ try {
       import {lifecycleDetail} from './src/features/rewards/__tests__/fulfillment-fixtures';
       window.calls=[];window.refreshCalls=0;
       const mode=new URLSearchParams(location.search).get('mode')||'staff';
-      const detail={...lifecycleDetail,stockSuspended:mode==='suspended_member',original:mode==='suspended_member'?null:{...lifecycleDetail.original,reconciliation_blocked:mode==='suspended'},isOwn:mode==='self'||mode.startsWith('member')||mode==='suspended_member',
+      const detail={...lifecycleDetail,stockSuspended:mode==='suspended_member'||mode==='member-suspended-substitute',original:mode==='suspended_member'?null:{...lifecycleDetail.original,reconciliation_blocked:mode==='suspended'},isOwn:mode==='self'||mode.startsWith('member')||mode==='suspended_member',
 
         deadlinePassed:mode==='expired',agreedOption:mode==='unavailable'?{...lifecycleDetail.options[0],available_qty:0}:null,
-        row:{...lifecycleDetail.row,substitute_variant_id:mode==='unavailable'?lifecycleDetail.options[0].id:null,status:mode==='closed'?'fulfilled':mode==='prepare'?'reserved':'ready_for_collection'},
+        row:{...lifecycleDetail.row,substitute_variant_id:(mode==='unavailable'||mode==='member-suspended-substitute')?lifecycleDetail.options[0].id:null,status:mode==='closed'?'fulfilled':mode==='prepare'?'reserved':'ready_for_collection'},
+        options:mode==='member-suspended-substitute'?[]:lifecycleDetail.options,
         hold:mode==='missing'?null:lifecycleDetail.hold};
       function Harness(){const [current,setCurrent]=useState(detail);
         window.reloadReview=()=>setCurrent(previous=>({...previous,agreedOption:previous.options[0],row:{...previous.row,substitute_variant_id:previous.options[0].id,substitute_consent_version:previous.row.substitute_consent_version+1}}));
@@ -240,6 +241,30 @@ try {
   );
   console.log(
     "PASS: owner-visible suspension remains clear even when catalogue metadata is hidden",
+  );
+
+  await page.goto(address + "?mode=member-suspended-substitute");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "replace the suspended substitute" })
+    .waitFor();
+  const returnForm = page
+    .locator("form")
+    .filter({ has: page.getByRole("combobox") });
+  await returnForm
+    .getByRole("combobox")
+    .selectOption({ label: "Small · SHIRT-S" });
+  await returnForm.getByRole("checkbox").check();
+  await returnForm
+    .getByRole("button", { name: "Record my exact option agreement" })
+    .click();
+  await returnForm.getByRole("status").waitFor();
+  assert.equal(
+    await page.evaluate(() => window.calls[0]?.substituteVariantId),
+    "30000000-0000-4000-8000-000000000001",
+  );
+  console.log(
+    "PASS: a suspended substitute can be replaced by the original held option",
   );
 
   await page.goto(address + "?mode=member");

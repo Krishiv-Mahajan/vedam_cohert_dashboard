@@ -572,6 +572,7 @@ it("loads owner-scoped stock suspension independently of hidden catalogue metada
   if (result.ok) {
     assert.equal(result.data.original, null);
     assert.equal(result.data.stockSuspended, true);
+    assert.equal(result.data.originalStockSuspended, true);
   }
   assert.deepEqual(
     requests.find((r) =>
@@ -586,4 +587,18 @@ it("fails closed when owner-scoped stock status cannot be verified", async () =>
     (await loadMemberLifecycle(db, { reservation: ids.reservation })).ok,
     false,
   );
+});
+
+it("distinguishes suspended substitute from a hidden but unsuspended original", async () => {
+  const { db } = lifecycleClient({
+    originalMissing: true,
+    stockSuspended: true,
+    originalStockSuspended: false,
+  });
+  const result = await loadMemberLifecycle(db, {
+    reservation: ids.reservation,
+  });
+  assert.ok(result.ok);
+  assert.equal(result.data.stockSuspended, true);
+  assert.equal(result.data.originalStockSuspended, false);
 });

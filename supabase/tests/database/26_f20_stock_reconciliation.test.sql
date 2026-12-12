@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(94);
+select plan(101);
 -- BEGIN PR6 FIXTURES
 -- F19 TEST FIXTURE ONLY. Caller wraps this in a rollback transaction or uses
 -- a disposable database. Never run this as a seed or against a hosted database.
@@ -137,6 +137,11 @@ set local role authenticated;set local request.jwt.claims to '{"sub":"00000000-0
 select lives_ok($$select public.confirm_inventory_receipt('62000000-0000-4000-8000-000000000001',true,'Independent check')$$,'Confirm received and quarantined units');
 set local role authenticated;set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select lives_ok($$insert into pr6_ids values('held',public.reserve_reward_confirmed('42000000-0000-0000-0000-000000000020','pr6-held-request','{"item":"F19 fixture shirt","variant":"Retry option","vc_price":30,"terms_version":19,"hold_duration":"1 day","collection_window":"Fixture collection","cancellation_terms":"Fixture cancellation","exchange_rules":"Member agreement required"}'))$$,'Reserve one unit before mismatch');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select lives_ok($$insert into pr6_ids values('substitute_only',public.reserve_reward(
+ '42000000-0000-0000-0000-000000000019','pr6-substitute-only'))$$,'Member holds the last original unit');
+select lives_ok($$select public.agree_to_substitute((select id from pr6_ids where name='substitute_only'),
+ '42000000-0000-0000-0000-000000000020',0)$$,'Member agrees to the alternate while it is available');
 set local role authenticated;set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.record_stock_count('60000000-0000-4000-8000-000000000001','42000000-0000-0000-0000-000000000020',12,'One unit missing',(select jsonb_build_object('received_qty',received_qty,'reserved_qty',reserved_qty,'fulfilled_qty',fulfilled_qty,'quarantined_qty',quarantined_qty) from public.reward_variants where sku='F19-RETRY'))$$,'Record mismatched physical count including held and quarantined units');
 select is((select reconciliation_blocked from public.reward_variants where sku='F19-RETRY'),true,'Mismatch suspends affected stock');
@@ -147,7 +152,7 @@ select throws_ok($$select public.fulfill_reservation((select id from pr6_ids whe
 set local role authenticated;set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is((select count(*) from public.reward_variants where sku='F19-RETRY'),0::bigint,'Member RLS hides suspended variants');
 select throws_ok($$select public.agree_to_substitute((select id from pr6_ids where name='held'),'42000000-0000-0000-0000-000000000020',0)$$,'P6006',null,'Version-bound consent cannot bypass suspended original stock');
-select throws_ok($$select public.agree_to_substitute((select id from pr6_ids where name='held'),'42000000-0000-0000-0000-000000000019',0)$$,'P6006',null,'Changing option cannot evade reconciliation of held stock');
+select throws_ok($$select public.agree_to_substitute((select id from pr6_ids where name='held'),'42000000-0000-0000-0000-000000000021',0)$$,'P6006',null,'Changing option cannot evade reconciliation of held stock');
 select is((select substitute_consent_version from public.reward_reservations where id=(select id from pr6_ids where name='held')),0,'Blocked consent does not advance its version');
 select is((select status::text from public.vc_holds where reservation_id=(select id from pr6_ids where name='held')),'active','Blocked consent preserves the real VC hold');
 
@@ -157,8 +162,16 @@ select is((select count(*) from public.vc_transactions where kind='redemption_de
 select is((select status::text from public.vc_holds where reservation_id=(select id from pr6_ids where name='held')),'active','Mismatch keeps VC held until explicit cancellation');
 set local role authenticated;set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is(public.get_reservation_stock_suspension((select id from pr6_ids where name='held')),true,'Owner sees the suspension without private count evidence');
+select is(public.get_original_reservation_stock_suspension((select id from pr6_ids where name='held')),true,'Original held stock is suspended');
+
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select throws_ok($$select public.get_reservation_stock_suspension((select id from pr6_ids where name='held'))$$,'42501',null,'Peer cannot inspect another reservation suspension');
+select throws_ok($$select public.get_original_reservation_stock_suspension((select id from pr6_ids where name='held'))$$,'42501',null,'Peer cannot inspect original-stock suspension');
+select is(public.get_original_reservation_stock_suspension((select id from pr6_ids where name='substitute_only')),false,'Original stock remains valid when only the substitute is suspended');
+select lives_ok($$select public.agree_to_substitute((select id from pr6_ids where name='substitute_only'),
+ '42000000-0000-0000-0000-000000000019',1)$$,'Member can switch back to the original already-held unit');
+select is(public.get_reservation_stock_suspension((select id from pr6_ids where name='substitute_only')),false,'Returning to the original clears reservation suspension');
+
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
 select is(public.get_reservation_stock_suspension((select id from pr6_ids where name='held')),true,'Global inventory checker can inspect the operational gate');
 reset role;
