@@ -11,6 +11,7 @@ export const procurementBudgetQuery = procurementPageQuery.extend({
   budgetsBefore: cursor,
   commitmentsBefore: cursor,
   actualBefore: cursor,
+  quote: z.uuid().optional(),
 });
 
 export const reconciliationMonth = z
@@ -47,6 +48,7 @@ export function procurementHref(
     params.set("commitmentsBefore", query.commitmentsBefore);
   if (budgetId && query.actualBefore)
     params.set("actualBefore", query.actualBefore);
+  if (budgetId && query.quote) params.set("quote", query.quote);
   const path = budgetId ? `${root}/${budgetId}` : root;
   return params.size ? `${path}?${params}` : path;
 }

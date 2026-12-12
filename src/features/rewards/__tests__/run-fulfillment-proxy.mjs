@@ -21,6 +21,7 @@ const cases = [
       budgetsBefore: cursor,
       commitmentsBefore: cursor,
       actualBefore: cursor,
+      quote: reservation,
     },
   ],
   [
@@ -131,6 +132,8 @@ for (const path of [
 for (const query of [
   "budgetsBefore=invalid",
   "actualBefore=invalid",
+  "quote=invalid",
+  `quote=${reservation}&quote=${reservation}`,
   "commitmentsBefore=invalid",
   `budgetsBefore=${encodeURIComponent(cursor)}&budgetsBefore=${encodeURIComponent(cursor)}`,
   "returnTo=https://example.invalid",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -333,14 +334,23 @@ export function DecisionDesk({ request }: DecisionDeskProps) {
               Changes Requested by Reviewer
             </p>
             <p className="text-muted-foreground">
-              The reviewer requested adjustments before this operational request
-              can proceed. Review the feedback below and submit an updated
-              revision. Submitting increments the request to version{" "}
-              {request.request_version + 1}.
+              {request.procurementRevisionHref
+                ? request.kind === "commitment"
+                  ? "Review the feedback, then request fresh commitment signoff in Procurement."
+                  : "Review the feedback, then revise and resubmit the linked proposal in Procurement."
+                : `Review the feedback below and submit an updated revision. Submitting increments the request to version ${request.request_version + 1}.`}
             </p>
           </div>
           <div className="shrink-0">
-            <ReviseApprovalDialog request={request} />
+            {request.procurementRevisionHref ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={request.procurementRevisionHref}>
+                  Revise in Procurement
+                </Link>
+              </Button>
+            ) : (
+              <ReviseApprovalDialog request={request} />
+            )}
           </div>
         </div>
       )}
