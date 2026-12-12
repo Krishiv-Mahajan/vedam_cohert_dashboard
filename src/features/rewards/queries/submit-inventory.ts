@@ -114,6 +114,8 @@ export async function submitInventory(
         code && /^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(code) ? code : "unknown",
     });
     const messages: Record<string, string> = {
+      P6006:
+        "This stock is suspended for physical-count reconciliation. Resolve the count before publication.",
       P5001:
         "This record changed or is no longer available. Refresh and review it.",
       P5002:

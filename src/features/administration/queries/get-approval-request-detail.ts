@@ -72,6 +72,26 @@ export async function getApprovalRequestDetail(
       return null;
     }
 
+    const payload = (request.payload as Record<string, unknown>) ?? {};
+    let stockVariantSku: string | undefined;
+    if (
+      request.kind === "stock_exception" &&
+      request.subject_table === "stock_adjustments" &&
+      request.subject_id &&
+      typeof payload.variant_id === "string"
+    ) {
+      const { data: adjustment } = await supabase
+        .from("stock_adjustments")
+        .select(
+          "variant_id,variant:reward_variants!stock_adjustments_variant_id_fkey(sku)",
+        )
+        .eq("id", request.subject_id)
+        .eq("approval_request_id", request.id)
+        .maybeSingle();
+      if (adjustment?.variant_id === payload.variant_id)
+        stockVariantSku = adjustment.variant?.sku;
+    }
+
     // 2. Fetch decision history
     const { data: decisionsData } = await supabase
       .from("approval_decisions")
@@ -168,7 +188,8 @@ export async function getApprovalRequestDetail(
       requester_name: profile?.display_name || profile?.full_name || null,
       created_at: request.created_at,
       updated_at: request.updated_at,
-      payload: (request.payload as Record<string, unknown>) ?? {},
+      payload,
+      stockVariantSku,
       decisions,
       canDecide,
       canWithdraw,

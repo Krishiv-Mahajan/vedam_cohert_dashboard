@@ -134,6 +134,18 @@ export default async function InventoryPage({
           <h2 className="text-2xl font-semibold">
             {v.reward_items.name} · {v.sku} · {v.label}
           </h2>
+          {v.reconciliation_blocked && (
+            <p role="alert">
+              Physical count mismatch: new reservations and handover are
+              suspended. Existing holds remain active.
+            </p>
+          )}
+          <Link
+            className="underline"
+            href={`/rewards/inventory/reconcile?variant=${v.id}`}
+          >
+            Physical counts &amp; stock exceptions
+          </Link>
           <p>
             Status: {v.status} · Price:{" "}
             {v.vc_price === null ? "unknown" : `${v.vc_price} VC`}
@@ -221,6 +233,8 @@ export default async function InventoryPage({
                     Update this item to the approved terms before publishing
                     another size. The change applies to new reservations for
                     every size. Existing reservations keep their recorded terms.
+                    {v.reconciliation_blocked &&
+                      " This size remains suspended until its physical count is reconciled."}
                   </p>
                   <InventoryForm
                     key={`rollover-${v.item_id}-${previousTermsId}-${rollover.id}`}
@@ -236,7 +250,9 @@ export default async function InventoryPage({
                     returnTo={href()}
                   />
                 </>
-              ) : v.status !== "published" && publicationTerms.length > 0 ? (
+              ) : v.status !== "published" &&
+                !v.reconciliation_blocked &&
+                publicationTerms.length > 0 ? (
                 v.vc_price === null ? (
                   <p>Set a VC price before publishing this variant.</p>
                 ) : (

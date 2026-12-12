@@ -186,6 +186,11 @@ export function LifecycleControls({
         required; no automatic release or debit is assumed.
       </p>
     );
+  const stockSuspended = Boolean(
+    detail.stockSuspended ||
+    detail.original?.reconciliation_blocked ||
+    detail.agreedOption?.reconciliation_blocked,
+  );
   const replacementUnavailable = Boolean(
     row.substitute_variant_id &&
     row.substitute_variant_id !== row.variant_id &&
@@ -200,14 +205,44 @@ export function LifecycleControls({
     row.substitute_variant_id,
     row.substitute_consent_version,
     hold?.status,
+    stockSuspended,
+    detail.originalStockSuspended,
   ]);
   const choices = detail.options.filter(
     (option) =>
-      option.id === row.variant_id ||
-      (option.available_qty !== null && option.available_qty > 0),
+      option.status === "published" &&
+      !option.reconciliation_blocked &&
+      (option.id === row.variant_id ||
+        (option.available_qty !== null && option.available_qty > 0)),
   );
+  if (
+    stockSuspended &&
+    detail.original?.status === "published" &&
+    !detail.original.reconciliation_blocked &&
+    !choices.some((option) => option.id === row.variant_id)
+  )
+    choices.unshift(detail.original);
+  const originalSuspended =
+    detail.originalStockSuspended ??
+    (detail.original?.reconciliation_blocked ||
+      (!detail.original && stockSuspended));
+  const canChangeOption =
+    !deadlinePassed && !originalSuspended && choices.length > 0;
   return (
     <section className="space-y-5" aria-label="Reservation controls" key={key}>
+      {stockSuspended && (
+        <p role="alert">
+          A physical count mismatch suspends this stock. Handover and
+          preparation are paused. The VC and stock hold remains active until
+          explicit release.{" "}
+          {mode === "member" &&
+            canChangeOption &&
+            "You can choose an available option to replace the suspended substitute."}
+          {mode === "member" &&
+            originalSuspended &&
+            "Option changes are paused while the original stock is suspended."}
+        </p>
+      )}
       {deadlinePassed && (
         <p role="status">
           The recorded collection deadline has passed. No handover or new
@@ -218,25 +253,22 @@ export function LifecycleControls({
       {replacementUnavailable && (
         <p role="status">
           The agreed substitute is unavailable for handover. The original unit
-          and VC hold remain reserved; the member can explicitly choose another
-          available option.
+          and VC hold remain reserved.
         </p>
       )}
       {mode === "member" ? (
         <>
           <ActionForm operation="cancel" reservationId={row.id} />
-          {!deadlinePassed &&
-            hold?.status === "active" &&
-            choices.length > 0 && (
-              <ActionForm
-                operation="substitute"
-                reservationId={row.id}
-                heldPrice={row.vc_price}
-                expectedConsentVersion={row.substitute_consent_version}
-                options={choices}
-              />
-            )}
-          {!deadlinePassed && choices.length === 0 && (
+          {canChangeOption && (
+            <ActionForm
+              operation="substitute"
+              reservationId={row.id}
+              heldPrice={row.vc_price}
+              expectedConsentVersion={row.substitute_consent_version}
+              options={choices}
+            />
+          )}
+          {!deadlinePassed && !originalSuspended && choices.length === 0 && (
             <p>
               No readable available replacement options on this page.
               Cancellation remains available.
@@ -245,10 +277,11 @@ export function LifecycleControls({
         </>
       ) : (
         <>
-          {!deadlinePassed && row.status === "reserved" && (
+          {!deadlinePassed && !stockSuspended && row.status === "reserved" && (
             <ActionForm operation="ready" reservationId={row.id} />
           )}
           {!deadlinePassed &&
+            !stockSuspended &&
             row.status === "ready_for_collection" &&
             hold?.status === "active" &&
             !detail.isOwn &&

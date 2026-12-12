@@ -64,11 +64,13 @@ export type LifecycleHold = Pick<
   Database["public"]["Tables"]["vc_holds"]["Row"],
   "amount" | "status" | "reservation_id" | "debit_transaction_id"
 >;
-export type FulfillmentOption = Pick<
+export type FulfillmentOption = { reconciliation_blocked?: boolean } & Pick<
   Database["public"]["Tables"]["reward_variants"]["Row"],
   "id" | "item_id" | "sku" | "label" | "status" | "available_qty" | "created_at"
 >;
 export type LifecycleDetail = {
+  stockSuspended?: boolean;
+  originalStockSuspended?: boolean;
   row: LifecycleRecord;
   hold: LifecycleHold | null;
   original: FulfillmentOption | null;

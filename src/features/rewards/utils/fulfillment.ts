@@ -1,4 +1,8 @@
 import {
+  reconciliationQuery,
+  reconciliationRecordQuery,
+} from "../types/reconciliation";
+import {
   inventoryQuerySchema,
   inventoryDraftQuerySchema,
   inventoryRecordQuerySchema,
@@ -64,7 +68,11 @@ export function rewardLoginReturnTo(pathname: string, search: URLSearchParams) {
             ? inventoryDraftQuerySchema
             : pathname === "/rewards/inventory/record"
               ? inventoryRecordQuerySchema
-              : null;
+              : pathname === "/rewards/inventory/reconcile"
+                ? reconciliationQuery
+                : pathname === "/rewards/inventory/reconcile/record"
+                  ? reconciliationRecordQuery
+                  : null;
   if (!schema) return pathname;
   const keys = [...search.keys()];
   if (new Set(keys).size !== keys.length) return pathname;

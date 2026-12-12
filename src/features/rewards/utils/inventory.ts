@@ -1,4 +1,9 @@
 import {
+  reconciliationRecordQuery,
+  reconciliationQuery,
+  type ReconciliationQuery,
+} from "../types/reconciliation";
+import {
   inventoryQuerySchema,
   inventoryDraftQuerySchema,
   inventoryRecordQuerySchema,
@@ -76,7 +81,7 @@ export function inventoryRecordHref(
 }
 
 function inventoryFormPath(
-  page: "draft" | "record",
+  page: "draft" | "record" | "reconcile" | "reconcile/record",
   fields: Record<string, string | undefined>,
 ) {
   const params = new URLSearchParams();
@@ -86,6 +91,28 @@ function inventoryFormPath(
   return `/rewards/inventory/${page}${params.size ? `?${params}` : ""}`;
 }
 
+export function reconciliationHref(query: ReconciliationQuery) {
+  return inventoryFormPath("reconcile", {
+    variant: query.variant,
+    countsBefore: query.countsBefore,
+    adjustmentsBefore: query.adjustmentsBefore,
+  });
+}
+
+export function reconciliationRecordHref(
+  query: ReconciliationQuery,
+  kind: "count" | "adjustment",
+  request?: string,
+) {
+  return inventoryFormPath("reconcile/record", {
+    variant: query.variant,
+    countsBefore: query.countsBefore,
+    adjustmentsBefore: query.adjustmentsBefore,
+    kind,
+    request,
+  });
+}
+
 export function inventorySavedHref(returnTo: string, variantId?: string) {
   let url: URL;
   try {
@@ -93,31 +120,51 @@ export function inventorySavedHref(returnTo: string, variantId?: string) {
   } catch {
     return inventoryHref();
   }
-  const parsed =
-    url.origin === "https://inventory.local" &&
-    url.pathname === "/rewards/inventory" &&
-    new Set(url.searchParams.keys()).size ===
+  if (
+    url.origin !== "https://inventory.local" ||
+    new Set(url.searchParams.keys()).size !==
       [...url.searchParams.keys()].length
-      ? inventoryQuerySchema.safeParse(Object.fromEntries(url.searchParams))
-      : null;
-  const query = parsed?.success ? parsed.data : {};
+  )
+    return inventoryHref();
+  const params = Object.fromEntries(url.searchParams);
+  if (url.pathname === "/rewards/inventory/reconcile") {
+    const checked = reconciliationQuery.safeParse(params);
+    if (!checked.success) return inventoryHref();
+    if (variantId && variantId !== checked.data.variant) {
+      const target = reconciliationQuery.safeParse({ variant: variantId });
+      return target.success ? reconciliationHref(target.data) : inventoryHref();
+    }
+    return reconciliationHref(checked.data);
+  }
+  if (url.pathname !== "/rewards/inventory") return inventoryHref();
+  const parsed = inventoryQuerySchema.safeParse(params);
   const variant = inventoryQuerySchema.safeParse({ variant: variantId });
   return inventoryHref(
-    query,
+    parsed.success ? parsed.data : {},
     variant.success && variant.data.variant
       ? { variant: variant.data.variant }
       : {},
   );
 }
-export type InventoryPage = "workspace" | "draft" | "record";
+export type InventoryPage =
+  "workspace" | "draft" | "record" | "reconcile" | "reconcile_record";
 export function inventoryLoginHref(page: InventoryPage, input: unknown) {
   const parsed =
     page === "workspace"
       ? inventoryQuerySchema.safeParse(input)
-      : page === "draft"
-        ? inventoryDraftQuerySchema.safeParse(input)
-        : inventoryRecordQuerySchema.safeParse(input);
-  const suffix = page === "workspace" ? "" : `/${page}`;
+      : page === "reconcile"
+        ? reconciliationQuery.safeParse(input)
+        : page === "draft"
+          ? inventoryDraftQuerySchema.safeParse(input)
+          : page === "reconcile_record"
+            ? reconciliationRecordQuery.safeParse(input)
+            : inventoryRecordQuerySchema.safeParse(input);
+  const suffix =
+    page === "workspace"
+      ? ""
+      : page === "reconcile_record"
+        ? "/reconcile/record"
+        : `/${page}`;
   const params = parsed.success
     ? new URLSearchParams(
         Object.entries(parsed.data).filter(

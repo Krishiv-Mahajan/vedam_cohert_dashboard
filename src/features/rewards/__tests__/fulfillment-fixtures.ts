@@ -83,6 +83,8 @@ export function lifecycleClient(
     fail?: string;
     rpcError?: { code: string; message: string };
     rpcData?: unknown;
+    stockSuspended?: boolean;
+    originalStockSuspended?: boolean;
     rows?: LifecycleRecord[];
     originalMissing?: boolean;
   } = {},
@@ -99,6 +101,15 @@ export function lifecycleClient(
           body: init?.body ? JSON.parse(String(init.body)) : null,
         });
         const table = url.pathname.split("/").at(-1)!;
+        if (table === "get_reservation_stock_suspension")
+          return config.fail === "stock_suspension"
+            ? Response.json(
+                { code: "XX000", message: "private diagnostic" },
+                { status: 500 },
+              )
+            : Response.json(config.stockSuspended ?? false);
+        if (table === "get_original_reservation_stock_suspension")
+          return Response.json(config.originalStockSuspended ?? true);
         if (url.pathname.includes("/rpc/"))
           return config.rpcError
             ? Response.json(config.rpcError, { status: 400 })

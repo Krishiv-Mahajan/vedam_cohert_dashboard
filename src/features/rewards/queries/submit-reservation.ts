@@ -55,6 +55,13 @@ export async function submitReservation(
       code:
         code && /^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(code) ? code : "unknown",
     });
+    if (code === "P6006")
+      return {
+        ok: false,
+        code: "unavailable",
+        message:
+          "This stock is suspended for physical-count reconciliation. Handover and new reservations are paused; existing holds remain active until explicitly released.",
+      };
     if (code === "P1901" || code === "P1902")
       return {
         ok: false,

@@ -9,6 +9,82 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      inventory_counts: {
+        Row: {
+          check_notes: string | null;
+          checked_at: string | null;
+          checked_by: string | null;
+          counted_at: string;
+          counted_by: string;
+          id: string;
+          observed_quantity: number;
+          reason: string;
+          status: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot: NonNullable<Json>;
+          supersedes_id: string | null;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          check_notes?: string | null;
+          checked_at?: string | null;
+          checked_by?: string | null;
+          counted_at?: string;
+          counted_by: string;
+          id: string;
+          observed_quantity: number;
+          reason: string;
+          status?: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot: NonNullable<Json>;
+          supersedes_id?: string | null;
+          variant_id: string;
+        };
+        Update: {
+          check_notes?: string | null;
+          checked_at?: string | null;
+          checked_by?: string | null;
+          counted_at?: string;
+          counted_by?: string;
+          id?: string;
+          observed_quantity?: number;
+          reason?: string;
+          status?: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot?: NonNullable<Json>;
+          supersedes_id?: string | null;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inventory_counts_checked_by_fkey";
+            columns: ["checked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_counted_by_fkey";
+            columns: ["counted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_supersedes_id_fkey";
+            columns: ["supersedes_id"];
+            isOneToOne: true;
+            referencedRelation: "inventory_counts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+
       alumni_memberships: {
         Row: {
           directory_opt_in: boolean;
@@ -5477,6 +5553,7 @@ export type Database = {
           label: string;
           quarantined_qty: number;
           received_qty: number;
+          reconciliation_blocked: boolean;
           reserved_qty: number;
           sku: string;
           status: Database["public"]["Enums"]["reward_variant_status"];
@@ -5493,6 +5570,7 @@ export type Database = {
           label: string;
           quarantined_qty?: number;
           received_qty?: number;
+          reconciliation_blocked?: boolean;
           reserved_qty?: number;
           sku: string;
           status?: Database["public"]["Enums"]["reward_variant_status"];
@@ -5508,6 +5586,7 @@ export type Database = {
           label?: string;
           quarantined_qty?: number;
           received_qty?: number;
+          reconciliation_blocked?: boolean;
           reserved_qty?: number;
           sku?: string;
           status?: Database["public"]["Enums"]["reward_variant_status"];
@@ -5960,50 +6039,73 @@ export type Database = {
       stock_adjustments: {
         Row: {
           adjustment_type: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id: string | null;
           check_notes: string | null;
           checked_at: string | null;
           checked_by: string | null;
+          count_id: string | null;
           id: string;
           quantity: number;
           reason: string;
           requested_at: string;
           requested_by: string;
           status: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot: Json | null;
           variant_id: string;
         };
         ComputedFields: never;
         Insert: {
           adjustment_type: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id?: string | null;
           check_notes?: string | null;
           checked_at?: string | null;
           checked_by?: string | null;
+          count_id?: string | null;
           id?: string;
           quantity: number;
           reason: string;
           requested_at?: string;
           requested_by: string;
           status?: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot?: Json | null;
           variant_id: string;
         };
         Update: {
           adjustment_type?: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id?: string | null;
           check_notes?: string | null;
           checked_at?: string | null;
           checked_by?: string | null;
+          count_id?: string | null;
           id?: string;
           quantity?: number;
           reason?: string;
           requested_at?: string;
           requested_by?: string;
           status?: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot?: Json | null;
           variant_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "stock_adjustments_approval_request_id_fkey";
+            columns: ["approval_request_id"];
+            isOneToOne: true;
+            referencedRelation: "approval_requests";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "stock_adjustments_checked_by_fkey";
             columns: ["checked_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_adjustments_count_id_fkey";
+            columns: ["count_id"];
+            isOneToOne: false;
+            referencedRelation: "inventory_counts";
             referencedColumns: ["id"];
           },
           {
@@ -6895,6 +6997,44 @@ export type Database = {
       };
     };
     Functions: {
+      get_original_reservation_stock_suspension: {
+        Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
+      get_reservation_stock_suspension: {
+        Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
+      reconcile_stock_count: {
+        Args: { p_count_id: string; p_notes: string };
+        Returns: undefined;
+      };
+
+      request_stock_adjustment: {
+        Args: {
+          p_count_id?: string;
+          p_expected_snapshot: Json;
+          p_kind: Database["public"]["Enums"]["stock_adjustment_type"];
+          p_quantity: number;
+          p_reason: string;
+          p_request_id: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+
+      record_stock_count: {
+        Args: {
+          p_expected_snapshot: Json;
+          p_observed: number;
+          p_reason: string;
+          p_request_id: string;
+          p_supersedes_id?: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+
       get_inventory_item_totals: {
         Args: { p_item_id: string };
         Returns: {
@@ -7376,6 +7516,8 @@ export type Database = {
       };
     };
     Enums: {
+      inventory_count_status: "pending_check" | "superseded" | "reconciled";
+
       adjustment_status: "pending_check" | "approved" | "rejected";
       alumni_status: "active" | "inactive";
       app_role:
@@ -7743,6 +7885,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      inventory_count_status: ["pending_check", "superseded", "reconciled"],
       adjustment_status: ["pending_check", "approved", "rejected"],
       alumni_status: ["active", "inactive"],
       app_role: [

@@ -157,6 +157,13 @@ export async function applyLifecycleCommand(
         message:
           "Your substitute agreement changed. Refresh the reservation and explicitly reconfirm the current choice.",
       };
+    if (code === "P6006")
+      return {
+        ok: false,
+        code: "unavailable",
+        message:
+          "This stock is suspended for physical-count reconciliation. Handover and new reservations are paused; existing holds remain active until explicitly released.",
+      };
     if (code === "P4005")
       return {
         ok: false,

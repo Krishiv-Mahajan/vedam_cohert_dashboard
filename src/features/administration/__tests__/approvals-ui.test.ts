@@ -1,3 +1,4 @@
+import { stockExceptionSummary } from "../utils/stock-exception-summary";
 import type { ApprovalStatus } from "../types/approvals";
 
 let passed = 0;
@@ -208,28 +209,54 @@ assert(
 // 4. Stock Exception Parameter Extraction
 // ============================================================================
 
-function formatStockException(payload: Record<string, unknown>): {
-  sku: string;
-  quantityText: string;
-  adjustmentType: string;
-} {
-  return {
-    sku: String(payload.variant_sku || payload.sku || "UNSPECIFIED"),
-    quantityText: `${String(payload.quantity ?? "0")} units`,
-    adjustmentType: String(payload.type || "Write-off").replace(/_/g, " "),
-  };
-}
-
-const stockSummary = formatStockException({
+const stockSummary = stockExceptionSummary({
   variant_sku: "VEDAM-HOODIE-L",
   quantity: 4,
   type: "damaged_write_off",
 });
-assert(stockSummary.sku === "VEDAM-HOODIE-L", "Extracts variant SKU");
-assert(stockSummary.quantityText === "4 units", "Formats quantity in units");
+assert(
+  stockSummary.variant === "VEDAM-HOODIE-L",
+  "Supports the legacy variant SKU",
+);
+assert(stockSummary.quantity === "4 units", "Formats quantity in units");
 assert(
   stockSummary.adjustmentType === "damaged write off",
-  "Formats adjustment type nicely",
+  "Formats legacy adjustment type",
+);
+
+const correction = {
+  variant_id: "held-variant",
+  adjustment_type: "count_correction",
+  quantity: -1,
+};
+const corrected = stockExceptionSummary(correction, "F19-RETRY");
+assert(
+  corrected.variant === "F19-RETRY",
+  "Shows the verified linked variant SKU",
+);
+assert(
+  corrected.adjustmentType === "count correction" &&
+    corrected.quantity === "-1 units",
+  "Shows the reviewed count correction and signed quantity",
+);
+const release = stockExceptionSummary({
+  ...correction,
+  adjustment_type: "release_quarantine",
+  type: "write_off",
+  sku: "UNTRUSTED",
+});
+assert(
+  release.variantLabel === "Item Variant ID" &&
+    release.variant === "held-variant",
+  "Shows the reviewed variant ID when SKU is unavailable",
+);
+assert(
+  release.adjustmentType === "release quarantine",
+  "Canonical quarantine release takes precedence over legacy alias",
+);
+assert(
+  stockExceptionSummary({}).adjustmentType === "Not recorded",
+  "Missing type never defaults to a write-off",
 );
 
 // ============================================================================

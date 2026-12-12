@@ -20,7 +20,7 @@ import {
 const fields =
   "id,request_id,variant_id,vc_price,terms_snapshot,status,expires_at,created_at,closed_at,close_reason,ready_at,substitute_variant_id,substitute_agreed_at,substitute_consent_version,fulfilled_variant_id,fulfilled_at,member_acknowledged_at" as const;
 const variantFields =
-  "id,item_id,sku,label,status,available_qty,created_at" as const;
+  "id,item_id,sku,label,status,available_qty,reconciliation_blocked,created_at" as const;
 const failed = (operation: string, error?: unknown): LifecycleFailure => {
   lifecycleDiagnostic(operation, error);
   return {
@@ -35,7 +35,7 @@ async function detailData(
   isOwn: boolean,
   variantsBefore?: string,
 ): Promise<LifecycleDetailResult> {
-  const [hold, original] = await Promise.all([
+  const [hold, original, suspension] = await Promise.all([
     db
       .from("vc_holds")
       .select("reservation_id,amount,status,debit_transaction_id")
@@ -46,9 +46,21 @@ async function detailData(
       .select(variantFields)
       .eq("id", row.variant_id)
       .maybeSingle(),
+    db.rpc("get_reservation_stock_suspension", { p_reservation_id: row.id }),
   ]);
+  if (suspension.error || typeof suspension.data !== "boolean")
+    return failed("stock_suspension", suspension.error);
   if (hold.error) return failed("hold", hold.error);
   if (original.error) return failed("original_option", original.error);
+  let originalStockSuspended = original.data?.reconciliation_blocked ?? false;
+  if (suspension.data && !original.data && isOwn) {
+    const held = await db.rpc("get_original_reservation_stock_suspension", {
+      p_reservation_id: row.id,
+    });
+    if (held.error || typeof held.data !== "boolean")
+      return failed("original_stock_suspension", held.error);
+    originalStockSuspended = held.data;
+  }
   let itemId = original.data?.item_id;
   if (!itemId && isOwn) {
     const resolved = await db.rpc("get_owned_reservation_item", {
@@ -89,6 +101,7 @@ async function detailData(
       .select(variantFields)
       .eq("item_id", itemId)
       .eq("status", "published")
+      .eq("reconciliation_blocked", false)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(26);
@@ -109,6 +122,8 @@ async function detailData(
     ok: true,
     data: {
       row,
+      stockSuspended: suspension.data,
+      originalStockSuspended,
       hold: hold.data,
       original: original.data,
       agreedOption: optionFor(row.substitute_variant_id),

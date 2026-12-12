@@ -559,3 +559,46 @@ it("sanitizes a failed owned-item resolution and does not issue an unscoped opti
     ),
   );
 });
+
+it("loads owner-scoped stock suspension independently of hidden catalogue metadata", async () => {
+  const { db, requests } = lifecycleClient({
+    originalMissing: true,
+    stockSuspended: true,
+  });
+  const result = await loadMemberLifecycle(db, {
+    reservation: ids.reservation,
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.data.original, null);
+    assert.equal(result.data.stockSuspended, true);
+    assert.equal(result.data.originalStockSuspended, true);
+  }
+  assert.deepEqual(
+    requests.find((r) =>
+      r.url.pathname.endsWith("get_reservation_stock_suspension"),
+    )?.body,
+    { p_reservation_id: ids.reservation },
+  );
+});
+it("fails closed when owner-scoped stock status cannot be verified", async () => {
+  const { db } = lifecycleClient({ fail: "stock_suspension" });
+  assert.equal(
+    (await loadMemberLifecycle(db, { reservation: ids.reservation })).ok,
+    false,
+  );
+});
+
+it("distinguishes suspended substitute from a hidden but unsuspended original", async () => {
+  const { db } = lifecycleClient({
+    originalMissing: true,
+    stockSuspended: true,
+    originalStockSuspended: false,
+  });
+  const result = await loadMemberLifecycle(db, {
+    reservation: ids.reservation,
+  });
+  assert.ok(result.ok);
+  assert.equal(result.data.stockSuspended, true);
+  assert.equal(result.data.originalStockSuspended, false);
+});

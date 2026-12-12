@@ -1,4 +1,5 @@
 "use client";
+import type { InventoryResult } from "../types/inventory";
 import { inventorySavedHref } from "../utils/inventory";
 import { useId, useState, useTransition } from "react";
 import Link from "next/link";
@@ -13,6 +14,7 @@ export type InventoryField = {
   maxLength?: number;
   step?: string;
   max?: number;
+  min?: number;
   options?: { value: string; label: string }[];
 };
 export function InventoryForm({
@@ -21,12 +23,14 @@ export function InventoryForm({
   label,
   consent,
   returnTo = "/rewards/inventory",
+  submitAction,
 }: {
-  base: Record<string, string | number>;
+  base: Record<string, unknown>;
   fields: InventoryField[];
   label: string;
   consent?: string;
   returnTo?: string;
+  submitAction?: (input: unknown) => Promise<InventoryResult>;
 }) {
   const id = useId();
   const router = useRouter();
@@ -50,7 +54,7 @@ export function InventoryForm({
             if (value === "" && !field.required) continue;
             input[field.name] = field.type === "number" ? Number(value) : value;
           }
-          if (base.op === "check")
+          if (base.op === "check" || base.op === "stock_check")
             input.confirm =
               input.confirm === "true"
                 ? true
@@ -59,7 +63,7 @@ export function InventoryForm({
                   : undefined;
           if (consent) input.reviewed = data.get("reviewed") === "on";
           try {
-            const result = await updateInventory(input);
+            const result = await (submitAction ?? updateInventory)(input);
             if (result.ok) {
               setSavedHref(inventorySavedHref(returnTo, result.variantId));
               setDone(true);
@@ -121,7 +125,7 @@ export function InventoryForm({
                 type={f.type}
                 required={f.required}
                 maxLength={f.maxLength}
-                min={f.type === "number" ? 0 : undefined}
+                min={f.type === "number" ? (f.min ?? 0) : undefined}
                 max={f.type === "number" ? (f.max ?? 2147483647) : undefined}
                 step={f.step ?? "1"}
               />

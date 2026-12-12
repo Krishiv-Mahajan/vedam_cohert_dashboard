@@ -172,6 +172,7 @@ export async function loadRewardCatalogue(
     let variants = supabase
       .from("reward_variants")
       .select(variantFields)
+      .eq("reconciliation_blocked", false)
       .eq("item_id", item.id)
       .eq("status", "published")
       .order("created_at", { ascending: false })
@@ -200,6 +201,7 @@ export async function loadRewardCatalogue(
         ? supabase
             .from("reward_variants")
             .select(variantFields)
+            .eq("reconciliation_blocked", false)
             .eq("id", query.variant)
             .eq("item_id", item.id)
             .eq("status", "published")
