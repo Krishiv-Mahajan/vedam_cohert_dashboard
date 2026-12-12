@@ -300,7 +300,7 @@ export async function ProcurementBudget({
   if (!id.success) notFound();
   const parsed = procurementBudgetQuery.safeParse(await searchParams);
   if (!parsed.success) notFound();
-  const { before, budgetsBefore } = parsed.data;
+  const { before, budgetsBefore, quote: selectedQuote } = parsed.data;
   const position = pagePosition(before);
   const path = procurementHref(id.data, parsed.data);
   const { db, budgets, user, recordingScope } = await financeContext(path);
@@ -322,7 +322,9 @@ export async function ProcurementBudget({
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(pageSize + 1);
-  if (position) {
+  if (selectedQuote) {
+    query = query.eq("id", selectedQuote);
+  } else if (position) {
     query = query.or(
       `created_at.lt.${position.at},and(created_at.eq.${position.at},id.lt.${position.id})`,
     );
@@ -369,12 +371,32 @@ export async function ProcurementBudget({
     source.approval_request_id,
     ...page.items.map((quote) => quote.approval_request_id),
   ].filter((id): id is string => id !== null);
-  const requests = requestIds.length
-    ? await db
-        .from("approval_requests")
-        .select("id,status,kind,subject_table,subject_id")
-        .in("id", requestIds)
-    : { data: [], error: null };
+  const [requests, currentReviews] = requestIds.length
+    ? await Promise.all([
+        db
+          .from("approval_requests")
+          .select("id,status,kind,subject_table,subject_id")
+          .in("id", requestIds),
+        db.rpc("get_procurement_current_reviews", {
+          p_budget: source.id,
+          p_requests: requestIds,
+        }),
+      ])
+    : [
+        { data: [], error: null },
+        { data: [], error: null },
+      ];
+  const current = new Set<string>(currentReviews.data ?? []);
+  function needsReview(review: { id: string; status: string } | undefined) {
+    return Boolean(
+      review &&
+      !currentReviews.error &&
+      !current.has(review.id) &&
+      ["submitted", "approved", "declined", "withdrawn"].includes(
+        review.status,
+      ),
+    );
+  }
   function requestFor(
     id: string | null,
     kind: "budget" | "quote",
@@ -394,12 +416,14 @@ export async function ProcurementBudget({
     source.id,
   );
   const budgetRevision = source.proposal_revision;
+  const renewBudget = needsReview(budgetReview);
   const canEditBudget =
     budgetRevision &&
     source.status === "proposed" &&
     source.created_by === user.id &&
     (!source.approval_request_id ||
-      budgetReview?.status === "changes_requested");
+      budgetReview?.status === "changes_requested" ||
+      renewBudget);
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6">
@@ -425,7 +449,20 @@ export async function ProcurementBudget({
         context={parsed.data}
         canRecord={canRecord}
       />
-      {requests.error && <p role="alert">Review status could not be loaded.</p>}
+      {(requests.error || currentReviews.error) && (
+        <p role="alert">Review status could not be loaded.</p>
+      )}
+      {renewBudget && (
+        <p>The budget needs fresh review before approval can be recorded.</p>
+      )}
+      {selectedQuote && (
+        <Link
+          className="underline"
+          href={procurementHref(source.id, { budgetsBefore })}
+        >
+          All quotes
+        </Link>
+      )}
       <ReviewStatus
         reference={source.approval_request_id}
         review={budgetReview}
@@ -436,7 +473,7 @@ export async function ProcurementBudget({
           key={`budget-${budgetRevision}-${budgetReview?.status}`}
           id={source.id}
           revision={budgetRevision}
-          revising={budgetReview?.status === "changes_requested"}
+          revising={budgetReview?.status === "changes_requested" || renewBudget}
           budget={{
             description: source.description,
             category: source.category,
@@ -448,7 +485,8 @@ export async function ProcurementBudget({
       ) : null}
       {budgetRevision &&
       source.status === "proposed" &&
-      budgetReview?.status === "approved" ? (
+      budgetReview?.status === "approved" &&
+      current.has(budgetReview.id) ? (
         <ProposalForm
           key={`apply-budget-${budgetRevision}`}
           id={source.id}
@@ -479,14 +517,16 @@ export async function ProcurementBudget({
             const spendingRequest = spendingRequests.data?.find(
               (record) => record.quote_id === quote.id,
             );
+            const renew = needsReview(review);
             const lines = lineItems.safeParse(quote.line_items);
             const editable =
               revision &&
               source.status !== "closed" &&
               quote.submitted_by === user.id &&
-              quote.status !== "approved" &&
+              (quote.status !== "approved" || renew) &&
               (!quote.approval_request_id ||
-                review?.status === "changes_requested");
+                review?.status === "changes_requested" ||
+                renew);
             return (
               <li key={quote.id} className="space-y-2 p-4">
                 <p className="font-medium break-words">{quote.vendor}</p>
@@ -537,8 +577,16 @@ export async function ProcurementBudget({
                 <ReviewStatus
                   reference={quote.approval_request_id}
                   review={review}
-                  applied={quote.status === "approved" && Boolean(revision)}
+                  applied={
+                    quote.status === "approved" && Boolean(revision) && !renew
+                  }
                 />
+                {renew && (
+                  <p>
+                    The parent terms or approval snapshot changed. This quote
+                    needs fresh review.
+                  </p>
+                )}
                 {editable && lines.success ? (
                   <ProposalForm
                     key={`quote-${revision}-${review?.status}`}
@@ -548,13 +596,14 @@ export async function ProcurementBudget({
                     basis={basis}
                     vendor={quote.vendor}
                     items={lines.data}
-                    revising={review?.status === "changes_requested"}
+                    revising={review?.status === "changes_requested" || renew}
                   />
                 ) : null}
                 {revision &&
                 source.status !== "closed" &&
                 quote.status === "submitted" &&
-                review?.status === "approved" ? (
+                review?.status === "approved" &&
+                current.has(review.id) ? (
                   <ProposalForm
                     key={`apply-quote-${revision}`}
                     id={quote.id}

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(31);
+select plan(44);
 -- Fixture Users & Profiles
 insert into auth.users (id, email) values
   ('44000000-0000-0000-0000-000000000001', 'alice.f38@test.local'),
@@ -60,18 +60,26 @@ set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","
 select lives_ok($$select public.decide_approval_request((select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000002'),1,'changes_requested','Fixture review')$$,'Independent finance requests changes');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
+select throws_ok($$ select public.revise_approval_request(
+  (select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000002'),
+  'Attempt generic quote revision') $$,'42501','Revise this linked request in Procurement',
+  'A linked quote cannot be revised through generic F38');
 select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000001',1,'submit','{"vendor":"Fixture vendor","basis":{"currency":"INR","amount":"100.00","revision":1},"items":[{"description":"Venue","quantity":3,"unitPrice":"0.10"},{"description":"Speaker","quantity":1,"unitPrice":"99.70"}]}')$$,'Revise and resubmit exact quote');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
+select lives_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000001',null,1,'submit','{"description":"Speaker budget","category":"speakers","currency":"INR","amount":"100.00"}')$$,'Submit independent budget review');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
 select throws_ok($$select public.decide_approval_request((select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000002'),1,'approved','Fixture review')$$,'P0001',null,'Old reviewed version fails');
 select lives_ok($$select public.decide_approval_request((select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000002'),2,'approved','Fixture review')$$,'Approve current version');
-select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000001',2,'apply','{}')$$,'Record exact current decision');
+select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000001',2,'apply','{}')$$,'Unchanged parent submission preserves the pending quote review');
 select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000002','71000000-0000-4000-8000-000000000001',2,'apply','{}')$$,'Application retry is safe');
 select is((select status::text from public.quotes where id='71000000-0000-4000-8000-000000000002'),'approved','Quote is approved');
 select throws_ok($$update public.quotes set total_amount=0 where id='71000000-0000-4000-8000-000000000002'$$,'42501','Use procurement commands','Direct amount edit denied');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
-select lives_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000001',null,1,'submit','{"description":"Speaker budget","category":"speakers","currency":"INR","amount":"100.00"}')$$,'Submit independent budget review');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select approval_request_id from public.budget_lines where id='71000000-0000-4000-8000-000000000001'),1,'approved','Fixture review')$$,'Finance approves the budget');
@@ -113,5 +121,55 @@ select throws_ok($$select public.save_procurement_proposal('quote','71000000-000
 select throws_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000001',
   null,2,'apply','{}')$$,'P7001','Proposal unavailable or changed','Foreign programme budget cannot be queried through Apply');
 reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
+
+select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000004',null,0,'save',
+  '{"description":"Renewal fixture","category":"events","currency":"INR","amount":"100.00"}');
+select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000005','71000000-0000-4000-8000-000000000004',0,'submit',
+  '{"vendor":"Renewal vendor","basis":{"currency":"INR","amount":"100.00","revision":1},"items":[{"description":"Venue","quantity":1,"unitPrice":"50.00"}]}');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
+
+select public.decide_approval_request((select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000005'),1,'approved','Original quote signoff');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
+
+select lives_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000004',null,1,'submit',
+  '{"description":"Changed venue terms","category":"events","currency":"INR","amount":"120.00"}')$$,'Material parent change succeeds');
+select throws_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000005','71000000-0000-4000-8000-000000000004',1,'apply','{}')$$,
+  'P7002',null,'Old decision cannot approve materially changed terms');
+select is_empty($$select * from public.get_procurement_current_reviews('71000000-0000-4000-8000-000000000004',
+  array[(select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000005')])$$,'Workspace can show fresh review required');
+select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000005','71000000-0000-4000-8000-000000000004',1,'submit',
+  '{"vendor":"Renewal vendor","basis":{"currency":"INR","amount":"120.00","revision":2},"items":[{"description":"Venue","quantity":1,"unitPrice":"50.00"}]}')$$,
+  'Request fresh approval on the same quote');
+select is((select count(*) from public.approval_requests where subject_id='71000000-0000-4000-8000-000000000005'),2::bigint,
+  'Renewal preserves original decision alongside the new request');
+select is((select count(*) from public.get_procurement_current_reviews('71000000-0000-4000-8000-000000000004',
+  array[(select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000005')])),1::bigint,'Latest snapshot is current');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
+
+select public.decide_approval_request((select approval_request_id from public.quotes where id='71000000-0000-4000-8000-000000000005'),1,'approved','Renewed quote signoff');
+select lives_ok($$select public.save_procurement_proposal('quote','71000000-0000-4000-8000-000000000005','71000000-0000-4000-8000-000000000004',2,'apply','{}')$$,'Apply fresh approval to same quote');
+select public.decide_approval_request((select approval_request_id from public.budget_lines where id='71000000-0000-4000-8000-000000000004'),1,'changes_requested','Budget needs an update');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000006","role":"authenticated"}';
+
+select throws_ok($$ select public.revise_approval_request(
+  (select approval_request_id from public.budget_lines where id='71000000-0000-4000-8000-000000000004'),
+  'Attempt generic budget revision') $$,'42501','Revise this linked request in Procurement',
+  'A linked budget cannot be revised through generic F38');
+select lives_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000004',null,2,'submit',
+  '{"description":"Changed venue terms","category":"events","currency":"INR","amount":"120.00"}')$$,'Procurement resubmits a budget with its new snapshot');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"44000000-0000-0000-0000-000000000005","role":"authenticated"}';
+
+select lives_ok($$select public.decide_approval_request((select approval_request_id from public.budget_lines where id='71000000-0000-4000-8000-000000000004'),2,'approved','Updated budget signoff')$$,'Independent reviewer approves revised budget');
+select lives_ok($$select public.save_procurement_proposal('budget','71000000-0000-4000-8000-000000000004',null,3,'apply','{}')$$,'Apply the revised budget approval');
+reset role;
+select ok(not has_function_privilege('authenticated','private.revise_approval_request(uuid,text,text,jsonb,text)','execute'),
+  'Authenticated callers cannot bypass the linked review wrapper');
 select * from finish();
 rollback;

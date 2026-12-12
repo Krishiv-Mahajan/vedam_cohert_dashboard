@@ -7080,6 +7080,10 @@ export type Database = {
         Args: { p_reservation_id: string };
         Returns: boolean;
       };
+      get_procurement_current_reviews: {
+        Args: { p_budget: string; p_requests: string[] };
+        Returns: string[];
+      };
       get_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
         Returns: boolean;
