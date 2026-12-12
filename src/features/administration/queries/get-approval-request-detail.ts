@@ -126,6 +126,21 @@ export async function getApprovalRequestDetail(
           procurementRevisionHref = procurementHref(quote.budget_line_id, {
             quote: quote.id,
           });
+      } else if (
+        request.kind === "commitment" &&
+        request.subject_table === "commitment_requests"
+      ) {
+        const { data: spendingRequest } = await supabase
+          .from("commitment_requests")
+          .select("budget_line_id,quote_id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .maybeSingle();
+        if (spendingRequest)
+          procurementRevisionHref = procurementHref(
+            spendingRequest.budget_line_id,
+            { quote: spendingRequest.quote_id },
+          );
       }
     }
 

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(56);
+select plan(60);
 insert into auth.users(id,email) values ('46000000-0000-4000-8000-000000000001','pr8-1@test.local');
 insert into public.profiles(id,full_name,display_name) values ('46000000-0000-4000-8000-000000000001','Fixture 1','Fixture 1') on conflict (id) do update set full_name=excluded.full_name, display_name=excluded.display_name;
 insert into auth.users(id,email) values ('46000000-0000-4000-8000-000000000002','pr8-2@test.local');
@@ -22,42 +22,44 @@ create temp table spending_baseline as select
  (select count(*) from public.vc_transactions) as vc;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,0,'submit','{"description": "Test budget", "category": "events", "currency": "INR", "amount": "100.00"}');
+select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,0,'save','{"description": "Test budget", "category": "events", "currency": "INR", "amount": "100.00"}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "80.00"}]}');
+select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,1,'submit','{"description": "Test budget", "category": "events", "currency": "INR", "amount": "100.00"}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000001' and kind='budget'),1,'approved','Test decision')$$,'Independent budget approval');
-select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,1,'apply','{}');
+select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,2,'apply','{}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "80.00"}]}');
+
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000002' and kind='quote'),1,'approved','Test decision')$$,'Independent quote approval 2');
 select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001',1,'apply','{}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000003','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "40.00"}]}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000003','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 2}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "40.00"}]}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000003' and kind='quote'),1,'approved','Test decision')$$,'Independent quote approval 3');
 select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000003','73000000-0000-4000-8000-000000000001',1,'apply','{}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000004','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "70.00"}]}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000004','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 2}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "70.00"}]}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000004' and kind='quote'),1,'approved','Test decision')$$,'Independent quote approval 4');
 select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000004','73000000-0000-4000-8000-000000000001',1,'apply','{}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000005','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "25.00"}]}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000005','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 2}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "25.00"}]}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
 select lives_ok($$select public.decide_approval_request((select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000005' and kind='quote'),1,'approved','Test decision')$$,'Independent quote approval 5');
 select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000005','73000000-0000-4000-8000-000000000001',1,'apply','{}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000006','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "10.00"}]}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000006','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 2}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "10.00"}]}');
 -- End of reusable committed fixtures for the concurrent smoke test.
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000004","role":"authenticated"}';
@@ -122,7 +124,7 @@ select throws_ok($$update public.expenditures set amount=1 where id='73000000-00
 select is((select count(*) from public.stock_movements),(select stock from spending_baseline),'Spending did not move stock');
 select is((select count(*) from public.vc_transactions),(select vc from spending_baseline),'Spending did not update wallets');
 
--- A revision made through F38 cannot authorize a different commitment snapshot.
+-- Linked commitments must request fresh signoff through Procurement.
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000014',
@@ -133,17 +135,53 @@ select lives_ok($$ select public.decide_approval_request(
   (select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000014'),
   1,'changes_requested','Review needs revisions') $$, 'Reviewer requests changes');
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select lives_ok($$ select public.revise_approval_request(
+select throws_ok($$ select public.revise_approval_request(
   (select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000014'),
-  'Revised commitment',null,'{"amount":1}','Changed snapshot') $$, 'Shared workflow may revise its own review record');
+  'Revised commitment',null,'{"amount":1}','Changed snapshot') $$,
+  '42501','Request fresh commitment review in Procurement','Linked commitment cannot be revised through generic F38');
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000015',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000005','25',null),
+  'pending','Procurement can submit fresh signoff on the same quote');
+set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
-select lives_ok($$ select public.decide_approval_request(
-  (select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000014'),
-  2,'approved','Separate revised terms') $$, 'Independent decision exists for changed terms');
+select public.decide_approval_request(
+  (select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000015'),
+  1,'approved','Independent signoff on previous quote');
+reset role;
+-- Simulate an approved quote left stale by a previously inconsistent version.
+update public.quotes set proposal_revision=2 where id='73000000-0000-4000-8000-000000000005';
+set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
-select throws_ok($$ select public.record_procurement_spending('73000000-0000-4000-8000-000000000014',
+select lives_ok($$select public.save_procurement_proposal(
+  'quote','73000000-0000-4000-8000-000000000005','73000000-0000-4000-8000-000000000001',2,'submit',
+  '{"vendor":"Vendor","basis":{"currency":"INR","amount":"100.00","revision":2},"items":[{"description":"Line","quantity":1,"unitPrice":"25.00"}]}')$$,
+  'Procurement renews an approved but stale quote');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select public.decide_approval_request((select approval_request_id from public.quotes
+  where id='73000000-0000-4000-8000-000000000005'),1,'approved','Renewed quote signoff');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000005',
+  '73000000-0000-4000-8000-000000000001',3,'apply','{}');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select throws_ok($$ select public.record_procurement_spending('73000000-0000-4000-8000-000000000015',
   '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000005','25',null) $$,
-  'P7002',null,'Decision for revised payload cannot spend against the original snapshot');
+  'P7002',null,'Earlier approved commitment cannot authorize the renewed quote');
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000016',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000005','25',null),
+  'pending','An older approved commitment does not block fresh signoff for a renewed quote');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select public.decide_approval_request(
+  (select id from public.approval_requests where subject_id='73000000-0000-4000-8000-000000000016'),
+  1,'approved','Independent spending signoff for renewed quote');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000016',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000005','25',null),
+  'recorded','Exact fresh spending signoff permits the renewed quote commitment');
+select is((select count(*) from public.expenditures where kind='commitment' and quote_id='73000000-0000-4000-8000-000000000005'),
+  1::bigint,'The old signoff and retries produce no duplicate commitment');
 reset role;
 
 -- Invoice evidence is read through invoker RLS, even when callers know the IDs.

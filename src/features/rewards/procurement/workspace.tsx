@@ -351,7 +351,7 @@ export async function ProcurementBudget({
         db
           .from("commitment_requests")
           .select(
-            "id,quote_id,approval_request_id,approval_requests!inner(status)",
+            "id,quote_id,approval_request_id,approval_requests!inner(status,payload)",
           )
           .eq("budget_line_id", source.id)
           .in("quote_id", approvedQuotes)
@@ -452,13 +452,18 @@ export async function ProcurementBudget({
       {(requests.error || currentReviews.error) && (
         <p role="alert">Review status could not be loaded.</p>
       )}
-      {renewBudget && (
+      {renewBudget && source.status === "proposed" && (
         <p>The budget needs fresh review before approval can be recorded.</p>
       )}
       {selectedQuote && (
         <Link
           className="underline"
-          href={procurementHref(source.id, { budgetsBefore })}
+          href={procurementHref(source.id, {
+            before,
+            budgetsBefore,
+            commitmentsBefore: parsed.data.commitmentsBefore,
+            actualBefore: parsed.data.actualBefore,
+          })}
         >
           All quotes
         </Link>
@@ -514,16 +519,26 @@ export async function ProcurementBudget({
             const committed = commitments.data?.some(
               (record) => record.quote_id === quote.id,
             );
-            const spendingRequest = spendingRequests.data?.find(
-              (record) => record.quote_id === quote.id,
-            );
+            const spendingRequest = spendingRequests.data?.find((record) => {
+              const payload = record.approval_requests.payload;
+              return (
+                record.quote_id === quote.id &&
+                payload !== null &&
+                typeof payload === "object" &&
+                !Array.isArray(payload) &&
+                payload.budget_approval === source.approval_request_id &&
+                payload.quote_approval === quote.approval_request_id &&
+                payload.quote_revision === revision
+              );
+            });
             const renew = needsReview(review);
             const lines = lineItems.safeParse(quote.line_items);
             const editable =
               revision &&
               source.status !== "closed" &&
               quote.submitted_by === user.id &&
-              (quote.status !== "approved" || renew) &&
+              (quote.status !== "approved" ||
+                (renew && !committed && !commitments.error)) &&
               (!quote.approval_request_id ||
                 review?.status === "changes_requested" ||
                 renew);
@@ -545,6 +560,10 @@ export async function ProcurementBudget({
                 {canRecord &&
                   source.status === "approved" &&
                   quote.status === "approved" &&
+                  source.approval_request_id &&
+                  current.has(source.approval_request_id) &&
+                  quote.approval_request_id &&
+                  current.has(quote.approval_request_id) &&
                   revision &&
                   !committed &&
                   !commitments.error &&

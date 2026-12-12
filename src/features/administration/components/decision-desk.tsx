@@ -335,7 +335,9 @@ export function DecisionDesk({ request }: DecisionDeskProps) {
             </p>
             <p className="text-muted-foreground">
               {request.procurementRevisionHref
-                ? "Review the feedback, then revise and resubmit the linked proposal in Procurement."
+                ? request.kind === "commitment"
+                  ? "Review the feedback, then request fresh commitment signoff in Procurement."
+                  : "Review the feedback, then revise and resubmit the linked proposal in Procurement."
                 : `Review the feedback below and submit an updated revision. Submitting increments the request to version ${request.request_version + 1}.`}
             </p>
           </div>
