@@ -59,6 +59,13 @@ export default async function DashboardLayout({
   // Derive granular, scope-aware navigation model from user authorization
   const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
+  // Query live unread notification count for header bell
+  const { count: unreadCount } = await supabase
+    .from("notification_recipients")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .is("read_at", null);
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       <DashboardHeader
@@ -70,6 +77,7 @@ export default async function DashboardLayout({
         isStaff={authResult.isStaff}
         isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
+        unreadNotificationCount={unreadCount ?? 0}
       />
       <div className="flex-1">{children}</div>
       <PublicFooter />

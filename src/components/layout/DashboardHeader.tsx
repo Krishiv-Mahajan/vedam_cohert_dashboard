@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   Menu,
   X,
   ExternalLink,
@@ -25,6 +26,7 @@ interface DashboardHeaderProps {
   isStaff?: boolean;
   isStudent?: boolean;
   roleDescription?: string;
+  unreadNotificationCount?: number;
 }
 
 export function DashboardHeader({
@@ -33,6 +35,7 @@ export function DashboardHeader({
   isStaff = false,
   isStudent = true,
   roleDescription,
+  unreadNotificationCount = 0,
 }: DashboardHeaderProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -220,6 +223,30 @@ export function DashboardHeader({
           >
             <span>Public Site</span>
             <ExternalLink className="size-3" aria-hidden="true" />
+          </Link>
+
+          {/* Notification Bell */}
+          <Link
+            href="/notifications"
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Notifications (${unreadNotificationCount} unread)`
+                : "Notifications"
+            }
+            title="Notifications"
+            className={cn(
+              "relative inline-flex size-9 items-center justify-center rounded-lg border transition",
+              pathname?.startsWith("/notifications")
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border/80 bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <Bell className="size-4" aria-hidden="true" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[10px] leading-none font-bold text-primary-foreground shadow-xs">
+                {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+              </span>
+            )}
           </Link>
 
           {/* User & Role Badge */}
