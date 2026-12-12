@@ -1,3 +1,4 @@
+import { inventoryAccess } from "@/features/rewards/utils/inventory";
 import Link from "next/link";
 import { canOperateFulfillment } from "@/features/rewards/utils/fulfillment";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,12 @@ export default async function RewardsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex justify-end">
+      <div className="mb-6 flex justify-end gap-3">
+        {inventoryAccess(auth).manage && (
+          <Button asChild variant="outline">
+            <Link href="/rewards/inventory">Merchandise inventory</Link>
+          </Button>
+        )}
         <Button asChild variant="outline">
           <Link href="/rewards/wallet">My wallet &amp; history</Link>
         </Button>

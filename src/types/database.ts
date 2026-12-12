@@ -6895,6 +6895,69 @@ export type Database = {
       };
     };
     Functions: {
+      get_inventory_item_totals: {
+        Args: { p_item_id: string };
+        Returns: {
+          available: string;
+          fulfilled: string;
+          quarantined: string;
+          received: string;
+          reserved: string;
+        }[];
+      };
+      rollover_merchandise_terms: {
+        Args: {
+          p_item_id: string;
+          p_previous_terms_id: string;
+          p_terms_id: string;
+        };
+        Returns: undefined;
+      };
+      publish_received_merchandise: {
+        Args: {
+          p_expected_vc_price: number;
+          p_terms_id: string;
+          p_variant_id: string;
+        };
+        Returns: undefined;
+      };
+      price_inventory_variant: {
+        Args: { p_variant_id: string; p_vc_price: number };
+        Returns: undefined;
+      };
+      record_inventory_delivery: {
+        Args: {
+          p_accepted: number;
+          p_damaged: number;
+          p_delivered: number;
+          p_inspection_notes: string;
+          p_request_id: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+      record_inventory_plan: {
+        Args: {
+          p_notes?: string;
+          p_quantity: number;
+          p_request_id: string;
+          p_unit_cost?: number;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+      create_inventory_draft: {
+        Args: {
+          p_description?: string;
+          p_item_id?: string;
+          p_label: string;
+          p_name?: string;
+          p_request_id: string;
+          p_sku: string;
+          p_vc_price?: number;
+        };
+        Returns: Json;
+      };
       acknowledge_appeal: {
         Args: { p_appeal_id: string; p_delay_reason?: string };
         Returns: undefined;
