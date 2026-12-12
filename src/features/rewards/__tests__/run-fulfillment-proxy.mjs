@@ -12,6 +12,11 @@ const formContext = {
   receipts: reservation,
 };
 const cases = [
+  ["/rewards/procurement", { before: cursor }],
+  [
+    `/rewards/procurement/${reservation}`,
+    { before: cursor, budgetsBefore: cursor },
+  ],
   [
     "/rewards/inventory/reconcile",
     { variant: reservation, countsBefore: cursor, adjustmentsBefore: cursor },
@@ -117,6 +122,19 @@ for (const path of [
     assert.equal(login.searchParams.get("returnTo"), path);
   }
 }
+for (const query of [
+  "budgetsBefore=invalid",
+  `budgetsBefore=${encodeURIComponent(cursor)}&budgetsBefore=${encodeURIComponent(cursor)}`,
+  "returnTo=https://example.invalid",
+]) {
+  const path = `/rewards/procurement/${reservation}`;
+  const response = await fetch(`${base}${path}?${query}`, {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 307);
+  const login = new URL(response.headers.get("location"), base);
+  assert.equal(login.searchParams.get("returnTo"), path);
+}
 console.log(
-  "PASS: 45 real proxy redirects preserve validated context and discard malformed/injected input",
+  "PASS: 50 real proxy redirects preserve validated context and discard malformed/injected input",
 );

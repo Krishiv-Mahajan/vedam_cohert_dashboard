@@ -7,6 +7,7 @@ import {
   inventoryDraftQuerySchema,
   inventoryRecordQuerySchema,
 } from "../types/inventory";
+import { procurementRouteQuery } from "../procurement/navigation";
 import {
   memberLifecycleQuerySchema,
   fulfillmentQuerySchema,
@@ -58,7 +59,8 @@ export function managementLoginHref(input: unknown) {
 /** Identity proxy integration: retain only validated reward navigation context. */
 export function rewardLoginReturnTo(pathname: string, search: URLSearchParams) {
   const schema =
-    pathname === "/rewards/fulfillment"
+    procurementRouteQuery(pathname) ??
+    (pathname === "/rewards/fulfillment"
       ? fulfillmentQuerySchema
       : pathname === "/rewards/reservations/manage"
         ? memberLifecycleQuerySchema
@@ -72,11 +74,12 @@ export function rewardLoginReturnTo(pathname: string, search: URLSearchParams) {
                 ? reconciliationQuery
                 : pathname === "/rewards/inventory/reconcile/record"
                   ? reconciliationRecordQuery
-                  : null;
+                  : null);
   if (!schema) return pathname;
   const keys = [...search.keys()];
   if (new Set(keys).size !== keys.length) return pathname;
   const parsed = schema.safeParse(Object.fromEntries(search));
   if (!parsed.success) return pathname;
-  return `${pathname}?${new URLSearchParams(parsed.data)}`;
+  const query = new URLSearchParams(parsed.data).toString();
+  return query ? `${pathname}?${query}` : pathname;
 }
