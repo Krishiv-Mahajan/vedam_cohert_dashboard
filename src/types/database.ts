@@ -2167,6 +2167,69 @@ export type Database = {
           },
         ];
       };
+      commitment_requests: {
+        Row: {
+          amount: number;
+          approval_request_id: string;
+          budget_line_id: string;
+          currency: string;
+          id: string;
+          intent: NonNullable<Json>;
+          quote_id: string;
+          requested_by: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          approval_request_id: string;
+          budget_line_id: string;
+          currency: string;
+          id: string;
+          intent: NonNullable<Json>;
+          quote_id: string;
+          requested_by: string;
+        };
+        Update: {
+          amount?: number;
+          approval_request_id?: string;
+          budget_line_id?: string;
+          currency?: string;
+          id?: string;
+          intent?: NonNullable<Json>;
+          quote_id?: string;
+          requested_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commitment_requests_approval_request_id_fkey";
+            columns: ["approval_request_id"];
+            isOneToOne: true;
+            referencedRelation: "approval_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_budget_line_id_fkey";
+            columns: ["budget_line_id"];
+            isOneToOne: false;
+            referencedRelation: "budget_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_quote_id_fkey";
+            columns: ["quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       contribution_awards: {
         Row: {
           claim_decision_id: string;
@@ -2615,6 +2678,7 @@ export type Database = {
           amount: number;
           approval_request_id: string | null;
           budget_line_id: string;
+          commitment_id: string | null;
           currency: string;
           id: string;
           invoice_reference: string | null;
@@ -2628,6 +2692,7 @@ export type Database = {
           amount: number;
           approval_request_id?: string | null;
           budget_line_id: string;
+          commitment_id?: string | null;
           currency: string;
           id?: string;
           invoice_reference?: string | null;
@@ -2640,6 +2705,7 @@ export type Database = {
           amount?: number;
           approval_request_id?: string | null;
           budget_line_id?: string;
+          commitment_id?: string | null;
           currency?: string;
           id?: string;
           invoice_reference?: string | null;
@@ -2661,6 +2727,13 @@ export type Database = {
             columns: ["budget_line_id"];
             isOneToOne: false;
             referencedRelation: "budget_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expenditures_commitment_id_fkey";
+            columns: ["commitment_id"];
+            isOneToOne: false;
+            referencedRelation: "expenditures";
             referencedColumns: ["id"];
           },
           {
@@ -7029,6 +7102,17 @@ export type Database = {
         Returns: string;
       };
 
+      record_procurement_spending: {
+        Args: {
+          p_amount: string;
+          p_budget: string;
+          p_id: string;
+          p_invoice: string | null;
+          p_kind: Database["public"]["Enums"]["expenditure_kind"];
+          p_source: string;
+        };
+        Returns: string;
+      };
       record_stock_count: {
         Args: {
           p_expected_snapshot: Json;
@@ -7340,6 +7424,19 @@ export type Database = {
       process_benefit_provider_failure: {
         Args: { p_reason: string; p_reservation_id: string };
         Returns: Json;
+      };
+      procurement_linked_invoices: {
+        Args: { p_budget: string; p_commitments: string[] };
+        Returns: string[];
+      };
+      procurement_monthly_reconciliation: {
+        Args: { p_month: string };
+        Returns: {
+          metric: string;
+          section: string;
+          total: string;
+          unit: string;
+        }[];
       };
       propose_future_benefit: {
         Args: {
