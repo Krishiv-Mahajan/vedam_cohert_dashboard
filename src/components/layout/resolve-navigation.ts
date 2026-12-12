@@ -133,10 +133,12 @@ export function resolveNavigation(
     primaryItems.push({ href: "/alumni", label: "Alumni" });
   }
 
-  primaryItems.push({
-    href: "/notifications",
-    label: "Notifications",
-  });
+  if (auth.isAuthorized) {
+    primaryItems.push({
+      href: "/notifications",
+      label: "Notifications",
+    });
+  }
 
   primaryItems.push({
     href: "/settings/profile",

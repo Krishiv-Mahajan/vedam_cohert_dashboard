@@ -77,7 +77,10 @@ export async function getNotificationsInbox(
       recipientId: row.id,
       notificationId: row.notification.id,
       title: row.notification.title,
-      neutralPreview: row.notification.neutral_preview,
+      neutralPreview:
+        row.notification.sensitivity === "confidential"
+          ? "[Confidential notification]"
+          : row.notification.neutral_preview,
       body:
         row.notification.sensitivity === "confidential"
           ? null
