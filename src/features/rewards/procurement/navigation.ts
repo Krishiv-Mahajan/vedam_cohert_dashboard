@@ -9,6 +9,7 @@ const cursor = z
 export const procurementPageQuery = z.strictObject({ before: cursor });
 export const procurementBudgetQuery = procurementPageQuery.extend({
   budgetsBefore: cursor,
+  quote: z.uuid().optional(),
 });
 
 const root = "/rewards/procurement";
@@ -31,6 +32,7 @@ export function procurementHref(
   if (query.before) params.set("before", query.before);
   if (budgetId && query.budgetsBefore)
     params.set("budgetsBefore", query.budgetsBefore);
+  if (budgetId && query.quote) params.set("quote", query.quote);
   const path = budgetId ? `${root}/${budgetId}` : root;
   return params.size ? `${path}?${params}` : path;
 }
