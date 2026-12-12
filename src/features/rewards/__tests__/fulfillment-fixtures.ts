@@ -84,6 +84,7 @@ export function lifecycleClient(
     rpcError?: { code: string; message: string };
     rpcData?: unknown;
     stockSuspended?: boolean;
+    originalStockSuspended?: boolean;
     rows?: LifecycleRecord[];
     originalMissing?: boolean;
   } = {},
@@ -107,6 +108,8 @@ export function lifecycleClient(
                 { status: 500 },
               )
             : Response.json(config.stockSuspended ?? false);
+        if (table === "get_original_reservation_stock_suspension")
+          return Response.json(config.originalStockSuspended ?? true);
         if (url.pathname.includes("/rpc/"))
           return config.rpcError
             ? Response.json(config.rpcError, { status: 400 })

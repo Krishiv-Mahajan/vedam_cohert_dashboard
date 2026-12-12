@@ -52,6 +52,15 @@ async function detailData(
     return failed("stock_suspension", suspension.error);
   if (hold.error) return failed("hold", hold.error);
   if (original.error) return failed("original_option", original.error);
+  let originalStockSuspended = original.data?.reconciliation_blocked ?? false;
+  if (suspension.data && !original.data && isOwn) {
+    const held = await db.rpc("get_original_reservation_stock_suspension", {
+      p_reservation_id: row.id,
+    });
+    if (held.error || typeof held.data !== "boolean")
+      return failed("original_stock_suspension", held.error);
+    originalStockSuspended = held.data;
+  }
   let itemId = original.data?.item_id;
   if (!itemId && isOwn) {
     const resolved = await db.rpc("get_owned_reservation_item", {
@@ -114,6 +123,7 @@ async function detailData(
     data: {
       row,
       stockSuspended: suspension.data,
+      originalStockSuspended,
       hold: hold.data,
       original: original.data,
       agreedOption: optionFor(row.substitute_variant_id),

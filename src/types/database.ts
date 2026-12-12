@@ -7003,6 +7003,10 @@ export type Database = {
       };
     };
     Functions: {
+      get_original_reservation_stock_suspension: {
+        Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
       get_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
         Returns: boolean;

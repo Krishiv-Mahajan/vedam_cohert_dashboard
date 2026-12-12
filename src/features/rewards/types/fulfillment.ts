@@ -70,6 +70,7 @@ export type FulfillmentOption = { reconciliation_blocked?: boolean } & Pick<
 >;
 export type LifecycleDetail = {
   stockSuspended?: boolean;
+  originalStockSuspended?: boolean;
   row: LifecycleRecord;
   hold: LifecycleHold | null;
   original: FulfillmentOption | null;

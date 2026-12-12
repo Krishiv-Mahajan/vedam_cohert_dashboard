@@ -38,6 +38,7 @@ export interface ApprovalDecisionItem {
 
 export interface ApprovalRequestDetail extends ApprovalRequestItem {
   payload: Record<string, unknown>;
+  stockVariantSku?: string;
   decisions: ApprovalDecisionItem[];
   canDecide: boolean;
   canWithdraw: boolean;
