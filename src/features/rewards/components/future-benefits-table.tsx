@@ -222,7 +222,10 @@ export function FutureBenefitsTable({
       {publishTarget && (
         <PublishBenefitDialog
           item={publishTarget}
-          approvedTerms={approvedTerms}
+          approvedTerms={approvedTerms.filter(
+            (terms) =>
+              !terms.benefitItemId || terms.benefitItemId === publishTarget.id,
+          )}
           isD05Resolved={isD05Resolved}
           onClose={() => setPublishTarget(null)}
           onSuccess={() => {

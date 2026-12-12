@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(54);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures & Setup
@@ -198,7 +198,7 @@ select throws_matching(
   $$ update public.reward_items
      set status = 'published'
      where name = 'TechConf 2027 Full Pass' $$,
-  'Blocked: policy decision D05|Benefits need confirmed provider rights|violates check constraint',
+  'Use the benefit commands',
   'Test 7: Direct publication of unconfirmed benefit is blocked by database constraints/triggers'
 );
 
@@ -250,11 +250,50 @@ select is(
 select throws_matching(
   $$ select public.publish_future_benefit(
        (select id from public.reward_items where name = 'TechConf 2027 Full Pass'),
-       '40000000-0000-0000-0000-000000000077'
+       '40000000-0000-0000-0000-000000000077',
+       (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',50,'available_qty',2))
+        from public.reward_variants where sku = 'BEN-TECHCONF-2027')
      ) $$,
   'Blocked: policy decision D05|without approved offer terms',
   'Test 13: Publication blocked when D05 is unresolved or terms are not approved'
 );
+
+-- Draft benefit-scoped terms without superseding unrelated merchandise terms.
+select is(public.draft_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000091',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  24,'Collection desk','Before issue','Explicit member consent'),
+  '40000000-0000-4000-8000-000000000091'::uuid,'Create benefit terms draft');
+select is(public.draft_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000091',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  24,'Collection desk','Before issue','Explicit member consent'),
+  '40000000-0000-4000-8000-000000000091'::uuid,'Exact draft retry reuses the original version');
+select throws_ok($$ select public.draft_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000091',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  48,'Collection desk','Before issue','Explicit member consent') $$,
+  'P3701',null,'A changed terms retry cannot overwrite the reviewed draft');
+
+create function pg_temp.reviewed_benefit_terms(p_id uuid) returns jsonb language sql stable as $$
+  select jsonb_build_object('item_id',benefit_item_id,'version',version_number,'hold',hold_duration::text,
+    'collection',collection_window,'cancellation',cancellation_terms,'exchange',exchange_rules)
+  from public.reward_offer_terms where id=p_id
+$$;
+
+select is(public.confirm_additional_benefit_option(
+  '42000000-0000-4000-8000-000000000091',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  'BEN-TECHCONF-REPLACEMENT','Alternate pass',75,1,'Provider confirmed a separate replacement option'),
+  '42000000-0000-4000-8000-000000000091'::uuid,'Record confirmed alternate capacity');
+select is(public.confirm_additional_benefit_option(
+  '42000000-0000-4000-8000-000000000091',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  'BEN-TECHCONF-REPLACEMENT','Alternate pass',75,1,'Provider confirmed a separate replacement option'),
+  '42000000-0000-4000-8000-000000000091'::uuid,'Alternate confirmation retry is idempotent');
+select is((select count(*) from public.stock_movements
+  where variant_id='42000000-0000-4000-8000-000000000091' and movement='receipt'),
+  1::bigint,'Retry cannot duplicate alternate capacity receipt');
 
 -- Independently approve the terms (Finance lead c6 approves terms drafted by c4)
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c6", "role": "authenticated"}';
@@ -263,6 +302,25 @@ select lives_ok(
   $$ select public.approve_offer_terms('40000000-0000-0000-0000-000000000077') $$,
   'Test 14: Finance lead independently approves offer terms'
 );
+
+select throws_ok($$ select public.approve_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000091', '{}'::jsonb) $$,
+  'P3701',null,'Approval needs the exact terms shown to the reviewer');
+select lives_ok($$ select public.approve_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000091', pg_temp.reviewed_benefit_terms('40000000-0000-4000-8000-000000000091')) $$,
+  'Finance independently approves the reviewed terms');
+select is((select status::text from public.reward_offer_terms where id='40000000-0000-0000-0000-000000000077'),
+  'approved','Approving benefit-specific terms leaves programme-wide terms approved');
+select public.draft_benefit_offer_terms('40000000-0000-4000-8000-000000000092',
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  24,'Collection desk','Before issue','Explicit member consent');
+select throws_ok($$ select public.approve_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000092', pg_temp.reviewed_benefit_terms('40000000-0000-4000-8000-000000000092')) $$,
+  '42501',null,'Finance drafter cannot approve their own benefit terms');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is((select count(*) from public.reward_offer_terms where id='40000000-0000-4000-8000-000000000091'),
+  0::bigint,'Member cannot read approved terms for an unpublished benefit');
 
 -- Now resolve D05 in fixture
 reset role;
@@ -277,11 +335,45 @@ where code = 'D05';
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c6", "role": "authenticated"}';
 
+select ok(not has_function_privilege('authenticated','private.publish_future_benefit(uuid,uuid)','execute'),
+  'Staff cannot bypass the publication review command');
+select throws_ok($$ select public.publish_future_benefit(
+  (select id from public.reward_items where name = 'TechConf 2027 Full Pass'),
+  '40000000-0000-4000-8000-000000000091', '{}'::jsonb) $$,
+  'P3701', null, 'Missing reviewed options cannot publish');
+select throws_ok($$ select public.publish_future_benefit(
+  (select id from public.reward_items where name = 'TechConf 2027 Full Pass'),
+  '40000000-0000-4000-8000-000000000091',
+  (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',case when sku='BEN-TECHCONF-2027' then 49 else 75 end,'available_qty',case when sku='BEN-TECHCONF-2027' then 2 else 1 end))
+   from public.reward_variants where sku in ('BEN-TECHCONF-2027','BEN-TECHCONF-REPLACEMENT'))) $$,
+  'P3701', null, 'Stale reviewed price cannot publish');
+select throws_ok($$ select public.publish_future_benefit(
+  (select id from public.reward_items where name = 'TechConf 2027 Full Pass'),
+  '40000000-0000-4000-8000-000000000091',
+  (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',case when sku='BEN-TECHCONF-2027' then 50 else 75 end,'available_qty',case when sku='BEN-TECHCONF-2027' then 3 else 1 end))
+   from public.reward_variants where sku in ('BEN-TECHCONF-2027','BEN-TECHCONF-REPLACEMENT'))) $$,
+  'P3701', null, 'Stale reviewed capacity cannot publish');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select public.propose_future_benefit('Separate provider offer',null,'BEN-OTHER','Other pass',25,'Fixture offer');
+select public.draft_benefit_offer_terms('40000000-0000-4000-8000-000000000093',
+  (select id from public.reward_items where name='Separate provider offer'),
+  24,'Collection desk','Before issue','Explicit member consent');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
+select public.approve_benefit_offer_terms(
+  '40000000-0000-4000-8000-000000000093', pg_temp.reviewed_benefit_terms('40000000-0000-4000-8000-000000000093'));
+select throws_ok($$ select public.publish_future_benefit(
+  (select id from public.reward_items where name='TechConf 2027 Full Pass'),
+  '40000000-0000-4000-8000-000000000093', '{}'::jsonb) $$,
+  '22023','Terms belong to another benefit','Approved terms cannot be reused on an unrelated offer');
+
 -- Publish the confirmed future benefit
 select lives_ok(
   $$ select public.publish_future_benefit(
        (select id from public.reward_items where name = 'TechConf 2027 Full Pass'),
-       '40000000-0000-0000-0000-000000000077'
+       '40000000-0000-4000-8000-000000000091',
+       (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',case when sku='BEN-TECHCONF-2027' then 50 else 75 end,'available_qty',case when sku='BEN-TECHCONF-2027' then 2 else 1 end))
+        from public.reward_variants where sku in ('BEN-TECHCONF-2027','BEN-TECHCONF-REPLACEMENT'))
      ) $$,
   'Test 15: Confirmed benefit publishes successfully with approved terms and resolved D05'
 );
@@ -293,7 +385,7 @@ select is(
 );
 
 select is(
-  (select status from public.reward_variants where sku = 'BEN-TECHCONF-2027'),
+  (select status from public.reward_variants where sku='BEN-TECHCONF-2027'),
   'published'::public.reward_variant_status,
   'Test 17: Variant status is published'
 );
@@ -302,22 +394,34 @@ select is(
 -- 7. Reservation & Allotment Invariant (Published count cannot exceed allotment)
 -- ---------------------------------------------------------------------------
 
+create function pg_temp.reviewed_main_pass() returns jsonb language sql stable as $$
+  select jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,
+    'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,
+    'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules)
+  from public.reward_variants v join public.reward_items i on i.id=v.item_id
+    join public.reward_offer_terms t on t.id=i.offer_terms_id where v.sku='BEN-TECHCONF-2027'
+$$;
+
 -- Student b1 reserves pass 1
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select throws_ok($$ select public.reserve_reward(
+  (select id from public.reward_variants where sku='BEN-TECHCONF-2027'),'benefit-without-review') $$,
+  'P1901',null,'Legacy reservation command cannot skip reviewed benefit terms');
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b1", "role": "authenticated"}';
 
 select lives_ok(
-  $$ select public.reserve_reward(
+  $$ select public.reserve_reward_confirmed(
        (select id from public.reward_variants where sku = 'BEN-TECHCONF-2027'),
-       'req-pass-001'
+       'req-pass-001', pg_temp.reviewed_main_pass()
      ) $$,
   'Test 18: Student b1 reserves the 1st confirmed pass'
 );
 
 -- Idempotency check: duplicate reservation with same request_id returns original
 select is(
-  public.reserve_reward(
+  public.reserve_reward_confirmed(
     (select id from public.reward_variants where sku = 'BEN-TECHCONF-2027'),
-    'req-pass-001'
+    'req-pass-001', pg_temp.reviewed_main_pass()
   ),
   (select id from public.reward_reservations where request_id = 'req-pass-001'),
   'Test 19: Retrying reservation with same request_id returns existing reservation'
@@ -328,9 +432,9 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b2", "role": "authenticated"}';
 
 select lives_ok(
-  $$ select public.reserve_reward(
+  $$ select public.reserve_reward_confirmed(
        (select id from public.reward_variants where sku = 'BEN-TECHCONF-2027'),
-       'req-pass-002'
+       'req-pass-002', pg_temp.reviewed_main_pass()
      ) $$,
   'Test 20: Student b2 reserves the 2nd confirmed pass'
 );
@@ -338,9 +442,9 @@ select lives_ok(
 -- Acceptance check 2: Published seat count cannot exceed confirmed allotment (2)
 -- Attempting to reserve a 3rd pass must fail with Sold out
 select throws_matching(
-  $$ select public.reserve_reward(
+  $$ select public.reserve_reward_confirmed(
        (select id from public.reward_variants where sku = 'BEN-TECHCONF-2027'),
-       'req-pass-003'
+       'req-pass-003', pg_temp.reviewed_main_pass()
      ) $$,
   'Sold out',
   'Test 21: Published seat count cannot exceed confirmed allotment (attempting 3rd throws Sold out)'
@@ -356,7 +460,7 @@ set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c4",
 select lives_ok(
   $$ select public.process_benefit_provider_failure(
        (select id from public.reward_reservations where request_id = 'req-pass-002'),
-       'Conference organizers announced event cancellation due to venue issue'
+       'Conference organizers announced event cancellation due to venue issue','reserved'
      ) $$,
   'Test 22: Provider failure releases unfulfilled reservation and VC hold'
 );
@@ -379,11 +483,21 @@ select is(
 
 -- Custodian c4 marks ready and fulfills reservation 1
 select public.mark_reservation_ready((select id from public.reward_reservations where request_id = 'req-pass-001'));
+select throws_ok($$ select public.fulfill_reservation(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  'Attempt to issue alternate without member consent',true,'42000000-0000-4000-8000-000000000091') $$,
+  'P4005',null,'Alternate handover requires an exact member agreement');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select lives_ok($$ select public.agree_to_substitute(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  '42000000-0000-4000-8000-000000000091',0) $$,'Member explicitly agrees to confirmed replacement option');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+
 select public.fulfill_reservation(
   (select id from public.reward_reservations where request_id = 'req-pass-001'),
   'Code verified and digital pass issued',
   true,
-  (select id from public.reward_variants where sku='BEN-TECHCONF-2027')
+  '42000000-0000-4000-8000-000000000091'
 );
 
 select is(
@@ -392,14 +506,27 @@ select is(
   'Test 25: Reservation 1 is marked fulfilled'
 );
 
+select throws_ok($$ select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  'Provider revoked ticket after issue','fulfilled') $$,'42501',null,'Custodian cannot refund their own handover');
+
 -- Provider failure occurs post-fulfillment (e.g. ticket invalid at venue door)
 -- Finance lead c6 processes traceable refund (Separation of duties: c6 is not recipient b1 and not fulfiller c4)
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c6", "role": "authenticated"}';
+select is((select amount from public.vc_transactions where kind='redemption_debit'
+  and reservation_id=(select id from public.reward_reservations where request_id='req-pass-001')),
+  -50,'Replacement issuance charges the original held price');
+
+
+select throws_ok($$ select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  'Old release confirmation cannot authorize a refund','reserved') $$,
+  'P3701',null,'Provider failure cannot switch from hold release to refund after review');
 
 select lives_ok(
   $$ select public.process_benefit_provider_failure(
        (select id from public.reward_reservations where request_id = 'req-pass-001'),
-       'Provider revoked ticket registration key; full VC refund authorized'
+       'Provider revoked ticket registration key; full VC refund authorized','fulfilled'
      ) $$,
   'Test 26: Finance lead executes traceable refund for fulfilled benefit provider failure'
 );
@@ -422,5 +549,30 @@ select is(
   'Test 28: Append-only VC reversal transaction created restoring original VC to student b1'
 );
 
+select lives_ok($$ select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  'Provider revoked ticket registration key; full VC refund authorized','fulfilled') $$,
+  'Exact provider failure retry returns the existing refund');
+select throws_ok($$ select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-pass-001'),
+  'A different reason must not rewrite the recorded refund','fulfilled') $$,
+  'P3701',null,'Changed retry cannot rewrite a provider failure');
+reset role;
+insert into public.reward_items(id,name,kind,status,offer_terms_id)
+values('41000000-0000-4000-8000-000000000099','Merchandise scope fixture','merchandise','published',
+  '40000000-0000-0000-0000-000000000077');
+insert into public.reward_variants(id,item_id,sku,label,vc_price,status,received_qty)
+values('42000000-0000-4000-8000-000000000099','41000000-0000-4000-8000-000000000099',
+  'F37-MERCH-SCOPE','Shirt',5,'published',1);
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select public.reserve_reward('42000000-0000-4000-8000-000000000099','pr9-merchandise-scope');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select throws_ok($$ select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='pr9-merchandise-scope'),
+  'Benefit command cannot release merchandise','reserved') $$,
+  'P0002','Benefit reservation unavailable','Provider-failure endpoint cannot close merchandise');
+select is((select status::text from public.reward_reservations where request_id='pr9-merchandise-scope'),
+  'reserved','Denied provider failure leaves the merchandise hold in place');
 select * from finish();
 rollback;

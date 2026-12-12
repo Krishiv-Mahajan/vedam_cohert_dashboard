@@ -67,7 +67,7 @@ export async function getMemberBenefitReservations(userId?: string): Promise<{
         close_reason,
         refund_transaction_id,
         created_at,
-        reward_variants (
+        reward_variants:reward_variants!reward_reservations_variant_id_fkey (
           id,
           label,
           reward_items (

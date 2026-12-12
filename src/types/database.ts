@@ -5407,6 +5407,7 @@ export type Database = {
       };
       reward_offer_terms: {
         Row: {
+          benefit_item_id: string | null;
           approved_at: string | null;
           approved_by: string | null;
           cancellation_terms: string;
@@ -5421,6 +5422,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          benefit_item_id?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
           cancellation_terms: string;
@@ -5434,6 +5436,7 @@ export type Database = {
           version_number: number;
         };
         Update: {
+          benefit_item_id?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
           cancellation_terms?: string;
@@ -5447,6 +5450,13 @@ export type Database = {
           version_number?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: "reward_offer_terms_benefit_item_id_fkey";
+            columns: ["benefit_item_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_items";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "reward_offer_terms_approved_by_fkey";
             columns: ["approved_by"];
@@ -7209,6 +7219,21 @@ export type Database = {
         Returns: undefined;
       };
       approve_import_job: { Args: { p_job_id: string }; Returns: undefined };
+      approve_benefit_offer_terms: {
+        Args: { p_id: string; p_expected: Json };
+        Returns: undefined;
+      };
+      draft_benefit_offer_terms: {
+        Args: {
+          p_id: string;
+          p_item_id: string;
+          p_hold_hours: number;
+          p_collection: string;
+          p_cancellation: string;
+          p_exchange: string;
+        };
+        Returns: string;
+      };
       approve_offer_terms: { Args: { p_terms_id: string }; Returns: undefined };
       approve_policy_version: {
         Args: {
@@ -7299,6 +7324,18 @@ export type Database = {
           p_learning_outcome: string;
           p_membership_id: string;
           p_transcript_summary?: string;
+        };
+        Returns: string;
+      };
+      confirm_additional_benefit_option: {
+        Args: {
+          p_id: string;
+          p_item_id: string;
+          p_sku: string;
+          p_label: string;
+          p_price: number;
+          p_quantity: number;
+          p_notes: string;
         };
         Returns: string;
       };
@@ -7422,7 +7459,11 @@ export type Database = {
         Returns: string;
       };
       process_benefit_provider_failure: {
-        Args: { p_reason: string; p_reservation_id: string };
+        Args: {
+          p_reason: string;
+          p_reservation_id: string;
+          p_expected_status: Database["public"]["Enums"]["reservation_status"];
+        };
         Returns: Json;
       };
       procurement_linked_invoices: {
@@ -7454,7 +7495,11 @@ export type Database = {
         Returns: undefined;
       };
       publish_future_benefit: {
-        Args: { p_item_id: string; p_offer_terms_id: string };
+        Args: {
+          p_item_id: string;
+          p_offer_terms_id: string;
+          p_expected_options: Json;
+        };
         Returns: Json;
       };
       publish_mission_version: {

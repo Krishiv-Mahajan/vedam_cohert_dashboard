@@ -50,6 +50,7 @@ export async function publishFutureBenefit(
     const { data, error } = await supabase.rpc("publish_future_benefit", {
       p_item_id: parsed.data.itemId,
       p_offer_terms_id: parsed.data.offerTermsId,
+      p_expected_options: parsed.data.expectedOptions,
     });
 
     if (error) {
@@ -61,7 +62,17 @@ export async function publishFutureBenefit(
             "Publication blocked: Governance Decision D05 (Reward offer publication without terms) is unresolved. An approved policy version resolving D05 is required before offers can publish.",
         };
       }
-      return { success: false, error: error.message };
+      if (error.code === "P3701" || error.code === "55P03")
+        return {
+          success: false,
+          error:
+            "The options changed. Refresh and review their price and capacity.",
+        };
+      return {
+        success: false,
+        error:
+          "Publication requires confirmed options and approved offer terms.",
+      };
     }
 
     revalidatePath("/rewards");
@@ -72,9 +83,11 @@ export async function publishFutureBenefit(
       termsId:
         typeof result?.terms_id === "string" ? result.terms_id : undefined,
     };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to publish benefit offer";
-    return { success: false, error: message };
+  } catch {
+    return {
+      success: false,
+      error:
+        "The publication could not be confirmed. Refresh to check the offer.",
+    };
   }
 }

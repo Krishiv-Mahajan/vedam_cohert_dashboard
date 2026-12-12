@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import type { BenefitReservationItem } from "../types/benefits";
 import { processBenefitProviderFailure } from "../actions/process-benefit-provider-failure";
 
@@ -15,6 +15,7 @@ export function ProviderFailureDialog({
   onClose,
   onSuccess,
 }: ProviderFailureDialogProps) {
+  const pending = useRef(false);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,6 +24,14 @@ export function ProviderFailureDialog({
 
   async function handleRefund(e: React.FormEvent) {
     e.preventDefault();
+    const expectedStatus = reservation.status;
+    if (
+      pending.current ||
+      (expectedStatus !== "reserved" &&
+        expectedStatus !== "ready_for_collection" &&
+        expectedStatus !== "fulfilled")
+    )
+      return;
     if (reason.trim().length < 5) {
       setError(
         "Please provide a substantive provider failure explanation (min 5 chars)",
@@ -30,22 +39,27 @@ export function ProviderFailureDialog({
       return;
     }
 
+    pending.current = true;
     setSubmitting(true);
     setError(null);
 
-    const res = await processBenefitProviderFailure({
-      reservationId: reservation.id,
-      reason: reason.trim(),
-    });
-
-    setSubmitting(false);
-
-    if (!res.success) {
-      setError(res.error || "Failed to process refund");
-      return;
+    try {
+      const res = await processBenefitProviderFailure({
+        reservationId: reservation.id,
+        expectedStatus,
+        reason: reason.trim(),
+      });
+      if (!res.success)
+        setError(res.error || "Failed to process provider failure.");
+      else onSuccess();
+    } catch {
+      setError(
+        "Reconciliation could not be confirmed. Check the reservation before retrying.",
+      );
+    } finally {
+      pending.current = false;
+      setSubmitting(false);
     }
-
-    onSuccess();
   }
 
   return (
@@ -99,6 +113,8 @@ export function ProviderFailureDialog({
             </label>
             <textarea
               rows={3}
+              maxLength={982}
+              disabled={submitting}
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -126,8 +142,10 @@ export function ProviderFailureDialog({
                   <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
                   Processing...
                 </>
+              ) : isFulfilled ? (
+                "Authorize refund"
               ) : (
-                "Authorize Traceable Refund"
+                "Release hold"
               )}
             </button>
           </div>

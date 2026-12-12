@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
-import type { FutureBenefitItem, BenefitOfferTerms } from "../types/benefits";
+import React, { useRef, useState } from "react";
+import {
+  PublishFutureBenefitSchema,
+  type FutureBenefitItem,
+  type BenefitOfferTerms,
+} from "../types/benefits";
 import { publishFutureBenefit } from "../actions/publish-future-benefit";
 
 interface PublishBenefitDialogProps {
@@ -19,37 +23,53 @@ export function PublishBenefitDialog({
   onClose,
   onSuccess,
 }: PublishBenefitDialogProps) {
-  const [selectedTermsId, setSelectedTermsId] = useState<string>(
-    item.offerTermsId || approvedTerms[0]?.id || "",
-  );
+  const [selectedTermsId, setSelectedTermsId] = useState<string>("");
+  const inFlight = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedTerms = approvedTerms.find((t) => t.id === selectedTermsId);
 
+  const input = PublishFutureBenefitSchema.safeParse({
+    itemId: item.id,
+    offerTermsId: selectedTermsId,
+    expectedOptions: Object.fromEntries(
+      item.variants.map((variant) => [
+        variant.id,
+        {
+          sku: variant.sku,
+          label: variant.label,
+          vc_price: variant.vcPrice,
+          available_qty: variant.availableQty,
+        },
+      ]),
+    ),
+  });
+  const canPublish =
+    isD05Resolved &&
+    selectedTerms?.status === "approved" &&
+    item.status === "confirmed" &&
+    item.variants.every((variant) => variant.status === "confirmed") &&
+    input.success;
+
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedTermsId) {
-      setError("Please select an approved set of offer terms");
-      return;
-    }
-
+    if (inFlight.current || !canPublish) return;
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
-
-    const res = await publishFutureBenefit({
-      itemId: item.id,
-      offerTermsId: selectedTermsId,
-    });
-
-    setSubmitting(false);
-
-    if (!res.success) {
-      setError(res.error || "Failed to publish offer");
-      return;
+    try {
+      const res = await publishFutureBenefit(input.data);
+      if (!res.success) setError(res.error ?? "Failed to publish offer.");
+      else onSuccess();
+    } catch {
+      setError(
+        "Publication could not be confirmed. Refresh to check the offer.",
+      );
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
     }
-
-    onSuccess();
   }
 
   return (
@@ -117,10 +137,14 @@ export function PublishBenefitDialog({
             ) : (
               <select
                 required
+                disabled={submitting}
                 value={selectedTermsId}
                 onChange={(e) => setSelectedTermsId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
               >
+                <option value="" disabled>
+                  Select approved terms
+                </option>
                 {approvedTerms.map((t) => (
                   <option key={t.id} value={t.id}>
                     Version {t.versionNumber} (Hold: {t.holdDuration}) —
@@ -151,9 +175,27 @@ export function PublishBenefitDialog({
                 </span>{" "}
                 {selectedTerms.cancellationTerms}
               </div>
+              <div>
+                <span className="font-semibold text-gray-900">
+                  Exchange rules:
+                </span>{" "}
+                {selectedTerms.exchangeRules}
+              </div>
             </div>
           )}
 
+          <ul
+            aria-label="Options being published"
+            className="space-y-1 text-xs"
+          >
+            {item.variants.map((variant) => (
+              <li key={variant.id}>
+                {variant.label} · {variant.sku} ·{" "}
+                {variant.vcPrice ?? "Unavailable"} VC · {variant.availableQty}{" "}
+                available
+              </li>
+            ))}
+          </ul>
           <div className="rounded-xl bg-gray-100 p-3 text-[11px] text-gray-600">
             <span className="font-semibold">Publication Result:</span>
             <p className="mt-0.5">
@@ -174,7 +216,7 @@ export function PublishBenefitDialog({
             </button>
             <button
               type="submit"
-              disabled={submitting || approvedTerms.length === 0}
+              disabled={submitting || !canPublish}
               className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800 disabled:opacity-50"
             >
               {submitting ? (
