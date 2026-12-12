@@ -6,6 +6,8 @@ import {
   Bell,
   Check,
   CheckCheck,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Info,
   Lock,
@@ -14,10 +16,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  fetchNotificationsPage,
   markAllNotificationsRead,
   markNotificationRead,
 } from "../actions/manage-notifications";
 import type {
+  NotificationFilterTab,
   NotificationInboxItem,
   NotificationsInboxData,
 } from "../types/notifications";
@@ -25,9 +29,6 @@ import type {
 interface NotificationsInboxProps {
   initialData: NotificationsInboxData;
 }
-
-type FilterTab =
-  "all" | "unread" | "learning" | "track_pod" | "rewards" | "announcement";
 
 const CATEGORY_LABELS: Record<string, string> = {
   learning: "Learning",
@@ -51,17 +52,33 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
   const [items, setItems] = useState<NotificationInboxItem[]>(
     initialData.items,
   );
-  const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [unreadCount, setUnreadCount] = useState(initialData.unreadCount);
+  const [totalCount, setTotalCount] = useState(initialData.totalCount);
+  const [page, setPage] = useState(initialData.page);
+  const pageSize = initialData.pageSize;
+  const [activeTab, setActiveTab] = useState<NotificationFilterTab>(
+    initialData.activeFilter,
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const unreadCount = items.filter((item) => !item.readAt).length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const filteredItems = items.filter((item) => {
-    if (activeTab === "unread") return !item.readAt;
-    if (activeTab === "all") return true;
-    return item.category === activeTab;
-  });
+  function loadPage(nextFilter: NotificationFilterTab, nextPage: number) {
+    setErrorMsg(null);
+    startTransition(async () => {
+      const res = await fetchNotificationsPage(nextFilter, nextPage, pageSize);
+      if (res.error || !res.data) {
+        setErrorMsg(res.error ?? "Failed to load notifications.");
+        return;
+      }
+      setItems(res.data.items);
+      setUnreadCount(res.data.unreadCount);
+      setTotalCount(res.data.totalCount);
+      setPage(res.data.page);
+      setActiveTab(res.data.activeFilter);
+    });
+  }
 
   function handleMarkRead(recipientId: string) {
     setErrorMsg(null);
@@ -73,10 +90,15 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
       }
       const nowIso = new Date().toISOString();
       setItems((prev) =>
-        prev.map((item) =>
-          item.recipientId === recipientId ? { ...item, readAt: nowIso } : item,
-        ),
+        activeTab === "unread"
+          ? prev.filter((item) => item.recipientId !== recipientId)
+          : prev.map((item) =>
+              item.recipientId === recipientId
+                ? { ...item, readAt: nowIso }
+                : item,
+            ),
       );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
     });
   }
 
@@ -90,16 +112,19 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
       }
       const nowIso = new Date().toISOString();
       setItems((prev) =>
-        prev.map((item) => ({
-          ...item,
-          readAt: item.readAt ?? nowIso,
-        })),
+        activeTab === "unread"
+          ? []
+          : prev.map((item) => ({
+              ...item,
+              readAt: item.readAt ?? nowIso,
+            })),
       );
+      setUnreadCount(0);
     });
   }
 
-  const tabs: { id: FilterTab; label: string }[] = [
-    { id: "all", label: `All (${items.length})` },
+  const tabs: { id: NotificationFilterTab; label: string }[] = [
+    { id: "all", label: "All" },
     { id: "unread", label: `Unread (${unreadCount})` },
     { id: "learning", label: "Learning" },
     { id: "track_pod", label: "Track & Pod" },
@@ -177,7 +202,8 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id)}
+            disabled={isPending}
+            onClick={() => loadPage(tab.id, 1)}
             className={cn(
               "rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
               activeTab === tab.id
@@ -191,7 +217,7 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
       </div>
 
       {/* Notifications List */}
-      {filteredItems.length === 0 ? (
+      {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
           <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
             <Sparkles className="size-6" aria-hidden="true" />
@@ -209,7 +235,7 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredItems.map((item) => {
+          {items.map((item) => {
             const isUnread = !item.readAt;
             const badgeStyle =
               CATEGORY_BADGE_STYLES[item.category] ??
@@ -287,6 +313,39 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
               </div>
             );
           })}
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600">
+              <span>
+                Page {page} of {totalPages} ({totalCount} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending || page <= 1}
+                  onClick={() => loadPage(activeTab, page - 1)}
+                  className="gap-1 text-xs"
+                >
+                  <ChevronLeft className="size-3.5" aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending || page >= totalPages}
+                  onClick={() => loadPage(activeTab, page + 1)}
+                  className="gap-1 text-xs"
+                >
+                  Next
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

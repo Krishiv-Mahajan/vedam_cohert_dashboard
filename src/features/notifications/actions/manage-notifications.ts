@@ -4,15 +4,42 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canDispatchNotifications } from "@/features/administration/utils/admin-authorization";
+import { getNotificationsInbox } from "../queries/get-notifications-inbox";
 import type {
   DispatchAudienceType,
   NotificationCategory,
+  NotificationFilterTab,
+  NotificationsInboxData,
 } from "../types/notifications";
 
 export interface ActionResult {
   success: boolean;
   error?: string;
   recipientCount?: number;
+}
+
+const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
+
+function isValidSameOriginDeepLink(value: string): boolean {
+  return SAME_ORIGIN_DEEP_LINK_REGEX.test(value);
+}
+
+export async function fetchNotificationsPage(
+  filter: NotificationFilterTab,
+  page: number,
+  pageSize = 25,
+): Promise<{ data: NotificationsInboxData | null; error: string | null }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { data: null, error: "You must be signed in." };
+  }
+
+  return getNotificationsInbox(supabase, user.id, { filter, page, pageSize });
 }
 
 export async function markNotificationRead(
@@ -92,6 +119,7 @@ export interface DispatchNotificationInput {
   body: string;
   category: NotificationCategory;
   audienceType: DispatchAudienceType;
+  requestId: string;
   cohortId?: string | null;
   trackId?: string | null;
   podId?: string | null;
@@ -118,6 +146,14 @@ export async function dispatchNotification(
   const title = input.title?.trim() ?? "";
   const body = input.body?.trim() ?? "";
   const deepLink = input.deepLink?.trim() || null;
+  const requestId = input.requestId?.trim() ?? "";
+
+  if (!requestId) {
+    return {
+      success: false,
+      error: "Missing idempotency requestId.",
+    };
+  }
 
   if (title.length < 1 || title.length > 200) {
     return {
@@ -141,18 +177,26 @@ export async function dispatchNotification(
     return { success: false, error: "Invalid target audience." };
   }
 
-  if (input.audienceType === "track" && !input.trackId) {
-    return { success: false, error: "Please select a target track." };
+  if (input.audienceType === "all_enrolled" && !input.cohortId) {
+    return { success: false, error: "Please select a target cohort." };
+  }
+
+  if (input.audienceType === "track" && (!input.cohortId || !input.trackId)) {
+    return {
+      success: false,
+      error: "Please select both a target cohort and track.",
+    };
   }
 
   if (input.audienceType === "pod" && !input.podId) {
     return { success: false, error: "Please select a target pod." };
   }
 
-  if (deepLink !== null && !deepLink.startsWith("/")) {
+  if (deepLink !== null && !isValidSameOriginDeepLink(deepLink)) {
     return {
       success: false,
-      error: "Optional deep link must be an internal path starting with '/'.",
+      error:
+        "Optional deep link must be a strict same-origin path starting with a single '/'.",
     };
   }
 
@@ -182,6 +226,7 @@ export async function dispatchNotification(
       p_body: string;
       p_category: string;
       p_audience_type: string;
+      p_request_id: string;
       p_cohort_id: string | null;
       p_track_id: string | null;
       p_pod_id: string | null;
@@ -196,6 +241,7 @@ export async function dispatchNotification(
     p_body: body,
     p_category: input.category,
     p_audience_type: input.audienceType,
+    p_request_id: requestId,
     p_cohort_id: input.cohortId || null,
     p_track_id: input.trackId || null,
     p_pod_id: input.podId || null,

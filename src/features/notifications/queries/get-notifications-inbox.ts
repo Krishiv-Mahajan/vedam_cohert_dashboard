@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import type {
+  NotificationFilterTab,
   NotificationInboxItem,
   NotificationsInboxData,
 } from "../types/notifications";
@@ -22,34 +23,63 @@ interface RawRecipientRow {
   } | null;
 }
 
+export interface GetNotificationsInboxOptions {
+  filter?: NotificationFilterTab;
+  page?: number;
+  pageSize?: number;
+}
+
 export async function getNotificationsInbox(
   supabase: SupabaseClient<Database>,
   userId: string,
+  options: GetNotificationsInboxOptions = {},
 ): Promise<{ data: NotificationsInboxData | null; error: string | null }> {
-  const [{ data: rows, error }, { data: d09Row }] = await Promise.all([
+  const filter: NotificationFilterTab = options.filter ?? "all";
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 25));
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let listQuery = supabase
+    .from("notification_recipients")
+    .select(
+      `
+      id,
+      notification_id,
+      read_at,
+      created_at,
+      notification:notifications!inner (
+        id,
+        title,
+        neutral_preview,
+        body,
+        category,
+        sensitivity,
+        deep_link,
+        created_at
+      )
+    `,
+      { count: "exact" },
+    )
+    .eq("user_id", userId);
+
+  if (filter === "unread") {
+    listQuery = listQuery.is("read_at", null);
+  } else if (filter !== "all") {
+    listQuery = listQuery.eq("notification.category", filter);
+  }
+
+  const [
+    { data: rows, count: totalCount, error },
+    { count: unreadCount },
+    { data: d09Row },
+  ] = await Promise.all([
+    listQuery.order("created_at", { ascending: false }).range(from, to),
     supabase
       .from("notification_recipients")
-      .select(
-        `
-        id,
-        notification_id,
-        read_at,
-        created_at,
-        notification:notifications (
-          id,
-          title,
-          neutral_preview,
-          body,
-          category,
-          sensitivity,
-          deep_link,
-          created_at
-        )
-      `,
-      )
+      .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(100),
+      .is("read_at", null),
     supabase
       .from("policy_decisions")
       .select("status")
@@ -66,13 +96,9 @@ export async function getNotificationsInbox(
 
   const typedRows = (rows ?? []) as unknown as RawRecipientRow[];
   const items: NotificationInboxItem[] = [];
-  let unreadCount = 0;
 
   for (const row of typedRows) {
     if (!row.notification) continue;
-    if (!row.read_at) {
-      unreadCount += 1;
-    }
     items.push({
       recipientId: row.id,
       notificationId: row.notification.id,
@@ -96,7 +122,11 @@ export async function getNotificationsInbox(
   return {
     data: {
       items,
-      unreadCount,
+      unreadCount: unreadCount ?? 0,
+      totalCount: totalCount ?? items.length,
+      page,
+      pageSize,
+      activeFilter: filter,
       isD09Resolved: d09Row?.status === "resolved",
     },
     error: null,

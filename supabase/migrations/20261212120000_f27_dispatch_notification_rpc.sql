@@ -1,10 +1,13 @@
 -- F27: Notification dispatch RPC and dispatcher read policy for A05 (/admin/notifications)
 
+drop function if exists public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, text);
+
 create or replace function public.dispatch_notification(
   p_title text,
   p_body text,
   p_category text,
   p_audience_type text,
+  p_request_id uuid,
   p_cohort_id uuid default null,
   p_track_id uuid default null,
   p_pod_id uuid default null,
@@ -23,25 +26,21 @@ declare
   v_audience text := trim(coalesce(p_audience_type, ''));
   v_deep_link text := nullif(trim(coalesce(p_deep_link, '')), '');
   v_preview text;
+  v_event_key text;
   v_notification_id uuid;
   v_recipient_count integer := 0;
+  v_resolved_cohort_id uuid := p_cohort_id;
+  v_pod_cohort_id uuid;
+  v_pod_track_id uuid;
+  v_pod_status public.pod_status;
   v_can_dispatch boolean := false;
 begin
   if v_actor is null then
     raise exception 'Authentication required';
   end if;
 
-  select exists (
-    select 1
-    from public.role_grants rg
-    where rg.user_id = v_actor
-      and rg.status = 'active'
-      and rg.role in ('community_publisher', 'governance', 'platform_admin')
-      and (rg.valid_until is null or rg.valid_until > now())
-  ) into v_can_dispatch;
-
-  if not v_can_dispatch then
-    raise exception 'Insufficient permissions to dispatch notifications';
+  if p_request_id is null then
+    raise exception 'p_request_id is required for idempotent dispatch';
   end if;
 
   if char_length(v_title) < 1 or char_length(v_title) > 200 then
@@ -60,8 +59,112 @@ begin
     raise exception 'Invalid audience type';
   end if;
 
-  if v_deep_link is not null and v_deep_link !~ '^/' then
-    raise exception 'Deep link must be an internal path starting with /';
+  -- Strict same-origin relative path check (rejects //, /\, and schemes)
+  if v_deep_link is not null and v_deep_link !~ '^/([^/\\]|$)' then
+    raise exception 'Deep link must be a strict same-origin path starting with a single /';
+  end if;
+
+  -- Resolve & validate target scope
+  if v_audience = 'all_enrolled' then
+    if v_resolved_cohort_id is null then
+      raise exception 'cohort_id is required for all_enrolled audience';
+    end if;
+  elsif v_audience = 'track' then
+    if v_resolved_cohort_id is null or p_track_id is null then
+      raise exception 'cohort_id and track_id are required for track audience';
+    end if;
+    if not exists (
+      select 1
+      from public.cohort_tracks ct
+      where ct.cohort_id = v_resolved_cohort_id
+        and ct.track_id = p_track_id
+    ) then
+      raise exception 'Track does not belong to the specified cohort';
+    end if;
+  elsif v_audience = 'pod' then
+    if p_pod_id is null then
+      raise exception 'pod_id is required for pod audience';
+    end if;
+    select p.cohort_id, ct.track_id, p.status
+    into v_pod_cohort_id, v_pod_track_id, v_pod_status
+    from public.pods p
+    join public.cohort_tracks ct
+      on ct.id = p.cohort_track_id
+     and ct.cohort_id = p.cohort_id
+    where p.id = p_pod_id;
+
+    if v_pod_cohort_id is null then
+      raise exception 'Target pod not found';
+    end if;
+    if v_pod_status <> 'active' then
+      raise exception 'Target pod is not active';
+    end if;
+    if p_cohort_id is not null and v_pod_cohort_id <> p_cohort_id then
+      raise exception 'Target pod does not belong to the specified cohort';
+    end if;
+    if p_track_id is not null and v_pod_track_id <> p_track_id then
+      raise exception 'Target pod does not belong to the specified track';
+    end if;
+    v_resolved_cohort_id := v_pod_cohort_id;
+  end if;
+
+  -- Enforce grant scope and full validity window (revoked_at, valid_from, valid_until)
+  select exists (
+    select 1
+    from public.role_grants rg
+    where rg.user_id = v_actor
+      and rg.status = 'active'
+      and rg.revoked_at is null
+      and rg.valid_from <= now()
+      and (rg.valid_until is null or rg.valid_until > now())
+      and rg.role in ('community_publisher', 'governance', 'platform_admin')
+      and (
+        rg.scope_type = 'global'
+        or (
+          v_audience in ('all_enrolled', 'track', 'pod')
+          and rg.scope_type = 'cohort'
+          and rg.scope_id = v_resolved_cohort_id
+        )
+        or (
+          v_audience = 'track'
+          and rg.scope_type = 'track'
+          and rg.scope_id = p_track_id
+        )
+        or (
+          v_audience = 'pod'
+          and rg.scope_type = 'track'
+          and rg.scope_id = v_pod_track_id
+        )
+        or (
+          v_audience = 'pod'
+          and rg.scope_type = 'pod'
+          and rg.scope_id = p_pod_id
+        )
+      )
+  ) into v_can_dispatch;
+
+  if not v_can_dispatch then
+    raise exception 'Insufficient permissions or out-of-scope grant for notification dispatch';
+  end if;
+
+  -- Idempotency check scoped to caller + p_request_id
+  v_event_key := 'announcement:' || v_actor::text || ':' || p_request_id::text;
+
+  select n.id
+  into v_notification_id
+  from public.notifications n
+  where n.event_key = v_event_key;
+
+  if v_notification_id is not null then
+    select count(*)::integer
+    into v_recipient_count
+    from public.notification_recipients nr
+    where nr.notification_id = v_notification_id;
+
+    return jsonb_build_object(
+      'notification_id', v_notification_id,
+      'recipient_count', v_recipient_count
+    );
   end if;
 
   v_preview := left(v_body, 280);
@@ -78,7 +181,7 @@ begin
     entity_table,
     cohort_id
   ) values (
-    'announcement:' || gen_random_uuid()::text,
+    v_event_key,
     v_category,
     v_title,
     v_preview,
@@ -87,7 +190,7 @@ begin
     v_deep_link,
     false,
     'announcement_dispatch',
-    p_cohort_id
+    v_resolved_cohort_id
   )
   returning id into v_notification_id;
 
@@ -96,34 +199,35 @@ begin
     select distinct v_notification_id, cm.user_id
     from public.cohort_memberships cm
     where cm.status = 'active'
-      and (p_cohort_id is null or cm.cohort_id = p_cohort_id)
+      and cm.cohort_id = v_resolved_cohort_id
     on conflict (notification_id, user_id) do nothing;
   elsif v_audience = 'track' then
-    if p_track_id is null then
-      raise exception 'track_id is required for track audience';
-    end if;
     insert into public.notification_recipients (notification_id, user_id)
     select distinct v_notification_id, cm.user_id
     from public.cohort_memberships cm
     where cm.status = 'active'
+      and cm.cohort_id = v_resolved_cohort_id
       and cm.primary_track_id = p_track_id
-      and (p_cohort_id is null or cm.cohort_id = p_cohort_id)
     on conflict (notification_id, user_id) do nothing;
   elsif v_audience = 'pod' then
-    if p_pod_id is null then
-      raise exception 'pod_id is required for pod audience';
-    end if;
     insert into public.notification_recipients (notification_id, user_id)
-    select distinct v_notification_id, pm.user_id
-    from public.pod_members pm
+    select distinct v_notification_id, cm.user_id
+    from public.pod_memberships pm
+    join public.cohort_memberships cm
+      on cm.id = pm.membership_id
+     and cm.cohort_id = pm.cohort_id
     where pm.pod_id = p_pod_id
-      and pm.left_at is null
+      and pm.status = 'active'
+      and pm.ended_at is null
+      and cm.status = 'active'
     on conflict (notification_id, user_id) do nothing;
   elsif v_audience = 'staff' then
     insert into public.notification_recipients (notification_id, user_id)
     select distinct v_notification_id, rg.user_id
     from public.role_grants rg
     where rg.status = 'active'
+      and rg.revoked_at is null
+      and rg.valid_from <= now()
       and (rg.valid_until is null or rg.valid_until > now())
     on conflict (notification_id, user_id) do nothing;
   end if;
@@ -163,9 +267,10 @@ begin
       'category', v_category,
       'audience_type', v_audience,
       'recipient_count', v_recipient_count,
-      'cohort_id', p_cohort_id,
+      'cohort_id', v_resolved_cohort_id,
       'track_id', p_track_id,
-      'pod_id', p_pod_id
+      'pod_id', p_pod_id,
+      'request_id', p_request_id
     )
   );
 
@@ -176,8 +281,10 @@ begin
 end;
 $$;
 
-revoke all on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, text) from public;
-grant execute on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, text) to authenticated;
+revoke all on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, uuid, text) from public;
+grant execute on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, uuid, text) to authenticated;
+
+drop policy if exists "notifications: dispatchers read announcements" on public.notifications;
 
 create policy "notifications: dispatchers read announcements"
 on public.notifications for select to authenticated
@@ -188,7 +295,16 @@ using (
     from public.role_grants rg
     where rg.user_id = (select auth.uid())
       and rg.status = 'active'
-      and rg.role in ('community_publisher', 'governance', 'platform_admin')
+      and rg.revoked_at is null
+      and rg.valid_from <= now()
       and (rg.valid_until is null or rg.valid_until > now())
+      and rg.role in ('community_publisher', 'governance', 'platform_admin')
+      and (
+        rg.scope_type = 'global'
+        or (
+          rg.scope_type = 'cohort'
+          and rg.scope_id = notifications.cohort_id
+        )
+      )
   )
 );

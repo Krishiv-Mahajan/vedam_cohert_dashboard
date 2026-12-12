@@ -1,6 +1,9 @@
 export type NotificationCategory =
   "learning" | "track_pod" | "rewards" | "announcement";
 
+export type NotificationFilterTab =
+  "all" | "unread" | "learning" | "track_pod" | "rewards" | "announcement";
+
 export type DispatchAudienceType = "all_enrolled" | "track" | "pod" | "staff";
 
 export interface NotificationInboxItem {
@@ -19,6 +22,10 @@ export interface NotificationInboxItem {
 export interface NotificationsInboxData {
   items: NotificationInboxItem[];
   unreadCount: number;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  activeFilter: NotificationFilterTab;
   isD09Resolved: boolean;
 }
 
@@ -44,4 +51,5 @@ export interface NotificationDispatchDeskData {
   pods: DispatchAudienceOption[];
   history: NotificationDispatchHistoryItem[];
   isD09Resolved: boolean;
+  lookupError: string | null;
 }

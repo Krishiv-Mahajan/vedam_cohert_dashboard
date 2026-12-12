@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Info, Megaphone, Send, Users } from "lucide-react";
+import { AlertTriangle, Info, Megaphone, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dispatchNotification } from "../actions/manage-notifications";
 import type {
@@ -14,6 +14,8 @@ import type {
 interface NotificationDispatchDeskProps {
   initialData: NotificationDispatchDeskData;
 }
+
+const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
 
 export function NotificationDispatchDesk({
   initialData,
@@ -28,6 +30,7 @@ export function NotificationDispatchDesk({
   const [trackId, setTrackId] = useState(initialData.tracks[0]?.id ?? "");
   const [podId, setPodId] = useState(initialData.pods[0]?.id ?? "");
   const [deepLink, setDeepLink] = useState("");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const [history, setHistory] = useState<NotificationDispatchHistoryItem[]>(
     initialData.history,
@@ -38,9 +41,35 @@ export function NotificationDispatchDesk({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const missingCohortScope =
+    (audienceType === "all_enrolled" || audienceType === "track") && !cohortId;
+  const missingPodScope = audienceType === "pod" && !podId;
+  const isSendBlocked =
+    Boolean(initialData.lookupError) || missingCohortScope || missingPodScope;
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFeedback(null);
+
+    if (isSendBlocked) {
+      setFeedback({
+        type: "error",
+        message:
+          initialData.lookupError ||
+          "Please select a valid target scope before dispatching.",
+      });
+      return;
+    }
+
+    const trimmedDeepLink = deepLink.trim();
+    if (trimmedDeepLink && !SAME_ORIGIN_DEEP_LINK_REGEX.test(trimmedDeepLink)) {
+      setFeedback({
+        type: "error",
+        message:
+          "Optional deep link must be a strict same-origin path starting with a single '/'.",
+      });
+      return;
+    }
 
     startTransition(async () => {
       const res = await dispatchNotification({
@@ -48,10 +77,11 @@ export function NotificationDispatchDesk({
         body,
         category,
         audienceType,
+        requestId,
         cohortId: cohortId || null,
         trackId: audienceType === "track" ? trackId : null,
         podId: audienceType === "pod" ? podId : null,
-        deepLink: deepLink.trim() || null,
+        deepLink: trimmedDeepLink || null,
       });
 
       if (!res.success) {
@@ -67,7 +97,7 @@ export function NotificationDispatchDesk({
         title: title.trim(),
         category,
         neutralPreview: body.trim().slice(0, 280),
-        deepLink: deepLink.trim() || null,
+        deepLink: trimmedDeepLink || null,
         cohortId: cohortId || null,
         createdAt: new Date().toISOString(),
       };
@@ -76,6 +106,7 @@ export function NotificationDispatchDesk({
       setTitle("");
       setBody("");
       setDeepLink("");
+      setRequestId(crypto.randomUUID());
       setFeedback({
         type: "success",
         message: `Announcement dispatched via in-app channel to ${res.recipientCount ?? 0} recipient(s).`,
@@ -118,6 +149,21 @@ export function NotificationDispatchDesk({
             : "disabled and policy-gated until Decision D09 is resolved."}
         </div>
       </div>
+
+      {/* Scope Lookup Error Banner */}
+      {initialData.lookupError && (
+        <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          <AlertTriangle
+            className="mt-0.5 size-4 shrink-0 text-rose-600"
+            aria-hidden="true"
+          />
+          <div>
+            <span className="font-semibold">Scope Lookup Failed:</span>{" "}
+            {initialData.lookupError}. Dispatching is disabled until target
+            cohorts, tracks, and pods load cleanly.
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* Compose Form */}
@@ -179,22 +225,26 @@ export function NotificationDispatchDesk({
             </div>
           </div>
 
-          {audienceType !== "staff" && initialData.cohorts.length > 0 && (
+          {audienceType !== "staff" && (
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Cohort Scope (Optional)
+                Cohort Scope
               </label>
               <select
                 value={cohortId}
                 onChange={(e) => setCohortId(e.target.value)}
+                required={audienceType !== "pod"}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-primary focus:outline-none"
               >
-                <option value="">All Active Cohorts</option>
-                {initialData.cohorts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {initialData.cohorts.length === 0 ? (
+                  <option value="">No cohorts available</option>
+                ) : (
+                  initialData.cohorts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           )}
@@ -285,7 +335,7 @@ export function NotificationDispatchDesk({
           <div className="pt-2">
             <Button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || isSendBlocked}
               className="gap-1.5 text-xs font-semibold"
             >
               <Send className="size-3.5" aria-hidden="true" />

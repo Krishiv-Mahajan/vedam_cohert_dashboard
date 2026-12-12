@@ -7,6 +7,8 @@ import {
 import { resolveNavigation } from "@/components/layout/resolve-navigation";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 
+const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
+
 function makeAuth(
   roles: Array<{
     role: string;
@@ -40,7 +42,7 @@ function makeAuth(
   } as unknown as UserAuthorizationResult;
 }
 
-describe("Module 09: Notifications & Settings RBAC and Navigation", () => {
+describe("Module 09: Notifications & Settings RBAC, Navigation, and Validation", () => {
   it("allows community_publisher, governance, and platform_admin to dispatch notifications", () => {
     assert.equal(
       canDispatchNotifications(
@@ -100,7 +102,7 @@ describe("Module 09: Notifications & Settings RBAC and Navigation", () => {
     assert.equal(canAccessSystemAdmin(makeAuth([], true)), false);
   });
 
-  it("registers /notifications for all users and /admin/notifications only for dispatchers", () => {
+  it("registers /notifications for authorized users and /admin/notifications only for dispatchers", () => {
     const studentNav = resolveNavigation(makeAuth([], true));
     assert.ok(
       studentNav.primaryItems.some((item) => item.href === "/notifications"),
@@ -123,5 +125,13 @@ describe("Module 09: Notifications & Settings RBAC and Navigation", () => {
         (item) => item.href === "/admin/notifications",
       ),
     );
+  });
+
+  it("validates strict same-origin deep links and rejects protocol-relative URLs", () => {
+    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/app/missions"), true);
+    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/"), true);
+    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("//evil.com"), false);
+    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/\\evil.com"), false);
+    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("https://evil.com"), false);
   });
 });

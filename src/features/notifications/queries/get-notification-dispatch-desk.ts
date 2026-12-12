@@ -9,16 +9,16 @@ export async function getNotificationDispatchDesk(
   error: string | null;
 }> {
   const [
-    { data: cohortsData },
-    { data: tracksData },
-    { data: podsData },
+    { data: cohortsData, error: cohortsError },
+    { data: tracksData, error: tracksError },
+    { data: podsData, error: podsError },
     { data: historyData, error: historyError },
     { data: d09Row },
   ] = await Promise.all([
     supabase
       .from("cohorts")
       .select("id, name")
-      .order("starts_on", { ascending: false })
+      .order("intake_number", { ascending: false })
       .limit(20),
     supabase
       .from("tracks")
@@ -53,6 +53,12 @@ export async function getNotificationDispatchDesk(
     };
   }
 
+  const lookupErrors = [
+    cohortsError ? `Cohorts: ${cohortsError.message}` : null,
+    tracksError ? `Tracks: ${tracksError.message}` : null,
+    podsError ? `Pods: ${podsError.message}` : null,
+  ].filter(Boolean);
+
   return {
     data: {
       cohorts: (cohortsData ?? []).map((c) => ({ id: c.id, name: c.name })),
@@ -72,6 +78,7 @@ export async function getNotificationDispatchDesk(
         createdAt: h.created_at,
       })),
       isD09Resolved: d09Row?.status === "resolved",
+      lookupError: lookupErrors.length > 0 ? lookupErrors.join(" | ") : null,
     },
     error: null,
   };
