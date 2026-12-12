@@ -1082,6 +1082,7 @@ export type Database = {
           proposed_amount: number;
           session_id: string | null;
           status: Database["public"]["Enums"]["budget_status"];
+          proposal_revision: number | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -1098,6 +1099,7 @@ export type Database = {
           proposed_amount: number;
           session_id?: string | null;
           status?: Database["public"]["Enums"]["budget_status"];
+          proposal_revision?: number | null;
           updated_at?: string;
         };
         Update: {
@@ -1113,6 +1115,7 @@ export type Database = {
           proposed_amount?: number;
           session_id?: string | null;
           status?: Database["public"]["Enums"]["budget_status"];
+          proposal_revision?: number | null;
           updated_at?: string;
         };
         Relationships: [
@@ -4928,6 +4931,7 @@ export type Database = {
           status: Database["public"]["Enums"]["quote_status"];
           submitted_by: string;
           total_amount: number;
+          proposal_revision: number | null;
           updated_at: string;
           vendor: string;
         };
@@ -4942,6 +4946,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"];
           submitted_by: string;
           total_amount: number;
+          proposal_revision?: number | null;
           updated_at?: string;
           vendor: string;
         };
@@ -4955,6 +4960,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"];
           submitted_by?: string;
           total_amount?: number;
+          proposal_revision?: number | null;
           updated_at?: string;
           vendor?: string;
         };
@@ -7392,6 +7398,17 @@ export type Database = {
       };
       reserve_reward: {
         Args: { p_request_id: string; p_variant_id: string };
+        Returns: string;
+      };
+      save_procurement_proposal: {
+        Args: {
+          p_kind: string;
+          p_id: string;
+          p_parent: string | null;
+          p_expected: number;
+          p_action: string;
+          p_fields: Json;
+        };
         Returns: string;
       };
       reserve_reward_confirmed: {
