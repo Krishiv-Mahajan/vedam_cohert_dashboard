@@ -1,14 +1,23 @@
 # PR6 — F20 physical counts and stock reconciliation
 
-**Draft publication authorized — 9 December 2026. Contribution PR6.**
+**Ready-for-review audit. Contribution PR6 #40.**
 
-Worktree `vedam-stock-pr6`; branch `feat/f20-stock-reconciliation`.
-Based on PR5 `00ddbcc`. PR4 #35 is merged (`425a803`); PR5 #36 is open for
-review. **Merge PR5 first.** Draft target: `module/wallets-rewards`, title prefix
-`[PR6]`, label `PR6`. While PR5 is unmerged the module diff includes PR5; use
-[the PR6-only comparison](https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/compare/feat%2Ff20-inventory-receiving...feat%2Ff20-stock-reconciliation).
-Synchronize with PR5's actual merged result and verify standalone scope before
-marking ready. This draft does not authorize merging or hosted migrations.
+PR5 #36 merged at `befb87c`. PR6 includes that actual merge and targets
+`module/wallets-rewards` with a standalone stock reconciliation diff.
+
+Rechecked direct route access, scoped RPC authorization, independent review,
+immutable retry intent, stock locks, linked approval payloads, terms rollover,
+approved price, reservation snapshots and post-save cursor preservation.
+Adjustment controls now hide Apply if the approval link is missing or the
+reviewed count or counters are stale. Independent rejection remains available.
+The database still verifies the exact approval and stock under locks.
+
+Fresh validation passed 187 app/Auth tests, 473 targeted DB assertions,
+16 concurrency cases, 12 browser control checks, six live form journeys and
+45 proxy checks. Check, build, clean schema initialization, generated public
+types, security advisor and credential scan passed. The full DB run still
+reports seven existing fixture failures (29 files and 852 assertions).
+Full Google OAuth remains pending.
 
 ## Local compatibility update with PR5 review fixes — 11 December 2026
 

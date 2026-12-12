@@ -5,6 +5,7 @@ import { catalogueCursor } from "../types/catalogue";
 import {
   reconciliationQuery,
   stockSnapshotSchema,
+  stockSnapshot,
 } from "../types/reconciliation";
 import { InventoryForm } from "./inventory-form";
 import { updateReconciliation } from "../actions/update-reconciliation";
@@ -166,81 +167,99 @@ export default async function ReconciliationWorkspace({
           counters.
         </p>
         {!a.data?.length && <p>No stock exceptions on this page.</p>}
-        {a.data?.slice(0, 20).map((row) => (
-          <article key={row.id} className="space-y-3 rounded border p-4">
-            <h3 className="font-semibold">
-              {row.adjustment_type.replaceAll("_", " ")} · {row.quantity} units
-              · {row.status}
-            </h3>
-            <p>
-              Requested {row.requested_at} · {row.reason}
-            </p>
-            <p className="break-all">
-              Adjustment reference: {row.id}
-              {row.count_id ? ` · Physical count: ${row.count_id}` : ""}
-            </p>
-            <SnapshotText value={row.stock_snapshot} />
-            {row.approval_request_id ? (
-              <Link
-                className="underline"
-                href={`/approvals/${row.approval_request_id}`}
-              >
-                Open approval and evidence
-              </Link>
-            ) : (
+        {a.data?.slice(0, 20).map((row) => {
+          const snapshot = stockSnapshotSchema.safeParse(row.stock_snapshot);
+          const canApply =
+            Boolean(row.approval_request_id) &&
+            row.count_id === (current.data?.id ?? null) &&
+            current.data?.counted_by !== user.id &&
+            snapshot.success &&
+            JSON.stringify(stockSnapshot(snapshot.data)) ===
+              JSON.stringify(stockSnapshot(v));
+          return (
+            <article key={row.id} className="space-y-3 rounded border p-4">
+              <h3 className="font-semibold">
+                {row.adjustment_type.replaceAll("_", " ")} · {row.quantity}{" "}
+                units · {row.status}
+              </h3>
               <p>
-                Legacy adjustment has no linked operational approval and cannot
-                be applied through this flow.
+                Requested {row.requested_at} · {row.reason}
               </p>
-            )}
-            {row.status === "pending_check" ? (
-              row.requested_by !== user.id ? (
-                <InventoryForm
-                  key={JSON.stringify([row, v])}
-                  base={{ op: "stock_check", adjustmentId: row.id }}
-                  fields={[
-                    {
-                      name: "confirm",
-                      label: "Independent decision",
-                      type: "select",
-                      required: true,
-                      options: [
-                        { value: "false", label: "Reject this adjustment" },
-                        ...(!row.count_id ||
-                        current.data?.counted_by !== user.id
-                          ? [
-                              {
-                                value: "true",
-                                label:
-                                  "Apply the exact approved stock exception",
-                              },
-                            ]
-                          : []),
-                      ],
-                    },
-                    {
-                      name: "notes",
-                      label: "Independent stock-check notes",
-                      type: "textarea",
-                      required: true,
-                      maxLength: 2000,
-                    },
-                  ]}
-                  label="Record stock check"
-                  consent="I am not the requester and independently reviewed this decision. Applying a count adjustment also requires an independent count checker."
-                  submitAction={updateReconciliation}
-                  returnTo={href()}
-                />
+              <p className="break-all">
+                Adjustment reference: {row.id}
+                {row.count_id ? ` · Physical count: ${row.count_id}` : ""}
+              </p>
+              <SnapshotText value={row.stock_snapshot} />
+              {row.approval_request_id ? (
+                <Link
+                  className="underline"
+                  href={`/approvals/${row.approval_request_id}`}
+                >
+                  Open approval and evidence
+                </Link>
               ) : (
-                <p>Another authorized checker must decide this adjustment.</p>
-              )
-            ) : (
-              <p>
-                Checked {row.checked_at} · {row.check_notes}
-              </p>
-            )}
-          </article>
-        ))}
+                <p>
+                  Legacy adjustment has no linked operational approval and
+                  cannot be applied through this flow.
+                </p>
+              )}
+              {row.status === "pending_check" ? (
+                row.requested_by !== user.id ? (
+                  <>
+                    {!canApply && (
+                      <p>
+                        Application is unavailable. Review the linked approval,
+                        current count and stock snapshot. You can still reject
+                        this request.
+                      </p>
+                    )}
+                    <InventoryForm
+                      key={JSON.stringify([row, v, current.data?.id])}
+                      base={{ op: "stock_check", adjustmentId: row.id }}
+                      fields={[
+                        {
+                          name: "confirm",
+                          label: "Independent decision",
+                          type: "select",
+                          required: true,
+                          options: [
+                            { value: "false", label: "Reject this adjustment" },
+                            ...(canApply
+                              ? [
+                                  {
+                                    value: "true",
+                                    label:
+                                      "Apply the exact approved stock exception",
+                                  },
+                                ]
+                              : []),
+                          ],
+                        },
+                        {
+                          name: "notes",
+                          label: "Independent stock-check notes",
+                          type: "textarea",
+                          required: true,
+                          maxLength: 2000,
+                        },
+                      ]}
+                      label="Record stock check"
+                      consent="I am not the requester and independently reviewed this decision. Applying a count adjustment also requires an independent count checker."
+                      submitAction={updateReconciliation}
+                      returnTo={href()}
+                    />
+                  </>
+                ) : (
+                  <p>Another authorized checker must decide this adjustment.</p>
+                )
+              ) : (
+                <p>
+                  Checked {row.checked_at} · {row.check_notes}
+                </p>
+              )}
+            </article>
+          );
+        })}
         {(a.data?.length ?? 0) > 20 && (
           <Link
             className="underline"
