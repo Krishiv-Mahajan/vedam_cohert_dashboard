@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -37,20 +36,13 @@ export async function ProjectDraftsPage({
     redirect("/login?returnTo=/app/projects");
   }
 
-  const [params, memberships, community] = await Promise.all([
+  const [params, memberships] = await Promise.all([
     searchParams,
     db
       .from("cohort_memberships")
       .select("cohort:cohorts!cohort_memberships_cohort_id_fkey(id,name)")
       .eq("user_id", user.id)
       .in("status", ["active", "paused", "graduated"]),
-    db
-      .from("projects")
-      .select("id,name,status")
-      .in("status", discoverable)
-      .order("listed_at", { ascending: false })
-      .order("id")
-      .limit(30),
   ]);
 
   if (memberships.error) {
@@ -61,10 +53,11 @@ export async function ProjectDraftsPage({
   const cohorts = memberships.data.flatMap(({ cohort }) =>
     cohort ? [cohort] : [],
   );
+  const cohortIds = cohorts.map(({ id }) => id);
   const selectedId = z.uuid().safeParse(params.draft);
 
-  const [owned, listed] = await Promise.all([
-    cohorts.length
+  const [owned, community, listed] = await Promise.all([
+    cohortIds.length
       ? db
           .from("project_members")
           .select(
@@ -73,15 +66,23 @@ export async function ProjectDraftsPage({
           .eq("user_id", user.id)
           .eq("role", "owner")
           .is("left_at", null)
-          .in(
-            "project.cohort_id",
-            cohorts.map(({ id }) => id),
-          )
+          .in("project.cohort_id", cohortIds)
       : null,
-    selectedId.success
+    cohortIds.length
+      ? db
+          .from("projects")
+          .select("id,name,status")
+          .in("cohort_id", cohortIds)
+          .in("status", discoverable)
+          .order("listed_at", { ascending: false })
+          .order("id")
+          .limit(30)
+      : null,
+    cohortIds.length && selectedId.success
       ? db
           .from("projects")
           .select(fields)
+          .in("cohort_id", cohortIds)
           .in("status", discoverable)
           .eq("id", selectedId.data)
           .maybeSingle()
@@ -118,7 +119,7 @@ export async function ProjectDraftsPage({
   ]);
 
   const unavailable = params.draft !== undefined && !project;
-  const formId = draft?.id ?? randomUUID();
+  const formId = draft?.id ?? globalThis.crypto.randomUUID();
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -172,11 +173,11 @@ export async function ProjectDraftsPage({
             <h2 id="listed-projects" className="font-semibold">
               Recently listed projects
             </h2>
-            {community.error ? (
+            {community?.error ? (
               <p role="alert" className="mt-3 text-sm">
                 The project listing could not be loaded.
               </p>
-            ) : community.data.length ? (
+            ) : community?.data?.length ? (
               <ul className="mt-3 space-y-2">
                 {community.data.map((item) => (
                   <li key={item.id}>

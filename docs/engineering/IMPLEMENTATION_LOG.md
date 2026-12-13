@@ -2,6 +2,13 @@
 
 A chronological record of engineering implementation tasks, architectural decisions, testing outcomes, and remaining issues across all modules.
 
+## PR11 review follow-up — 2026-12-14
+
+- Scope cohort discovery in RLS and in both the dashboard list and deep-link queries. Test a same-cohort member, a member of another cohort, and a scoped staff reviewer against the normal read path. Apply this to F24 rubric lists and assessment evidence lookups in PR12.
+- Use Web Crypto for UUID generation in server components that can run on either Next.js runtime.
+- Verify revalidation paths against the route tree and the data each route reads. F11's issues and repository views both use eligibility, so approval and revocation refresh them.
+- Keep the authorization check inside the command that changes state. Exercise legacy RPCs directly, including unauthorized callers and stale review rounds, when a compatibility wrapper delegates to a privileged function.
+
 ## Local PR6 — F20 stock reconciliation (2026-12-06)
 
 - Created `vedam-stock-pr6` / `feat/f20-stock-reconciliation` from PR5 `5fb5df4`, including PR4's verified handover guard. PR4 #35 remains open; PR5 #36 remains draft. No PR6 commit, push, label or PR created. Future publication must reconcile their actual merged bases and use `[PR6]` / `PR6` against `module/wallets-rewards`.

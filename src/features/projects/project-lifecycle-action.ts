@@ -108,8 +108,11 @@ export async function submitProjectLifecycle(
 
   revalidatePath("/app/projects");
   revalidatePath("/work/projects");
-  revalidatePath("/work/repositories");
-  revalidatePath("/app/issues");
+  if (value.action === "approve" || value.action === "revoke") {
+    // F11's governance workspace and learner issue bank both use repository eligibility.
+    revalidatePath("/work/repositories");
+    revalidatePath("/app/issues");
+  }
   if (
     value.action === "review" ||
     value.action === "approve" ||

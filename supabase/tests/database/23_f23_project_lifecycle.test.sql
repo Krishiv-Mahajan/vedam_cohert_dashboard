@@ -16,7 +16,8 @@ insert into public.policy_versions (id, policy_id, version_number, status, confi
    'f2300000-0000-4000-8000-000000000002', 'f2300000-0000-4000-8000-000000000003', now(), now());
 
 insert into public.cohorts (id, code, name, intake_number, eligible_academic_years) values
-  ('f2300000-0000-4000-8000-000000000020', 'F23-TEST', 'Project incubation cohort', 1, array[1]::smallint[]);
+  ('f2300000-0000-4000-8000-000000000020', 'F23-TEST', 'Project incubation cohort', 1, array[1]::smallint[]),
+  ('f2300000-0000-4000-8000-000000000021', 'F23-OTHER', 'Other project cohort', 230021, array[1]::smallint[]);
 
 insert into public.applications (
   id, applicant_id, cohort_id, academic_year, status, consent_policy_version_id,
@@ -25,11 +26,14 @@ insert into public.applications (
   ('f2300000-0000-4000-8000-000000000030', 'f2300000-0000-4000-8000-000000000001', 'f2300000-0000-4000-8000-000000000020',
    1, 'accepted', 'f2300000-0000-4000-8000-000000000011', now(), 'f2300000-0000-4000-8000-000000000003', now()),
   ('f2300000-0000-4000-8000-000000000031', 'f2300000-0000-4000-8000-000000000002', 'f2300000-0000-4000-8000-000000000020',
-   1, 'accepted', 'f2300000-0000-4000-8000-000000000011', now(), 'f2300000-0000-4000-8000-000000000003', now());
+   1, 'accepted', 'f2300000-0000-4000-8000-000000000011', now(), 'f2300000-0000-4000-8000-000000000003', now()),
+  ('f2300000-0000-4000-8000-000000000032', 'f2300000-0000-4000-8000-000000000003', 'f2300000-0000-4000-8000-000000000021',
+   1, 'accepted', 'f2300000-0000-4000-8000-000000000011', now(), 'f2300000-0000-4000-8000-000000000002', now());
 
 insert into public.cohort_memberships (cohort_id, user_id, application_id, academic_year, status) values
   ('f2300000-0000-4000-8000-000000000020', 'f2300000-0000-4000-8000-000000000001', 'f2300000-0000-4000-8000-000000000030', 1, 'active'),
-  ('f2300000-0000-4000-8000-000000000020', 'f2300000-0000-4000-8000-000000000002', 'f2300000-0000-4000-8000-000000000031', 1, 'active');
+  ('f2300000-0000-4000-8000-000000000020', 'f2300000-0000-4000-8000-000000000002', 'f2300000-0000-4000-8000-000000000031', 1, 'active'),
+  ('f2300000-0000-4000-8000-000000000021', 'f2300000-0000-4000-8000-000000000003', 'f2300000-0000-4000-8000-000000000032', 1, 'active');
 
 insert into auth.users (id, email)
 select ('f2300000-0000-4000-8000-00000000000' || actor)::uuid, 'f23-staff-' || actor || '@example.test'
@@ -150,7 +154,13 @@ select throws_ok(
   '42501', 'Project is unavailable', 'A peer cannot request verification on behalf of the owner'
 );
 
+do $$ begin perform pg_temp.actor(3); end $$;
+select is((select count(*) from public.projects where id = pg_temp.project_id()), 0::bigint,
+  'A member of a different cohort cannot read a listed project by ID');
+
 do $$ begin perform pg_temp.actor(5); end $$;
+select is((select status::text from public.projects where id = pg_temp.project_id()), 'listed',
+  'An authorized repository-scoped reviewer can still read the listed project');
 select throws_ok(
   $$ select public.classify_repository(pg_temp.repo_id(), 'verified', 'Skip panel') $$,
   'P2307', 'Use the student project verification workflow for this repository', 'F11 cannot bypass the student project panel'
@@ -164,6 +174,14 @@ select is((select count(*) from public.get_project_review_queue()), 0::bigint,
 select throws_ok(
   $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Own review') $$,
   '42501', 'Project is unavailable', 'An owner with a technical grant cannot review their own project'
+);
+
+do $$ begin perform pg_temp.actor(3); end $$;
+select is((select count(*) from public.projects where id = pg_temp.project_id()), 0::bigint,
+  'A member of a different cohort cannot read a project awaiting verification');
+select throws_ok(
+  $$ select public.verify_project(pg_temp.project_id(), 'Cross-cohort legacy approval') $$,
+  '42501', 'Project is unavailable', 'The compatibility RPC rejects a caller without review scope'
 );
 
 do $$ begin perform pg_temp.actor(6); end $$;
@@ -234,6 +252,10 @@ end $$;
 select ok((select can_verify from public.get_project_review_queue() where id = pg_temp.project_id()),
   'The independent approver sees the current recommendation available');
 select throws_ok(
+  $$ select public.verify_project(pg_temp.project_id(), 'Legacy approval of current round') $$,
+  'P2301', 'Project has changed', 'The compatibility RPC cannot approve a newer round implicitly'
+);
+select throws_ok(
   $$ select public.verify_project(pg_temp.project_id(), 'Backdating attempt', now() - interval '1 minute') $$,
   '22023', 'Project verification takes effect at approval', 'The existing entry point rejects retroactive activation'
 );
@@ -255,6 +277,10 @@ select lives_ok(
   $$ select public.approve_project_verification(pg_temp.project_id(), 'Approved by independent lead', 3) $$,
   'A separate, scoped approver can activate verification'
 );
+do $$ begin perform pg_temp.actor(3); end $$;
+select is((select count(*) from public.projects where id = pg_temp.project_id()), 0::bigint,
+  'A member of a different cohort cannot read a verified project by ID');
+do $$ begin perform pg_temp.actor(5); end $$;
 select results_eq(
   $$ select status::text, verified_at from public.projects where id = pg_temp.project_id() $$,
   $$ select 'verified'::text, lower(effective_period) from public.repository_classifications
