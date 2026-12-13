@@ -6,8 +6,10 @@ import {
   describePullRequestState,
   getClaimStatusTone,
   isClaimOpen,
+  mapClaimRow,
   resolvePullRequestDisplay,
   sortTimeline,
+  type ClaimRowInput,
   type ContributionClaimStatus,
 } from "../types/claims";
 
@@ -203,11 +205,100 @@ function testPullRequestDisplay() {
   );
 }
 
+function testRowMapping() {
+  const row: ClaimRowInput = {
+    id: "claim-1",
+    status: "needs_evidence",
+    submitted_at: "2026-12-02T09:00:00.000Z",
+    created_at: "2026-12-01T09:00:00.000Z",
+    safe_explanation: "  Add the test output.  ",
+    pull_request_id: "pr-1",
+    curated_issues: {
+      title: "Fix the pagination cursor",
+      html_url: "https://github.com/acme/repo/issues/12",
+    },
+    pull_requests: {
+      number: 49,
+      title: "feat(05): ingest pull requests from GitHub (F12)",
+      html_url: "https://github.com/acme/repo/pull/49",
+      state: "merged",
+    },
+    claim_status_events: [
+      {
+        id: "event-2",
+        to_status: "needs_evidence",
+        safe_explanation: "Evidence requested.",
+        created_at: "2026-12-03T09:00:00.000Z",
+      },
+      {
+        id: "event-1",
+        to_status: "tracking",
+        safe_explanation: null,
+        created_at: "2026-12-01T09:00:00.000Z",
+      },
+    ],
+  };
+
+  const claim = mapClaimRow(row);
+
+  assert(
+    claim.statusLabel === "Needs evidence" &&
+      claim.statusTone === "warning" &&
+      claim.isOpen === true,
+    "Test 5a: a raw row maps its status through the same label table",
+  );
+
+  assert(
+    claim.timeline.length === 2 &&
+      claim.timeline[0].toStatus === "tracking" &&
+      claim.timeline[1].toStatus === "needs_evidence",
+    "Test 5b: snake_case status events map into an ordered timeline, not undefined entries",
+  );
+
+  assert(
+    claim.timeline[1].label === "Needs evidence" &&
+      claim.timeline[1].createdAt === "2026-12-03T09:00:00.000Z" &&
+      claim.timeline[1].explanation === "Evidence requested.",
+    "Test 5c: snake_case created_at and safe_explanation reach the timeline entry",
+  );
+
+  assert(
+    claim.pullRequest?.htmlUrl === "https://github.com/acme/repo/pull/49" &&
+      claim.pullRequestUnavailable === false,
+    "Test 5d: the pull request keeps its url and is marked visible",
+  );
+
+  assert(
+    claim.issueTitle === "Fix the pagination cursor" &&
+      claim.issueUrl === "https://github.com/acme/repo/issues/12",
+    "Test 5e: the linked issue is carried through",
+  );
+
+  assert(
+    claim.explanation === "Add the test output." &&
+      claim.submittedAt === "2026-12-02T09:00:00.000Z",
+    "Test 5f: the claim explanation is trimmed and the submitted date kept",
+  );
+
+  const hidden = mapClaimRow({
+    ...row,
+    pull_requests: null,
+    claim_status_events: null,
+  });
+  assert(
+    hidden.pullRequest === null &&
+      hidden.pullRequestUnavailable === true &&
+      hidden.timeline.length === 0,
+    "Test 5g: a row with no readable pull request and no events still maps cleanly",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
   testTimeline();
   testPullRequestDisplay();
+  testRowMapping();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

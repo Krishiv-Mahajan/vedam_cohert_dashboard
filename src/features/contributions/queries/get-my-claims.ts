@@ -1,37 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import {
-  buildTimeline,
-  describeClaimStatus,
-  getClaimStatusTone,
-  isClaimOpen,
-  resolvePullRequestDisplay,
-  type ClaimPullRequestState,
-  type ClaimTimelineEventInput,
-  type ContributionClaimStatus,
-  type MyClaim,
-  type MyClaimPullRequest,
-} from "../types/claims";
+import { mapClaimRow, type ClaimRowInput, type MyClaim } from "../types/claims";
 
 export interface MyClaimsResult {
   claims: MyClaim[];
   error: string | null;
-}
-
-interface ClaimRow {
-  id: string;
-  status: ContributionClaimStatus;
-  submitted_at: string | null;
-  created_at: string;
-  safe_explanation: string | null;
-  pull_request_id: string | null;
-  curated_issues: { title: string | null; html_url: string | null } | null;
-  pull_requests: {
-    number: number;
-    title: string;
-    html_url: string;
-    state: ClaimPullRequestState;
-  } | null;
-  claim_status_events: ClaimTimelineEventInput[] | null;
 }
 
 /**
@@ -93,50 +65,7 @@ export async function getMyClaims(): Promise<MyClaimsResult> {
     return { claims: [], error: "Could not load your contributions just now." };
   }
 
-  const rows = (data ?? []) as unknown as ClaimRow[];
+  const rows = (data ?? []) as unknown as ClaimRowInput[];
 
-  const claims: MyClaim[] = rows.map((row) => {
-    const pullRequest: MyClaimPullRequest | null = row.pull_requests
-      ? {
-          number: row.pull_requests.number,
-          title: row.pull_requests.title,
-          htmlUrl: row.pull_requests.html_url,
-          state: row.pull_requests.state,
-        }
-      : null;
-
-    const pullRequestDisplay = resolvePullRequestDisplay({
-      pullRequest,
-      pullRequestId: row.pull_request_id,
-    });
-
-    const timeline = buildTimeline(
-      (row.claim_status_events ?? []).map((event) => ({
-        id: event.id,
-        toStatus: event.toStatus,
-        createdAt: event.createdAt,
-        explanation: event.explanation,
-      })),
-    );
-
-    return {
-      id: row.id,
-      status: row.status,
-      statusLabel: describeClaimStatus(row.status),
-      statusTone: getClaimStatusTone(row.status),
-      isOpen: isClaimOpen(row.status),
-      createdAt: row.created_at,
-      submittedAt: row.submitted_at,
-      issueTitle: row.curated_issues?.title ?? null,
-      issueUrl: row.curated_issues?.html_url ?? null,
-      pullRequest: pullRequestDisplay.pullRequest,
-      pullRequestUnavailable: pullRequestDisplay.unavailable,
-      explanation: row.safe_explanation?.trim()
-        ? row.safe_explanation.trim()
-        : null,
-      timeline,
-    };
-  });
-
-  return { claims, error: null };
+  return { claims: rows.map(mapClaimRow), error: null };
 }

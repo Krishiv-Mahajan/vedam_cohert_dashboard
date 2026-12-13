@@ -147,3 +147,74 @@ export function describePullRequestState(state: ClaimPullRequestState): string {
   }
   return state === "closed" ? "Closed, not merged" : "Open";
 }
+
+/**
+ * The shape Supabase returns for the claim select. Column names stay in
+ * snake_case here, because that is what the select string asks for; the mapper
+ * below is the single place that converts them, so a rename cannot quietly
+ * leave the timeline blank.
+ */
+export interface ClaimRowInput {
+  id: string;
+  status: ContributionClaimStatus;
+  submitted_at: string | null;
+  created_at: string;
+  safe_explanation: string | null;
+  pull_request_id: string | null;
+  curated_issues: { title: string | null; html_url: string | null } | null;
+  pull_requests: {
+    number: number;
+    title: string;
+    html_url: string;
+    state: ClaimPullRequestState;
+  } | null;
+  claim_status_events: Array<{
+    id: string;
+    to_status: ContributionClaimStatus;
+    safe_explanation: string | null;
+    created_at: string;
+  }> | null;
+}
+
+export function mapClaimRow(row: ClaimRowInput): MyClaim {
+  const pullRequest: MyClaimPullRequest | null = row.pull_requests
+    ? {
+        number: row.pull_requests.number,
+        title: row.pull_requests.title,
+        htmlUrl: row.pull_requests.html_url,
+        state: row.pull_requests.state,
+      }
+    : null;
+
+  const pullRequestDisplay = resolvePullRequestDisplay({
+    pullRequest,
+    pullRequestId: row.pull_request_id,
+  });
+
+  const timeline = buildTimeline(
+    (row.claim_status_events ?? []).map((event) => ({
+      id: event.id,
+      toStatus: event.to_status,
+      createdAt: event.created_at,
+      explanation: event.safe_explanation,
+    })),
+  );
+
+  return {
+    id: row.id,
+    status: row.status,
+    statusLabel: describeClaimStatus(row.status),
+    statusTone: getClaimStatusTone(row.status),
+    isOpen: isClaimOpen(row.status),
+    createdAt: row.created_at,
+    submittedAt: row.submitted_at,
+    issueTitle: row.curated_issues?.title ?? null,
+    issueUrl: row.curated_issues?.html_url ?? null,
+    pullRequest: pullRequestDisplay.pullRequest,
+    pullRequestUnavailable: pullRequestDisplay.unavailable,
+    explanation: row.safe_explanation?.trim()
+      ? row.safe_explanation.trim()
+      : null,
+    timeline,
+  };
+}
