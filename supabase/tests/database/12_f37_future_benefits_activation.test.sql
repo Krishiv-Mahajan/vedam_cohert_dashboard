@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(55);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures & Setup
@@ -510,6 +510,13 @@ select throws_ok($$ select public.process_benefit_provider_failure(
   (select id from public.reward_reservations where request_id='req-pass-001'),
   'Provider revoked ticket after issue','fulfilled') $$,'42501',null,'Custodian cannot refund their own handover');
 
+-- The independent finance reviewer can still refund after the issuer leaves Rewards.
+reset role;
+update public.role_grants set status='revoked',revoked_at=now(),
+  revoked_by='00000000-0000-0000-0000-0000000000a1',revoke_reason='Benefit handoff fixture'
+where user_id='00000000-0000-0000-0000-0000000000c4' and role='rewards_custodian';
+set local role authenticated;
+
 -- Provider failure occurs post-fulfillment (e.g. ticket invalid at venue door)
 -- Finance lead c6 processes traceable refund (Separation of duties: c6 is not recipient b1 and not fulfiller c4)
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c6", "role": "authenticated"}';
@@ -535,6 +542,12 @@ select is(
   (select status from public.reward_reservations where request_id = 'req-pass-001'),
   'refunded'::public.reservation_status,
   'Test 27: Reservation 1 status set to refunded'
+);
+
+select results_eq(
+  $$ select fulfilled_by,refunded_by from public.reward_reservations where request_id='req-pass-001' $$,
+  $$ values ('00000000-0000-0000-0000-0000000000c4'::uuid,'00000000-0000-0000-0000-0000000000c6'::uuid) $$,
+  'The revoked issuer and independent recorder remain separate in the refund history'
 );
 
 select is(
@@ -567,7 +580,7 @@ values('42000000-0000-4000-8000-000000000099','41000000-0000-4000-8000-000000000
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select public.reserve_reward('42000000-0000-4000-8000-000000000099','pr9-merchandise-scope');
-set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c6","role":"authenticated"}';
 select throws_ok($$ select public.process_benefit_provider_failure(
   (select id from public.reward_reservations where request_id='pr9-merchandise-scope'),
   'Benefit command cannot release merchandise','reserved') $$,

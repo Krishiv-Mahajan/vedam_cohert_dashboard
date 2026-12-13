@@ -360,6 +360,7 @@ export function RewardsHub({
               canFulfill={canFulfill}
               canReleaseBenefit={canReleaseBenefit}
               canRefundBenefit={canRefundBenefit}
+              viewerId={viewerId}
               onRefresh={() => router.refresh()}
             />
           </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import React, { useState } from "react";
 import type { BenefitReservationItem } from "../types/benefits";
+import { BenefitReservationReference } from "./benefit-reservation-reference";
 import { ProviderFailureDialog } from "./provider-failure-dialog";
 
 interface MemberReservationsListProps {
@@ -11,6 +12,7 @@ interface MemberReservationsListProps {
   canFulfill?: boolean;
   canReleaseBenefit?: boolean;
   canRefundBenefit?: boolean;
+  viewerId?: string;
   onRefresh?: () => void;
 }
 
@@ -20,6 +22,7 @@ export function MemberReservationsList({
   canFulfill = false,
   canReleaseBenefit = false,
   canRefundBenefit = false,
+  viewerId,
   onRefresh,
 }: MemberReservationsListProps) {
   const [refundTarget, setRefundTarget] =
@@ -57,7 +60,10 @@ export function MemberReservationsList({
                   (canReleaseBenefit &&
                     (r.status === "reserved" ||
                       r.status === "ready_for_collection")) ||
-                  (canRefundBenefit && r.status === "fulfilled");
+                  (canRefundBenefit &&
+                    r.status === "fulfilled" &&
+                    viewerId !== r.userId &&
+                    viewerId !== r.fulfilledBy);
 
                 return (
                   <tr
@@ -82,8 +88,7 @@ export function MemberReservationsList({
                         )}
                       </div>
                       <div className="mt-0.5 text-[11px] text-gray-500">
-                        {r.variantLabel} • Request:{" "}
-                        <span className="font-mono">{r.requestId}</span>
+                        <BenefitReservationReference reservation={r} />
                       </div>
                     </td>
 

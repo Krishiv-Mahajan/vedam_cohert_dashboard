@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import type { BenefitReservationItem } from "../types/benefits";
+import { BenefitReservationReference } from "./benefit-reservation-reference";
 import { processBenefitProviderFailure } from "../actions/process-benefit-provider-failure";
 
 interface ProviderFailureDialogProps {
@@ -71,11 +72,19 @@ export function ProviderFailureDialog({
               Provider Failure Reconcile
             </span>
             <h2 className="mt-2 text-lg font-bold text-gray-900">
-              Process Traceable Refund
+              {isFulfilled
+                ? "Review benefit refund"
+                : "Review benefit hold release"}
             </h2>
-            <p className="text-xs text-gray-500">
-              {reservation.itemName} ({reservation.variantLabel})
-            </p>
+            <p className="text-xs text-gray-500">{reservation.itemName}</p>
+            {reservation.userName && (
+              <p className="text-xs text-gray-500">
+                Member {reservation.userName}
+              </p>
+            )}
+            <div className="text-xs text-gray-600">
+              <BenefitReservationReference reservation={reservation} />
+            </div>
           </div>
           <button
             type="button"

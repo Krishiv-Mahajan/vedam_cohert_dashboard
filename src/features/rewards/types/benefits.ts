@@ -180,6 +180,13 @@ export interface BenefitReservationItem {
   walletId: string;
   variantId: string;
   variantLabel: string;
+  variantSku: string | null;
+  issuedVariant: {
+    id: string;
+    label: string | null;
+    sku: string | null;
+  } | null;
+  fulfilledBy: string | null;
   itemName: string;
   vcPrice: number;
   status: ReservationStatus;
