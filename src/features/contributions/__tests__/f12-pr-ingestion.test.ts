@@ -1,0 +1,349 @@
+import {
+  buildPullRequestUpsert,
+  buildRepositoryUpsert,
+} from "../integrations/github/build-upsert-payload";
+import {
+  mapPullRequestState,
+  toResolvedPullRequest,
+  type GitHubPullRequestPayload,
+} from "../integrations/github/map-pull-request";
+import { parsePullRequestUrl } from "../integrations/github/parse-pr-url";
+import {
+  GitHubIngestionError,
+  GITHUB_FAILURE_MESSAGES,
+  GITHUB_FAILURE_STATUS,
+  ingestPullRequestInputSchema,
+  type ResolvedPullRequest,
+} from "../types/pull-requests";
+
+let passed = 0;
+let failed = 0;
+
+function assert(condition: boolean, message: string) {
+  if (condition) {
+    passed++;
+    console.log(`PASS: ${message}`);
+  } else {
+    failed++;
+    console.error(`FAIL: ${message}`);
+  }
+}
+
+const SYNCED_AT = "2026-12-14T00:00:00.000Z";
+
+function basePayload(): GitHubPullRequestPayload {
+  return {
+    id: 1748293011,
+    number: 47,
+    title: "chore(05): sync module/05 with development",
+    html_url:
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47",
+    state: "closed",
+    merged: true,
+    merged_at: "2026-12-13T19:30:00Z",
+    closed_at: "2026-12-13T19:30:00Z",
+    merge_commit_sha: "f2b949d0a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    user: { id: 1234567, login: "cynox-66" },
+    base: {
+      repo: {
+        id: 998877,
+        full_name: "Krishiv-Mahajan/vedam_cohert_dashboard",
+        html_url: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+        archived: false,
+      },
+    },
+  };
+}
+
+function testUrlParsing() {
+  const plain = parsePullRequestUrl(
+    "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47",
+  );
+  assert(
+    plain?.owner === "Krishiv-Mahajan" &&
+      plain.repo === "vedam_cohert_dashboard" &&
+      plain.number === 47,
+    "Test 1a: a plain pull request URL parses into owner, repo and number",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47/",
+    )?.number === 47,
+    "Test 1b: a trailing slash is accepted",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47#discussion_r1",
+    )?.number === 47,
+    "Test 1c: a fragment is accepted",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47?diff=split",
+    )?.number === 47,
+    "Test 1d: a query string is accepted",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "  https://www.github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47  ",
+    )?.number === 47,
+    "Test 1e: surrounding spaces and the www host are accepted",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "http://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/1",
+    )?.number === 1,
+    "Test 1f: http is accepted",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/issues/47",
+    ) === null,
+    "Test 1g: an issue URL is rejected",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47/files",
+    )?.number === 47,
+    "Test 1h: a link to the pull request files tab resolves to the same pull request",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47abc",
+    ) === null,
+    "Test 1h2: a number followed by junk is rejected",
+  );
+
+  assert(
+    parsePullRequestUrl("https://gitlab.com/a/b/pull/47") === null,
+    "Test 1i: a non-GitHub host is rejected",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/",
+    ) === null,
+    "Test 1j: a URL with no number is rejected",
+  );
+
+  assert(
+    parsePullRequestUrl(
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/0",
+    ) === null,
+    "Test 1k: pull request zero is rejected",
+  );
+
+  assert(
+    parsePullRequestUrl("") === null,
+    "Test 1l: an empty string is rejected",
+  );
+  assert(
+    parsePullRequestUrl(undefined) === null && parsePullRequestUrl(42) === null,
+    "Test 1m: non-string input is rejected",
+  );
+}
+
+function testStateMapping() {
+  assert(
+    mapPullRequestState({ state: "open" }) === "open",
+    "Test 2a: an open pull request maps to open",
+  );
+  assert(
+    mapPullRequestState({ state: "closed" }) === "closed",
+    "Test 2b: a closed pull request with no merge evidence maps to closed",
+  );
+  assert(
+    mapPullRequestState({ state: "closed", merged: true }) === "merged",
+    "Test 2c: the merged flag maps to merged",
+  );
+  assert(
+    mapPullRequestState({
+      state: "closed",
+      merged: false,
+      merged_at: "2026-12-13T19:30:00Z",
+    }) === "merged",
+    "Test 2d: merged_at alone is enough to map to merged",
+  );
+  assert(
+    mapPullRequestState({ state: "open", merged: false, merged_at: null }) ===
+      "open",
+    "Test 2e: an open pull request with null merge evidence stays open",
+  );
+}
+
+function testResolvedMapping() {
+  const resolved = toResolvedPullRequest(basePayload());
+
+  assert(
+    resolved.githubPrId === 1748293011 &&
+      resolved.number === 47 &&
+      resolved.authorGithubUserId === 1234567 &&
+      resolved.authorLogin === "cynox-66",
+    "Test 3a: identity fields survive normalization",
+  );
+
+  assert(
+    resolved.state === "merged" &&
+      resolved.mergedAt === "2026-12-13T19:30:00.000Z" &&
+      resolved.mergeCommitSha === "f2b949d0a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "Test 3b: merge evidence is preserved and timestamps are normalized to ISO",
+  );
+
+  assert(
+    resolved.repository.githubRepoId === 998877 &&
+      resolved.repository.fullName ===
+        "Krishiv-Mahajan/vedam_cohert_dashboard" &&
+      resolved.repository.isArchived === false,
+    "Test 3c: the repository identity is carried through",
+  );
+
+  const openPayload = basePayload();
+  openPayload.state = "open";
+  openPayload.merged = false;
+  openPayload.merged_at = null;
+  openPayload.closed_at = null;
+  const openResolved = toResolvedPullRequest(openPayload);
+  assert(
+    openResolved.state === "open" &&
+      openResolved.mergedAt === null &&
+      openResolved.closedAt === null,
+    "Test 3d: an unmerged pull request carries no merge evidence",
+  );
+
+  const archivedPayload = basePayload();
+  archivedPayload.base = {
+    repo: {
+      id: 998877,
+      full_name: "Krishiv-Mahajan/vedam_cohert_dashboard",
+      html_url: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+      archived: true,
+    },
+  };
+  assert(
+    toResolvedPullRequest(archivedPayload).repository.isArchived === true,
+    "Test 3e: an archived repository is recorded as archived",
+  );
+
+  let threw = false;
+  try {
+    toResolvedPullRequest({ ...basePayload(), user: null });
+  } catch (error) {
+    threw =
+      error instanceof GitHubIngestionError && error.failure === "unavailable";
+  }
+  assert(threw, "Test 3f: a payload with no author is refused, not guessed");
+
+  let repoThrew = false;
+  try {
+    toResolvedPullRequest({ ...basePayload(), base: { repo: null } });
+  } catch (error) {
+    repoThrew =
+      error instanceof GitHubIngestionError && error.failure === "unavailable";
+  }
+  assert(repoThrew, "Test 3g: a payload with no repository is refused");
+}
+
+function testUpsertPayloads() {
+  const resolved: ResolvedPullRequest = toResolvedPullRequest(basePayload());
+  const repository = buildRepositoryUpsert(resolved, SYNCED_AT);
+  const pullRequest = buildPullRequestUpsert(resolved, "repo-uuid", SYNCED_AT);
+
+  assert(
+    repository.github_repo_id === 998877 &&
+      repository.full_name === "Krishiv-Mahajan/vedam_cohert_dashboard" &&
+      repository.sync_status === "ok" &&
+      repository.last_synced_at === SYNCED_AT,
+    "Test 4a: the repository payload is keyed on github_repo_id",
+  );
+
+  assert(
+    pullRequest.repository_id === "repo-uuid" &&
+      pullRequest.github_pr_id === 1748293011 &&
+      pullRequest.number === 47 &&
+      pullRequest.state === "merged" &&
+      pullRequest.author_github_user_id === 1234567,
+    "Test 4b: the pull request payload carries the foreign key and identity",
+  );
+
+  assert(
+    pullRequest.merged_at === "2026-12-13T19:30:00.000Z" &&
+      pullRequest.last_sync_error === null &&
+      pullRequest.sync_status === "ok",
+    "Test 4c: merge evidence and sync status are written explicitly",
+  );
+
+  const openPayload = basePayload();
+  openPayload.state = "closed";
+  openPayload.merged = false;
+  openPayload.merged_at = null;
+  const openRow = buildPullRequestUpsert(
+    toResolvedPullRequest(openPayload),
+    "repo-uuid",
+    SYNCED_AT,
+  );
+  assert(
+    openRow.state === "closed" && openRow.merged_at === null,
+    "Test 4d: a closed and unmerged pull request writes no merged_at, which the table check requires",
+  );
+}
+
+function testFailureMapping() {
+  assert(
+    GITHUB_FAILURE_STATUS.invalid_url === 400 &&
+      GITHUB_FAILURE_STATUS.not_found === 404 &&
+      GITHUB_FAILURE_STATUS.gone === 410 &&
+      GITHUB_FAILURE_STATUS.rate_limited === 429 &&
+      GITHUB_FAILURE_STATUS.unavailable === 502,
+    "Test 5a: every failure maps to one HTTP status",
+  );
+
+  assert(
+    Object.values(GITHUB_FAILURE_MESSAGES).every(
+      (message) => message.length > 10 && !message.includes("SQL"),
+    ),
+    "Test 5b: every failure has a plain sentence a learner can act on",
+  );
+
+  const error = new GitHubIngestionError("rate_limited");
+  assert(
+    error.failure === "rate_limited" &&
+      error.message === GITHUB_FAILURE_MESSAGES.rate_limited &&
+      error.name === "GitHubIngestionError",
+    "Test 5c: the error carries its failure and its sentence",
+  );
+
+  assert(
+    ingestPullRequestInputSchema.safeParse({ url: "   " }).success === false &&
+      ingestPullRequestInputSchema.safeParse({ url: "x".repeat(501) })
+        .success === false &&
+      ingestPullRequestInputSchema.safeParse({
+        url: "https://github.com/a/b/pull/1",
+      }).success === true,
+    "Test 5d: the input schema rejects blank and oversized URLs and accepts a real one",
+  );
+}
+
+function main() {
+  testUrlParsing();
+  testStateMapping();
+  testResolvedMapping();
+  testUpsertPayloads();
+  testFailureMapping();
+
+  console.log(
+    `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
+  );
+  if (failed > 0) {
+    process.exit(1);
+  }
+}
+
+main();
