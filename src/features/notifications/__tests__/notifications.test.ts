@@ -127,15 +127,21 @@ describe("Module 09: Notifications & Settings RBAC, Navigation, and Validation",
     );
   });
 
-  it("validates strict same-origin deep links and rejects control chars and protocol-relative URLs", () => {
-    assert.equal(normalizeSafeInternalPath("/app/missions"), "/app/missions");
-    assert.equal(
-      normalizeSafeInternalPath("/app/missions?tab=active#top"),
-      "/app/missions?tab=active#top",
-    );
-    assert.equal(normalizeSafeInternalPath("/"), "/");
+  it("validates strict same-origin deep links and rejects control chars, dot-segment bypasses, and protocol-relative URLs", () => {
+    const validPaths = ["/app/missions", "/app/missions?tab=active#top", "/"];
+    for (const p of validPaths) {
+      const result = normalizeSafeInternalPath(p);
+      assert.equal(result, p);
+      assert.equal(
+        new URL(result!, "https://vedam.local").origin,
+        "https://vedam.local",
+      );
+    }
+
     assert.equal(normalizeSafeInternalPath("//evil.com"), null);
     assert.equal(normalizeSafeInternalPath("/\\evil.com"), null);
+    assert.equal(normalizeSafeInternalPath("/a/..//evil.com"), null);
+    assert.equal(normalizeSafeInternalPath("/x/..//example.org/path"), null);
     assert.equal(normalizeSafeInternalPath("/app\t//evil.com"), null);
     assert.equal(normalizeSafeInternalPath("/app\n/evil"), null);
     assert.equal(normalizeSafeInternalPath("https://evil.com"), null);

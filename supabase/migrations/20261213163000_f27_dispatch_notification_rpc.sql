@@ -237,7 +237,7 @@ begin
     where ae.entity_table = 'notifications'
       and ae.entity_id = v_notification_id
       and ae.action = 'notification.dispatched'
-    order by ae.created_at desc
+    order by ae.occurred_at desc
     limit 1;
 
     if v_existing_fingerprint is distinct from v_fingerprint then

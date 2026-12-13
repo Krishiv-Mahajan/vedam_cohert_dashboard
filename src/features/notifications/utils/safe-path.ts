@@ -4,7 +4,7 @@ const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F]/;
 /**
  * Validates and normalizes an internal same-origin relative path.
  * Rejects control characters (tabs, newlines), backslashes, protocol-relative URLs (//),
- * and any external origin.
+ * dot-segment bypasses (e.g. /a/..//evil.com), and any external origin.
  */
 export function normalizeSafeInternalPath(
   raw: string | null | undefined,
@@ -27,7 +27,18 @@ export function normalizeSafeInternalPath(
       return null;
     }
     const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    if (CONTROL_CHARS_REGEX.test(normalized)) {
+    if (
+      CONTROL_CHARS_REGEX.test(normalized) ||
+      !normalized.startsWith("/") ||
+      normalized.startsWith("//") ||
+      normalized.startsWith("/\\")
+    ) {
+      return null;
+    }
+    if (
+      new URL(normalized, "https://vedam.local").origin !==
+      "https://vedam.local"
+    ) {
       return null;
     }
     return normalized;
