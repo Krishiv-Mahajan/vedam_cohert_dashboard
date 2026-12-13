@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canDispatchNotifications } from "@/features/administration/utils/admin-authorization";
 import { getNotificationsInbox } from "../queries/get-notifications-inbox";
+import { normalizeSafeInternalPath } from "../utils/safe-path";
 import type {
   DispatchAudienceType,
   NotificationCategory,
@@ -16,12 +17,6 @@ export interface ActionResult {
   success: boolean;
   error?: string;
   recipientCount?: number;
-}
-
-const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
-
-function isValidSameOriginDeepLink(value: string): boolean {
-  return SAME_ORIGIN_DEEP_LINK_REGEX.test(value);
 }
 
 export async function fetchNotificationsPage(
@@ -192,7 +187,10 @@ export async function dispatchNotification(
     return { success: false, error: "Please select a target pod." };
   }
 
-  if (deepLink !== null && !isValidSameOriginDeepLink(deepLink)) {
+  const normalizedDeepLink = deepLink
+    ? normalizeSafeInternalPath(deepLink)
+    : null;
+  if (deepLink !== null && !normalizedDeepLink) {
     return {
       success: false,
       error:
@@ -245,7 +243,7 @@ export async function dispatchNotification(
     p_cohort_id: input.cohortId || null,
     p_track_id: input.trackId || null,
     p_pod_id: input.podId || null,
-    p_deep_link: deepLink,
+    p_deep_link: normalizedDeepLink,
   });
 
   if (rpcError) {

@@ -20,6 +20,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "../actions/manage-notifications";
+import { normalizeSafeInternalPath } from "../utils/safe-path";
 import type {
   NotificationFilterTab,
   NotificationInboxItem,
@@ -286,15 +287,18 @@ export function NotificationsInbox({ initialData }: NotificationsInboxProps) {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    {item.deepLink && (
-                      <Link
-                        href={item.deepLink}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        Open
-                        <ExternalLink className="size-3" aria-hidden="true" />
-                      </Link>
-                    )}
+                    {(() => {
+                      const safeHref = normalizeSafeInternalPath(item.deepLink);
+                      return safeHref ? (
+                        <Link
+                          href={safeHref}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                          Open
+                          <ExternalLink className="size-3" aria-hidden="true" />
+                        </Link>
+                      ) : null;
+                    })()}
                     {isUnread && (
                       <Button
                         type="button"

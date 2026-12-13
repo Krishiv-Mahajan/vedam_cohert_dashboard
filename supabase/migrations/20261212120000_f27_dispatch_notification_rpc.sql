@@ -1,6 +1,63 @@
--- F27: Notification dispatch RPC and dispatcher read policy for A05 (/admin/notifications)
+-- F27: Notification dispatch RPC, list_dispatchable_pods RPC, and dispatcher read policy for A05 (/admin/notifications)
 
 drop function if exists public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, text);
+drop function if exists public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, uuid, text);
+drop function if exists public.list_dispatchable_pods(uuid);
+
+create or replace function public.list_dispatchable_pods(
+  p_cohort_id uuid default null
+)
+returns table (
+  id uuid,
+  name text,
+  cohort_id uuid,
+  track_id uuid
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := auth.uid();
+begin
+  if v_actor is null then
+    raise exception 'Authentication required';
+  end if;
+
+  return query
+  select distinct
+    p.id,
+    p.name,
+    p.cohort_id,
+    ct.track_id
+  from public.pods p
+  join public.cohort_tracks ct
+    on ct.id = p.cohort_track_id
+   and ct.cohort_id = p.cohort_id
+  where p.status = 'active'
+    and (p_cohort_id is null or p.cohort_id = p_cohort_id)
+    and exists (
+      select 1
+      from public.role_grants rg
+      where rg.user_id = v_actor
+        and rg.status = 'active'
+        and rg.revoked_at is null
+        and rg.valid_from <= now()
+        and (rg.valid_until is null or rg.valid_until > now())
+        and rg.role in ('community_publisher', 'governance', 'platform_admin')
+        and (
+          rg.scope_type = 'global'
+          or (rg.scope_type = 'cohort' and rg.scope_id = p.cohort_id)
+          or (rg.scope_type = 'track' and rg.scope_id = ct.track_id)
+          or (rg.scope_type = 'pod' and rg.scope_id = p.id)
+        )
+    )
+  order by p.name asc;
+end;
+$$;
+
+revoke all on function public.list_dispatchable_pods(uuid) from public;
+grant execute on function public.list_dispatchable_pods(uuid) to authenticated;
 
 create or replace function public.dispatch_notification(
   p_title text,
@@ -27,6 +84,8 @@ declare
   v_deep_link text := nullif(trim(coalesce(p_deep_link, '')), '');
   v_preview text;
   v_event_key text;
+  v_fingerprint text;
+  v_existing_fingerprint text;
   v_notification_id uuid;
   v_recipient_count integer := 0;
   v_resolved_cohort_id uuid := p_cohort_id;
@@ -59,8 +118,11 @@ begin
     raise exception 'Invalid audience type';
   end if;
 
-  -- Strict same-origin relative path check (rejects //, /\, and schemes)
-  if v_deep_link is not null and v_deep_link !~ '^/([^/\\]|$)' then
+  -- Reject ASCII control chars (tabs/newlines), backslashes, protocol-relative //, and non-canonical prefixes
+  if v_deep_link is not null and (
+    v_deep_link ~ '[\x00-\x1F\x7F\\]'
+    or v_deep_link !~ '^/([a-zA-Z0-9._~:@!$&''()*+,;=%-]|$)'
+  ) then
     raise exception 'Deep link must be a strict same-origin path starting with a single /';
   end if;
 
@@ -147,6 +209,19 @@ begin
     raise exception 'Insufficient permissions or out-of-scope grant for notification dispatch';
   end if;
 
+  -- Deterministic canonical fingerprint over normalized inputs + caller
+  v_fingerprint := jsonb_build_object(
+    'actor', v_actor,
+    'audience', v_audience,
+    'cohort_id', v_resolved_cohort_id,
+    'track_id', p_track_id,
+    'pod_id', p_pod_id,
+    'category', v_category,
+    'title', v_title,
+    'body', v_body,
+    'deep_link', coalesce(v_deep_link, '')
+  )::text;
+
   -- Idempotency check scoped to caller + p_request_id
   v_event_key := 'announcement:' || v_actor::text || ':' || p_request_id::text;
 
@@ -156,6 +231,19 @@ begin
   where n.event_key = v_event_key;
 
   if v_notification_id is not null then
+    select ae.metadata->>'payload_fingerprint'
+    into v_existing_fingerprint
+    from public.audit_events ae
+    where ae.entity_table = 'notifications'
+      and ae.entity_id = v_notification_id
+      and ae.action = 'notification.dispatched'
+    order by ae.created_at desc
+    limit 1;
+
+    if v_existing_fingerprint is distinct from v_fingerprint then
+      raise exception 'Request ID already used for a different notification payload';
+    end if;
+
     select count(*)::integer
     into v_recipient_count
     from public.notification_recipients nr
@@ -204,10 +292,18 @@ begin
   elsif v_audience = 'track' then
     insert into public.notification_recipients (notification_id, user_id)
     select distinct v_notification_id, cm.user_id
-    from public.cohort_memberships cm
-    where cm.status = 'active'
-      and cm.cohort_id = v_resolved_cohort_id
-      and cm.primary_track_id = p_track_id
+    from public.track_placements tp
+    join public.cohort_tracks ct
+      on ct.id = tp.cohort_track_id
+     and ct.cohort_id = tp.cohort_id
+    join public.cohort_memberships cm
+      on cm.id = tp.membership_id
+     and cm.cohort_id = tp.cohort_id
+    where tp.cohort_id = v_resolved_cohort_id
+      and ct.track_id = p_track_id
+      and tp.status = 'active'
+      and tp.ended_at is null
+      and cm.status = 'active'
     on conflict (notification_id, user_id) do nothing;
   elsif v_audience = 'pod' then
     insert into public.notification_recipients (notification_id, user_id)
@@ -270,7 +366,8 @@ begin
       'cohort_id', v_resolved_cohort_id,
       'track_id', p_track_id,
       'pod_id', p_pod_id,
-      'request_id', p_request_id
+      'request_id', p_request_id,
+      'payload_fingerprint', v_fingerprint
     )
   );
 

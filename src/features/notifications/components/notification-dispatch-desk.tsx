@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { AlertTriangle, Info, Megaphone, Send, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dispatchNotification } from "../actions/manage-notifications";
+import { normalizeSafeInternalPath } from "../utils/safe-path";
 import type {
   DispatchAudienceType,
   NotificationCategory,
@@ -14,8 +15,6 @@ import type {
 interface NotificationDispatchDeskProps {
   initialData: NotificationDispatchDeskData;
 }
-
-const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
 
 export function NotificationDispatchDesk({
   initialData,
@@ -62,7 +61,10 @@ export function NotificationDispatchDesk({
     }
 
     const trimmedDeepLink = deepLink.trim();
-    if (trimmedDeepLink && !SAME_ORIGIN_DEEP_LINK_REGEX.test(trimmedDeepLink)) {
+    const safeDeepLink = trimmedDeepLink
+      ? normalizeSafeInternalPath(trimmedDeepLink)
+      : null;
+    if (trimmedDeepLink && !safeDeepLink) {
       setFeedback({
         type: "error",
         message:
@@ -81,10 +83,12 @@ export function NotificationDispatchDesk({
         cohortId: cohortId || null,
         trackId: audienceType === "track" ? trackId : null,
         podId: audienceType === "pod" ? podId : null,
-        deepLink: trimmedDeepLink || null,
+        deepLink: safeDeepLink,
       });
 
       if (!res.success) {
+        // Rotate requestId so any subsequent edit/retry cannot collide with a rejected payload
+        setRequestId(crypto.randomUUID());
         setFeedback({
           type: "error",
           message: res.error ?? "Failed to dispatch announcement.",

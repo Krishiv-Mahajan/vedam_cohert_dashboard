@@ -7,7 +7,7 @@ import {
 import { resolveNavigation } from "@/components/layout/resolve-navigation";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 
-const SAME_ORIGIN_DEEP_LINK_REGEX = /^\/([^/\\]|$)/;
+import { normalizeSafeInternalPath } from "@/features/notifications/utils/safe-path";
 
 function makeAuth(
   roles: Array<{
@@ -127,11 +127,17 @@ describe("Module 09: Notifications & Settings RBAC, Navigation, and Validation",
     );
   });
 
-  it("validates strict same-origin deep links and rejects protocol-relative URLs", () => {
-    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/app/missions"), true);
-    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/"), true);
-    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("//evil.com"), false);
-    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("/\\evil.com"), false);
-    assert.equal(SAME_ORIGIN_DEEP_LINK_REGEX.test("https://evil.com"), false);
+  it("validates strict same-origin deep links and rejects control chars and protocol-relative URLs", () => {
+    assert.equal(normalizeSafeInternalPath("/app/missions"), "/app/missions");
+    assert.equal(
+      normalizeSafeInternalPath("/app/missions?tab=active#top"),
+      "/app/missions?tab=active#top",
+    );
+    assert.equal(normalizeSafeInternalPath("/"), "/");
+    assert.equal(normalizeSafeInternalPath("//evil.com"), null);
+    assert.equal(normalizeSafeInternalPath("/\\evil.com"), null);
+    assert.equal(normalizeSafeInternalPath("/app\t//evil.com"), null);
+    assert.equal(normalizeSafeInternalPath("/app\n/evil"), null);
+    assert.equal(normalizeSafeInternalPath("https://evil.com"), null);
   });
 });

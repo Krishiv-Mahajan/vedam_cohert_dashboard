@@ -2,12 +2,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import type { NotificationDispatchDeskData } from "../types/notifications";
 
+interface DispatchablePodRow {
+  id: string;
+  name: string;
+  cohort_id: string;
+  track_id: string;
+}
+
 export async function getNotificationDispatchDesk(
   supabase: SupabaseClient<Database>,
 ): Promise<{
   data: NotificationDispatchDeskData | null;
   error: string | null;
 }> {
+  type ListPodsRpc = (
+    fn: "list_dispatchable_pods",
+    args: { p_cohort_id: string | null },
+  ) => Promise<{
+    data: DispatchablePodRow[] | null;
+    error: { message?: string } | null;
+  }>;
+
   const [
     { data: cohortsData, error: cohortsError },
     { data: tracksData, error: tracksError },
@@ -24,12 +39,9 @@ export async function getNotificationDispatchDesk(
       .from("tracks")
       .select("id, name")
       .order("name", { ascending: true }),
-    supabase
-      .from("pods")
-      .select("id, name, cohort_id")
-      .eq("status", "active")
-      .order("name", { ascending: true })
-      .limit(100),
+    (supabase.rpc as unknown as ListPodsRpc)("list_dispatchable_pods", {
+      p_cohort_id: null,
+    }),
     supabase
       .from("notifications")
       .select(
@@ -56,7 +68,7 @@ export async function getNotificationDispatchDesk(
   const lookupErrors = [
     cohortsError ? `Cohorts: ${cohortsError.message}` : null,
     tracksError ? `Tracks: ${tracksError.message}` : null,
-    podsError ? `Pods: ${podsError.message}` : null,
+    podsError ? `Pods: ${podsError.message ?? "Failed to load pods"}` : null,
   ].filter(Boolean);
 
   return {
