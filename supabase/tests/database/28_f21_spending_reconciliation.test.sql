@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap schema extensions;
-select plan(60);
+select plan(71);
 insert into auth.users(id,email) values ('46000000-0000-4000-8000-000000000001','pr8-1@test.local');
 insert into public.profiles(id,full_name,display_name) values ('46000000-0000-4000-8000-000000000001','Fixture 1','Fixture 1') on conflict (id) do update set full_name=excluded.full_name, display_name=excluded.display_name;
 insert into auth.users(id,email) values ('46000000-0000-4000-8000-000000000002','pr8-2@test.local');
@@ -23,7 +23,7 @@ create temp table spending_baseline as select
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,0,'save','{"description": "Test budget", "category": "events", "currency": "INR", "amount": "100.00"}');
-select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Vendor", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "80.00"}]}');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000002','73000000-0000-4000-8000-000000000001',0,'submit','{"vendor": "Venue A", "basis": {"currency": "INR", "amount": "100.00", "revision": 1}, "items": [{"description": "Line", "quantity": 1, "unitPrice": "80.00"}]}');
 select public.save_procurement_proposal('budget','73000000-0000-4000-8000-000000000001',null,1,'submit','{"description": "Test budget", "category": "events", "currency": "INR", "amount": "100.00"}');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
@@ -213,5 +213,63 @@ select results_eq(
   'Independent finance reviewer sees the approved category, vendor, currency and commitment amount'
 );
 reset role;
+-- The approver and later recorder are separate from the original requester.
+insert into public.role_grants(user_id,role,scope_type,status,requested_by,decided_by,decided_at,reason)
+values ('46000000-0000-4000-8000-000000000004','finance_lead','global','active',
+ '46000000-0000-4000-8000-000000000003','46000000-0000-4000-8000-000000000002',now(),'Finance handoff fixture');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select public.decide_approval_request((select approval_request_id from public.quotes
+  where id='73000000-0000-4000-8000-000000000006'),1,'approved','Approve handoff quote');
+select public.save_procurement_proposal('quote','73000000-0000-4000-8000-000000000006',
+  '73000000-0000-4000-8000-000000000001',1,'apply','{}');
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null),
+  'pending','Original finance lead requests over-budget signoff');
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000004","role":"authenticated"}';
+select is((select count(*) from public.commitment_requests where id='73000000-0000-4000-8000-000000000031'),
+  0::bigint,'Another finance lead cannot see pending requests in the spending workspace');
+select throws_ok($$select public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null)$$,
+  'P7002',null,'Another finance lead cannot record without independent signoff');
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000002","role":"authenticated"}';
+select public.decide_approval_request((select id from public.approval_requests
+  where subject_id='73000000-0000-4000-8000-000000000031'),1,'approved','Independent commitment signoff');
+reset role;
+update public.role_grants set status='revoked', revoked_at=now(),
+  revoked_by='46000000-0000-4000-8000-000000000003',revoke_reason='Finance handoff'
+where user_id='46000000-0000-4000-8000-000000000001' and role='finance_lead';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000001","role":"authenticated"}';
+select throws_ok($$select public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null)$$,
+  '42501',null,'Revoked requester cannot record');
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000005","role":"authenticated"}';
+select is((select count(*) from public.commitment_requests where id='73000000-0000-4000-8000-000000000031'),
+  0::bigint,'Finance outside the budget scope cannot see approved handoffs');
+select throws_ok($$select public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null)$$,
+  'P7001',null,'Finance outside the budget scope cannot record approved handoffs');
+set local request.jwt.claims to '{"sub":"46000000-0000-4000-8000-000000000004","role":"authenticated"}';
+select is((select count(*) from public.commitment_requests where id='73000000-0000-4000-8000-000000000031'),
+  1::bigint,'An in-scope finance lead can find the approved handoff');
+select throws_ok($$select public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','11',null)$$,
+  'P7001',null,'Recorder cannot change the approved amount');
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null),
+  'recorded','In-scope finance lead records the exact approved commitment');
+select is(public.record_procurement_spending('73000000-0000-4000-8000-000000000031',
+  '73000000-0000-4000-8000-000000000001','commitment','73000000-0000-4000-8000-000000000006','10',null),
+  'recorded','Exact recorder retry preserves the recorded result');
+reset role;
+select results_eq(
+  $$ select a.metadata->>'requested_by',a.metadata->>'approved_by',a.actor_id,e.recorded_by
+    from public.audit_events a join public.expenditures e on e.id=a.entity_id
+    where a.action='procurement.spending.recorded' and e.id='73000000-0000-4000-8000-000000000031' $$,
+  $$ values ('46000000-0000-4000-8000-000000000001'::text,'46000000-0000-4000-8000-000000000002'::text,
+    '46000000-0000-4000-8000-000000000004'::uuid,'46000000-0000-4000-8000-000000000004'::uuid) $$,
+  'Audit preserves the requester, independent approver and actual recorder once');
 select * from finish();
 rollback;

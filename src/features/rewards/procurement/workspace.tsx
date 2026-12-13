@@ -180,7 +180,9 @@ async function SpendingActivity({
       );
       let query = db
         .from("expenditures")
-        .select("id,amount,currency,invoice_reference,created_at:recorded_at")
+        .select(
+          "id,amount,currency,invoice_reference,commitment_id,quote_id,created_at:recorded_at,quote:quotes!expenditures_quote_id_fkey(vendor)",
+        )
         .eq("budget_line_id", budgetId)
         .eq("kind", kind)
         .order("recorded_at", { ascending: false })
@@ -231,6 +233,30 @@ async function SpendingActivity({
                 <ul className="divide-y">
                   {page.items.map((record) => (
                     <li key={record.id} className="space-y-1 py-2">
+                      <p className="font-medium break-words">
+                        {record.quote?.vendor ?? "Vendor unavailable"}
+                      </p>
+                      {(kind === "commitment" || record.commitment_id) && (
+                        <p className="text-sm break-all">
+                          Commitment{" "}
+                          <span className="font-mono">
+                            {kind === "commitment"
+                              ? record.id
+                              : record.commitment_id}
+                          </span>
+                        </p>
+                      )}
+                      {record.quote_id && (
+                        <Link
+                          className="text-sm break-all underline"
+                          href={procurementHref(budgetId, {
+                            ...context,
+                            quote: record.quote_id,
+                          })}
+                        >
+                          Quote {record.quote_id}
+                        </Link>
+                      )}
                       <p>{amount(record.amount, record.currency)}</p>
                       <time
                         className="text-sm text-muted-foreground"
