@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(70);
+select plan(82);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures & Setup
@@ -564,6 +564,51 @@ select throws_ok($$ select public.process_benefit_provider_failure(
   (select id from public.reward_reservations where request_id='req-pass-001'),
   'Provider revoked ticket after issue','fulfilled') $$,'42501',null,'Custodian cannot refund their own handover');
 
+-- Offer-level cancellation works before the first booking.
+select public.propose_future_benefit('Unbooked event',null,'BEN-UNBOOKED','Unbooked pass',25,'Fixture offer');
+select throws_ok($$select public.cancel_benefit_offer(
+  (select id from public.reward_items where name='Unbooked event'),'Organizer cancelled this event')$$,
+  'P3701',null,'A proposal is not a published offer');
+select public.confirm_future_benefit(
+  (select id from public.reward_items where name='Unbooked event'),
+  (select id from public.reward_variants where sku='BEN-UNBOOKED'),3,'Confirmed allocation');
+select public.publish_future_benefit((select id from public.reward_items where name='Unbooked event'),
+  '40000000-0000-4000-8000-000000000094',
+  (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',vc_price,'available_qty',available_qty))
+   from public.reward_variants where sku='BEN-UNBOOKED'));
+select set_config('test.unbooked_item',(select id::text from public.reward_items where name='Unbooked event'),true);
+select set_config('test.unbooked_variant',(select id::text from public.reward_variants where sku='BEN-UNBOOKED'),true);
+select is((select count(*) from public.reward_reservations where variant_id=current_setting('test.unbooked_variant')::uuid),
+  0::bigint,'The published event has no bookings');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select throws_ok($$select public.cancel_benefit_offer(current_setting('test.unbooked_item')::uuid,'Member cannot cancel the event')$$,
+  '42501',null,'Members cannot cancel offers');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select throws_ok($$select public.cancel_benefit_offer(current_setting('test.unbooked_item')::uuid,E'    \n   ')$$,
+  '22023',null,'A whitespace-only cancellation reason is rejected');
+select is(public.cancel_benefit_offer(current_setting('test.unbooked_item')::uuid,'Provider cancelled before bookings'),
+  current_setting('test.unbooked_item')::uuid,'An offer can be cancelled without a reservation');
+select is(public.cancel_benefit_offer(current_setting('test.unbooked_item')::uuid,'Provider cancelled before bookings'),
+  current_setting('test.unbooked_item')::uuid,'Cancellation retries succeed without duplicating the decision');
+select ok((select reconciliation_blocked from public.reward_variants where sku='BEN-UNBOOKED'),
+  'The offer option is suspended from fulfillment');
+select is((select status::text from public.reward_items where name='Unbooked event'),'retired',
+  'The unbooked offer is retired');
+
+reset role;
+select is((select count(*) from public.audit_events where entity_id=current_setting('test.unbooked_item')::uuid
+  and action='rewards.benefit.provider_cancelled' and reason='Provider cancelled before bookings'
+  and actor_id='00000000-0000-0000-0000-0000000000c4'),1::bigint,'Exactly one cancellation decision records the actor and reason');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select is((select count(*) from public.reward_items where name='Unbooked event'),0::bigint,
+  'The unbooked cancelled event is absent from the catalogue');
+select throws_ok($$select public.reserve_reward_confirmed(current_setting('test.unbooked_variant')::uuid,
+  'req-after-event-cancellation','{}'::jsonb)$$,'P1901',null,'A stale catalogue page cannot book the cancelled offer');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+
 -- Cancel a separate event with more than one existing reservation.
 select public.confirm_future_benefit(
   (select id from public.reward_items where name='Separate provider offer'),
@@ -589,7 +634,10 @@ select public.reserve_reward_confirmed((select id from public.reward_variants wh
 set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 select lives_ok($$select public.process_benefit_provider_failure(
   (select id from public.reward_reservations where request_id='req-event-first'),
-  'The provider cancelled the entire event','reserved','event')$$,'Reconcile the reservation and cancel provider capacity for the event');
+  'This reservation failed individually','reserved')$$,'Reconcile just one reservation first');
+select lives_ok($$select public.cancel_benefit_offer(
+  (select id from public.reward_items where name='Separate provider offer'),
+  'The provider later cancelled the entire event')$$,'Offer cancellation does not depend on a reconcilable reservation');
 select is((select status::text from public.reward_items where name='Separate provider offer'),'retired',
   'The event-wide cancellation takes the offer off sale');
 select throws_ok($$select public.mark_reservation_ready(

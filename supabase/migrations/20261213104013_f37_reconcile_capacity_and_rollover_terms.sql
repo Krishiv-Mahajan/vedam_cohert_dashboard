@@ -1,3 +1,59 @@
+-- Keep retirement independent of member reconciliation. Both entry points
+-- lock variants before the offer, matching reservation and handover commands.
+create function private.cancel_benefit_offer(
+  p_item_id uuid, p_reason text, p_reservation_id uuid default null
+)
+returns uuid language plpgsql set search_path = '' as $$
+declare
+  v_status public.reward_item_status;
+begin
+  if p_reason is null or p_reason !~ '[^[:space:]]' or char_length(p_reason) not between 5 and 982 then
+    raise exception 'A provider cancellation reason of 5 to 982 characters is required' using errcode = '22023';
+  end if;
+
+  select i.status into v_status from public.reward_items i
+    where i.id = p_item_id and i.kind = 'benefit';
+  if not found then
+    raise exception 'Benefit unavailable' using errcode = 'P0002';
+  end if;
+  if v_status not in ('published', 'retired') then
+    raise exception 'Only a published benefit can be cancelled' using errcode = 'P3701';
+  end if;
+
+  perform 1 from public.reward_variants where item_id = p_item_id order by id for update;
+  select i.status into v_status from public.reward_items i
+    where i.id = p_item_id and i.kind = 'benefit' for update;
+
+  if v_status = 'retired' and exists (
+    select 1 from public.audit_events where action = 'rewards.benefit.provider_cancelled'
+      and entity_table = 'reward_items' and entity_id = p_item_id
+  ) then
+    return p_item_id;
+  end if;
+  if v_status is distinct from 'published' then
+    raise exception 'Only a published benefit can be cancelled' using errcode = 'P3701';
+  end if;
+
+  update public.reward_items set status = 'retired' where id = p_item_id;
+  update public.reward_variants set reconciliation_blocked = true
+    where item_id = p_item_id and not reconciliation_blocked;
+  perform private.record_audit('rewards.benefit.provider_cancelled', 'reward_items', p_item_id,
+    null, p_reason, null, jsonb_strip_nulls(jsonb_build_object('reservation_id', p_reservation_id)));
+  return p_item_id;
+end;
+$$;
+revoke all on function private.cancel_benefit_offer(uuid, text, uuid) from public, anon, authenticated;
+
+create function public.cancel_benefit_offer(p_item_id uuid, p_reason text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_role(array['rewards_custodian','finance_lead']::public.app_role[]);
+  return private.cancel_benefit_offer(p_item_id, regexp_replace(p_reason, '^[[:space:]]+|[[:space:]]+$', '', 'g'));
+end;
+$$;
+revoke all on function public.cancel_benefit_offer(uuid, text) from public, anon, authenticated;
+grant execute on function public.cancel_benefit_offer(uuid, text) to authenticated;
+
 alter table private.benefit_provider_failures
   add column failure_scope text not null default 'reservation' check (failure_scope in ('reservation','event'));
 
@@ -40,10 +96,7 @@ begin
   end if;
   select item_id into v_item_id from public.reward_variants where id=v_reservation.variant_id;
   if p_scope='event' then
-    -- Match reservation lock order. Lock all options before taking the item
-    -- off sale so concurrent reservation or handover sees a consistent state.
-    perform 1 from public.reward_variants where item_id=v_item_id order by id for update;
-    perform 1 from public.reward_items where id=v_item_id for update;
+    perform private.cancel_benefit_offer(v_item_id,v_reason,p_reservation_id);
   end if;
 
   v_result := private.process_benefit_provider_failure(p_reservation_id,v_reason);
@@ -55,15 +108,6 @@ begin
       values(v_reservation.variant_id,'quarantine',1,p_reservation_id,v_actor);
   end if;
 
-  if p_scope='event' then
-    update public.reward_items set status='retired' where id=v_item_id and status<>'retired';
-    if found then
-      perform private.record_audit('rewards.benefit.provider_cancelled','reward_items',v_item_id,
-        null,v_reason,null,jsonb_build_object('reservation_id',p_reservation_id));
-    end if;
-    -- Existing holds remain intact until staff reconcile each reservation.
-    update public.reward_variants set reconciliation_blocked=true where item_id=v_item_id and not reconciliation_blocked;
-  end if;
   insert into private.benefit_provider_failures(reservation_id,recorded_by,expected_status,reason,result,failure_scope)
     values(p_reservation_id,v_actor,p_expected_status,v_reason,v_result,p_scope);
   return v_result;

@@ -7316,6 +7316,10 @@ export type Database = {
         Args: { p_issue_id: string; p_membership_id: string; p_note?: string };
         Returns: string;
       };
+      cancel_benefit_offer: {
+        Args: { p_item_id: string; p_reason: string };
+        Returns: string;
+      };
       classify_repository: {
         Args: {
           p_category: Database["public"]["Enums"]["repository_category"];

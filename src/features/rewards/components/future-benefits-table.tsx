@@ -6,6 +6,7 @@ import type {
   BenefitOfferTerms,
   BenefitVariantItem,
 } from "../types/benefits";
+import { CancelBenefitOfferForm } from "./cancel-benefit-offer-form";
 import { ConfirmBenefitDialog } from "./confirm-benefit-dialog";
 import { PublishBenefitDialog } from "./publish-benefit-dialog";
 
@@ -205,6 +206,15 @@ export function FutureBenefitsTable({
                               </>
                             )}
                           </div>
+                          {isPublished && (
+                            <div className="mt-2 flex justify-end">
+                              <CancelBenefitOfferForm
+                                itemId={item.id}
+                                itemName={item.name}
+                                onSuccess={() => onRefresh?.()}
+                              />
+                            </div>
+                          )}
                         </td>
                       )}
                     </tr>
