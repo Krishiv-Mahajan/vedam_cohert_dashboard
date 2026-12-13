@@ -360,8 +360,9 @@ async function runTests() {
     assert(
       res.isAuthorized === false &&
         res.error !== undefined &&
-        res.error.includes("connection timeout"),
-      "Test 8: Database query error accurately captured and distinguished",
+        res.error === "Authorization could not be verified." &&
+        !res.error.includes("connection timeout"),
+      "Test 8: Database query error is distinguished without exposing raw diagnostics",
       res.error,
     );
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import type { FutureBenefitItem, BenefitVariantItem } from "../types/benefits";
+import type { FutureBenefitItem } from "../types/benefits";
 import { BenefitDetailModal } from "./benefit-detail-modal";
 import { ReserveBenefitDialog } from "./reserve-benefit-dialog";
 
@@ -20,10 +20,13 @@ export function BenefitCard({
 }: BenefitCardProps) {
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [reserveModalOpen, setReserveModalOpen] = useState(false);
-  const [selectedVariant, setSelectedVariant] =
-    useState<BenefitVariantItem | null>(benefit.variants[0] || null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
+    null,
+  );
 
-  const primaryVariant = selectedVariant || benefit.variants[0];
+  const primaryVariant =
+    benefit.variants.find((variant) => variant.id === selectedVariantId) ??
+    benefit.variants[0];
   const isSoldOut = !primaryVariant || primaryVariant.availableQty <= 0;
   const canAfford =
     primaryVariant &&
@@ -72,7 +75,7 @@ export function BenefitCard({
                   <button
                     key={v.id}
                     type="button"
-                    onClick={() => setSelectedVariant(v)}
+                    onClick={() => setSelectedVariantId(v.id)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                       primaryVariant?.id === v.id
                         ? "bg-gray-900 text-white"

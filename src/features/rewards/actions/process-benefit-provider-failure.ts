@@ -52,14 +52,43 @@ export async function processBenefitProviderFailure(
       {
         p_reservation_id: parsed.data.reservationId,
         p_reason: parsed.data.reason,
+        p_expected_status: parsed.data.expectedStatus,
+        p_scope: parsed.data.scope ?? "reservation",
       },
     );
 
     if (error) {
-      return { success: false, error: error.message };
+      if (error.code === "42501")
+        return {
+          success: false,
+          error:
+            "This action requires the appropriate independent rewards or finance role.",
+        };
+      if (error.code === "P3701")
+        return {
+          success: false,
+          error:
+            "The reservation changed or a provider failure was already recorded. Refresh to review the current status.",
+        };
+      return {
+        success: false,
+        error:
+          "The benefit reservation could not be reconciled. Refresh to check its status.",
+      };
     }
 
-    revalidatePath("/rewards");
+    try {
+      for (const route of [
+        "/rewards",
+        "/rewards/catalogue",
+        "/rewards/wallet",
+        "/rewards/reservations",
+        "/rewards/fulfillment",
+      ])
+        revalidatePath(route);
+    } catch {
+      console.error("[BENEFIT_FAILURE_REVALIDATE_FAILED]");
+    }
     const result = data as Record<string, unknown> | null;
     return {
       success: true,
@@ -69,11 +98,11 @@ export async function processBenefitProviderFailure(
           ? result.refund_transaction_id
           : undefined,
     };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Failed to process provider failure refund";
-    return { success: false, error: message };
+  } catch {
+    return {
+      success: false,
+      error:
+        "Reconciliation could not be confirmed. Check the reservation before retrying.",
+    };
   }
 }

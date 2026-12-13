@@ -55,7 +55,16 @@ export async function confirmFutureBenefit(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      if (error.code === "42501")
+        return {
+          success: false,
+          error: "Rewards or finance access is required.",
+        };
+      return {
+        success: false,
+        error:
+          "Provider confirmation could not be saved. Review the current benefit and its inputs.",
+      };
     }
 
     revalidatePath("/rewards");
@@ -71,9 +80,11 @@ export async function confirmFutureBenefit(
           ? result.available_qty
           : undefined,
     };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to confirm provider rights";
-    return { success: false, error: message };
+  } catch {
+    return {
+      success: false,
+      error:
+        "Provider confirmation could not be confirmed. Refresh before retrying.",
+    };
   }
 }

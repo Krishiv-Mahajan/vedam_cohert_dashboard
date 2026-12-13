@@ -57,7 +57,16 @@ export async function proposeFutureBenefit(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      if (error.code === "42501")
+        return {
+          success: false,
+          error: "Rewards or finance access is required.",
+        };
+      return {
+        success: false,
+        error:
+          "The benefit proposal could not be saved. Review the current benefit and its inputs.",
+      };
     }
 
     revalidatePath("/rewards");
@@ -68,9 +77,11 @@ export async function proposeFutureBenefit(
       variantId:
         typeof result?.variant_id === "string" ? result.variant_id : undefined,
     };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to propose future benefit";
-    return { success: false, error: message };
+  } catch {
+    return {
+      success: false,
+      error:
+        "The benefit proposal could not be confirmed. Refresh before retrying.",
+    };
   }
 }

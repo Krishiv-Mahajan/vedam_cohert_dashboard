@@ -1,3 +1,4 @@
+import { procurementHref } from "@/features/rewards/procurement/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import {
@@ -70,6 +71,77 @@ export async function getApprovalRequestDetail(
 
     if (requestError || !request) {
       return null;
+    }
+
+    const payload = (request.payload as Record<string, unknown>) ?? {};
+    let stockVariantSku: string | undefined;
+    if (
+      request.kind === "stock_exception" &&
+      request.subject_table === "stock_adjustments" &&
+      request.subject_id &&
+      typeof payload.variant_id === "string"
+    ) {
+      const { data: adjustment } = await supabase
+        .from("stock_adjustments")
+        .select(
+          "variant_id,variant:reward_variants!stock_adjustments_variant_id_fkey(sku)",
+        )
+        .eq("id", request.subject_id)
+        .eq("approval_request_id", request.id)
+        .maybeSingle();
+      if (adjustment?.variant_id === payload.variant_id)
+        stockVariantSku = adjustment.variant?.sku;
+    }
+
+    let procurementRevisionHref: string | undefined;
+    if (
+      request.requested_by === user.id &&
+      request.status === "changes_requested" &&
+      request.subject_id
+    ) {
+      if (
+        request.kind === "budget" &&
+        request.subject_table === "budget_lines"
+      ) {
+        const { data: budget } = await supabase
+          .from("budget_lines")
+          .select("id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .not("proposal_revision", "is", null)
+          .maybeSingle();
+        if (budget) procurementRevisionHref = procurementHref(budget.id);
+      } else if (
+        request.kind === "quote" &&
+        request.subject_table === "quotes"
+      ) {
+        const { data: quote } = await supabase
+          .from("quotes")
+          .select("id,budget_line_id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .not("proposal_revision", "is", null)
+          .maybeSingle();
+        if (quote)
+          procurementRevisionHref = procurementHref(quote.budget_line_id, {
+            quote: quote.id,
+          });
+      } else if (
+        request.kind === "commitment" &&
+        request.subject_table === "commitment_requests"
+      ) {
+        const { data: spendingRequest } = await supabase
+          .from("commitment_requests")
+          .select("budget_line_id,quote_id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .maybeSingle();
+        if (spendingRequest)
+          procurementRevisionHref = procurementHref(
+            spendingRequest.budget_line_id,
+            { quote: spendingRequest.quote_id },
+          );
+      }
     }
 
     // 2. Fetch decision history
@@ -168,7 +240,9 @@ export async function getApprovalRequestDetail(
       requester_name: profile?.display_name || profile?.full_name || null,
       created_at: request.created_at,
       updated_at: request.updated_at,
-      payload: (request.payload as Record<string, unknown>) ?? {},
+      payload,
+      stockVariantSku,
+      procurementRevisionHref,
       decisions,
       canDecide,
       canWithdraw,

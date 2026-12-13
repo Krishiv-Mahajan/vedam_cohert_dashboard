@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { rewardLoginReturnTo } from "@/features/rewards/utils/fulfillment";
 import type { Database } from "@/types/database";
 import { isProtectedPath } from "@/features/identity/utils/redirect";
 
@@ -57,7 +58,11 @@ export async function proxy(request: NextRequest) {
   if ((userError || !user) && isProtectedPath(pathname)) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
-    redirectUrl.searchParams.set("returnTo", pathname);
+    redirectUrl.search = "";
+    redirectUrl.searchParams.set(
+      "returnTo",
+      rewardLoginReturnTo(pathname, request.nextUrl.searchParams),
+    );
 
     const redirectResponse = NextResponse.redirect(redirectUrl);
 
