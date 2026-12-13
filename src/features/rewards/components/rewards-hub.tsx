@@ -10,6 +10,8 @@ import type {
   BenefitReservationItem,
   MemberWalletBalance,
 } from "../types/benefits";
+import { BenefitOptionForm } from "./benefit-option-form";
+import { BenefitTermsDesk } from "./benefit-terms-desk";
 import { BenefitCard } from "./benefit-card";
 import { FutureBenefitsTable } from "./future-benefits-table";
 import { MemberReservationsList } from "./member-reservations-list";
@@ -20,6 +22,12 @@ interface RewardsHubProps {
   publishedBenefits: FutureBenefitItem[];
   allBenefits: FutureBenefitItem[];
   approvedTerms: BenefitOfferTerms[];
+  allTerms: BenefitOfferTerms[];
+  viewerId: string;
+  canDraftTerms: boolean;
+  canApproveTerms: boolean;
+  canReleaseBenefit: boolean;
+  canRefundBenefit: boolean;
   memberReservations: BenefitReservationItem[];
   allReservations: BenefitReservationItem[];
   isD05Resolved: boolean;
@@ -34,6 +42,12 @@ export function RewardsHub({
   publishedBenefits,
   allBenefits,
   approvedTerms,
+  allTerms,
+  viewerId,
+  canDraftTerms,
+  canApproveTerms,
+  canReleaseBenefit,
+  canRefundBenefit,
   memberReservations,
   allReservations,
   isD05Resolved,
@@ -82,7 +96,7 @@ export function RewardsHub({
           </p>
         </div>
 
-        {canManage && (
+        {canDraftTerms && (
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -305,11 +319,25 @@ export function RewardsHub({
               </span>
             </div>
 
+            {canDraftTerms && (
+              <BenefitOptionForm
+                benefits={allBenefits}
+                onRefresh={() => router.refresh()}
+              />
+            )}
+            <BenefitTermsDesk
+              benefits={allBenefits}
+              terms={allTerms}
+              viewerId={viewerId}
+              canDraft={canDraftTerms}
+              canApprove={canApproveTerms}
+              onRefresh={() => router.refresh()}
+            />
             <FutureBenefitsTable
               benefits={allBenefits}
               approvedTerms={approvedTerms}
               isD05Resolved={isD05Resolved}
-              canManage={canManage}
+              canManage={canDraftTerms}
               onRefresh={() => router.refresh()}
             />
           </div>
@@ -329,6 +357,10 @@ export function RewardsHub({
             <MemberReservationsList
               reservations={allReservations}
               canManage={canManage}
+              canFulfill={canFulfill}
+              canReleaseBenefit={canReleaseBenefit}
+              canRefundBenefit={canRefundBenefit}
+              viewerId={viewerId}
               onRefresh={() => router.refresh()}
             />
           </div>

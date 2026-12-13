@@ -232,9 +232,9 @@ export function LifecycleControls({
     <section className="space-y-5" aria-label="Reservation controls" key={key}>
       {stockSuspended && (
         <p role="alert">
-          A physical count mismatch suspends this stock. Handover and
-          preparation are paused. The VC and stock hold remains active until
-          explicit release.{" "}
+          A physical count mismatch or provider cancellation has suspended this
+          stock. Handover and preparation are paused. The VC and stock hold
+          remains active until explicit release.{" "}
           {mode === "member" &&
             canChangeOption &&
             "You can choose an available option to replace the suspended substitute."}

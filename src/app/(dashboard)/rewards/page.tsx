@@ -49,6 +49,13 @@ export default async function RewardsPage() {
   ]);
   const userRoles = auth.activeRoles.map((r) => r.role);
   const canManage = userRoles.some((r) => staffRoles.has(r));
+  const hasGlobalRole = (...roles: string[]) =>
+    auth.activeRoles.some(
+      (grant) =>
+        grant.scope_type === "global" &&
+        grant.scope_id === null &&
+        roles.includes(grant.role),
+    );
 
   // Parallel data fetching
   const [
@@ -95,6 +102,12 @@ export default async function RewardsPage() {
         publishedBenefits={publishedRes.data}
         allBenefits={adminBenefitsRes.data}
         approvedTerms={termsRes.approvedTerms}
+        allTerms={termsRes.allTerms}
+        viewerId={user.id}
+        canDraftTerms={hasGlobalRole("rewards_custodian", "finance_lead")}
+        canApproveTerms={hasGlobalRole("governance", "finance_lead")}
+        canReleaseBenefit={hasGlobalRole("rewards_custodian")}
+        canRefundBenefit={hasGlobalRole("finance_lead")}
         memberReservations={myReservationsRes.data}
         allReservations={allReservationsRes.data}
         isD05Resolved={termsRes.isD05Resolved}
