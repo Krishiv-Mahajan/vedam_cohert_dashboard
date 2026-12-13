@@ -82,7 +82,7 @@ export type ConfirmFutureBenefitInput = z.infer<
   typeof ConfirmFutureBenefitSchema
 >;
 
-export const PublishFutureBenefitSchema = z.object({
+export const PublishFutureBenefitSchema = z.strictObject({
   itemId: uuidSchema,
   offerTermsId: uuidSchema,
   expectedOptions: z
@@ -102,6 +102,16 @@ export type PublishFutureBenefitInput = z.infer<
   typeof PublishFutureBenefitSchema
 >;
 
+export const BenefitPublicationSchema = z.union([
+  z.strictObject({
+    itemId: uuidSchema,
+    offerTermsId: uuidSchema,
+    previousTermsId: uuidSchema,
+  }),
+  PublishFutureBenefitSchema,
+]);
+export type BenefitPublicationInput = z.infer<typeof BenefitPublicationSchema>;
+
 export const ReserveBenefitSchema = reserveInputSchema;
 
 export type ReserveBenefitInput = z.infer<typeof ReserveBenefitSchema>;
@@ -109,6 +119,7 @@ export type ReserveBenefitInput = z.infer<typeof ReserveBenefitSchema>;
 export const ProviderFailureRefundSchema = z.object({
   reservationId: uuidSchema,
   expectedStatus: z.enum(["reserved", "ready_for_collection", "fulfilled"]),
+  scope: z.enum(["reservation", "event"]).optional(),
   reason: z
     .string()
     .trim()

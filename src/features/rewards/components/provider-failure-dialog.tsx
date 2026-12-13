@@ -17,6 +17,7 @@ export function ProviderFailureDialog({
   onSuccess,
 }: ProviderFailureDialogProps) {
   const pending = useRef(false);
+  const [scope, setScope] = useState<"reservation" | "event">("reservation");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export function ProviderFailureDialog({
       const res = await processBenefitProviderFailure({
         reservationId: reservation.id,
         expectedStatus,
+        scope,
         reason: reason.trim(),
       });
       if (!res.success)
@@ -116,6 +118,33 @@ export function ProviderFailureDialog({
         </div>
 
         <form onSubmit={handleRefund} className="mt-5 space-y-4">
+          <fieldset disabled={submitting} className="space-y-2 text-xs">
+            <legend className="font-semibold">Provider failure scope</legend>
+            <label className="flex gap-2">
+              <input
+                type="radio"
+                name="scope"
+                checked={scope === "reservation"}
+                onChange={() => setScope("reservation")}
+              />
+              This reservation only
+            </label>
+            <label className="flex gap-2">
+              <input
+                type="radio"
+                name="scope"
+                checked={scope === "event"}
+                onChange={() => setScope("event")}
+              />
+              Event-wide cancellation
+            </label>
+            {scope === "event" && (
+              <p>
+                The offer will be taken off sale. Other reservations keep their
+                holds until staff reconcile them individually.
+              </p>
+            )}
+          </fieldset>
           <div>
             <label className="text-xs font-semibold text-gray-700">
               Provider Failure Reason & Provenance *

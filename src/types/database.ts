@@ -7149,6 +7149,14 @@ export type Database = {
           reserved: string;
         }[];
       };
+      rollover_future_benefit_terms: {
+        Args: {
+          p_item_id: string;
+          p_previous_terms_id: string;
+          p_offer_terms_id: string;
+        };
+        Returns: Json;
+      };
       rollover_merchandise_terms: {
         Args: {
           p_item_id: string;
@@ -7466,6 +7474,7 @@ export type Database = {
         Args: {
           p_reason: string;
           p_reservation_id: string;
+          p_scope?: string;
           p_expected_status: Database["public"]["Enums"]["reservation_status"];
         };
         Returns: Json;

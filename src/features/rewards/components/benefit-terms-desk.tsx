@@ -26,7 +26,9 @@ export function BenefitTermsDesk({
   const [status, setStatus] = useState("");
   const eligible = benefits.filter(
     (benefit) =>
-      benefit.status === "proposed" || benefit.status === "confirmed",
+      benefit.status === "proposed" ||
+      benefit.status === "confirmed" ||
+      benefit.status === "published",
   );
   const scopedTerms = terms.filter((term) => term.benefitItemId);
   const field = "block w-full rounded-md border bg-background p-2";

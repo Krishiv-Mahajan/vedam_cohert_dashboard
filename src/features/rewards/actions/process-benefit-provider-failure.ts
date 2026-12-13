@@ -53,6 +53,7 @@ export async function processBenefitProviderFailure(
         p_reservation_id: parsed.data.reservationId,
         p_reason: parsed.data.reason,
         p_expected_status: parsed.data.expectedStatus,
+        p_scope: parsed.data.scope ?? "reservation",
       },
     );
 
@@ -79,6 +80,7 @@ export async function processBenefitProviderFailure(
     try {
       for (const route of [
         "/rewards",
+        "/rewards/catalogue",
         "/rewards/wallet",
         "/rewards/reservations",
         "/rewards/fulfillment",

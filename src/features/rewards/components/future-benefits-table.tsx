@@ -180,7 +180,7 @@ export function FutureBenefitsTable({
                               </button>
                             )}
 
-                            {isConfirmed && !isPublished && (
+                            {isConfirmed && item.status === "confirmed" && (
                               <button
                                 type="button"
                                 onClick={() => setPublishTarget(item)}
@@ -191,9 +191,18 @@ export function FutureBenefitsTable({
                             )}
 
                             {isPublished && (
-                              <span className="text-[11px] font-medium text-emerald-600">
-                                Active Live
-                              </span>
+                              <>
+                                <span className="text-[11px] font-medium text-emerald-600">
+                                  Published
+                                </span>
+                                <button
+                                  type="button"
+                                  className="text-[11px] underline"
+                                  onClick={() => setPublishTarget(item)}
+                                >
+                                  Review terms rollover
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>

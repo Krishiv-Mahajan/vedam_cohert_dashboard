@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessRewardsAdmin } from "@/features/administration/utils/admin-authorization";
 import {
-  PublishFutureBenefitSchema,
-  type PublishFutureBenefitInput,
+  BenefitPublicationSchema,
+  type BenefitPublicationInput,
 } from "../types/benefits";
 
 export interface PublishBenefitActionResult {
@@ -17,9 +17,9 @@ export interface PublishBenefitActionResult {
 }
 
 export async function publishFutureBenefit(
-  input: PublishFutureBenefitInput,
+  input: BenefitPublicationInput,
 ): Promise<PublishBenefitActionResult> {
-  const parsed = PublishFutureBenefitSchema.safeParse(input);
+  const parsed = BenefitPublicationSchema.safeParse(input);
   if (!parsed.success) {
     return {
       success: false,
@@ -47,11 +47,19 @@ export async function publishFutureBenefit(
       };
     }
 
-    const { data, error } = await supabase.rpc("publish_future_benefit", {
-      p_item_id: parsed.data.itemId,
-      p_offer_terms_id: parsed.data.offerTermsId,
-      p_expected_options: parsed.data.expectedOptions,
-    });
+    const selection = parsed.data;
+    const { data, error } =
+      "previousTermsId" in selection
+        ? await supabase.rpc("rollover_future_benefit_terms", {
+            p_item_id: selection.itemId,
+            p_previous_terms_id: selection.previousTermsId,
+            p_offer_terms_id: selection.offerTermsId,
+          })
+        : await supabase.rpc("publish_future_benefit", {
+            p_item_id: selection.itemId,
+            p_offer_terms_id: selection.offerTermsId,
+            p_expected_options: selection.expectedOptions,
+          });
 
     if (error) {
       // Check for Decision D05 blockage
@@ -66,7 +74,7 @@ export async function publishFutureBenefit(
         return {
           success: false,
           error:
-            "The options changed. Refresh and review their price and capacity.",
+            "The offer or its terms changed. Refresh and review before applying.",
         };
       return {
         success: false,
@@ -76,6 +84,7 @@ export async function publishFutureBenefit(
     }
 
     revalidatePath("/rewards");
+    revalidatePath("/rewards/catalogue");
     const result = data as Record<string, unknown> | null;
     return {
       success: true,

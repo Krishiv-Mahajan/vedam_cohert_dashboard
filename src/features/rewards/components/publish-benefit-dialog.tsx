@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import {
-  PublishFutureBenefitSchema,
+  BenefitPublicationSchema,
   type FutureBenefitItem,
   type BenefitOfferTerms,
 } from "../types/benefits";
@@ -28,29 +28,41 @@ export function PublishBenefitDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedTerms = approvedTerms.find((t) => t.id === selectedTermsId);
-
-  const input = PublishFutureBenefitSchema.safeParse({
-    itemId: item.id,
-    offerTermsId: selectedTermsId,
-    expectedOptions: Object.fromEntries(
-      item.variants.map((variant) => [
-        variant.id,
-        {
-          sku: variant.sku,
-          label: variant.label,
-          vc_price: variant.vcPrice,
-          available_qty: variant.availableQty,
+  const rollover = item.status === "published";
+  const termsChoices = rollover
+    ? approvedTerms.filter(
+        (term) => item.terms && term.versionNumber > item.terms.versionNumber,
+      )
+    : approvedTerms;
+  const selectedTerms = termsChoices.find(
+    (term) => term.id === selectedTermsId,
+  );
+  const selection = { itemId: item.id, offerTermsId: selectedTermsId };
+  const input = BenefitPublicationSchema.safeParse(
+    rollover
+      ? { ...selection, previousTermsId: item.offerTermsId }
+      : {
+          ...selection,
+          expectedOptions: Object.fromEntries(
+            item.variants.map((variant) => [
+              variant.id,
+              {
+                sku: variant.sku,
+                label: variant.label,
+                vc_price: variant.vcPrice,
+                available_qty: variant.availableQty,
+              },
+            ]),
+          ),
         },
-      ]),
-    ),
-  });
+  );
   const canPublish =
     isD05Resolved &&
     selectedTerms?.status === "approved" &&
-    item.status === "confirmed" &&
-    item.variants.every((variant) => variant.status === "confirmed") &&
-    input.success;
+    input.success &&
+    (rollover ||
+      (item.status === "confirmed" &&
+        item.variants.every((variant) => variant.status === "confirmed")));
 
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +93,9 @@ export function PublishBenefitDialog({
               Feature F37 • Step 3 & 4
             </span>
             <h2 className="mt-2 text-lg font-bold text-gray-900">
-              Publish Confirmed Benefit Offer
+              {rollover
+                ? "Apply approved benefit terms"
+                : "Publish Confirmed Benefit Offer"}
             </h2>
             <p className="text-xs text-gray-500">{item.name}</p>
           </div>
@@ -129,10 +143,11 @@ export function PublishBenefitDialog({
             <label className="text-xs font-semibold text-gray-700">
               Select Approved Offer Terms *
             </label>
-            {approvedTerms.length === 0 ? (
+            {termsChoices.length === 0 ? (
               <div className="mt-1 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-                No approved offer terms found. Offer terms must be drafted and
-                independently approved before publishing.
+                {rollover
+                  ? "No newer approved terms are available for this benefit."
+                  : "Draft and independently approve terms before publishing."}
               </div>
             ) : (
               <select
@@ -145,7 +160,7 @@ export function PublishBenefitDialog({
                 <option value="" disabled>
                   Select approved terms
                 </option>
-                {approvedTerms.map((t) => (
+                {termsChoices.map((t) => (
                   <option key={t.id} value={t.id}>
                     Version {t.versionNumber} (Hold: {t.holdDuration}) —
                     Collection: {t.collectionWindow}
@@ -184,24 +199,31 @@ export function PublishBenefitDialog({
             </div>
           )}
 
-          <ul
-            aria-label="Options being published"
-            className="space-y-1 text-xs"
-          >
-            {item.variants.map((variant) => (
-              <li key={variant.id}>
-                {variant.label} · {variant.sku} ·{" "}
-                {variant.vcPrice ?? "Unavailable"} VC · {variant.availableQty}{" "}
-                available
-              </li>
-            ))}
-          </ul>
+          {rollover ? (
+            <p className="text-xs">
+              Current version {item.terms?.versionNumber ?? "unavailable"}.
+              Existing reservations keep their recorded terms.
+            </p>
+          ) : (
+            <ul
+              aria-label="Options being published"
+              className="space-y-1 text-xs"
+            >
+              {item.variants.map((variant) => (
+                <li key={variant.id}>
+                  {variant.label} · {variant.sku} ·{" "}
+                  {variant.vcPrice ?? "Unavailable"} VC · {variant.availableQty}{" "}
+                  available
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="rounded-xl bg-gray-100 p-3 text-[11px] text-gray-600">
             <span className="font-semibold">Publication Result:</span>
             <p className="mt-0.5">
-              Publishing activates this benefit in the Member Reward Catalogue
-              (S12) for active cohort members to reserve using their confirmed
-              available VC balance.
+              {rollover
+                ? "New reservations will use the reviewed replacement terms."
+                : "Publishing makes the confirmed benefit available in the member catalogue."}
             </p>
           </div>
 
@@ -222,8 +244,10 @@ export function PublishBenefitDialog({
               {submitting ? (
                 <>
                   <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  Publishing...
+                  {rollover ? "Applying terms..." : "Publishing..."}
                 </>
+              ) : rollover ? (
+                "Apply terms rollover"
               ) : (
                 "Publish Confirmed Offer"
               )}
