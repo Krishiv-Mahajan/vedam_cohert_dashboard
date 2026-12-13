@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(82);
+select plan(96);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures & Setup
@@ -563,6 +563,92 @@ select is(
 select throws_ok($$ select public.process_benefit_provider_failure(
   (select id from public.reward_reservations where request_id='req-pass-001'),
   'Provider revoked ticket after issue','fulfilled') $$,'42501',null,'Custodian cannot refund their own handover');
+
+-- Agreement keeps the original held until issuance. A provider failure should
+-- release the original and remove capacity only from the affected option.
+select public.propose_future_benefit('Substitute failure event',null,'BEN-FAIL-ORIG','Original',10,'Fixture offer');
+select public.confirm_future_benefit(
+  (select id from public.reward_items where name='Substitute failure event'),
+  (select id from public.reward_variants where sku='BEN-FAIL-ORIG'),2,'Confirmed original allocation');
+select public.confirm_additional_benefit_option('42000000-0000-4000-8000-000000000095',
+  (select id from public.reward_items where name='Substitute failure event'),
+  'BEN-FAIL-ALT','Alternative with stock',10,1,'Confirmed alternate allocation');
+select public.confirm_additional_benefit_option('42000000-0000-4000-8000-000000000096',
+  (select id from public.reward_items where name='Substitute failure event'),
+  'BEN-FAIL-FULL','Later fully booked alternate',10,1,'Confirmed alternate allocation');
+select public.publish_future_benefit((select id from public.reward_items where name='Substitute failure event'),
+  '40000000-0000-4000-8000-000000000094',
+  (select jsonb_object_agg(id,jsonb_build_object('sku',sku,'label',label,'vc_price',vc_price,'available_qty',available_qty))
+   from public.reward_variants where sku in ('BEN-FAIL-ORIG','BEN-FAIL-ALT','BEN-FAIL-FULL')));
+
+create function pg_temp.provider_failure_snapshot(p_sku text) returns jsonb language sql stable as $$
+  select jsonb_build_object('item',i.name,'variant',v.label,'vc_price',v.vc_price,'terms_version',t.version_number,
+    'hold_duration',t.hold_duration::text,'collection_window',t.collection_window,
+    'cancellation_terms',t.cancellation_terms,'exchange_rules',t.exchange_rules)
+  from public.reward_variants v join public.reward_items i on i.id=v.item_id
+    join public.reward_offer_terms t on t.id=i.offer_terms_id where v.sku=p_sku
+$$;
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select public.reserve_reward_confirmed((select id from public.reward_variants where sku='BEN-FAIL-ORIG'),
+  'req-substitute-fails',pg_temp.provider_failure_snapshot('BEN-FAIL-ORIG'));
+select public.agree_to_substitute((select id from public.reward_reservations where request_id='req-substitute-fails'),
+  '42000000-0000-4000-8000-000000000095',0);
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-substitute-fails'),
+  'Agreed substitute withdrawn before collection','reserved')$$,'Record pre-issue failure of the agreed option');
+select results_eq($$select available_qty,reserved_qty,quarantined_qty from public.reward_variants where sku='BEN-FAIL-ORIG'$$,
+  $$values (2,0,0)$$,'Release restores the original unit to availability');
+select results_eq($$select available_qty,reserved_qty,quarantined_qty from public.reward_variants where sku='BEN-FAIL-ALT'$$,
+  $$values (0,0,1)$$,'The failed substitute loses one unit of available stock');
+select is((select count(*) from public.stock_movements
+  where reservation_id=(select id from public.reward_reservations where request_id='req-substitute-fails')
+    and movement='quarantine' and variant_id='42000000-0000-4000-8000-000000000095'),1::bigint,
+  'The stock movement identifies the failed option');
+select lives_ok($$select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-substitute-fails'),
+  'Agreed substitute withdrawn before collection','reserved')$$,'The exact release retry succeeds');
+select is((select quarantined_qty from public.reward_variants where sku='BEN-FAIL-ALT'),1,
+  'A retry does not consume more stock');
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select is((select h.status::text from public.vc_holds h join public.reward_reservations r on r.id=h.reservation_id
+  where r.request_id='req-substitute-fails'),'released','The member hold is released');
+select public.reserve_reward_confirmed((select id from public.reward_variants where sku='BEN-FAIL-ORIG'),
+  'req-later-full-substitute',pg_temp.provider_failure_snapshot('BEN-FAIL-ORIG'));
+select public.agree_to_substitute((select id from public.reward_reservations where request_id='req-later-full-substitute'),
+  '42000000-0000-4000-8000-000000000096',0);
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select public.reserve_reward_confirmed('42000000-0000-4000-8000-000000000096',
+  'req-last-direct-alternate',pg_temp.provider_failure_snapshot('BEN-FAIL-FULL'));
+
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
+select lives_ok($$select public.mark_reservation_ready(
+  (select id from public.reward_reservations where request_id='req-later-full-substitute'))$$,'A member can reach ready status before a provider failure');
+select lives_ok($$select public.process_benefit_provider_failure(
+  (select id from public.reward_reservations where request_id='req-later-full-substitute'),
+  'Agreed substitute withdrawn after other bookings','ready_for_collection')$$,
+  'Release succeeds even when another member holds the final substitute unit');
+select results_eq(
+  $$select available_qty,reserved_qty,quarantined_qty,reconciliation_blocked from public.reward_variants where sku='BEN-FAIL-FULL'$$,
+  $$values (0,1,0,true)$$,'Fully booked failed option is suspended without stealing a held unit or making stock negative');
+select is((select available_qty from public.reward_variants where sku='BEN-FAIL-ORIG'),2,
+  'The second failed substitute leaves original capacity available too');
+select throws_ok($$select public.mark_reservation_ready(
+  (select id from public.reward_reservations where request_id='req-last-direct-alternate'))$$,
+  'P6006',null,'Handover is blocked for the suspended option');
+reset role;
+select is((select count(*) from public.audit_events
+  where entity_id='42000000-0000-4000-8000-000000000096' and action='rewards.benefit.capacity.reconciliation_required'),
+  1::bigint,'Suspension records an auditable reconciliation requirement');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is((select h.status::text from public.vc_holds h join public.reward_reservations r on r.id=h.reservation_id
+  where r.request_id='req-last-direct-alternate'),'active','Other members retain their active holds');
+set local request.jwt.claims to '{"sub":"00000000-0000-0000-0000-0000000000c4","role":"authenticated"}';
 
 -- Offer-level cancellation works before the first booking.
 select public.propose_future_benefit('Unbooked event',null,'BEN-UNBOOKED','Unbooked pass',25,'Fixture offer');

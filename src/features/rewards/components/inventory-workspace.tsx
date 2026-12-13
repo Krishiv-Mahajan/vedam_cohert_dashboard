@@ -73,6 +73,7 @@ export default async function InventoryPage({
             "id,version_number,collection_window,cancellation_terms,exchange_rules,hold_duration",
           )
           .eq("status", "approved")
+          .is("benefit_item_id", null)
           .order("version_number", { ascending: false }),
       ])
     : [];
