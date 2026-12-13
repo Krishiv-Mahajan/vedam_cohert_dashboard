@@ -13,9 +13,16 @@ const formContext = {
 };
 const cases = [
   ["/rewards/procurement", { before: cursor }],
+  ["/rewards/procurement/reconciliation", { month: "2026-12" }],
   [
     `/rewards/procurement/${reservation}`,
-    { before: cursor, budgetsBefore: cursor },
+    {
+      before: cursor,
+      budgetsBefore: cursor,
+      commitmentsBefore: cursor,
+      actualBefore: cursor,
+      quote: reservation,
+    },
   ],
   [
     "/rewards/inventory/reconcile",
@@ -124,6 +131,10 @@ for (const path of [
 }
 for (const query of [
   "budgetsBefore=invalid",
+  "actualBefore=invalid",
+  "quote=invalid",
+  `quote=${reservation}&quote=${reservation}`,
+  "commitmentsBefore=invalid",
   `budgetsBefore=${encodeURIComponent(cursor)}&budgetsBefore=${encodeURIComponent(cursor)}`,
   "returnTo=https://example.invalid",
 ]) {
@@ -135,6 +146,19 @@ for (const query of [
   const login = new URL(response.headers.get("location"), base);
   assert.equal(login.searchParams.get("returnTo"), path);
 }
+for (const query of [
+  "month=2026-13",
+  "month=2026-12&month=2026-11",
+  "month=https://example.invalid",
+]) {
+  const path = "/rewards/procurement/reconciliation";
+  const response = await fetch(`${base}${path}?${query}`, {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 307);
+  const login = new URL(response.headers.get("location"), base);
+  assert.equal(login.searchParams.get("returnTo"), path);
+}
 console.log(
-  "PASS: 50 real proxy redirects preserve validated context and discard malformed/injected input",
+  "PASS: real proxy redirects preserve validated context and discard malformed/injected input",
 );
