@@ -9,6 +9,82 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      inventory_counts: {
+        Row: {
+          check_notes: string | null;
+          checked_at: string | null;
+          checked_by: string | null;
+          counted_at: string;
+          counted_by: string;
+          id: string;
+          observed_quantity: number;
+          reason: string;
+          status: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot: NonNullable<Json>;
+          supersedes_id: string | null;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          check_notes?: string | null;
+          checked_at?: string | null;
+          checked_by?: string | null;
+          counted_at?: string;
+          counted_by: string;
+          id: string;
+          observed_quantity: number;
+          reason: string;
+          status?: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot: NonNullable<Json>;
+          supersedes_id?: string | null;
+          variant_id: string;
+        };
+        Update: {
+          check_notes?: string | null;
+          checked_at?: string | null;
+          checked_by?: string | null;
+          counted_at?: string;
+          counted_by?: string;
+          id?: string;
+          observed_quantity?: number;
+          reason?: string;
+          status?: Database["public"]["Enums"]["inventory_count_status"];
+          stock_snapshot?: NonNullable<Json>;
+          supersedes_id?: string | null;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inventory_counts_checked_by_fkey";
+            columns: ["checked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_counted_by_fkey";
+            columns: ["counted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_supersedes_id_fkey";
+            columns: ["supersedes_id"];
+            isOneToOne: true;
+            referencedRelation: "inventory_counts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_counts_variant_id_fkey";
+            columns: ["variant_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_variants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+
       alumni_memberships: {
         Row: {
           directory_opt_in: boolean;
@@ -1006,6 +1082,7 @@ export type Database = {
           proposed_amount: number;
           session_id: string | null;
           status: Database["public"]["Enums"]["budget_status"];
+          proposal_revision: number | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -1022,6 +1099,7 @@ export type Database = {
           proposed_amount: number;
           session_id?: string | null;
           status?: Database["public"]["Enums"]["budget_status"];
+          proposal_revision?: number | null;
           updated_at?: string;
         };
         Update: {
@@ -1037,6 +1115,7 @@ export type Database = {
           proposed_amount?: number;
           session_id?: string | null;
           status?: Database["public"]["Enums"]["budget_status"];
+          proposal_revision?: number | null;
           updated_at?: string;
         };
         Relationships: [
@@ -2088,6 +2167,69 @@ export type Database = {
           },
         ];
       };
+      commitment_requests: {
+        Row: {
+          amount: number;
+          approval_request_id: string;
+          budget_line_id: string;
+          currency: string;
+          id: string;
+          intent: NonNullable<Json>;
+          quote_id: string;
+          requested_by: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          approval_request_id: string;
+          budget_line_id: string;
+          currency: string;
+          id: string;
+          intent: NonNullable<Json>;
+          quote_id: string;
+          requested_by: string;
+        };
+        Update: {
+          amount?: number;
+          approval_request_id?: string;
+          budget_line_id?: string;
+          currency?: string;
+          id?: string;
+          intent?: NonNullable<Json>;
+          quote_id?: string;
+          requested_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commitment_requests_approval_request_id_fkey";
+            columns: ["approval_request_id"];
+            isOneToOne: true;
+            referencedRelation: "approval_requests";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_budget_line_id_fkey";
+            columns: ["budget_line_id"];
+            isOneToOne: false;
+            referencedRelation: "budget_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_quote_id_fkey";
+            columns: ["quote_id"];
+            isOneToOne: false;
+            referencedRelation: "quotes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "commitment_requests_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       contribution_awards: {
         Row: {
           claim_decision_id: string;
@@ -2536,6 +2678,7 @@ export type Database = {
           amount: number;
           approval_request_id: string | null;
           budget_line_id: string;
+          commitment_id: string | null;
           currency: string;
           id: string;
           invoice_reference: string | null;
@@ -2549,6 +2692,7 @@ export type Database = {
           amount: number;
           approval_request_id?: string | null;
           budget_line_id: string;
+          commitment_id?: string | null;
           currency: string;
           id?: string;
           invoice_reference?: string | null;
@@ -2561,6 +2705,7 @@ export type Database = {
           amount?: number;
           approval_request_id?: string | null;
           budget_line_id?: string;
+          commitment_id?: string | null;
           currency?: string;
           id?: string;
           invoice_reference?: string | null;
@@ -2582,6 +2727,13 @@ export type Database = {
             columns: ["budget_line_id"];
             isOneToOne: false;
             referencedRelation: "budget_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expenditures_commitment_id_fkey";
+            columns: ["commitment_id"];
+            isOneToOne: false;
+            referencedRelation: "expenditures";
             referencedColumns: ["id"];
           },
           {
@@ -4852,6 +5004,7 @@ export type Database = {
           status: Database["public"]["Enums"]["quote_status"];
           submitted_by: string;
           total_amount: number;
+          proposal_revision: number | null;
           updated_at: string;
           vendor: string;
         };
@@ -4866,6 +5019,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"];
           submitted_by: string;
           total_amount: number;
+          proposal_revision?: number | null;
           updated_at?: string;
           vendor: string;
         };
@@ -4879,6 +5033,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["quote_status"];
           submitted_by?: string;
           total_amount?: number;
+          proposal_revision?: number | null;
           updated_at?: string;
           vendor?: string;
         };
@@ -5252,6 +5407,7 @@ export type Database = {
       };
       reward_offer_terms: {
         Row: {
+          benefit_item_id: string | null;
           approved_at: string | null;
           approved_by: string | null;
           cancellation_terms: string;
@@ -5266,6 +5422,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          benefit_item_id?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
           cancellation_terms: string;
@@ -5279,6 +5436,7 @@ export type Database = {
           version_number: number;
         };
         Update: {
+          benefit_item_id?: string | null;
           approved_at?: string | null;
           approved_by?: string | null;
           cancellation_terms?: string;
@@ -5292,6 +5450,13 @@ export type Database = {
           version_number?: number;
         };
         Relationships: [
+          {
+            foreignKeyName: "reward_offer_terms_benefit_item_id_fkey";
+            columns: ["benefit_item_id"];
+            isOneToOne: false;
+            referencedRelation: "reward_items";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "reward_offer_terms_approved_by_fkey";
             columns: ["approved_by"];
@@ -5326,6 +5491,7 @@ export type Database = {
           request_id: string;
           status: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at: string | null;
+          substitute_consent_version: number;
           substitute_variant_id: string | null;
           terms_snapshot: NonNullable<Json>;
           unit_disposition: string | null;
@@ -5354,6 +5520,7 @@ export type Database = {
           request_id: string;
           status?: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at?: string | null;
+          substitute_consent_version?: number;
           substitute_variant_id?: string | null;
           terms_snapshot: NonNullable<Json>;
           unit_disposition?: string | null;
@@ -5381,6 +5548,7 @@ export type Database = {
           request_id?: string;
           status?: Database["public"]["Enums"]["reservation_status"];
           substitute_agreed_at?: string | null;
+          substitute_consent_version?: number;
           substitute_variant_id?: string | null;
           terms_snapshot?: NonNullable<Json>;
           unit_disposition?: string | null;
@@ -5474,6 +5642,7 @@ export type Database = {
           label: string;
           quarantined_qty: number;
           received_qty: number;
+          reconciliation_blocked: boolean;
           reserved_qty: number;
           sku: string;
           status: Database["public"]["Enums"]["reward_variant_status"];
@@ -5490,6 +5659,7 @@ export type Database = {
           label: string;
           quarantined_qty?: number;
           received_qty?: number;
+          reconciliation_blocked?: boolean;
           reserved_qty?: number;
           sku: string;
           status?: Database["public"]["Enums"]["reward_variant_status"];
@@ -5505,6 +5675,7 @@ export type Database = {
           label?: string;
           quarantined_qty?: number;
           received_qty?: number;
+          reconciliation_blocked?: boolean;
           reserved_qty?: number;
           sku?: string;
           status?: Database["public"]["Enums"]["reward_variant_status"];
@@ -5957,50 +6128,73 @@ export type Database = {
       stock_adjustments: {
         Row: {
           adjustment_type: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id: string | null;
           check_notes: string | null;
           checked_at: string | null;
           checked_by: string | null;
+          count_id: string | null;
           id: string;
           quantity: number;
           reason: string;
           requested_at: string;
           requested_by: string;
           status: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot: Json | null;
           variant_id: string;
         };
         ComputedFields: never;
         Insert: {
           adjustment_type: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id?: string | null;
           check_notes?: string | null;
           checked_at?: string | null;
           checked_by?: string | null;
+          count_id?: string | null;
           id?: string;
           quantity: number;
           reason: string;
           requested_at?: string;
           requested_by: string;
           status?: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot?: Json | null;
           variant_id: string;
         };
         Update: {
           adjustment_type?: Database["public"]["Enums"]["stock_adjustment_type"];
+          approval_request_id?: string | null;
           check_notes?: string | null;
           checked_at?: string | null;
           checked_by?: string | null;
+          count_id?: string | null;
           id?: string;
           quantity?: number;
           reason?: string;
           requested_at?: string;
           requested_by?: string;
           status?: Database["public"]["Enums"]["adjustment_status"];
+          stock_snapshot?: Json | null;
           variant_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "stock_adjustments_approval_request_id_fkey";
+            columns: ["approval_request_id"];
+            isOneToOne: true;
+            referencedRelation: "approval_requests";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "stock_adjustments_checked_by_fkey";
             columns: ["checked_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_adjustments_count_id_fkey";
+            columns: ["count_id"];
+            isOneToOne: false;
+            referencedRelation: "inventory_counts";
             referencedColumns: ["id"];
           },
           {
@@ -6892,12 +7086,144 @@ export type Database = {
       };
     };
     Functions: {
+      get_original_reservation_stock_suspension: {
+        Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
+      get_procurement_current_reviews: {
+        Args: { p_budget: string; p_requests: string[] };
+        Returns: string[];
+      };
+      get_reservation_stock_suspension: {
+        Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
+      reconcile_stock_count: {
+        Args: { p_count_id: string; p_notes: string };
+        Returns: undefined;
+      };
+
+      request_stock_adjustment: {
+        Args: {
+          p_count_id?: string;
+          p_expected_snapshot: Json;
+          p_kind: Database["public"]["Enums"]["stock_adjustment_type"];
+          p_quantity: number;
+          p_reason: string;
+          p_request_id: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+
+      record_procurement_spending: {
+        Args: {
+          p_amount: string;
+          p_budget: string;
+          p_id: string;
+          p_invoice: string | null;
+          p_kind: Database["public"]["Enums"]["expenditure_kind"];
+          p_source: string;
+        };
+        Returns: string;
+      };
+      record_stock_count: {
+        Args: {
+          p_expected_snapshot: Json;
+          p_observed: number;
+          p_reason: string;
+          p_request_id: string;
+          p_supersedes_id?: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+
+      get_inventory_item_totals: {
+        Args: { p_item_id: string };
+        Returns: {
+          available: string;
+          fulfilled: string;
+          quarantined: string;
+          received: string;
+          reserved: string;
+        }[];
+      };
+      rollover_future_benefit_terms: {
+        Args: {
+          p_item_id: string;
+          p_previous_terms_id: string;
+          p_offer_terms_id: string;
+        };
+        Returns: Json;
+      };
+      rollover_merchandise_terms: {
+        Args: {
+          p_item_id: string;
+          p_previous_terms_id: string;
+          p_terms_id: string;
+        };
+        Returns: undefined;
+      };
+      publish_received_merchandise: {
+        Args: {
+          p_expected_vc_price: number;
+          p_terms_id: string;
+          p_variant_id: string;
+        };
+        Returns: undefined;
+      };
+      price_inventory_variant: {
+        Args: { p_variant_id: string; p_vc_price: number };
+        Returns: undefined;
+      };
+      record_inventory_delivery: {
+        Args: {
+          p_accepted: number;
+          p_damaged: number;
+          p_delivered: number;
+          p_inspection_notes: string;
+          p_request_id: string;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+      record_inventory_plan: {
+        Args: {
+          p_notes?: string;
+          p_quantity: number;
+          p_request_id: string;
+          p_unit_cost?: number;
+          p_variant_id: string;
+        };
+        Returns: string;
+      };
+      create_inventory_draft: {
+        Args: {
+          p_description?: string;
+          p_item_id?: string;
+          p_label: string;
+          p_name?: string;
+          p_request_id: string;
+          p_sku: string;
+          p_vc_price?: number;
+        };
+        Returns: Json;
+      };
       acknowledge_appeal: {
         Args: { p_appeal_id: string; p_delay_reason?: string };
         Returns: undefined;
       };
+      get_owned_reservation_item: {
+        Args: { p_reservation_id: string };
+        Returns: string | null;
+      };
       agree_to_substitute: {
-        Args: { p_reservation_id: string; p_substitute_variant_id: string };
+        Args: {
+          p_reservation_id: string;
+          p_substitute_variant_id: string;
+          p_expected_consent_version?: number;
+        };
         Returns: undefined;
       };
       approve_cohort_calendar: {
@@ -6905,6 +7231,21 @@ export type Database = {
         Returns: undefined;
       };
       approve_import_job: { Args: { p_job_id: string }; Returns: undefined };
+      approve_benefit_offer_terms: {
+        Args: { p_id: string; p_expected: Json };
+        Returns: undefined;
+      };
+      draft_benefit_offer_terms: {
+        Args: {
+          p_id: string;
+          p_item_id: string;
+          p_hold_hours: number;
+          p_collection: string;
+          p_cancellation: string;
+          p_exchange: string;
+        };
+        Returns: string;
+      };
       approve_offer_terms: { Args: { p_terms_id: string }; Returns: undefined };
       approve_policy_version: {
         Args: {
@@ -6975,6 +7316,10 @@ export type Database = {
         Args: { p_issue_id: string; p_membership_id: string; p_note?: string };
         Returns: string;
       };
+      cancel_benefit_offer: {
+        Args: { p_item_id: string; p_reason: string };
+        Returns: string;
+      };
       classify_repository: {
         Args: {
           p_category: Database["public"]["Enums"]["repository_category"];
@@ -6995,6 +7340,18 @@ export type Database = {
           p_learning_outcome: string;
           p_membership_id: string;
           p_transcript_summary?: string;
+        };
+        Returns: string;
+      };
+      confirm_additional_benefit_option: {
+        Args: {
+          p_id: string;
+          p_item_id: string;
+          p_sku: string;
+          p_label: string;
+          p_price: number;
+          p_quantity: number;
+          p_notes: string;
         };
         Returns: string;
       };
@@ -7080,8 +7437,15 @@ export type Database = {
           p_member_acknowledged: boolean;
           p_reservation_id: string;
           p_verification_note: string;
+          p_verified_variant_id?: string;
         };
         Returns: string;
+      };
+      get_inventory_import_existing_keys: {
+        Args: { p_cohort_id: string; p_keys: string[] };
+        Returns: {
+          existing_key: string;
+        }[];
       };
       get_programme_health_reporting_data: {
         Args: { p_cohort_id: string; p_track_id?: string | null };
@@ -7111,8 +7475,26 @@ export type Database = {
         Returns: string;
       };
       process_benefit_provider_failure: {
-        Args: { p_reason: string; p_reservation_id: string };
+        Args: {
+          p_reason: string;
+          p_reservation_id: string;
+          p_scope?: string;
+          p_expected_status: Database["public"]["Enums"]["reservation_status"];
+        };
         Returns: Json;
+      };
+      procurement_linked_invoices: {
+        Args: { p_budget: string; p_commitments: string[] };
+        Returns: string[];
+      };
+      procurement_monthly_reconciliation: {
+        Args: { p_month: string };
+        Returns: {
+          metric: string;
+          section: string;
+          total: string;
+          unit: string;
+        }[];
       };
       propose_future_benefit: {
         Args: {
@@ -7130,7 +7512,11 @@ export type Database = {
         Returns: undefined;
       };
       publish_future_benefit: {
-        Args: { p_item_id: string; p_offer_terms_id: string };
+        Args: {
+          p_item_id: string;
+          p_offer_terms_id: string;
+          p_expected_options: Json;
+        };
         Returns: Json;
       };
       publish_mission_version: {
@@ -7175,6 +7561,25 @@ export type Database = {
       };
       reserve_reward: {
         Args: { p_request_id: string; p_variant_id: string };
+        Returns: string;
+      };
+      save_procurement_proposal: {
+        Args: {
+          p_kind: string;
+          p_id: string;
+          p_parent: string | null;
+          p_expected: number;
+          p_action: string;
+          p_fields: Json;
+        };
+        Returns: string;
+      };
+      reserve_reward_confirmed: {
+        Args: {
+          p_expected_snapshot: Json;
+          p_request_id: string;
+          p_variant_id: string;
+        };
         Returns: string;
       };
       resolve_repository_classifications: {
@@ -7287,6 +7692,8 @@ export type Database = {
       };
     };
     Enums: {
+      inventory_count_status: "pending_check" | "superseded" | "reconciled";
+
       adjustment_status: "pending_check" | "approved" | "rejected";
       alumni_status: "active" | "inactive";
       app_role:
@@ -7654,6 +8061,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      inventory_count_status: ["pending_check", "superseded", "reconciled"],
       adjustment_status: ["pending_check", "approved", "rejected"],
       alumni_status: ["active", "inactive"],
       app_role: [

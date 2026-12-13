@@ -1,18 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import type { BenefitReservationItem } from "../types/benefits";
+import { BenefitReservationReference } from "./benefit-reservation-reference";
 import { ProviderFailureDialog } from "./provider-failure-dialog";
 
 interface MemberReservationsListProps {
   reservations: BenefitReservationItem[];
   canManage: boolean;
+  canFulfill?: boolean;
+  canReleaseBenefit?: boolean;
+  canRefundBenefit?: boolean;
+  viewerId?: string;
   onRefresh?: () => void;
 }
 
 export function MemberReservationsList({
   reservations,
   canManage,
+  canFulfill = false,
+  canReleaseBenefit = false,
+  canRefundBenefit = false,
+  viewerId,
   onRefresh,
 }: MemberReservationsListProps) {
   const [refundTarget, setRefundTarget] =
@@ -47,10 +57,13 @@ export function MemberReservationsList({
             <tbody className="divide-y divide-gray-100">
               {reservations.map((r) => {
                 const canRefund =
-                  canManage &&
-                  (r.status === "reserved" ||
-                    r.status === "ready_for_collection" ||
-                    r.status === "fulfilled");
+                  (canReleaseBenefit &&
+                    (r.status === "reserved" ||
+                      r.status === "ready_for_collection")) ||
+                  (canRefundBenefit &&
+                    r.status === "fulfilled" &&
+                    viewerId !== r.userId &&
+                    viewerId !== r.fulfilledBy);
 
                 return (
                   <tr
@@ -59,11 +72,23 @@ export function MemberReservationsList({
                   >
                     <td className="px-5 py-4">
                       <div className="font-bold text-gray-900">
-                        {r.itemName}
+                        {canManage && !canFulfill ? (
+                          r.itemName
+                        ) : (
+                          <Link
+                            className="underline"
+                            href={
+                              canManage
+                                ? `/rewards/fulfillment?reservation=${encodeURIComponent(r.id)}`
+                                : `/rewards/reservations/manage?reservation=${encodeURIComponent(r.id)}`
+                            }
+                          >
+                            {r.itemName}
+                          </Link>
+                        )}
                       </div>
                       <div className="mt-0.5 text-[11px] text-gray-500">
-                        {r.variantLabel} • Request:{" "}
-                        <span className="font-mono">{r.requestId}</span>
+                        <BenefitReservationReference reservation={r} />
                       </div>
                     </td>
 
@@ -97,9 +122,12 @@ export function MemberReservationsList({
                           Cancelled
                         </span>
                       )}
+                      {r.status === "expired" && <span>Expired</span>}
                       {r.status === "failed" && (
                         <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
-                          Provider Failed
+                          {r.closeReason?.startsWith("Provider failure: ")
+                            ? "Provider failed"
+                            : "Delivery failed"}
                         </span>
                       )}
                       {r.status === "refunded" && (

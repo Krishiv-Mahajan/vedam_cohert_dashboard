@@ -7,6 +7,8 @@ interface ReservationRow {
   user_id: string;
   wallet_id: string;
   variant_id: string;
+  fulfilled_variant_id: string | null;
+  fulfilled_by: string | null;
   vc_price: number;
   status:
     | "reserved"
@@ -26,11 +28,13 @@ interface ReservationRow {
   reward_variants: {
     id: string;
     label: string;
+    sku: string;
     reward_items: {
       name: string;
       kind: string;
     } | null;
   } | null;
+  issued_variant: { label: string; sku: string } | null;
   profiles: {
     id: string;
     full_name: string | null;
@@ -58,6 +62,8 @@ export async function getMemberBenefitReservations(userId?: string): Promise<{
         user_id,
         wallet_id,
         variant_id,
+        fulfilled_variant_id,
+        fulfilled_by,
         vc_price,
         status,
         expires_at,
@@ -67,14 +73,16 @@ export async function getMemberBenefitReservations(userId?: string): Promise<{
         close_reason,
         refund_transaction_id,
         created_at,
-        reward_variants (
+        reward_variants:reward_variants!reward_reservations_variant_id_fkey (
           id,
           label,
+          sku,
           reward_items (
             name,
             kind
           )
         ),
+        issued_variant:reward_variants!reward_reservations_fulfilled_variant_id_fkey (label, sku),
         profiles!reward_reservations_user_id_fkey (
           id,
           full_name,
@@ -109,6 +117,15 @@ export async function getMemberBenefitReservations(userId?: string): Promise<{
         walletId: r.wallet_id,
         variantId: r.variant_id,
         variantLabel: r.reward_variants?.label || "Pass",
+        variantSku: r.reward_variants?.sku ?? null,
+        issuedVariant: r.fulfilled_variant_id
+          ? {
+              id: r.fulfilled_variant_id,
+              label: r.issued_variant?.label ?? null,
+              sku: r.issued_variant?.sku ?? null,
+            }
+          : null,
+        fulfilledBy: userId ? null : r.fulfilled_by,
         itemName: r.reward_variants?.reward_items?.name || "Benefit",
         vcPrice: r.vc_price,
         status: r.status,

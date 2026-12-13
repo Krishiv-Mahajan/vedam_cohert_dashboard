@@ -7,6 +7,192 @@
 
 ---
 
+## Local PR6 — F20 stock reconciliation (2026-12-06)
+
+- Created `vedam-stock-pr6` / `feat/f20-stock-reconciliation` from PR5 `5fb5df4`, including PR4's verified handover guard. PR4 #35 remains open; PR5 #36 remains draft. No PR6 commit, push, label or PR created. Future publication must reconcile their actual merged bases and use `[PR6]` / `PR6` against `module/wallets-rewards`.
+- Built physical-count observations, mismatch suspensions, independent reconciliation, and quarantine/release/write-off/count corrections through the canonical stock-adjustment lifecycle. Reuses the existing F38 stock-exception submission/decision contract and approval desk without a parallel approval ledger or shared-module edits. Exact approval/source snapshots, current roles, recusal, stock capacity and retry safeguards remain database-enforced.
+- Mismatches stop new reservations, preparation, substitution and handover while preserving active VC/stock holds; explicit release remains possible. Owner-scoped boolean reads explain suspensions without exposing private count evidence or peer reservations. Count replacement retains history and does not silently reopen stock.
+- Validation: 10 PR6 application/Auth tests, 79 SQL assertions, four real concurrency cases, two new browser form cases, existing inventory/fulfillment/catalogue/reservation/wallet suites (18/48/39/26/39), nine existing browser scenarios, check/build, clean reset and security advisor. Full DB remains red only in the seven existing fixture files (28 files, 777 assertions executed). Inherited SQL lint/audit-call and dependency advisories, and Google staff acceptance remain pending. See [PR6_LOCAL_REVIEW.md](PR6_LOCAL_REVIEW.md) for scope, security contracts and reproduction.
+
+## PR5 verified-variant compatibility — 2026-12-05
+
+- Merged PR4 fix `7923a73` normally into the published PR5 branch, preserving history and the `[PR5]` label/draft sequence. PR4 #35 remains an unmerged prerequisite; keep PR5 #36 draft and reconcile the actual merged base before ready-for-review.
+- Updated PR5's two handover/retry calls to supply the physically verified variant ID. Added rejection checks for omitted/wrong variants and verified the VC hold remains active after rejection. Receiving, planning, publishing, quarantine, RLS and the three PR5 migrations are unchanged.
+- Current validation covers 18 PR5 + 46 PR4 application/Auth tests and 103 earlier regressions; 62 PR5 + 71 PR4 focused SQL assertions; four inventory + four fulfillment races; two inventory + five fulfillment Chromium scenarios; check/build and an isolated clean reset. Full DB suite still reproduces only the same seven fixture failures (27 files, 698 executed assertions). Evidence and remaining limits: [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
+
+## PR5 draft preparation — 2026-12-04
+
+The user authorized draft publication with title prefix `[PR5]` and label `PR5`.
+PR4 #35 remains open at `7402f9f`; the draft targets `module/wallets-rewards` per
+the repository workflow and explicitly requires PR4 to merge first. Until then
+the module comparison includes PR4; the description links a PR5-only comparison.
+The new PR5 commit contains only the preserved inventory delta, not duplicated
+PR4 file edits. After PR4 merges, synchronize and verify the standalone diff
+before ready-for-review. Existing validation and acceptance limits are carried
+into the draft; no remote migration or merge is authorized. Details:
+[PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md).
+
+## PR5 synchronization with reviewed PR4 — 2026-12-04
+
+- Fast-forwarded the local PR5 branch to existing PR4 head `7402f9f`, preserving all uncommitted inventory work. PR4 #35 remains open; PR5 now has a local dependency on that reviewed base. No new PR5 commit, push or PR. Reconcile the actual merged PR4 base before any standalone publication.
+- Preserved inventory list/history pagination when opening records and returning after saves; cleared only incompatible SKU-specific cursors. Added validated page-level login return targets retaining durable request IDs and selections. Shared Identity OAuth navigation remains outside this module.
+- Added a new versioned correction aligning receipt audit notes with trimmed stored checker notes; applied old migrations were not edited. Added real SQL receiving-to-reservation-to-PR4-handover coverage proving one debit/stock issue, retained quarantine and unchanged XP. RPC signatures and privileges remain unchanged.
+- Revalidated on the combined base: 18 PR5 and 44 PR4 application/Auth tests, 103 earlier feature regressions, 59 PR5 plus 59 PR4 database assertions, four inventory and three fulfillment concurrency scenarios, two inventory and four fulfillment Chromium cases, check/build and security advisor. Isolated clean reset passed; full DB remains red only in the same seven fixture files (27 files, 683 executed assertions). See [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md) for evidence and remaining acceptance limits. Historical initial-build notes below are superseded where they describe the base or test counts.
+
+## PR4 review follow-up — 2026-12-04
+
+PR4 #35 now retains fulfillment queue state/page in receipt links and fixes the
+member-page login fallback. A separate corrective migration returns sanitized
+P4001 for a missing handover record and trims stored verification/audit notes;
+the applied original migration and public ABI stay intact. The reviewer-requested
+clean reset passed in a separate local stack; full DB tests reproduce the seven
+known fixture failures (26 files, 624 assertions). Updated feature/SQL/race/browser
+checks pass. Shared local data and PR5 changes remain untouched. Full evidence:
+[PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md).
+
+## Contribution sequence labels and PR4 draft base — 2026-12-04
+
+User preference: from PR4 onward, each planned contribution PR must carry a
+GitHub label `PR<n>` and a `[PR<n>]` title prefix so the delivery sequence remains
+visible. This sequence is distinct from GitHub's repository-wide PR number.
+Current contribution: **PR4**, F19 fulfillment lifecycle; the next planned task is
+PR5 inventory receiving when explicitly requested.
+
+PR3 #28 has now merged. PR4 is prepared from module head `43fc52e` with only its
+own delta; earlier pending-PR3 warnings are historical. The preserved source tree
+was verified against its pre-sync snapshot. Draft publication is authorized;
+review approval, merge and hosted deployment remain separate actions.
+
+## PR4 prerequisite revalidation — 2026-12-04
+
+Updated PR3 `cf1dc34` has the same application/database code as `a04b086`; only
+its merge/scope notes changed. Local PR4 incorporates those revised notes and
+passes fresh feature, SQL, concurrency, browser-control, check/build and secret
+validation. `git diff cf1dc34` isolates PR4. PR3 is still open and requires
+reviewer re-approval: wait for its merge and synchronize the module base before
+publishing a clean standalone PR4. Full DB retains the same seven fixture
+failures; full authenticated browser acceptance remains pending. No commit or
+push was made during this revalidation.
+
+## Local F19 fulfillment lifecycle — 2026-12-02
+
+PR4 is local-only in `vedam-fulfillment-pr4` on `feat/f19-fulfillment-lifecycle`,
+created from module `fad0dab` with PR3 `a04b086` carried as an uncommitted
+working-tree dependency. No new commit or push was made. `git diff a04b086`
+shows PR4-specific edits (new paths use intent-to-add entries).
+
+`/rewards/fulfillment` requires a current global rewards custodian grant;
+`/rewards/reservations/manage` is own-scoped. The existing ready, handover,
+release and substitution RPCs are hardened through new migration
+`20261202120010_f19_fulfillment_lifecycle_hardening.sql`. It is applied locally
+only, bringing the shared local stack to 44 migrations. Expired handovers, NULL
+acknowledgment, self-fulfillment, wrong holds and unavailable substitutes fail
+closed; retries preserve one debit/movement and existing reasons/consent. No
+new expiry schedule or machine-readable policy cutoffs were invented. See
+[PR4_LOCAL_REVIEW.md](PR4_LOCAL_REVIEW.md) for validation, source/dependency
+boundaries and unresolved acceptance limits.
+
+## Initial local F20 inventory receiving — 2026-12-04
+
+PR5 is implemented locally in `vedam-inventory-pr5`, branch
+`feat/f20-inventory-receiving`, from module head `43fc52e` (PR3 merged).
+It covers merchandise drafts/variants, proposals, delivery/QC, independent
+receipt decisions, checked-stock publication, per-variant counters, complete
+item totals and stock history. PR4 #35 was still open and its fulfillment code
+is not carried here. Count reconciliation is PR6. No PR5 commit/push/PR exists.
+When authorized to publish, target `module/wallets-rewards`, prefix `[PR5]` and
+add the `PR5` label. Read [PR5_LOCAL_REVIEW.md](PR5_LOCAL_REVIEW.md) for scope,
+security contracts, local migration history, validation and acceptance limits.
+The seven existing fixture failures, out-of-module SQL lint audit-call error,
+OAuth staff acceptance and inherited dependency advisories remain open.
+
+## PR3 review scope correction — 2026-12-04
+
+PR3 #28 is now synchronized with module head `fad0dab`, which includes merged
+PR2 #27. A normal conflict-free merge preserves history and isolates F19 in the
+PR comparison. No application/database code changed during this review response;
+existing F18 catalogue/security implementation belongs to the module base.
+Only the F19 integration links, reservation flow, migration/tests and relevant
+documentation should appear in PR3. PR4 remains separate local work and has not
+been included. See the implementation log and PR3 review document for validation.
+
+## Local F19 reservation flow — 2026-12-02
+
+Local-only PR3 work is in `vedam-reservations-pr3` on
+`feat/f19-reservation-flow`, temporarily including PR2 `bc0899a` until its merge.
+The two new routes are `/rewards/reserve` (explicit exact-option price/terms
+consent with durable request IDs) and `/rewards/reservations` (own requests and
+snapshotted receipts/actual holds). New `reserve_reward_confirmed` delegates to
+the existing command after atomic review/idempotency checks; migration
+`20261201184621_f19_reservation_confirmation.sql` is applied locally only.
+No new commit or push was made. PR4 owns the remaining staff/release/substitution
+lifecycle. See [PR3_LOCAL_REVIEW.md](PR3_LOCAL_REVIEW.md) for local tests, concurrency
+proof, browser-component scope and remaining baseline/Google acceptance limits.
+
+## F18 Qodo review remediation — 2026-12-02
+
+PR #27 adds safe shared authorization diagnostics, catalogue error codes and
+sanitized diagnostic trace locations, meaningful drawer focus restoration, and
+a scoped identifier-only F33 inventory preview RPC. The earlier platform-admin
+empty-catalogue finding was not reproducible; four RLS regressions preserve
+published-only admin reads without widening access. The new migration is
+`20261201183458_f18_review_read_compatibility.sql`; public types include its wrapper.
+Krishiv should review the Identity/F33/shared contract touch points before merge.
+See the implementation log and updated PR2 security review for 38 catalogue/import
+tests, three real-browser component scenarios and 160 relevant database checks.
+The seven fixture failures, dependency advisories and full-app Google acceptance
+remain open; the isolated browser harness does not bypass application auth.
+
+## F18 PR2 integration status — 2026-12-01
+
+PR #27 now includes the updated `module/wallets-rewards` base (`b8cefb4`),
+including merged wallet PR #24. Both F17 and F18 documentation histories are
+preserved. This status supersedes the earlier local-only/no-PR notes below;
+catalogue code and its security migration are unchanged by the conflict resolution.
+The dependency advisories, baseline fixture failures and Google browser acceptance
+remain documented limitations.
+
+## Local F18 security hardening — 2026-12-01
+
+The later [PR2 security review](PR2_SECURITY_REVIEW.md) supersedes the initial
+no-schema-change implementation note below. A local-only migration now aligns
+catalogue Data API SELECT authorization with Rewards membership/staff capability;
+31 database checks and 32 catalogue tests pass. Five inherited dependency audit
+entries (two underlying advisories) remain unresolved. No PR has been raised.
+
+## Local F18 catalogue implementation — 2026-12-01
+
+Local work on `feat/f18-rewards-catalogue` adds `/rewards/catalogue` independently
+of PR1. It reads published merchandise/benefits, approved terms, exact variants
+and the caller's available VC under session/RLS and Rewards capability checks.
+No reservation mutations, schema changes, invented reward kinds or live policy
+resolutions are included. See the latest implementation-log entry for test
+commands, the 29 new tests and 13 new transactional database checks. The seven
+base fixture failures and authenticated Google browser acceptance remain open.
+Per the user, this work has not been committed, pushed or raised as a PR.
+
+## F17 review updates — 2026-12-01
+
+PR #24's wallet route now applies the parent Rewards capability gate before any
+wallet reads. Entry details resolve correction outcomes and same-wallet,
+same-ledger reversal context under RLS. Loader diagnostics log only fixed
+operations/messages and validated error codes. The wallet suite now has 39
+passing tests, including the direct-access guard, source resolution and log
+privacy regressions. See the implementation log and PR description for validation
+and remaining acceptance limitations.
+
+## F17 wallet implementation — 2026-11-30
+
+PR1 on `feat/f17-wallet-history` adds the read-only member wallet at
+`/rewards/wallet` under module 6. See the latest entry in
+[IMPLEMENTATION_LOG.md](IMPLEMENTATION_LOG.md) for scope and reproducible tests.
+`loadOwnWallet` resolves the user through server-validated Auth and reads existing
+wallet/ledger tables under RLS; URL parameters cannot choose an owner or wallet.
+It does not create awards, ledgers, grants or policy decisions. The original
+header below/above records older foundation work; inspect source for current
+feature inventory. Full-suite baseline fixture failures and deferred Google
+browser sign-in remain outstanding acceptance limitations.
+
 ## Instructions for Future AI Coding Agents
 
 All AI coding agents working in this repository **must strictly observe** the following rules:
@@ -405,3 +591,54 @@ Operations depending on unresolved decisions are blocked at the database level b
 12. **Task 11:** F38 Operational Approvals Inbox (Module 10).
 13. **Task 12:** F33 Programme Planning Data Import Engine (Module 10).
 14. **Task 13:** F29/F34 Programme Health Reporting & Audit Trail Viewer (Module 10).
+
+## PR4 local review audit — 8 December 2026
+
+Re-audited published fixes 7402f9f/7923a73. Added local consent-version replay
+protection, deadline recheck after stock locks, validated proxy return context and
+owner-scoped retired-original item resolution; documented migration chain.
+50 lifecycle and 103 earlier app/Auth checks, 281 DB assertions, six races, six
+browser scenarios and eight actual proxy redirects passed; check/build/clean
+reset/security advisor passed. Full DB run retains the same seven baseline
+fixture failures (27 files/660 assertions). Details and limitations:
+`docs/engineering/PR4_LOCAL_REVIEW.md`. These follow-ups are included in the review-fix commit;
+PR5/PR6 unchanged. Another developer must approve before merge.
+
+## PR5 compatibility update — 8 December 2026
+
+Merged reviewed PR4 5742016 normally; extended validated proxy context to all
+three inventory routes and added versioned consent integration assertions.
+18 inventory/50 lifecycle/103 earlier app checks, 348 DB assertions, 10 races,
+8 browser scenarios and 30 actual proxy redirects passed, as did check/build,
+clean reset and security advisor. Full DB: same seven baseline failures
+(28 files/727 assertions). PR5 remains draft, depends on PR4 #35 merging first.
+Evidence: `docs/engineering/PR5_LOCAL_REVIEW.md`. PR6 unchanged.
+
+## PR5 review readiness — 9 December 2026
+
+PR4 #35 merged at 425a803; its files match reviewed 5742016. Merged actual module
+head into PR5 normally and verified the inventory-only diff. All PR4 review fixes
+remain present; no new implementation gap found. Updated dependency/readiness
+notes. Fresh validation: 171 app/Auth tests, 348 DB assertions, 10 races, 8 browser
+cases, 30 proxy redirects, check/build/reset/security scan passed. Full database
+suite retains seven baseline fixture failures (28 files/727 assertions).
+See `docs/engineering/PR5_LOCAL_REVIEW.md`; PR6 unchanged.
+
+## PR6 local compatibility update — 8 December 2026
+
+Preserved local PR6 and advanced its base to PR5 c3223e2/PR4 5742016. Combined
+consent and suspension guards, extended reconciliation proxy context, and added
+blocked-consent integration assertions/schema validation in browser checks.
+184 app/Auth tests, 431 DB assertions, 14 races, 12 browser cases and 45 actual
+proxy redirects passed; check/build/clean reset/security advisor passed. Full
+DB: same seven baseline fixture failures (29 files/810 assertions). Evidence:
+`docs/engineering/PR6_LOCAL_REVIEW.md`. No PR6 commit/push/PR; PR4/PR5 unchanged.
+
+## PR6 draft preparation — 9 December 2026
+
+User authorized PR6 draft after implementation audit. Base synchronized with
+PR5 4a8ab6e; PR4 merged, PR5 #36 remains the merge prerequisite. No new code gap
+found. Fresh checks: 184 app/Auth, 431 DB assertions, 14 races, 12 browser cases,
+45 proxy redirects, check/build/reset/security scan passed. Full DB keeps the
+same seven baseline fixture failures (29 files/810 assertions). Draft title
+prefix/label PR6; target module/wallets-rewards. See PR6_LOCAL_REVIEW.md.

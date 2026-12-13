@@ -130,10 +130,19 @@ describe("F37 Future Benefits Domain & Validation Unit Tests", () => {
   // ---------------------------------------------------------------------------
   // Publish Benefit Schema
   // ---------------------------------------------------------------------------
+  const expectedOptions = {
+    "42000000-0000-4000-8000-000000000001": {
+      sku: "PASS",
+      label: "Full pass",
+      vc_price: 50,
+      available_qty: 2,
+    },
+  };
   it("accepts valid publish offer payload", () => {
     const res = PublishFutureBenefitSchema.safeParse({
       itemId: "41000000-0000-0000-0000-000000000001",
       offerTermsId: "40000000-0000-0000-0000-000000000001",
+      expectedOptions,
     });
     assert.equal(res.success, true);
   });
@@ -142,6 +151,7 @@ describe("F37 Future Benefits Domain & Validation Unit Tests", () => {
     const res = PublishFutureBenefitSchema.safeParse({
       itemId: "41000000-0000-0000-0000-000000000001",
       offerTermsId: "invalid-terms-uuid",
+      expectedOptions,
     });
     assert.equal(res.success, false);
   });
@@ -149,20 +159,54 @@ describe("F37 Future Benefits Domain & Validation Unit Tests", () => {
   // ---------------------------------------------------------------------------
   // Reserve Benefit Schema
   // ---------------------------------------------------------------------------
-  it("accepts valid reservation payload with idempotency key", () => {
-    const res = ReserveBenefitSchema.safeParse({
-      variantId: "42000000-0000-0000-0000-000000000001",
-      requestId: "req-sess-2027-pass-001",
-    });
-    assert.equal(res.success, true);
+  const reviewedBenefit = {
+    variantId: "42000000-0000-4000-8000-000000000001",
+    requestId: "42000000-0000-4000-8000-000000000002",
+    acceptedTerms: true,
+    expectedSnapshot: {
+      item: "Conference pass",
+      variant: "Full pass",
+      vc_price: 60,
+      terms_version: 2,
+      hold_duration: "1 day",
+      collection_window: "Collection desk",
+      cancellation_terms: "Release before collection",
+      exchange_rules: "Explicit member agreement required",
+    },
+  };
+
+  it("accepts an exact benefit snapshot and idempotency key", () => {
+    assert.equal(ReserveBenefitSchema.safeParse(reviewedBenefit).success, true);
   });
 
-  it("rejects reservation payload with short requestId (< 8 chars)", () => {
-    const res = ReserveBenefitSchema.safeParse({
-      variantId: "42000000-0000-0000-0000-000000000001",
-      requestId: "short",
-    });
-    assert.equal(res.success, false);
+  it("rejects legacy unchecked benefit requests", () => {
+    assert.equal(
+      ReserveBenefitSchema.safeParse({
+        variantId: reviewedBenefit.variantId,
+        requestId: "req-sess-2027-pass-001",
+      }).success,
+      false,
+    );
+  });
+
+  it("requires explicit consent and complete terms", () => {
+    assert.equal(
+      ReserveBenefitSchema.safeParse({
+        ...reviewedBenefit,
+        acceptedTerms: false,
+      }).success,
+      false,
+    );
+    assert.equal(
+      ReserveBenefitSchema.safeParse({
+        ...reviewedBenefit,
+        expectedSnapshot: {
+          ...reviewedBenefit.expectedSnapshot,
+          cancellation_terms: "",
+        },
+      }).success,
+      false,
+    );
   });
 
   // ---------------------------------------------------------------------------
@@ -170,6 +214,7 @@ describe("F37 Future Benefits Domain & Validation Unit Tests", () => {
   // ---------------------------------------------------------------------------
   it("accepts valid provider failure explanation", () => {
     const res = ProviderFailureRefundSchema.safeParse({
+      expectedStatus: "fulfilled",
       reservationId: "50000000-0000-0000-0000-000000000001",
       reason:
         "Conference organizers officially cancelled event; registration code revoked",
@@ -179,6 +224,7 @@ describe("F37 Future Benefits Domain & Validation Unit Tests", () => {
 
   it("rejects provider failure without substantive reason (< 5 chars)", () => {
     const res = ProviderFailureRefundSchema.safeParse({
+      expectedStatus: "fulfilled",
       reservationId: "50000000-0000-0000-0000-000000000001",
       reason: "fail",
     });
