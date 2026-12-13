@@ -87,8 +87,6 @@ export function NotificationDispatchDesk({
       });
 
       if (!res.success) {
-        // Rotate requestId so any subsequent edit/retry cannot collide with a rejected payload
-        setRequestId(crypto.randomUUID());
         setFeedback({
           type: "error",
           message: res.error ?? "Failed to dispatch announcement.",

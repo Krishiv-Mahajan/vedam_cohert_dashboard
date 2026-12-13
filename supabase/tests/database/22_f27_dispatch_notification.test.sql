@@ -90,7 +90,10 @@ begin
 
   insert into public.profiles (id, full_name, display_name) values
     (v_pub_id, 'F27 Publisher', 'F27 Publisher'),
-    (v_approver_id, 'F27 Approver', 'F27 Approver');
+    (v_approver_id, 'F27 Approver', 'F27 Approver')
+  on conflict (id) do update
+    set full_name = excluded.full_name,
+        display_name = excluded.display_name;
 
   insert into public.role_grants (
     user_id, role, scope_type, scope_id, reason, status,

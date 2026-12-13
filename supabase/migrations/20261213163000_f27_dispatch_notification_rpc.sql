@@ -280,7 +280,39 @@ begin
     'announcement_dispatch',
     v_resolved_cohort_id
   )
+  on conflict (event_key) do nothing
   returning id into v_notification_id;
+
+  if v_notification_id is null then
+    select n.id
+    into v_notification_id
+    from public.notifications n
+    where n.event_key = v_event_key;
+
+    select ae.metadata->>'payload_fingerprint'
+    into v_existing_fingerprint
+    from public.audit_events ae
+    where ae.entity_table = 'notifications'
+      and ae.entity_id = v_notification_id
+      and ae.action = 'notification.dispatched'
+      and ae.actor_id = v_actor
+    order by ae.occurred_at desc
+    limit 1;
+
+    if v_existing_fingerprint is distinct from v_fingerprint then
+      raise exception 'Request ID already used for a different notification payload';
+    end if;
+
+    select count(*)::integer
+    into v_recipient_count
+    from public.notification_recipients nr
+    where nr.notification_id = v_notification_id;
+
+    return jsonb_build_object(
+      'notification_id', v_notification_id,
+      'recipient_count', v_recipient_count
+    );
+  end if;
 
   if v_audience = 'all_enrolled' then
     insert into public.notification_recipients (notification_id, user_id)
