@@ -6,7 +6,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { parseProjectEvidenceUrl } from "../project-evidence-url";
 
-const version = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
+const version = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.iso.datetime({ offset: true }).optional(),
+);
 const lines = (value: string) =>
   value
     .split(/\r?\n/)

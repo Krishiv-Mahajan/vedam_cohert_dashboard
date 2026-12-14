@@ -78,9 +78,10 @@ export async function StaffAssessmentsPage({
       ? await db
           .from("assessment_submissions")
           .select(
-            "id,attempt_number,status,evidence,links,submitted_at,membership:cohort_memberships!assessment_submissions_membership_id_fkey(profile:profiles!cohort_memberships_user_id_fkey(display_name))",
+            "id,attempt_number,status,evidence,links,submitted_at,membership:cohort_memberships!assessment_submissions_membership_id_fkey!inner(profile:profiles!cohort_memberships_user_id_fkey(display_name))",
           )
           .eq("definition_id", rubric.id)
+          .eq("membership.cohort_id", rubric.cohort_id)
           .not("submitted_at", "is", null)
           .in("status", ["submitted", "evaluated", "withdrawn"])
           .order("submitted_at", { ascending: false })
@@ -92,10 +93,11 @@ export async function StaffAssessmentsPage({
       ? await db
           .from("assessment_submissions")
           .select(
-            "id,status,membership:cohort_memberships!assessment_submissions_membership_id_fkey(user_id)",
+            "id,status,membership:cohort_memberships!assessment_submissions_membership_id_fkey!inner(user_id,cohort_id)",
           )
           .eq("id", attemptSelection.data)
           .eq("definition_id", rubric.id)
+          .eq("membership.cohort_id", rubric.cohort_id)
           .in("status", ["submitted", "evaluated"])
           .not("submitted_at", "is", null)
           .maybeSingle()
@@ -104,7 +106,8 @@ export async function StaffAssessmentsPage({
   const canManage =
     review?.status === "submitted" &&
     review.membership &&
-    review.membership.user_id !== user.id;
+    review.membership.user_id !== user.id &&
+    (global || allowed.includes(review.membership.cohort_id));
   const [assignments, feedback] = await Promise.all([
     canManage
       ? db

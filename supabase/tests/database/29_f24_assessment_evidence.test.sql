@@ -325,6 +325,8 @@ select is(public.end_assessment_evaluator(pg_temp.defense_attempt(1),pg_temp.def
 do $$ begin perform pg_temp.assessment_actor(5); end $$;
 select is((select count(*) from public.assessment_submissions where id=current_setting('test.f24_defense_attempt')::uuid),0::bigint,
   'Ending an assignment closes the evaluator evidence access');
+select is((select count(*) from public.assessment_definitions where id=pg_temp.defense()),0::bigint,
+  'Ending the assignment also removes the evaluator-only rubric access');
 select throws_ok($$ select public.sign_assessment_evaluation(current_setting('test.f24_defense_attempt')::uuid,
     pg_temp.defense_assignment(),'competent','Stale signature','Individual explanation','Failure evidence') $$,
   '42501','Only an assigned, unconflicted evaluator can sign this assessment','An ended assignment cannot be used to sign');
@@ -348,6 +350,8 @@ insert into public.conflict_declarations (user_id,subject_user_id,reason,declare
 values (auth.uid(),'f2400000-0000-4000-8000-000000000001','Declared evaluator conflict',auth.uid());
 select is((select count(*) from public.assessment_submissions where id=current_setting('test.f24_defense_attempt')::uuid),0::bigint,
   'A new conflict removes assigned evidence access');
+select is((select count(*) from public.assessment_definitions where id=pg_temp.defense()),0::bigint,
+  'A new conflict also removes the evaluator-only rubric access');
 select throws_ok($$ select public.sign_assessment_evaluation(current_setting('test.f24_defense_attempt')::uuid,
     pg_temp.defense_assignment(),'competent','Conflicted signature','Individual explanation','Failure evidence') $$,
   '42501','Only an assigned, unconflicted evaluator can sign this assessment','A conflicted defense evaluator cannot sign');
