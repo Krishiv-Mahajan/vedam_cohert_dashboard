@@ -1,0 +1,239 @@
+import type { Database } from "@/types/database";
+
+/**
+ * Types and pure helpers for the member's own contribution claims (F12 / S09).
+ * Nothing here changes a claim; this is a read surface.
+ */
+
+export type ContributionClaimStatus =
+  Database["public"]["Enums"]["contribution_claim_status"];
+export type ClaimPullRequestState =
+  Database["public"]["Enums"]["pull_request_state"];
+
+export const CLAIM_STATUS_LABELS: Record<ContributionClaimStatus, string> = {
+  tracking: "Tracking",
+  submitted: "Submitted",
+  evidence_checks: "Evidence checks",
+  in_review: "In review",
+  awaiting_signoff: "Awaiting sign-off",
+  approved: "Approved",
+  needs_evidence: "Needs evidence",
+  held: "On hold",
+  declined: "Declined",
+  withdrawn: "Withdrawn",
+};
+
+export type ClaimStatusTone =
+  "neutral" | "progress" | "positive" | "warning" | "negative";
+
+export const CLAIM_STATUS_TONES: Record<
+  ContributionClaimStatus,
+  ClaimStatusTone
+> = {
+  tracking: "neutral",
+  submitted: "progress",
+  evidence_checks: "progress",
+  in_review: "progress",
+  awaiting_signoff: "progress",
+  approved: "positive",
+  needs_evidence: "warning",
+  held: "warning",
+  declined: "negative",
+  withdrawn: "neutral",
+};
+
+const CLOSED_CLAIM_STATUSES: ContributionClaimStatus[] = [
+  "approved",
+  "declined",
+  "withdrawn",
+];
+
+export function describeClaimStatus(status: ContributionClaimStatus): string {
+  return CLAIM_STATUS_LABELS[status] ?? "Unknown status";
+}
+
+export function getClaimStatusTone(
+  status: ContributionClaimStatus,
+): ClaimStatusTone {
+  return CLAIM_STATUS_TONES[status] ?? "neutral";
+}
+
+export function isClaimOpen(status: ContributionClaimStatus): boolean {
+  return !CLOSED_CLAIM_STATUSES.includes(status);
+}
+
+export interface ClaimTimelineEntry {
+  id: string;
+  toStatus: ContributionClaimStatus;
+  label: string;
+  createdAt: string;
+  explanation: string | null;
+}
+
+export interface ClaimTimelineEventInput {
+  id: string;
+  toStatus: ContributionClaimStatus;
+  createdAt: string;
+  explanation?: string | null;
+}
+
+/** Oldest first, so the newest state reads at the bottom of the list. */
+export function sortTimeline(
+  events: ClaimTimelineEventInput[],
+): ClaimTimelineEventInput[] {
+  return [...events].sort((left, right) => {
+    const delta = Date.parse(left.createdAt) - Date.parse(right.createdAt);
+    if (Number.isNaN(delta) || delta === 0) {
+      return left.id.localeCompare(right.id);
+    }
+    return delta;
+  });
+}
+
+export function buildTimeline(
+  events: ClaimTimelineEventInput[],
+): ClaimTimelineEntry[] {
+  return sortTimeline(events).map((event) => ({
+    id: event.id,
+    toStatus: event.toStatus,
+    label: describeClaimStatus(event.toStatus),
+    createdAt: event.createdAt,
+    explanation: event.explanation?.trim() ? event.explanation.trim() : null,
+  }));
+}
+
+export interface MyClaimPullRequest {
+  number: number;
+  title: string;
+  htmlUrl: string | null;
+  state: ClaimPullRequestState;
+}
+
+/**
+ * Links are stored and rendered as hrefs, so a URL is only kept when it is a
+ * real http(s) URL. A `javascript:` or `data:` value from any source is
+ * dropped rather than handed to the browser.
+ */
+export function asSafeHttpUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return null;
+  }
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface MyClaim {
+  id: string;
+  status: ContributionClaimStatus;
+  statusLabel: string;
+  statusTone: ClaimStatusTone;
+  isOpen: boolean;
+  createdAt: string;
+  submittedAt: string | null;
+  issueTitle: string | null;
+  issueUrl: string | null;
+  pullRequest: MyClaimPullRequest | null;
+  pullRequestUnavailable: boolean;
+  explanation: string | null;
+  timeline: ClaimTimelineEntry[];
+}
+
+/**
+ * A claim can only exist when the claimant's GitHub account is an author of the
+ * pull request, so this normally resolves. When it does not, the page says so
+ * plainly instead of showing a blank row: the pull request row is readable only
+ * by its author or by contribution staff.
+ */
+export function resolvePullRequestDisplay(claim: {
+  pullRequest: MyClaimPullRequest | null;
+  pullRequestId: string | null;
+}): { pullRequest: MyClaimPullRequest | null; unavailable: boolean } {
+  if (claim.pullRequest) {
+    return { pullRequest: claim.pullRequest, unavailable: false };
+  }
+  return { pullRequest: null, unavailable: claim.pullRequestId !== null };
+}
+
+export function describePullRequestState(state: ClaimPullRequestState): string {
+  if (state === "merged") {
+    return "Merged";
+  }
+  return state === "closed" ? "Closed, not merged" : "Open";
+}
+
+/**
+ * The shape Supabase returns for the claim select. Column names stay in
+ * snake_case here, because that is what the select string asks for; the mapper
+ * below is the single place that converts them, so a rename cannot quietly
+ * leave the timeline blank.
+ */
+export interface ClaimRowInput {
+  id: string;
+  status: ContributionClaimStatus;
+  submitted_at: string | null;
+  created_at: string;
+  safe_explanation: string | null;
+  pull_request_id: string | null;
+  curated_issues: { title: string | null; html_url: string | null } | null;
+  pull_requests: {
+    number: number;
+    title: string;
+    html_url: string;
+    state: ClaimPullRequestState;
+  } | null;
+  claim_status_events: Array<{
+    id: string;
+    to_status: ContributionClaimStatus;
+    safe_explanation: string | null;
+    created_at: string;
+  }> | null;
+}
+
+export function mapClaimRow(row: ClaimRowInput): MyClaim {
+  const pullRequest: MyClaimPullRequest | null = row.pull_requests
+    ? {
+        number: row.pull_requests.number,
+        title: row.pull_requests.title,
+        htmlUrl: asSafeHttpUrl(row.pull_requests.html_url),
+        state: row.pull_requests.state,
+      }
+    : null;
+
+  const pullRequestDisplay = resolvePullRequestDisplay({
+    pullRequest,
+    pullRequestId: row.pull_request_id,
+  });
+
+  const timeline = buildTimeline(
+    (row.claim_status_events ?? []).map((event) => ({
+      id: event.id,
+      toStatus: event.to_status,
+      createdAt: event.created_at,
+      explanation: event.safe_explanation,
+    })),
+  );
+
+  return {
+    id: row.id,
+    status: row.status,
+    statusLabel: describeClaimStatus(row.status),
+    statusTone: getClaimStatusTone(row.status),
+    isOpen: isClaimOpen(row.status),
+    createdAt: row.created_at,
+    submittedAt: row.submitted_at,
+    issueTitle: row.curated_issues?.title ?? null,
+    issueUrl: asSafeHttpUrl(row.curated_issues?.html_url ?? null),
+    pullRequest: pullRequestDisplay.pullRequest,
+    pullRequestUnavailable: pullRequestDisplay.unavailable,
+    explanation: row.safe_explanation?.trim()
+      ? row.safe_explanation.trim()
+      : null,
+    timeline,
+  };
+}
