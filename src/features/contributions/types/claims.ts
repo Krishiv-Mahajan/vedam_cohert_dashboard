@@ -110,13 +110,15 @@ export interface MyClaimPullRequest {
 }
 
 /**
- * Links are stored and rendered as hrefs, so a URL is kept only when it is an
- * https URL with no credentials embedded in it. A `javascript:`, `data:` or
- * plain http value is dropped rather than handed to the browser, and so is
+ * Links are stored and rendered as hrefs, so a URL is kept only when it is
+ * https with no credentials embedded in it. A `javascript:`, `data:` or plain
+ * http value is dropped rather than handed to the browser, and so is
  * `https://user:pass@host/...`, which would send a credential from a link the
  * member only meant to click.
  */
-export function asSafeHttpUrl(value: string | null | undefined): string | null {
+export function asSafeHttpsUrl(
+  value: string | null | undefined,
+): string | null {
   if (typeof value !== "string" || value.trim().length === 0) {
     return null;
   }
@@ -206,7 +208,7 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
     ? {
         number: row.pull_requests.number,
         title: row.pull_requests.title,
-        htmlUrl: asSafeHttpUrl(row.pull_requests.html_url),
+        htmlUrl: asSafeHttpsUrl(row.pull_requests.html_url),
         state: row.pull_requests.state,
       }
     : null;
@@ -234,7 +236,7 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
     createdAt: row.created_at,
     submittedAt: row.submitted_at,
     issueTitle: row.curated_issues?.title ?? null,
-    issueUrl: asSafeHttpUrl(row.curated_issues?.html_url ?? null),
+    issueUrl: asSafeHttpsUrl(row.curated_issues?.html_url ?? null),
     pullRequest: pullRequestDisplay.pullRequest,
     pullRequestUnavailable: pullRequestDisplay.unavailable,
     explanation: row.safe_explanation?.trim()
