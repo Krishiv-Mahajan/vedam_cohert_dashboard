@@ -6,7 +6,11 @@ import { ArrowLeft, GitPullRequest } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
-import { ContributionList, getMyClaims } from "@/features/contributions";
+import {
+  ContributionList,
+  canAccessMyContributions,
+  getMyClaims,
+} from "@/features/contributions";
 
 export const metadata: Metadata = {
   title: "My Contributions (S09 / F12) | Vedam Cohort Dashboard",
@@ -37,12 +41,12 @@ export default async function MyContributionsPage() {
     );
   }
 
-  if (!auth.isAuthorized) {
+  if (!canAccessMyContributions(auth)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
-          title="Cohort access required"
-          message="My Contributions (S09) is available to enrolled cohort members and authorized operating staff."
+          title="Active enrolment required"
+          message="My Contributions (S09) is for actively enrolled students and shows only your own claims. Staff review claims in the verification workspace."
         />
       </main>
     );

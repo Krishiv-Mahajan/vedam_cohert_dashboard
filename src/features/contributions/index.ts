@@ -67,3 +67,12 @@ export { ClassifyRepositoryDialog } from "./components/classify-repository-dialo
 export { CuratedIssueFormDialog } from "./components/curated-issue-form-dialog";
 export { IssueBankWorkspace } from "./components/issue-bank-workspace";
 export { RepositoryGovernanceWorkspace } from "./components/repository-governance-workspace";
+
+// Access gates (single source of truth for pages and navigation)
+export {
+  canAccessIssueBank,
+  canAccessMyContributions,
+  canClaimIssues,
+  isActivelyEnrolled,
+  isIssueCurator,
+} from "./types/access";

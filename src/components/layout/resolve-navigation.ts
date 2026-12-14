@@ -3,6 +3,10 @@ import {
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
+import {
+  canAccessIssueBank,
+  canAccessMyContributions,
+} from "@/features/contributions/types/access";
 
 export interface NavItem {
   href: string;
@@ -122,7 +126,16 @@ export function resolveNavigation(
 
   if (caps.isEnrolledStudent) {
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+  }
+
+  // The navigation offers exactly what the pages allow: the issue bank to
+  // actively enrolled students and issue curators, my contributions to actively
+  // enrolled students only. Both call the same gate functions the pages call.
+  if (canAccessIssueBank(auth)) {
     primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
+  }
+
+  if (canAccessMyContributions(auth)) {
     primaryItems.push({
       href: "/app/contributions",
       label: "My Contributions",
