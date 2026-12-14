@@ -15,8 +15,16 @@ export interface UpsertedPullRequest {
 /**
  * Writes the evidence rows. This runs on the service-role client because no
  * client session may insert repositories or pull requests: the table policies
- * only grant reads. Both writes are keyed on the GitHub identifiers, so a
- * repeated paste of the same URL returns the same rows.
+ * only grant reads.
+ *
+ * Two rules the writer has to hold:
+ *
+ * 1. An existing row is refreshed, never re-seeded. `sync_status` and
+ *    `last_sync_error` are written on insert only, so a member pasting a URL
+ *    cannot overwrite the integration state staff or a scheduled sync set.
+ * 2. The pair is written together. If the pull request cannot be recorded and
+ *    this call created the repository row, the repository row is removed, so a
+ *    failed paste cannot leave an orphan behind.
  */
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
@@ -24,33 +32,140 @@ export async function upsertPullRequest(
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();
 
-  const { data: repository, error: repositoryError } = await supabase
+  const { repositoryId, createdRepository } = await recordRepository(
+    supabase,
+    row,
+    syncedAt,
+  );
+
+  try {
+    const pullRequestId = await recordPullRequest(
+      supabase,
+      row,
+      repositoryId,
+      syncedAt,
+    );
+    return { pullRequestId, repositoryId };
+  } catch (error) {
+    if (createdRepository) {
+      await supabase.from("repositories").delete().eq("id", repositoryId);
+    }
+    throw error;
+  }
+}
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+async function recordRepository(
+  supabase: AdminClient,
+  row: ResolvedPullRequest,
+  syncedAt: string,
+): Promise<{ repositoryId: string; createdRepository: boolean }> {
+  const { data: existing, error: readError } = await supabase
     .from("repositories")
-    .upsert(buildRepositoryUpsert(row, syncedAt), {
-      onConflict: "github_repo_id",
-    })
+    .select("id")
+    .eq("github_repo_id", row.repository.githubRepoId)
+    .maybeSingle();
+
+  if (readError) {
+    throw new Error(readError.message);
+  }
+
+  if (existing?.id) {
+    const { error } = await supabase
+      .from("repositories")
+      .update(buildRepositoryUpsert(row, syncedAt, "sync"))
+      .eq("id", existing.id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return { repositoryId: existing.id, createdRepository: false };
+  }
+
+  const { data: created, error: insertError } = await supabase
+    .from("repositories")
+    .insert(buildRepositoryUpsert(row, syncedAt, "insert"))
     .select("id")
     .single();
 
-  if (repositoryError || !repository) {
-    throw new Error(
-      repositoryError?.message ?? "Could not record the repository.",
-    );
+  if (created?.id) {
+    return { repositoryId: created.id, createdRepository: true };
   }
 
-  const { data: pullRequest, error: pullRequestError } = await supabase
+  // A concurrent paste can win the unique constraint between the read and the
+  // insert. When it does, the row exists now, so refresh it instead of failing.
+  const { data: raced } = await supabase
+    .from("repositories")
+    .select("id")
+    .eq("github_repo_id", row.repository.githubRepoId)
+    .maybeSingle();
+
+  if (raced?.id) {
+    const { error } = await supabase
+      .from("repositories")
+      .update(buildRepositoryUpsert(row, syncedAt, "sync"))
+      .eq("id", raced.id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return { repositoryId: raced.id, createdRepository: false };
+  }
+
+  throw new Error(insertError?.message ?? "Could not record the repository.");
+}
+
+async function recordPullRequest(
+  supabase: AdminClient,
+  row: ResolvedPullRequest,
+  repositoryId: string,
+  syncedAt: string,
+): Promise<string> {
+  const { data: existing, error: readError } = await supabase
     .from("pull_requests")
-    .upsert(buildPullRequestUpsert(row, repository.id, syncedAt), {
-      onConflict: "github_pr_id",
-    })
+    .select("id")
+    .eq("github_pr_id", row.githubPrId)
+    .maybeSingle();
+
+  if (readError) {
+    throw new Error(readError.message);
+  }
+
+  if (existing?.id) {
+    const { error } = await supabase
+      .from("pull_requests")
+      .update(buildPullRequestUpsert(row, repositoryId, syncedAt, "sync"))
+      .eq("id", existing.id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return existing.id;
+  }
+
+  const { data: created, error: insertError } = await supabase
+    .from("pull_requests")
+    .insert(buildPullRequestUpsert(row, repositoryId, syncedAt, "insert"))
     .select("id")
     .single();
 
-  if (pullRequestError || !pullRequest) {
-    throw new Error(
-      pullRequestError?.message ?? "Could not record the pull request.",
-    );
+  if (created?.id) {
+    return created.id;
   }
 
-  return { pullRequestId: pullRequest.id, repositoryId: repository.id };
+  const { data: raced } = await supabase
+    .from("pull_requests")
+    .select("id")
+    .eq("github_pr_id", row.githubPrId)
+    .maybeSingle();
+
+  if (raced?.id) {
+    return raced.id;
+  }
+
+  throw new Error(insertError?.message ?? "Could not record the pull request.");
 }

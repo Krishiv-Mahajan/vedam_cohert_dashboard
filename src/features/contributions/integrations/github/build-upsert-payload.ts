@@ -2,35 +2,53 @@ import type { Database } from "@/types/database";
 import type { ResolvedPullRequest } from "../../types/pull-requests";
 
 type RepositoryInsert = Database["public"]["Tables"]["repositories"]["Insert"];
+type RepositoryUpdate = Database["public"]["Tables"]["repositories"]["Update"];
 type PullRequestInsert =
   Database["public"]["Tables"]["pull_requests"]["Insert"];
+type PullRequestUpdate =
+  Database["public"]["Tables"]["pull_requests"]["Update"];
 
 /**
  * Payload builders kept separate from the writer so they can be tested without
  * a database. Timestamps are passed in rather than read from the clock, which
  * keeps the test deterministic.
+ *
+ * `insert` seeds the sync state for a row this flow creates. `sync` refreshes
+ * the GitHub facts on a row that already exists and deliberately leaves
+ * `sync_status` and `last_sync_error` alone: those describe the integration's
+ * own health and may have been set by staff or by a scheduled sync, so a
+ * member pasting a URL must not overwrite them.
  */
+export type UpsertMode = "insert" | "sync";
+
 export function buildRepositoryUpsert(
   row: ResolvedPullRequest,
   syncedAt: string,
-): RepositoryInsert {
-  return {
+  mode: UpsertMode = "insert",
+): RepositoryInsert & RepositoryUpdate {
+  const payload: RepositoryInsert & RepositoryUpdate = {
     github_repo_id: row.repository.githubRepoId,
     full_name: row.repository.fullName,
     html_url: row.repository.htmlUrl,
     is_archived: row.repository.isArchived,
-    sync_status: "ok",
     last_synced_at: syncedAt,
-    last_sync_error: null,
   };
+
+  if (mode === "insert") {
+    payload.sync_status = "ok";
+    payload.last_sync_error = null;
+  }
+
+  return payload;
 }
 
 export function buildPullRequestUpsert(
   row: ResolvedPullRequest,
   repositoryId: string,
   syncedAt: string,
-): PullRequestInsert {
-  return {
+  mode: UpsertMode = "insert",
+): PullRequestInsert & PullRequestUpdate {
+  const payload: PullRequestInsert & PullRequestUpdate = {
     repository_id: repositoryId,
     github_pr_id: row.githubPrId,
     number: row.number,
@@ -41,8 +59,13 @@ export function buildPullRequestUpsert(
     merged_at: row.mergedAt,
     closed_at: row.closedAt,
     merge_commit_sha: row.mergeCommitSha,
-    sync_status: "ok",
     last_synced_at: syncedAt,
-    last_sync_error: null,
   };
+
+  if (mode === "insert") {
+    payload.sync_status = "ok";
+    payload.last_sync_error = null;
+  }
+
+  return payload;
 }

@@ -6,9 +6,13 @@ import { GitHubIngestionError } from "../../types/pull-requests";
  * The only place that talks to GitHub. Unauthenticated on purpose: no token
  * exists for this repository yet, and an unauthenticated read is enough to
  * prove the flow. The rate limit is surfaced as a state rather than hidden.
+ *
+ * A User-Agent is mandatory: GitHub rejects requests without one with a 403,
+ * which would otherwise look like a rate limit and hide a configuration fault.
  */
 const GITHUB_API_BASE = "https://api.github.com";
 const GITHUB_REQUEST_TIMEOUT_MS = 10_000;
+const GITHUB_USER_AGENT = "vedam-cohort-dashboard";
 
 function failureForStatus(
   status: number,
@@ -20,13 +24,14 @@ function failureForStatus(
   if (status === 410) {
     return new GitHubIngestionError("gone");
   }
-  if (
-    status === 403 ||
-    status === 429 ||
-    headers.get("x-ratelimit-remaining") === "0"
-  ) {
+
+  // GitHub answers 403 for a rate limit and for a refusal alike. Only an
+  // exhausted quota is a rate limit; anything else is a plain refusal.
+  const remaining = headers.get("x-ratelimit-remaining");
+  if (status === 429 || (status === 403 && remaining === "0")) {
     return new GitHubIngestionError("rate_limited");
   }
+
   return new GitHubIngestionError("unavailable");
 }
 
@@ -42,6 +47,7 @@ export async function fetchGitHubJson<T>(path: string): Promise<T> {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": GITHUB_USER_AGENT,
       },
       signal: controller.signal,
       cache: "no-store",

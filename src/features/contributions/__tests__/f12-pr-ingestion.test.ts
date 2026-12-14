@@ -76,15 +76,15 @@ function testUrlParsing() {
   assert(
     parsePullRequestUrl(
       "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47#discussion_r1",
-    )?.number === 47,
-    "Test 1c: a fragment is accepted",
+    ) === null,
+    "Test 1c: a fragment is refused, a deep link is not the pull request",
   );
 
   assert(
     parsePullRequestUrl(
       "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47?diff=split",
-    )?.number === 47,
-    "Test 1d: a query string is accepted",
+    ) === null,
+    "Test 1d: a query string is refused",
   );
 
   assert(
@@ -97,8 +97,8 @@ function testUrlParsing() {
   assert(
     parsePullRequestUrl(
       "http://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/1",
-    )?.number === 1,
-    "Test 1f: http is accepted",
+    ) === null,
+    "Test 1f: http is refused, only https is accepted",
   );
 
   assert(
@@ -111,8 +111,8 @@ function testUrlParsing() {
   assert(
     parsePullRequestUrl(
       "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47/files",
-    )?.number === 47,
-    "Test 1h: a link to the pull request files tab resolves to the same pull request",
+    ) === null,
+    "Test 1h: a link to the pull request files tab is refused",
   );
 
   assert(
@@ -161,8 +161,8 @@ function testStateMapping() {
     "Test 2b: a closed pull request with no merge evidence maps to closed",
   );
   assert(
-    mapPullRequestState({ state: "closed", merged: true }) === "merged",
-    "Test 2c: the merged flag maps to merged",
+    mapPullRequestState({ state: "closed", merged: true }) === "closed",
+    "Test 2c: a merged flag without merged_at is not a merge",
   );
   assert(
     mapPullRequestState({
@@ -331,12 +331,86 @@ function testFailureMapping() {
   );
 }
 
+function testHardening() {
+  assert(
+    parsePullRequestUrl("http://github.com/a/b/pull/1") === null,
+    "Test 6a: http is refused, only https is accepted",
+  );
+  assert(
+    parsePullRequestUrl("https://github.com/a/b/pull/1/files") === null &&
+      parsePullRequestUrl("https://github.com/a/b/pull/1#discussion_r1") ===
+        null &&
+      parsePullRequestUrl("https://github.com/a/b/pull/1?w=1") === null,
+    "Test 6b: a trailing path, fragment or query is refused",
+  );
+  assert(
+    parsePullRequestUrl("https://github.com/a/b/pull/1")?.number === 1 &&
+      parsePullRequestUrl("https://github.com/a/b/pull/1/")?.number === 1,
+    "Test 6c: the bare URL and its trailing slash are accepted",
+  );
+
+  const notGitHub = basePayload();
+  notGitHub.html_url = "https://evil.example.com/a/b/pull/47";
+  let refusedHtmlUrl = false;
+  try {
+    toResolvedPullRequest(notGitHub);
+  } catch (error) {
+    refusedHtmlUrl = error instanceof GitHubIngestionError;
+  }
+  assert(
+    refusedHtmlUrl,
+    "Test 6d: a pull request html_url off github.com is refused",
+  );
+
+  const httpHtmlUrl = basePayload();
+  httpHtmlUrl.html_url = "http://github.com/a/b/pull/47";
+  let refusedHttp = false;
+  try {
+    toResolvedPullRequest(httpHtmlUrl);
+  } catch (error) {
+    refusedHttp = error instanceof GitHubIngestionError;
+  }
+  assert(refusedHttp, "Test 6e: an http html_url is refused");
+
+  const resolved = toResolvedPullRequest(basePayload());
+  const inserted = buildRepositoryUpsert(resolved, SYNCED_AT, "insert");
+  const synced = buildRepositoryUpsert(resolved, SYNCED_AT, "sync");
+  assert(
+    inserted.sync_status === "ok" &&
+      inserted.last_sync_error === null &&
+      synced.sync_status === undefined &&
+      synced.last_sync_error === undefined,
+    "Test 6f: sync state is written on insert only, never on refresh",
+  );
+
+  const prInserted = buildPullRequestUpsert(
+    resolved,
+    "repo-1",
+    SYNCED_AT,
+    "insert",
+  );
+  const prSynced = buildPullRequestUpsert(
+    resolved,
+    "repo-1",
+    SYNCED_AT,
+    "sync",
+  );
+  assert(
+    prInserted.sync_status === "ok" &&
+      prSynced.sync_status === undefined &&
+      prSynced.last_sync_error === undefined &&
+      prSynced.title === resolved.title,
+    "Test 6g: a refreshed pull request keeps its GitHub facts and its sync state",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
   testResolvedMapping();
   testUpsertPayloads();
   testFailureMapping();
+  testHardening();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

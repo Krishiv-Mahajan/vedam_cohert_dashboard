@@ -40,10 +40,36 @@ export function mapPullRequestState(payload: {
   merged?: boolean | null;
   merged_at?: string | null;
 }): PullRequestState {
-  if (payload.merged === true || Boolean(payload.merged_at)) {
+  // merged_at is the only proof. GitHub sets merged: true only alongside a
+  // merge commit, but the flag alone is not evidence, and the table's check
+  // constraint rejects merged without merged_at.
+  if (payload.merged_at) {
     return "merged";
   }
   return payload.state === "closed" ? "closed" : "open";
+}
+
+/**
+ * GitHub URLs are stored and later rendered as links, so they are checked to
+ * be https on github.com rather than trusted because GitHub sent them.
+ */
+function asGitHubUrl(value: unknown): string | null {
+  const text = asNonEmptyString(value);
+  if (!text) {
+    return null;
+  }
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "https:") {
+      return null;
+    }
+    if (url.hostname !== "github.com" && url.hostname !== "www.github.com") {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
 }
 
 function asPositiveInteger(value: unknown): number | null {
@@ -76,13 +102,13 @@ export function toResolvedPullRequest(
   const githubPrId = asPositiveInteger(payload.id);
   const number = asPositiveInteger(payload.number);
   const title = asNonEmptyString(payload.title);
-  const htmlUrl = asNonEmptyString(payload.html_url);
+  const htmlUrl = asGitHubUrl(payload.html_url);
   const authorGithubUserId = asPositiveInteger(payload.user?.id);
   const authorLogin = asNonEmptyString(payload.user?.login);
   const repository = payload.base?.repo;
   const repositoryId = asPositiveInteger(repository?.id);
   const repositoryFullName = asNonEmptyString(repository?.full_name);
-  const repositoryHtmlUrl = asNonEmptyString(repository?.html_url);
+  const repositoryHtmlUrl = asGitHubUrl(repository?.html_url);
   const state = asNonEmptyString(payload.state);
 
   if (
@@ -119,7 +145,6 @@ export function toResolvedPullRequest(
     authorLogin,
     state: mapPullRequestState({
       state,
-      merged: payload.merged === true,
       merged_at: asIsoTimestamp(payload.merged_at),
     }),
     mergedAt: asIsoTimestamp(payload.merged_at),

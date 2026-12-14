@@ -7,12 +7,13 @@ import {
  * Reads a GitHub pull request URL. Pure and synchronous so it can be tested
  * without a network or a database.
  *
- * Accepts https://github.com/<owner>/<repo>/pull/<n>, with or without a
- * trailing slash, query string or fragment. Rejects everything else, including
- * issue URLs and links to files inside a pull request.
+ * Accepts exactly https://github.com/<owner>/<repo>/pull/<n>, with an optional
+ * trailing slash. Everything else is rejected: http, other hosts, issue URLs,
+ * tabs inside a pull request, and any trailing path, query or fragment. A
+ * pasted URL that points at part of a pull request is not the pull request.
  */
 const PULL_REQUEST_URL_PATTERN =
-  /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d+)(?:[/?#][^\s]*)?$/;
+  /^https:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d+)\/?$/;
 
 export function parsePullRequestUrl(
   value: unknown,
