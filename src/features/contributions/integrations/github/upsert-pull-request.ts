@@ -12,21 +12,23 @@ export interface UpsertedPullRequest {
   repositoryId: string;
 }
 
+interface RecordedEvidence {
+  repository_id?: string;
+  pull_request_id?: string;
+}
+
 /**
- * Writes the evidence rows. This runs on the service-role client because no
- * client session may insert repositories or pull requests: the table policies
- * only grant reads.
+ * Records the evidence rows through one database command.
  *
- * Two rules the writer has to hold:
+ * `public.record_github_evidence` does both upserts in a single function body,
+ * so a failure records neither: the earlier version made two writes and could
+ * leave a repository row with nothing pointing at it. The function is
+ * executable only by the service role, and the member's authorization is still
+ * decided in the route on the signed-in session before this is called.
  *
- * 1. An existing row is refreshed, never re-seeded. `sync_status` and
- *    `last_sync_error` are written on insert only, so a member pasting a URL
- *    cannot overwrite the integration state staff or a scheduled sync set.
- * 2. The pair is written together. If the pull request cannot be recorded and
- *    this call created the repository row, that row is removed only when
- *    nothing references it, so a failed paste does not leave an orphan and a
- *    concurrent paste that is already using the row is not pulled out from
- *    under it.
+ * Idempotency is unchanged: both rows are keyed on their GitHub identifiers, so
+ * pasting the same URL twice returns the same records, and an existing row is
+ * refreshed without its sync state being touched.
  */
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
@@ -34,190 +36,25 @@ export async function upsertPullRequest(
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();
 
-  const { repositoryId, createdRepository } = await recordRepository(
-    supabase,
-    row,
-    syncedAt,
-  );
+  const pullRequestPayload = buildPullRequestUpsert(row, "", syncedAt);
+  // The function takes the repository from its own upsert, so the payload
+  // carries no foreign key.
+  delete (pullRequestPayload as { repository_id?: string }).repository_id;
 
-  try {
-    const pullRequestId = await recordPullRequest(
-      supabase,
-      row,
-      repositoryId,
-      syncedAt,
-    );
-    return { pullRequestId, repositoryId };
-  } catch (error) {
-    if (createdRepository) {
-      await discardRepository(supabase, repositoryId);
-    }
-    throw error;
-  }
-}
+  const { data, error } = await supabase.rpc("record_github_evidence", {
+    p_repository: buildRepositoryUpsert(row, syncedAt),
+    p_pull_request: pullRequestPayload,
+  });
 
-/**
- * Removes a repository row this call created, but only when nothing points at
- * it. A concurrent paste can read the row as existing while this call is still
- * failing, so the reference count is checked first and a foreign-key refusal
- * from the delete is treated as "someone is using it", not as an error to
- * swallow.
- */
-async function discardRepository(
-  supabase: AdminClient,
-  repositoryId: string,
-): Promise<void> {
-  const { count, error: countError } = await supabase
-    .from("pull_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("repository_id", repositoryId);
+  const recorded = (Array.isArray(data) ? data[0] : data) as
+    RecordedEvidence | null | undefined;
 
-  if (countError) {
-    console.error(
-      "Could not check references before removing a repository row",
-      countError,
-    );
-    return;
+  if (error || !recorded?.pull_request_id || !recorded?.repository_id) {
+    throw new Error(error?.message ?? "Could not record the pull request.");
   }
 
-  if ((count ?? 0) > 0) {
-    return;
-  }
-
-  const { error } = await supabase
-    .from("repositories")
-    .delete()
-    .eq("id", repositoryId);
-
-  if (error) {
-    console.error("Repository row was kept because it is referenced", error);
-  }
-}
-
-type AdminClient = ReturnType<typeof createAdminClient>;
-
-async function recordRepository(
-  supabase: AdminClient,
-  row: ResolvedPullRequest,
-  syncedAt: string,
-): Promise<{ repositoryId: string; createdRepository: boolean }> {
-  const { data: existing, error: readError } = await supabase
-    .from("repositories")
-    .select("id")
-    .eq("github_repo_id", row.repository.githubRepoId)
-    .maybeSingle();
-
-  if (readError) {
-    throw new Error(readError.message);
-  }
-
-  if (existing?.id) {
-    const { error } = await supabase
-      .from("repositories")
-      .update(buildRepositoryUpsert(row, syncedAt, "sync"))
-      .eq("id", existing.id);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return { repositoryId: existing.id, createdRepository: false };
-  }
-
-  const { data: created, error: insertError } = await supabase
-    .from("repositories")
-    .insert(buildRepositoryUpsert(row, syncedAt, "insert"))
-    .select("id")
-    .single();
-
-  if (created?.id) {
-    return { repositoryId: created.id, createdRepository: true };
-  }
-
-  // A concurrent paste can win the unique constraint between the read and the
-  // insert. When it does, the row exists now, so refresh it instead of failing.
-  const { data: raced } = await supabase
-    .from("repositories")
-    .select("id")
-    .eq("github_repo_id", row.repository.githubRepoId)
-    .maybeSingle();
-
-  if (raced?.id) {
-    const { error } = await supabase
-      .from("repositories")
-      .update(buildRepositoryUpsert(row, syncedAt, "sync"))
-      .eq("id", raced.id);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return { repositoryId: raced.id, createdRepository: false };
-  }
-
-  throw new Error(insertError?.message ?? "Could not record the repository.");
-}
-
-async function recordPullRequest(
-  supabase: AdminClient,
-  row: ResolvedPullRequest,
-  repositoryId: string,
-  syncedAt: string,
-): Promise<string> {
-  const { data: existing, error: readError } = await supabase
-    .from("pull_requests")
-    .select("id")
-    .eq("github_pr_id", row.githubPrId)
-    .maybeSingle();
-
-  if (readError) {
-    throw new Error(readError.message);
-  }
-
-  if (existing?.id) {
-    const { error } = await supabase
-      .from("pull_requests")
-      .update(buildPullRequestUpsert(row, repositoryId, syncedAt, "sync"))
-      .eq("id", existing.id);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return existing.id;
-  }
-
-  const { data: created, error: insertError } = await supabase
-    .from("pull_requests")
-    .insert(buildPullRequestUpsert(row, repositoryId, syncedAt, "insert"))
-    .select("id")
-    .single();
-
-  if (created?.id) {
-    return created.id;
-  }
-
-  // A concurrent paste can win the unique constraint between the read and the
-  // insert. When it does, the row exists now, so refresh it exactly as the
-  // existing-row path does rather than returning it untouched.
-  const { data: raced } = await supabase
-    .from("pull_requests")
-    .select("id")
-    .eq("github_pr_id", row.githubPrId)
-    .maybeSingle();
-
-  if (raced?.id) {
-    const { error } = await supabase
-      .from("pull_requests")
-      .update(buildPullRequestUpsert(row, repositoryId, syncedAt, "sync"))
-      .eq("id", raced.id);
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return raced.id;
-  }
-
-  throw new Error(insertError?.message ?? "Could not record the pull request.");
+  return {
+    pullRequestId: recorded.pull_request_id,
+    repositoryId: recorded.repository_id,
+  };
 }

@@ -1,0 +1,190 @@
+-- Evidence writer: the two upserts commit together, stay idempotent on the
+-- GitHub identifiers, and are executable only by the service role.
+--
+-- Run against a database with the migrations applied:
+--   psql "$URI" -v ON_ERROR_STOP=1 -f supabase/tests/pull-requests/evidence_writer.sql
+
+begin;
+
+set local role service_role;
+
+create temporary table first_call on commit drop as
+select * from public.record_github_evidence(
+  jsonb_build_object(
+    'github_repo_id', 771001,
+    'full_name', 'example/public-repo',
+    'html_url', 'https://github.com/example/public-repo',
+    'is_archived', false,
+    'last_synced_at', '2026-12-14T14:00:00Z'
+  ),
+  jsonb_build_object(
+    'github_pr_id', 990001,
+    'number', 7,
+    'title', 'Add the evidence writer',
+    'html_url', 'https://github.com/example/public-repo/pull/7',
+    'author_github_user_id', 42,
+    'state', 'open',
+    'merged_at', null,
+    'closed_at', null,
+    'merge_commit_sha', null,
+    'last_synced_at', '2026-12-14T14:00:00Z'
+  )
+);
+
+do $$
+declare
+  v_repository uuid;
+  v_pull_request uuid;
+begin
+  select repository_id, pull_request_id into v_repository, v_pull_request
+  from first_call;
+
+  if v_repository is null or v_pull_request is null then
+    raise exception 'Test 1 failed: the writer returned no identifiers';
+  end if;
+
+  if not exists (
+    select 1 from public.repositories
+    where id = v_repository and github_repo_id = 771001
+  ) then
+    raise exception 'Test 1 failed: the repository row was not recorded';
+  end if;
+
+  if not exists (
+    select 1 from public.pull_requests
+    where id = v_pull_request
+      and repository_id = v_repository
+      and github_pr_id = 990001
+      and number = 7
+  ) then
+    raise exception 'Test 1 failed: the pull request row was not recorded against that repository';
+  end if;
+
+  raise notice 'ok: one call records the repository and the pull request together';
+end $$;
+
+-- A repeated call is idempotent: same rows, refreshed facts, sync state kept.
+update public.pull_requests set sync_status = 'retrying', last_sync_error = 'previous failure'
+where github_pr_id = 990001;
+
+do $$
+declare
+  v_first_repository uuid;
+  v_first_pull_request uuid;
+  v_repository uuid;
+  v_pull_request uuid;
+  v_sync_status public.sync_status;
+  v_sync_error text;
+begin
+  select repository_id, pull_request_id into v_first_repository, v_first_pull_request
+  from first_call;
+
+  select * into v_repository, v_pull_request
+  from public.record_github_evidence(
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', true,
+      'last_synced_at', '2026-12-14T15:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T15:00:00Z'
+    )
+  );
+
+  if v_repository <> v_first_repository or v_pull_request <> v_first_pull_request then
+    raise exception 'Test 2 failed: a repeated call created new rows instead of returning the same ones';
+  end if;
+
+  if (select count(*) from public.repositories where github_repo_id = 771001) <> 1 then
+    raise exception 'Test 2 failed: the repository was duplicated';
+  end if;
+
+  select sync_status, last_sync_error into v_sync_status, v_sync_error
+  from public.pull_requests where id = v_first_pull_request;
+
+  if (select title from public.pull_requests where id = v_first_pull_request)
+      <> 'Add the evidence writer (renamed)' then
+    raise exception 'Test 2 failed: the GitHub facts were not refreshed';
+  end if;
+
+  if v_sync_status <> 'retrying' or v_sync_error <> 'previous failure' then
+    raise exception 'Test 2 failed: a repeated paste overwrote the integration sync state';
+  end if;
+
+  raise notice 'ok: a repeated call is idempotent and leaves the sync state alone';
+end $$;
+
+-- A pull request that cannot be recorded leaves no repository behind.
+do $$
+begin
+  begin
+    perform public.record_github_evidence(
+      jsonb_build_object(
+        'github_repo_id', 771002,
+        'full_name', 'example/second-repo',
+        'html_url', 'https://github.com/example/second-repo',
+        'is_archived', false,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      ),
+      jsonb_build_object(
+        'github_pr_id', 990002,
+        'number', 8,
+        'title', 'Claims a merge it cannot prove',
+        'html_url', 'https://github.com/example/second-repo/pull/8',
+        'author_github_user_id', 42,
+        'state', 'merged',
+        'merged_at', null,
+        'closed_at', null,
+        'merge_commit_sha', null,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      )
+    );
+    raise exception 'Test 3 failed: a merged pull request with no merged_at was accepted';
+  exception
+    when check_violation then
+      null;
+  end;
+
+  if exists (select 1 from public.repositories where github_repo_id = 771002) then
+    raise exception 'Test 3 failed: the repository row survived a failed pull request upsert';
+  end if;
+
+  if exists (select 1 from public.pull_requests where github_pr_id = 990002) then
+    raise exception 'Test 3 failed: a rejected pull request was recorded anyway';
+  end if;
+
+  raise notice 'ok: a failed pull request upsert rolls the repository upsert back';
+end $$;
+
+reset role;
+
+-- A member session cannot reach the writer directly.
+set local role authenticated;
+
+do $$
+begin
+  begin
+    perform public.record_github_evidence('{}'::jsonb, '{}'::jsonb);
+    raise exception 'Test 4 failed: a member session executed the evidence writer';
+  exception
+    when insufficient_privilege then
+      null;
+  end;
+
+  raise notice 'ok: a member session cannot call the evidence writer directly';
+end $$;
+
+reset role;
+
+rollback;

@@ -7098,6 +7098,13 @@ export type Database = {
         Args: { p_reservation_id: string };
         Returns: boolean;
       };
+      record_github_evidence: {
+        Args: { p_pull_request: Json; p_repository: Json };
+        Returns: {
+          pull_request_id: string;
+          repository_id: string;
+        }[];
+      };
       reconcile_stock_count: {
         Args: { p_count_id: string; p_notes: string };
         Returns: undefined;
