@@ -122,6 +122,13 @@ export function resolveNavigation(
 
   if (caps.isEnrolledStudent) {
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+  }
+
+  // The issue bank and the contributions page authorize any caller who is
+  // authorized at all (members and operating staff), so the navigation offers
+  // them to the same audience. Gating them on enrolment alone hid the pages
+  // from staff who can actually open them.
+  if (auth.isAuthorized) {
     primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
     primaryItems.push({
       href: "/app/contributions",

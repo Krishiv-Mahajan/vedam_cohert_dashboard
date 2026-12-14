@@ -68,6 +68,8 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -198,6 +200,8 @@ test("Test 4: Graduated alumni receives Alumni portal and rewards without Onboar
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/alumni",
     "/settings/profile",
@@ -564,7 +568,12 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.strictEqual(hasMentorScope(auth, "pod-other"), false);
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
-  assert.deepStrictEqual(primaryHrefs, ["/welcome", "/settings/profile"]);
+  assert.deepStrictEqual(primaryHrefs, [
+    "/welcome",
+    "/app/issues",
+    "/app/contributions",
+    "/settings/profile",
+  ]);
   assert.strictEqual(nav.adminWorkspaceItems.length, 0);
   assert.strictEqual(nav.roleBadge.label, "Staff · Mentor");
 });
