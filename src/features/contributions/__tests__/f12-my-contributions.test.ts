@@ -1,5 +1,6 @@
 import {
   CLAIM_STATUS_LABELS,
+  asSafeHttpUrl,
   CLAIM_STATUS_TONES,
   buildTimeline,
   describeClaimStatus,
@@ -293,12 +294,55 @@ function testRowMapping() {
   );
 }
 
+function testLinkSafety() {
+  assert(
+    asSafeHttpUrl("javascript:alert(1)") === null &&
+      asSafeHttpUrl("data:text/html,hi") === null &&
+      asSafeHttpUrl("not a url") === null &&
+      asSafeHttpUrl(null) === null,
+    "Test 6a: a link that is not http(s) is dropped, not rendered",
+  );
+  assert(
+    asSafeHttpUrl("https://github.com/a/b/issues/7") ===
+      "https://github.com/a/b/issues/7",
+    "Test 6b: an https link is kept",
+  );
+
+  const row: ClaimRowInput = {
+    id: "claim-9",
+    status: "submitted",
+    submitted_at: "2026-12-01T10:00:00.000Z",
+    created_at: "2026-12-01T09:00:00.000Z",
+    safe_explanation: null,
+    pull_request_id: "pr-9",
+    curated_issues: {
+      title: "Fix the flaky test",
+      html_url: "javascript:alert(1)",
+    },
+    pull_requests: {
+      number: 47,
+      title: "fix: flaky test",
+      html_url: "javascript:alert(1)",
+      state: "merged",
+    },
+    claim_status_events: null,
+  };
+  const mapped = mapClaimRow(row);
+  assert(
+    mapped.pullRequest !== null &&
+      mapped.pullRequest.htmlUrl === null &&
+      mapped.issueUrl === null,
+    "Test 6c: unsafe issue and pull request links map to no link at all",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
   testTimeline();
   testPullRequestDisplay();
   testRowMapping();
+  testLinkSafety();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

@@ -59,7 +59,7 @@ export function ContributionList({ claims }: { claims: MyClaim[] }) {
                 )}
               </p>
 
-              <h2 className="mt-1 truncate text-base font-semibold text-foreground">
+              <h2 className="mt-1 text-base font-semibold break-words text-foreground">
                 {claim.pullRequest?.title ??
                   claim.issueTitle ??
                   "Contribution claim"}
@@ -96,7 +96,7 @@ export function ContributionList({ claims }: { claims: MyClaim[] }) {
               >
                 {claim.statusLabel}
               </span>
-              {claim.pullRequest ? (
+              {claim.pullRequest?.htmlUrl ? (
                 <a
                   className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                   href={claim.pullRequest.htmlUrl}

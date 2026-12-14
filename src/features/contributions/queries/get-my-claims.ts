@@ -15,21 +15,30 @@ export interface MyClaimsResult {
  * staff only, so the member sees the decision through the claim status and its
  * safe explanation.
  */
-export async function getMyClaims(): Promise<MyClaimsResult> {
+export async function getMyClaims(userId?: string): Promise<MyClaimsResult> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // The page has already resolved the caller, so it passes the id in and this
+  // query does not repeat the auth round trip. Called without one, it resolves
+  // the caller itself.
+  let callerId = userId ?? null;
 
-  if (!user) {
-    return { claims: [], error: "Sign in to see your contributions." };
+  if (!callerId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { claims: [], error: "Sign in to see your contributions." };
+    }
+
+    callerId = user.id;
   }
 
   const { data: memberships, error: membershipError } = await supabase
     .from("cohort_memberships")
     .select("id")
-    .eq("user_id", user.id);
+    .eq("user_id", callerId);
 
   if (membershipError) {
     return {
