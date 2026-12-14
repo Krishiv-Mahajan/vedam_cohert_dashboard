@@ -171,8 +171,8 @@ do $$ begin perform pg_temp.assessment_actor(4); end $$;
 select is((select count(*) from public.assessment_submissions where definition_id=pg_temp.assessment_definition()),0::bigint,
   'A scoped reviewer cannot read unsubmitted evidence');
 select throws_ok(
-  $$ insert into public.assessment_evaluator_assignments (submission_id,evaluator_id,assigned_by)
-     values (current_setting('test.f24_attempt_id')::uuid,'f2400000-0000-4000-8000-000000000005',auth.uid()) $$,
+  $$ select public.assign_assessment_evaluator(current_setting('test.f24_attempt_id')::uuid,
+     'f2400000-0000-4000-8000-000000000005') $$,
   '42501','Submitted assessment unavailable for assignment','A scoped staff member cannot assign a private learner draft'
 );
 
@@ -203,11 +203,15 @@ do $$ begin perform pg_temp.assessment_actor(4); end $$;
 select is((select status::text from public.assessment_submissions where definition_id=pg_temp.assessment_definition()),'submitted',
   'A scoped supervisor can read submitted evidence');
 select lives_ok(
-  $$ insert into public.assessment_evaluator_assignments (submission_id,evaluator_id,assigned_by)
-     values (current_setting('test.f24_attempt_id')::uuid,'f2400000-0000-4000-8000-000000000005',auth.uid()) $$,
-  'The existing assignment path remains available for submitted evidence'
+  $$ select public.assign_assessment_evaluator(current_setting('test.f24_attempt_id')::uuid,
+     'f2400000-0000-4000-8000-000000000005') $$,
+  'The assignment command is available for submitted evidence'
 );
-do $$ begin perform pg_temp.assessment_actor(5); end $$;
+do $$ begin
+  perform set_config('test.f24_assignment_id',(select id::text from public.assessment_evaluator_assignments
+    where submission_id=current_setting('test.f24_attempt_id')::uuid),true);
+  perform pg_temp.assessment_actor(5);
+end $$;
 select is((select evidence from public.assessment_submissions where id=current_setting('test.f24_attempt_id')::uuid),
   'Private notes','The active eligible evaluator can read their assigned evidence');
 do $$ begin perform pg_temp.assessment_actor(2); end $$;
@@ -232,8 +236,8 @@ select throws_ok(
 );
 do $$ begin perform pg_temp.assessment_actor(5); end $$;
 select throws_ok(
-  $$ insert into public.assessment_evaluations (submission_id,evaluator_id,outcome,feedback)
-     values (current_setting('test.f24_attempt_id')::uuid,auth.uid(),'competent','Stale feedback') $$,
+  $$ select public.sign_assessment_evaluation(current_setting('test.f24_attempt_id')::uuid,
+     current_setting('test.f24_assignment_id')::uuid,'competent','Stale feedback') $$,
   'P2401','Submitted assessment unavailable for evaluation','An assigned evaluator cannot evaluate withdrawn evidence'
 );
 
@@ -248,6 +252,167 @@ select throws_ok(
       'withdraw',p_expected_updated_at => (select updated_at from public.assessment_submissions where attempt_number=2)) $$,
   'P2401','Assessment evidence changed','The first-attempt command cannot rewrite a later imported attempt'
 );
+
+reset role;
+update public.profiles set display_name = 'Defense Evaluator'
+where id = 'f2400000-0000-4000-8000-000000000005';
+set local role authenticated;
+do $$ begin perform pg_temp.assessment_actor(4); end $$;
+select lives_ok(
+  $$ select public.save_assessment_definition('f2400000-0000-4000-8000-000000000041',
+    'f2400000-0000-4000-8000-000000000020','D179','technical_defense',179,'Defense',
+    '{"criteria":["Explain the design"],"individual_explanation":"Explain your part","failure_evidence":"Show a failure"}',
+    'Document the handover evidence',p_publish => true) $$,
+  'A staff member can publish the Day 179 defense'
+);
+
+create function pg_temp.defense() returns uuid language sql immutable as $$
+  select 'f2400000-0000-4000-8000-000000000041'::uuid;
+$$;
+create function pg_temp.defense_attempt(p_number integer) returns uuid language sql stable as $$
+  select id from public.assessment_submissions where definition_id=pg_temp.defense() and attempt_number=p_number;
+$$;
+create function pg_temp.defense_command(p_action text, p_number integer, p_evidence text default null)
+returns uuid language sql as $$
+  select public.save_assessment_evidence(pg_temp.defense(),pg_temp.learner_membership(),p_action,p_evidence,'[]',
+    (select updated_at from public.assessment_submissions where id=pg_temp.defense_attempt(p_number)));
+$$;
+create function pg_temp.defense_assignment() returns uuid language sql stable as $$
+  select current_setting('test.f24_defense_assignment', true)::uuid;
+$$;
+
+do $$ begin perform pg_temp.assessment_actor(1); end $$;
+select throws_ok($$ select pg_temp.defense_command('reattempt',1) $$,
+  'P2405','A signed remediation outcome is required for a new attempt','A reattempt cannot start before a signed decision');
+select lives_ok($$ select pg_temp.defense_command('submit',1,'Initial defense evidence') $$,'The learner submits a defense');
+do $$ begin
+  perform set_config('test.f24_defense_attempt',pg_temp.defense_attempt(1)::text,true);
+end $$;
+
+do $$ begin perform pg_temp.assessment_actor(3); end $$;
+select throws_ok($$ select public.list_assessment_evaluators(current_setting('test.f24_defense_attempt')::uuid) $$,
+  '42501','Submitted assessment unavailable for assignment','Candidate directory is scoped to the assessment');
+select throws_ok($$ select public.assign_assessment_evaluator(current_setting('test.f24_defense_attempt')::uuid,auth.uid()) $$,
+  '42501','Submitted assessment unavailable for assignment','An outsider cannot assign on a known submission ID');
+
+do $$ begin perform pg_temp.assessment_actor(4); end $$;
+select is((select count(*) from public.list_assessment_evaluators(pg_temp.defense_attempt(1))),1::bigint,
+  'Only one independent in-scope evaluator is listed');
+select is((select count(*) from public.list_assessment_evaluators(pg_temp.defense_attempt(1),'DEFENSE')),1::bigint,
+  'Candidate search matches the scoped evaluator by name');
+select throws_ok($$ select public.assign_assessment_evaluator(pg_temp.defense_attempt(1),auth.uid()) $$,
+  '42501','Evaluator is not an eligible, unconflicted assessor for this learner','Staff cannot assign themselves');
+select throws_ok($$ select public.assign_assessment_evaluator(pg_temp.defense_attempt(1),'f2400000-0000-4000-8000-000000000001') $$,
+  '42501','Evaluator is not an eligible, unconflicted assessor for this learner','A learner cannot assess their own defense');
+select throws_ok(
+  $$ insert into public.assessment_evaluator_assignments (submission_id,evaluator_id,assigned_by)
+     values (pg_temp.defense_attempt(1),'f2400000-0000-4000-8000-000000000005',auth.uid()) $$,
+  '42501','permission denied for table assessment_evaluator_assignments','Direct assignments cannot bypass the command');
+do $$ begin
+  perform set_config('test.f24_defense_assignment',public.assign_assessment_evaluator(pg_temp.defense_attempt(1),
+    'f2400000-0000-4000-8000-000000000005')::text,true);
+end $$;
+select is(public.assign_assessment_evaluator(pg_temp.defense_attempt(1),'f2400000-0000-4000-8000-000000000005'),
+  pg_temp.defense_assignment(),'Assignment retry returns the existing row');
+select throws_ok(
+  $$ select public.end_assessment_evaluator(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),E'\t\n') $$,
+  '22023','Provide a reason for ending the assignment','Ending requires a substantive reason');
+select is(public.end_assessment_evaluator(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),'Availability changed'),
+  pg_temp.defense_assignment(),'Staff can end a pending assignment');
+select is(public.end_assessment_evaluator(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),'Availability changed'),
+  pg_temp.defense_assignment(),'Ending the same assignment is idempotent');
+
+do $$ begin perform pg_temp.assessment_actor(5); end $$;
+select is((select count(*) from public.assessment_submissions where id=current_setting('test.f24_defense_attempt')::uuid),0::bigint,
+  'Ending an assignment closes the evaluator evidence access');
+select throws_ok($$ select public.sign_assessment_evaluation(current_setting('test.f24_defense_attempt')::uuid,
+    pg_temp.defense_assignment(),'competent','Stale signature','Individual explanation','Failure evidence') $$,
+  '42501','Only an assigned, unconflicted evaluator can sign this assessment','An ended assignment cannot be used to sign');
+
+do $$ begin
+  perform pg_temp.assessment_actor(4);
+  perform set_config('test.f24_ended_assignment',pg_temp.defense_assignment()::text,true);
+  perform set_config('test.f24_defense_assignment',public.assign_assessment_evaluator(pg_temp.defense_attempt(1),
+    'f2400000-0000-4000-8000-000000000005')::text,true);
+  perform pg_temp.assessment_actor(5);
+end $$;
+select isnt(pg_temp.defense_assignment(),current_setting('test.f24_ended_assignment')::uuid,
+  'Reassignment preserves the ended record with a different assignment ID');
+select throws_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(1),
+    current_setting('test.f24_ended_assignment')::uuid,'competent','Stale signature','Individual explanation','Failure evidence') $$,
+  '42501','Only an assigned, unconflicted evaluator can sign this assessment','Reassignment cannot revive a stale signing form');
+select is((select title from public.assessment_definitions where id=pg_temp.defense()),'Defense',
+  'An assigned evaluator can read the published rubric without a cohort membership');
+
+insert into public.conflict_declarations (user_id,subject_user_id,reason,declared_by)
+values (auth.uid(),'f2400000-0000-4000-8000-000000000001','Declared evaluator conflict',auth.uid());
+select is((select count(*) from public.assessment_submissions where id=current_setting('test.f24_defense_attempt')::uuid),0::bigint,
+  'A new conflict removes assigned evidence access');
+select throws_ok($$ select public.sign_assessment_evaluation(current_setting('test.f24_defense_attempt')::uuid,
+    pg_temp.defense_assignment(),'competent','Conflicted signature','Individual explanation','Failure evidence') $$,
+  '42501','Only an assigned, unconflicted evaluator can sign this assessment','A conflicted defense evaluator cannot sign');
+reset role;
+update public.conflict_declarations set withdrawn_by=user_id, withdrawn_at=now()
+where user_id='f2400000-0000-4000-8000-000000000005' and withdrawn_at is null;
+set local role authenticated;
+
+select throws_ok($$ insert into public.assessment_evaluations (submission_id,evaluator_id,outcome,feedback)
+    values (pg_temp.defense_attempt(1),auth.uid(),'competent','Unsigned write') $$,
+  '42501','permission denied for table assessment_evaluations','Direct writes cannot bypass validated signing');
+select throws_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),
+    'reattempt_required','Repeat the defense','Individual explanation','Failure evidence',E'\t\n') $$,
+  '22023','Provide feedback and remediation for an incomplete assessment','Incomplete outcomes require a remediation plan');
+select throws_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),
+    'competent','Complete','Individual explanation',E'\t\n') $$,
+  '22023','Capstone and defense evaluations need individual explanation and failure evidence','Defense evidence must be substantive');
+select lives_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),
+    'reattempt_required','Repeat the defense','Individual explanation','Failure evidence','Explain the recovery') $$,
+  'The evaluator can sign a remediation outcome');
+select is(public.sign_assessment_evaluation(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),
+    'reattempt_required','Repeat the defense','Individual explanation','Failure evidence','Explain the recovery'),
+  (select id from public.assessment_evaluations where submission_id=pg_temp.defense_attempt(1)),
+  'An identical signing retry returns the immutable outcome');
+select throws_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(1),pg_temp.defense_assignment(),
+    'competent','Replace the previous outcome','Individual explanation','Failure evidence') $$,
+  'P2401','A signed assessment outcome cannot be changed','A signed outcome cannot be replaced');
+
+do $$ begin perform pg_temp.assessment_actor(2); end $$;
+select is((select count(*) from public.assessment_evaluations),0::bigint,'Peer cannot read evaluation feedback');
+do $$ begin perform pg_temp.assessment_actor(1); end $$;
+select is((select remediation_plan from public.assessment_evaluations where submission_id=pg_temp.defense_attempt(1)),
+  'Explain the recovery','The learner can read their own signed remediation instructions');
+select lives_ok($$ select pg_temp.defense_command('reattempt',1) $$,'Remediation opens a new draft');
+select is(pg_temp.defense_command('reattempt',1),pg_temp.defense_attempt(2),'Retry does not create extra attempts');
+select is((select previous_attempt_id from public.assessment_submissions where id=pg_temp.defense_attempt(2)),
+  pg_temp.defense_attempt(1),'A reattempt links to the retained evidence');
+select is((select evidence from public.assessment_submissions where id=pg_temp.defense_attempt(2)),
+  null::text,'A reattempt does not copy earlier evidence');
+select lives_ok($$ select pg_temp.defense_command('submit',2,'Updated defense evidence') $$,'The learner can submit a new attempt');
+select lives_ok($$ select pg_temp.defense_command('withdraw',2) $$,'Learner can withdraw the workflow-created attempt');
+select lives_ok($$ select pg_temp.defense_command('reattempt',2) $$,'A withdrawn follow-up can restart without editing history');
+select lives_ok($$ select pg_temp.defense_command('submit',3,'Final defense evidence') $$,'The next attempt is separately submitted');
+do $$ begin
+  perform pg_temp.assessment_actor(4);
+  perform set_config('test.f24_defense_assignment',public.assign_assessment_evaluator(pg_temp.defense_attempt(3),
+    'f2400000-0000-4000-8000-000000000005')::text,true);
+  perform pg_temp.assessment_actor(5);
+end $$;
+select lives_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_attempt(3),pg_temp.defense_assignment(),
+    'competent','Defense accepted','Individual explanation','Failure evidence') $$,
+  'Competence can be signed with no external merge dependency');
+do $$ begin perform pg_temp.assessment_actor(1); end $$;
+select throws_ok($$ select pg_temp.defense_command('reattempt',3) $$,
+  'P2405','A signed remediation outcome is required for a new attempt','A competent attempt does not reopen');
+
+reset role;
+select is((select count(*) from public.audit_events where action='assessment.evaluation.signed'),2::bigint,
+  'Each signed evaluation writes one audit event, including on retry');
+select is((select count(*) from public.graduation_records where membership_id=pg_temp.learner_membership()),0::bigint,
+  'Competence does not create a graduation record');
+select is((select status::text from public.cohort_memberships where id=pg_temp.learner_membership()),'active',
+  'Evaluation does not change enrolment status');
+select ok(not has_function_privilege('anon','public.sign_assessment_evaluation(uuid,uuid,public.assessment_outcome,text,text,text,text)','execute'),
+  'Anonymous callers cannot sign an assessment');
 
 reset role;
 select results_eq(

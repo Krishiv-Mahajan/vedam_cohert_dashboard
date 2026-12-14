@@ -4,7 +4,12 @@ export type Rubric =
   Database["public"]["Tables"]["assessment_definitions"]["Row"];
 export type Evidence =
   Database["public"]["Tables"]["assessment_submissions"]["Row"];
-export type AssessmentQuery = { assessment?: string | string[] };
+export type AssessmentQuery = {
+  assessment?: string | string[];
+  submission?: string | string[];
+  evaluator?: string | string[];
+  page?: string | string[];
+};
 export type AssessmentCohort = { id: string; name: string };
 
 export const rubricKinds = [
@@ -34,3 +39,31 @@ export function rubricSections(value: Json) {
       typeof data.failure_evidence === "string" ? data.failure_evidence : "",
   };
 }
+
+export const evaluatorRoles = [
+  "curriculum_lead",
+  "track_lead",
+  "technical_lead",
+  "mentor",
+  "governance",
+] as const;
+
+export const outcomeLabels = {
+  competent: "Competent",
+  reattempt_required: "Reattempt required",
+  not_yet_competent: "Not yet competent",
+} satisfies Record<Database["public"]["Enums"]["assessment_outcome"], string>;
+
+export const evaluationFields =
+  "id,outcome,feedback,individual_explanation,failure_evidence,remediation_plan,signed_at";
+
+export type Evaluation = Pick<
+  Database["public"]["Tables"]["assessment_evaluations"]["Row"],
+  | "id"
+  | "outcome"
+  | "feedback"
+  | "individual_explanation"
+  | "failure_evidence"
+  | "remediation_plan"
+  | "signed_at"
+>;

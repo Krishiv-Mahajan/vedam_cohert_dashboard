@@ -22,7 +22,7 @@ const evidence = z.object({
   definitionId: z.uuid(),
   membershipId: z.uuid(),
   version,
-  action: z.enum(["draft", "submit", "withdraw"]),
+  action: z.enum(["draft", "submit", "withdraw", "reattempt"]),
   evidence: z.string().trim().max(50000).optional(),
   links: z
     .string()
@@ -64,6 +64,9 @@ const messages: Record<string, string> = {
   P2402: "Select a day from the cohort schedule.",
   P2403:
     "Add criteria and evidence expectations. Final rubrics also need individual explanation and failure evidence.",
+  P2405:
+    "A signed remediation outcome is required before starting another attempt.",
+  P2406: "End the current assignment before choosing another evaluator.",
   P2404: "Add notes or an HTTPS link before submitting.",
   "22023": "Check the assessment fields and try again.",
 };
@@ -94,7 +97,10 @@ export async function saveEvidence(
       messages[error?.code ?? ""] ?? "Evidence could not be saved. Try again."
     );
   revalidatePath("/app/assessments");
-  if (draft.action !== "draft") revalidatePath("/work/assessments");
+  if (draft.action !== "draft") {
+    revalidatePath("/work/assessments");
+    revalidatePath("/work/assessments/review");
+  }
   redirect(`/app/assessments?assessment=${draft.definitionId}`);
 }
 
@@ -133,4 +139,88 @@ export async function saveRubric(
   revalidatePath("/work/assessments");
   if (draft.action === "publish") revalidatePath("/app/assessments");
   redirect(`/work/assessments?assessment=${data}`);
+}
+
+const assignmentCommand = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("assign"),
+    submissionId: z.uuid(),
+    evaluatorId: z.uuid(),
+  }),
+  z.object({
+    action: z.literal("end"),
+    submissionId: z.uuid(),
+    assignmentId: z.uuid(),
+    reason: z.string().trim().min(1).max(2000),
+  }),
+]);
+const signedEvaluation = z.object({
+  submissionId: z.uuid(),
+  assignmentId: z.uuid(),
+  outcome: z.enum(["competent", "reattempt_required", "not_yet_competent"]),
+  feedback: z.string().trim().min(1).max(20000),
+  individual: z.string().trim().max(20000),
+  failure: z.string().trim().max(20000),
+  remediation: z.string().trim().max(20000),
+});
+
+function revalidateReview() {
+  revalidatePath("/work/assessments");
+  revalidatePath("/work/assessments/review");
+  revalidatePath("/app/assessments");
+}
+
+export async function manageEvaluator(
+  _previous: string,
+  form: FormData,
+): Promise<string> {
+  const parsed = assignmentCommand.safeParse(Object.fromEntries(form));
+  if (!parsed.success)
+    return "Choose an evaluator or give a reason to end the assignment.";
+  const command = parsed.data;
+  const db = await createClient();
+  const { error } =
+    command.action === "assign"
+      ? await db.rpc("assign_assessment_evaluator", {
+          p_submission_id: command.submissionId,
+          p_evaluator_id: command.evaluatorId,
+        })
+      : await db.rpc("end_assessment_evaluator", {
+          p_submission_id: command.submissionId,
+          p_assignment_id: command.assignmentId,
+          p_reason: command.reason,
+        });
+  if (error)
+    return (
+      messages[error.code] ?? "The evaluator assignment could not be saved."
+    );
+  revalidateReview();
+  return "";
+}
+
+export async function signEvaluation(
+  _previous: string,
+  form: FormData,
+): Promise<string> {
+  const parsed = signedEvaluation.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return "Check the assessment outcome and feedback.";
+  const evaluation = parsed.data;
+  if (evaluation.outcome !== "competent" && !evaluation.remediation)
+    return "Add a remediation plan for an incomplete assessment.";
+  const db = await createClient();
+  const { error } = await db.rpc("sign_assessment_evaluation", {
+    p_submission_id: evaluation.submissionId,
+    p_assignment_id: evaluation.assignmentId,
+    p_outcome: evaluation.outcome,
+    p_feedback: evaluation.feedback,
+    p_individual_explanation: evaluation.individual,
+    p_failure_evidence: evaluation.failure,
+    p_remediation_plan: evaluation.remediation,
+  });
+  if (error)
+    return error.code === "22023"
+      ? "Check feedback, remediation, and the required defense evidence."
+      : (messages[error.code] ?? "The assessment outcome could not be signed.");
+  revalidateReview();
+  return "";
 }
