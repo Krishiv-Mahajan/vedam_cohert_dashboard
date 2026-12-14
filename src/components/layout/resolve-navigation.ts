@@ -124,6 +124,21 @@ export function resolveNavigation(
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
   }
 
+  if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/app/projects", label: "Projects" });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role }) => role === "technical_lead" || role === "verification_lead",
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/projects",
+      label: "Project verification",
+    });
+  }
+
   if (caps.canAccessRewards) {
     primaryItems.push({ href: "/rewards", label: "Rewards" });
   }
