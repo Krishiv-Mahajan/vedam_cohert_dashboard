@@ -1,6 +1,6 @@
 import {
   CLAIM_STATUS_LABELS,
-  asSafeHttpUrl,
+  asSafeHttpsUrl,
   CLAIM_STATUS_TONES,
   buildTimeline,
   describeClaimStatus,
@@ -296,16 +296,25 @@ function testRowMapping() {
 
 function testLinkSafety() {
   assert(
-    asSafeHttpUrl("javascript:alert(1)") === null &&
-      asSafeHttpUrl("data:text/html,hi") === null &&
-      asSafeHttpUrl("not a url") === null &&
-      asSafeHttpUrl(null) === null,
-    "Test 6a: a link that is not http(s) is dropped, not rendered",
+    asSafeHttpsUrl("javascript:alert(1)") === null &&
+      asSafeHttpsUrl("data:text/html,hi") === null &&
+      asSafeHttpsUrl("not a url") === null &&
+      asSafeHttpsUrl(null) === null,
+    "Test 6a: a link that is not https is dropped, not rendered",
   );
   assert(
-    asSafeHttpUrl("https://github.com/a/b/issues/7") ===
+    asSafeHttpsUrl("https://github.com/a/b/issues/7") ===
       "https://github.com/a/b/issues/7",
     "Test 6b: an https link is kept",
+  );
+  assert(
+    asSafeHttpsUrl("http://github.com/a/b/issues/7") === null,
+    "Test 6d: plain http is refused",
+  );
+  assert(
+    asSafeHttpsUrl("https://user:pass@github.com/a/b/issues/7") === null &&
+      asSafeHttpsUrl("https://token@github.com/a/b/issues/7") === null,
+    "Test 6e: a link with embedded credentials is refused",
   );
 
   const row: ClaimRowInput = {
