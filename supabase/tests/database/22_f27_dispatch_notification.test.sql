@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(8);
 
 -- Test 1: dispatch_notification rejects protocol-relative deep links (//evil.com)
 select throws_ok(
@@ -137,6 +137,152 @@ begin
 end $$;
 
 select pass('Authenticated publisher idempotent retry and payload mismatch checks pass');
+
+-- Test 7: Track-scoped publisher sees own track dispatch in notifications history, but not out-of-scope announcements
+do $$
+declare
+  v_track_pub_id uuid := gen_random_uuid();
+  v_approver_id uuid := gen_random_uuid();
+  v_cohort_id uuid := gen_random_uuid();
+  v_track_id uuid := gen_random_uuid();
+  v_other_notif_id uuid := gen_random_uuid();
+  v_dispatched jsonb;
+  v_visible_count integer;
+  v_other_visible integer;
+begin
+  insert into auth.users (id, email) values
+    (v_track_pub_id, 'f27-track-pub@vedam.test'),
+    (v_approver_id, 'f27-track-approver@vedam.test');
+
+  insert into public.profiles (id, full_name, display_name) values
+    (v_track_pub_id, 'Track Pub', 'Track Pub'),
+    (v_approver_id, 'Track Approver', 'Track Approver')
+  on conflict (id) do update
+    set full_name = excluded.full_name,
+        display_name = excluded.display_name;
+
+  insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years)
+  values (v_cohort_id, 'F27C1', 'F27 Cohort', 9901, 'active', array[1]::smallint[]);
+
+  insert into public.tracks (id, code, name)
+  values (v_track_id, 'F27T1', 'F27 Track');
+
+  insert into public.cohort_tracks (cohort_id, track_id, status)
+  values (v_cohort_id, v_track_id, 'active');
+
+  insert into public.role_grants (
+    user_id, role, scope_type, scope_id, reason, status,
+    requested_by, decided_by, decided_at, valid_from
+  ) values (
+    v_track_pub_id, 'community_publisher', 'track', v_track_id,
+    'F27 track publisher', 'active', v_track_pub_id, v_approver_id, now(), now()
+  );
+
+  -- Out-of-scope staff announcement
+  insert into public.notifications (
+    id, event_key, category, title, neutral_preview, body, sensitivity, entity_table
+  ) values (
+    v_other_notif_id, 'announcement:out-of-scope:' || v_other_notif_id::text,
+    'announcement', 'Staff Only', 'Staff Only', 'Staff Only', 'normal', 'announcement_dispatch'
+  );
+
+  execute format('set local role authenticated');
+  execute format(
+    'set local request.jwt.claims = %L',
+    json_build_object('sub', v_track_pub_id::text, 'role', 'authenticated')::text
+  );
+
+  v_dispatched := public.dispatch_notification(
+    'Track Update', 'Track Body', 'track_pod', 'track',
+    gen_random_uuid(), v_cohort_id, v_track_id, null, '/app/missions'
+  );
+
+  select count(*)::integer into v_visible_count
+  from public.notifications
+  where id = (v_dispatched->>'notification_id')::uuid;
+
+  select count(*)::integer into v_other_visible
+  from public.notifications
+  where id = v_other_notif_id;
+
+  if v_visible_count <> 1 then
+    raise exception 'Track-scoped publisher could not read own track announcement';
+  end if;
+  if v_other_visible <> 0 then
+    raise exception 'Track-scoped publisher should not read out-of-scope announcement';
+  end if;
+end $$;
+
+select pass('Track-scoped publisher history visibility and isolation pass');
+
+-- Test 8: all_enrolled delivers to both active and paused cohort memberships
+do $$
+declare
+  v_global_pub_id uuid := gen_random_uuid();
+  v_approver_id uuid := gen_random_uuid();
+  v_active_stu_id uuid := gen_random_uuid();
+  v_paused_stu_id uuid := gen_random_uuid();
+  v_cohort_id uuid := gen_random_uuid();
+  v_dispatched jsonb;
+  v_notif_id uuid;
+  v_delivery_count integer;
+begin
+  insert into auth.users (id, email) values
+    (v_global_pub_id, 'f27-gpub@vedam.test'),
+    (v_approver_id, 'f27-gapp@vedam.test'),
+    (v_active_stu_id, 'f27-act@vedam.test'),
+    (v_paused_stu_id, 'f27-pau@vedam.test');
+
+  insert into public.profiles (id, full_name, display_name) values
+    (v_global_pub_id, 'Global Pub', 'Global Pub'),
+    (v_approver_id, 'Global Approver', 'Global Approver'),
+    (v_active_stu_id, 'Active Stu', 'Active Stu'),
+    (v_paused_stu_id, 'Paused Stu', 'Paused Stu')
+  on conflict (id) do update
+    set full_name = excluded.full_name,
+        display_name = excluded.display_name;
+
+  insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years)
+  values (v_cohort_id, 'F27C2', 'F27 Cohort 2', 9902, 'active', array[1]::smallint[]);
+
+  insert into public.cohort_memberships (cohort_id, user_id, academic_year, status) values
+    (v_cohort_id, v_active_stu_id, 1, 'active'),
+    (v_cohort_id, v_paused_stu_id, 1, 'paused');
+
+  insert into public.role_grants (
+    user_id, role, scope_type, scope_id, reason, status,
+    requested_by, decided_by, decided_at, valid_from
+  ) values (
+    v_global_pub_id, 'community_publisher', 'global', null,
+    'F27 global publisher', 'active', v_global_pub_id, v_approver_id, now(), now()
+  );
+
+  execute format('set local role authenticated');
+  execute format(
+    'set local request.jwt.claims = %L',
+    json_build_object('sub', v_global_pub_id::text, 'role', 'authenticated')::text
+  );
+
+  v_dispatched := public.dispatch_notification(
+    'Cohort Broadcast', 'All enrolled body', 'announcement', 'all_enrolled',
+    gen_random_uuid(), v_cohort_id, null, null, '/notifications'
+  );
+
+  v_notif_id := (v_dispatched->>'notification_id')::uuid;
+
+  select count(*)::integer into v_delivery_count
+  from public.notification_recipients nr
+  join public.notification_deliveries nd on nd.recipient_id = nr.id
+  where nr.notification_id = v_notif_id
+    and nr.user_id in (v_active_stu_id, v_paused_stu_id)
+    and nd.channel = 'in_app';
+
+  if v_delivery_count <> 2 then
+    raise exception 'Expected 2 in_app deliveries (active + paused), got %', v_delivery_count;
+  end if;
+end $$;
+
+select pass('all_enrolled delivers in_app notifications to both active and paused learners');
 
 select * from finish();
 rollback;

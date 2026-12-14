@@ -318,7 +318,7 @@ begin
     insert into public.notification_recipients (notification_id, user_id)
     select distinct v_notification_id, cm.user_id
     from public.cohort_memberships cm
-    where cm.status = 'active'
+    where cm.status in ('active', 'paused')
       and cm.cohort_id = v_resolved_cohort_id
     on conflict (notification_id, user_id) do nothing;
   elsif v_audience = 'track' then
@@ -433,6 +433,37 @@ using (
         or (
           rg.scope_type = 'cohort'
           and rg.scope_id = notifications.cohort_id
+        )
+        or (
+          rg.scope_type in ('track', 'pod')
+          and exists (
+            select 1
+            from public.audit_events ae
+            where ae.entity_table = 'notifications'
+              and ae.entity_id = notifications.id
+              and ae.action = 'notification.dispatched'
+              and (
+                (
+                  rg.scope_type = 'track'
+                  and (
+                    ae.metadata->>'track_id' = rg.scope_id::text
+                    or exists (
+                      select 1
+                      from public.pods p
+                      join public.cohort_tracks ct
+                        on ct.id = p.cohort_track_id
+                       and ct.cohort_id = p.cohort_id
+                      where p.id::text = ae.metadata->>'pod_id'
+                        and ct.track_id = rg.scope_id
+                    )
+                  )
+                )
+                or (
+                  rg.scope_type = 'pod'
+                  and ae.metadata->>'pod_id' = rg.scope_id::text
+                )
+              )
+          )
         )
       )
   )
