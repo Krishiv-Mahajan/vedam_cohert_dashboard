@@ -152,18 +152,22 @@ begin
 
   -- ------------------------------------- recorded, but not approvable today
   -- These eight have no policy association in the repository contracts, so a
-  -- draft carries the council's words and the decision stays open.
+  -- draft carries the council's words and the decision stays open. The four
+  -- that are fully settled (D02, D05, D08, D11) are keyed with the names the
+  -- guards read, so the follow-up that adds the associations can approve these
+  -- same drafts without a rename. The four still partly open keep provisional
+  -- keys: nothing reads them, and they must not be approvable yet.
   insert into public.policies (key, title, description, created_by)
   select key, title, 'Recorded from the programme council decision of 14 December 2026.', v_drafter
   from (values
-    ('d02_opening_merchandise', 'Opening merchandise quantities'),
+    ('inventory_planning', 'Opening merchandise quantities'),
     ('d03_cohort_start_timezone', 'Cohort start and timezone'),
     ('d04_approver_roster', 'Approver roster and scope'),
-    ('d05_reservation_collection', 'Reservation expiry and collection'),
-    ('d08_sign_in_github', 'Authentication and GitHub access'),
+    ('reservation_terms', 'Reservation expiry and collection'),
+    ('github_access', 'Authentication and GitHub access'),
     ('d09_notification_channels', 'Notification channels'),
     ('d10_pilot_scale', 'Pilot scale and service targets'),
-    ('d11_repository_revocation', 'Repository eligibility revocation')
+    ('repository_eligibility', 'Repository eligibility revocation')
   ) as p(key, title)
   on conflict (key) do nothing;
 
@@ -173,14 +177,14 @@ begin
       'decision_text', d.text, 'deferred', d.deferred),
     left(d.text, 200), v_drafter
   from (values
-    ('d02_opening_merchandise', 'Import proposed quantities as planning stock. Units become redeemable only after physical receipt and independent QC. Use the confirmed quantities.', null),
+    ('inventory_planning', 'Import proposed quantities as planning stock. Units become redeemable only after physical receipt and independent QC. Use the confirmed quantities.', null),
     ('d03_cohort_start_timezone', 'Use Asia/Kolkata as the programme timezone.', 'Start date to be confirmed separately; calendar publication stays blocked until then.'),
     ('d04_approver_roster', 'Use named, scoped grants for operating owners, independent reviewers, the appeals panel, and grant approvers.', 'Roster and scopes to be confirmed before privileged workflows go live.'),
-    ('d05_reservation_collection', 'Give students 7 calendar days to collect a reserved reward. Allow cancellation until collection. Release the stock and VC hold on cancellation or expiry, and debit VC only after confirmed collection. Allow size exchanges at pickup if the replacement size is available.', null),
-    ('d08_sign_in_github', 'Keep Google sign-in for approved pilot accounts. Students click Connect GitHub once and authorize Vedam on GitHub. Exchange the code server-side, save their immutable GitHub user ID, and discard the student token after verifying ownership. For F12, read PRs and issues from eligible public repos through GitHub''s API. Students can submit work from new public repos without reconnecting or approving each repo.', 'A private-repo requirement is a separate access decision and stays with the programme owner.'),
+    ('reservation_terms', 'Give students 7 calendar days to collect a reserved reward. Allow cancellation until collection. Release the stock and VC hold on cancellation or expiry, and debit VC only after confirmed collection. Allow size exchanges at pickup if the replacement size is available.', null),
+    ('github_access', 'Keep Google sign-in for approved pilot accounts. Students click Connect GitHub once and authorize Vedam on GitHub. Exchange the code server-side, save their immutable GitHub user ID, and discard the student token after verifying ownership. For F12, read PRs and issues from eligible public repos through GitHub''s API. Students can submit work from new public repos without reconnecting or approving each repo.', 'A private-repo requirement is a separate access decision and stays with the programme owner.'),
     ('d09_notification_channels', 'Use the in-app inbox only for the pilot.', 'External reminders to be decided after seeing how students use the inbox.'),
     ('d10_pilot_scale', 'Test with 100 students, 10 mentors, and 20 concurrently active users.', 'Expected usage and service targets to be confirmed before launch.'),
-    ('d11_repository_revocation', 'Judge eligibility as of the PR''s merge date, even if it''s reviewed after revocation. Preserve existing awards and use the formal correction process when an integrity finding warrants it.', null)
+    ('repository_eligibility', 'Judge eligibility as of the PR''s merge date, even if it''s reviewed after revocation. Preserve existing awards and use the formal correction process when an integrity finding warrants it.', null)
   ) as d(key, text, deferred)
   join public.policies p on p.key = d.key
   on conflict (policy_id, version_number) do nothing;
