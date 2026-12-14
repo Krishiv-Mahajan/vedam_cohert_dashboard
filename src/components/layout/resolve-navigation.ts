@@ -3,6 +3,10 @@ import {
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
+import {
+  canAccessIssueBank,
+  canAccessMyContributions,
+} from "@/features/contributions/types/access";
 
 export interface NavItem {
   href: string;
@@ -124,12 +128,14 @@ export function resolveNavigation(
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
   }
 
-  // The issue bank and the contributions page authorize any caller who is
-  // authorized at all (members and operating staff), so the navigation offers
-  // them to the same audience. Gating them on enrolment alone hid the pages
-  // from staff who can actually open them.
-  if (auth.isAuthorized) {
+  // The navigation offers exactly what the pages allow: the issue bank to
+  // actively enrolled students and issue curators, my contributions to actively
+  // enrolled students only. Both call the same gate functions the pages call.
+  if (canAccessIssueBank(auth)) {
     primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
+  }
+
+  if (canAccessMyContributions(auth)) {
     primaryItems.push({
       href: "/app/contributions",
       label: "My Contributions",
