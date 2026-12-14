@@ -5,17 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
+import { parseProjectEvidenceUrl } from "./project-evidence-url";
+
 const projectUrl = z
   .string()
   .trim()
-  .max(2048)
   .refine(
-    (url) =>
-      !url ||
-      (/^https?:\/\/[a-z0-9][a-z0-9.-]*(?::\d+)?(?:[/?#][^\s\x00-\x1f\x7f]*)?$/i.test(
-        url,
-      ) &&
-        URL.canParse(url)),
+    (url) => !url || parseProjectEvidenceUrl(url) !== null,
     "Enter a valid HTTP or HTTPS address.",
   );
 

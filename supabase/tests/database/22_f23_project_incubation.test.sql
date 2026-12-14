@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('f2300000-0000-4000-8000-000000000001', 'project-owner@example.test'),
@@ -69,6 +69,19 @@ select throws_ok(
   $$ select public.save_project_draft('f2300000-0000-4000-8000-000000000041', 'f2300000-0000-4000-8000-000000000020',
                                       'Unsafe example', 'upstream', p_working_example_url => 'javascript:alert(1)') $$,
   '22023', 'Invalid draft fields', 'The RPC rejects unsafe URL schemes'
+);
+
+select throws_ok(
+  $$ select public.save_project_draft('f2300000-0000-4000-8000-000000000040',
+     'f2300000-0000-4000-8000-000000000020','Bad ports','builder',
+     p_working_example_url => 'https://example.test:65536/demo') $$,
+  '22023','Invalid draft fields','Direct draft RPC rejects an out-of-range working example port'
+);
+select throws_ok(
+  $$ select public.save_project_draft('f2300000-0000-4000-8000-000000000040',
+     'f2300000-0000-4000-8000-000000000020','Bad host','builder',
+     p_contributor_docs_url => 'https://example.test.42/docs') $$,
+  '22023','Invalid draft fields','Direct draft RPC rejects a host that the browser cannot parse'
 );
 
 select lives_ok(

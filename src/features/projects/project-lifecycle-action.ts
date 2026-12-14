@@ -25,6 +25,7 @@ const input = z.discriminatedUnion("action", [
     round,
     decision: z.enum(["verify", "request_changes", "decline"]),
     reason: reason(10000),
+    repositoryConfirmed: z.literal("on").optional(),
   }),
   z.object({
     action: z.literal("approve"),
@@ -52,6 +53,8 @@ const errors: Record<string, string> = {
   P2306: "You already recorded a technical review for this round.",
   P2307:
     "The repository already has a verification or its eligibility state has changed.",
+  P2308:
+    "Confirm the project repository association before recommending verification.",
 };
 
 export async function submitProjectLifecycle(
@@ -80,6 +83,7 @@ export async function submitProjectLifecycle(
           p_decision: value.decision,
           p_expected_round: value.round,
           p_notes: value.reason,
+          p_repository_confirmed: value.repositoryConfirmed === "on",
         })
       : value.action === "approve"
         ? await db.rpc("approve_project_verification", {

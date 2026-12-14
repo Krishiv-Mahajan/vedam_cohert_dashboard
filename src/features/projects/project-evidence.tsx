@@ -1,3 +1,5 @@
+import { parseProjectEvidenceUrl } from "./project-evidence-url";
+
 type ProjectEvidenceFields = {
   route: "builder" | "upstream";
   purpose: string | null;
@@ -13,14 +15,8 @@ function EvidenceLink({
   value: string | null;
   label: string;
 }) {
-  if (!value || !/^https?:\/\//i.test(value) || !URL.canParse(value)) {
-    return <span>Unavailable</span>;
-  }
-
-  const url = new URL(value);
-  if (url.username || url.password) {
-    return <span>Unavailable</span>;
-  }
+  const url = value ? parseProjectEvidenceUrl(value) : null;
+  if (!url) return <span>Unavailable</span>;
 
   return (
     <a href={url.href} rel="noreferrer" className="text-primary underline">

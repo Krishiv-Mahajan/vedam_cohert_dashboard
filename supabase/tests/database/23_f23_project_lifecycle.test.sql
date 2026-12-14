@@ -41,7 +41,8 @@ from generate_series(4, 7) actor;
 
 insert into public.repositories (id, github_repo_id, full_name, html_url, is_archived) values
   ('f2300000-0000-4000-8000-000000000050', 230050, 'example/working-project', 'https://github.com/example/working-project', false),
-  ('f2300000-0000-4000-8000-000000000051', 230051, 'example/archived-project', 'https://github.com/example/archived-project', true);
+  ('f2300000-0000-4000-8000-000000000051', 230051, 'example/archived-project', 'https://github.com/example/archived-project', true),
+  ('f2300000-0000-4000-8000-000000000052', 230052, 'example/shared-upstream', 'https://github.com/example/shared-upstream', false);
 
 insert into public.role_grants (user_id, role, scope_type, scope_id, status, reason, requested_by, decided_by, decided_at)
 values
@@ -51,6 +52,8 @@ values
    'Scoped reviewer', 'f2300000-0000-4000-8000-000000000006', 'f2300000-0000-4000-8000-000000000007', now()),
   ('f2300000-0000-4000-8000-000000000005', 'verification_lead', 'repository', 'f2300000-0000-4000-8000-000000000050', 'active',
    'Scoped approver', 'f2300000-0000-4000-8000-000000000006', 'f2300000-0000-4000-8000-000000000007', now()),
+  ('f2300000-0000-4000-8000-000000000005', 'verification_lead', 'repository', 'f2300000-0000-4000-8000-000000000052', 'active',
+   'Upstream F11 reviewer', 'f2300000-0000-4000-8000-000000000006', 'f2300000-0000-4000-8000-000000000007', now()),
   ('f2300000-0000-4000-8000-000000000006', 'technical_lead', 'repository', 'f2300000-0000-4000-8000-000000000051', 'active',
    'Out of scope reviewer', 'f2300000-0000-4000-8000-000000000003', 'f2300000-0000-4000-8000-000000000007', now());
 
@@ -161,9 +164,42 @@ select is((select count(*) from public.projects where id = pg_temp.project_id())
 do $$ begin perform pg_temp.actor(5); end $$;
 select is((select status::text from public.projects where id = pg_temp.project_id()), 'listed',
   'An authorized repository-scoped reviewer can still read the listed project');
+do $$ begin perform pg_temp.actor(1); end $$;
+select lives_ok(
+  $$ select public.save_project_draft('f2300000-0000-4000-8000-000000000042', pg_temp.cohort_id(),
+       'Shared upstream project','upstream','Example purpose','MIT','https://example.test:65535/demo',
+       'https://example.test/docs',p_repository_name => 'example/shared-upstream') $$,
+  'The draft accepts an evidence URL with the highest valid port'
+);
+reset role;
+update public.projects set contributor_docs_url = 'https://example.test:65536/docs'
+where id = 'f2300000-0000-4000-8000-000000000042';
+set local role authenticated;
 select throws_ok(
-  $$ select public.classify_repository(pg_temp.repo_id(), 'verified', 'Skip panel') $$,
-  'P2307', 'Use the student project verification workflow for this repository', 'F11 cannot bypass the student project panel'
+  $$ select public.transition_project(p.id,'list',p.updated_at) from public.projects p
+     where p.id = 'f2300000-0000-4000-8000-000000000042' $$,
+  'P2304','Project evidence or repository is incomplete','Legacy malformed evidence cannot qualify for listing'
+);
+select lives_ok(
+  $$ select public.save_project_draft(p.id,p.cohort_id,p.name,p.route,p.purpose,p.license,
+       p.working_example_url,'https://example.test/docs',p.updated_at,'example/shared-upstream')
+     from public.projects p where p.id = 'f2300000-0000-4000-8000-000000000042' $$,
+  'The owner can repair a previously stored malformed link'
+);
+select lives_ok(
+  $$ select public.transition_project(p.id,'list',p.updated_at) from public.projects p
+     where p.id = 'f2300000-0000-4000-8000-000000000042' $$,
+  'The owner can list a shared upstream project'
+);
+select lives_ok(
+  $$ select public.transition_project(p.id,'request',p.updated_at) from public.projects p
+     where p.id = 'f2300000-0000-4000-8000-000000000042' $$,
+  'A request alone does not confirm the association'
+);
+do $$ begin perform pg_temp.actor(5); end $$;
+select lives_ok(
+  $$ select public.classify_repository('f2300000-0000-4000-8000-000000000052','verified','Independent F11 verification') $$,
+  'An unconfirmed upstream listing and request leave independent F11 verification available'
 );
 
 do $$ begin perform pg_temp.actor(1); end $$;
@@ -197,12 +233,24 @@ select throws_ok(
   'P2305', 'Independent technical recommendation required', 'A scoped approver needs independent evidence'
 );
 do $$ begin perform pg_temp.actor(4); end $$;
+select throws_ok(
+  $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Unconfirmed recommendation') $$,
+  'P2308', 'Confirm the project repository association before recommending verification',
+  'A technical recommendation explicitly confirms the association'
+);
 select lives_ok(
-  $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Round one recommendation') $$,
+  $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Round one recommendation', true) $$,
   'The cohort-scoped technical lead can recommend verification'
 );
+do $$ begin perform pg_temp.actor(5); end $$;
 select throws_ok(
-  $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Retry') $$,
+  $$ select public.classify_repository(pg_temp.repo_id(), 'verified', 'Skip panel') $$,
+  'P2307', 'Use the student project verification workflow for this repository',
+  'A staff-confirmed association now blocks the F11 bypass'
+);
+do $$ begin perform pg_temp.actor(4); end $$;
+select throws_ok(
+  $$ select public.review_project(pg_temp.project_id(), 1, 'verify', 'Retry', true) $$,
   'P2306', 'A review is already recorded for this round', 'A duplicate review cannot be appended'
 );
 select throws_ok(
@@ -245,7 +293,7 @@ begin
   perform public.transition_project(pg_temp.project_id(), 'list', pg_temp.project_version());
   perform public.transition_project(pg_temp.project_id(), 'request', pg_temp.project_version());
   perform pg_temp.actor(4);
-  perform public.review_project(pg_temp.project_id(), 3, 'verify', 'Current recommendation');
+  perform public.review_project(pg_temp.project_id(), 3, 'verify', 'Current recommendation', true);
   perform pg_temp.actor(5);
 end $$;
 

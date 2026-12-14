@@ -58,6 +58,17 @@ export function ProjectLifecycleForm({
             </select>
           </label>
         )}
+        {action === "review" && decision === "verify" && (
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              name="repositoryConfirmed"
+              required
+              className="mt-1"
+            />
+            I confirmed the project’s association with the linked repository.
+          </label>
+        )}
         {needsReason && (
           <label className="grid gap-1 text-sm font-medium">
             {action === "review"

@@ -4782,6 +4782,7 @@ export type Database = {
           id: string;
           notes: string;
           project_id: string;
+          repository_confirmed: boolean;
           reviewer_id: string;
         };
         ComputedFields: never;
@@ -4792,6 +4793,7 @@ export type Database = {
           id?: string;
           notes: string;
           project_id: string;
+          repository_confirmed?: boolean;
           reviewer_id: string;
         };
         Update: {
@@ -4801,6 +4803,7 @@ export type Database = {
           id?: string;
           notes?: string;
           project_id?: string;
+          repository_confirmed?: boolean;
           reviewer_id?: string;
         };
         Relationships: [
@@ -7655,6 +7658,7 @@ export type Database = {
           p_expected_round: number;
           p_notes: string;
           p_project_id: string;
+          p_repository_confirmed?: boolean;
         };
         Returns: string;
       };
