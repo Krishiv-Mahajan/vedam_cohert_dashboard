@@ -8,6 +8,7 @@ A chronological record of engineering implementation tasks, architectural decisi
 - Use Web Crypto for UUID generation in server components that can run on either Next.js runtime.
 - Verify revalidation paths against the route tree and the data each route reads. F11's issues and repository views both use eligibility, so approval and revocation refresh them.
 - Keep the authorization check inside the command that changes state. Exercise legacy RPCs directly, including unauthorized callers and stale review rounds, when a compatibility wrapper delegates to a privileged function.
+- For workflow migrations, seed in-flight records from the previous schema and test the upgrade path. Confirm that stale commands fail, old evidence stays intact, and the updated workflow can still finish.
 
 ## Local PR6 — F20 stock reconciliation (2026-12-06)
 
