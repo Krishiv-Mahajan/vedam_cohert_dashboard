@@ -127,6 +127,7 @@ test("Test 2: Enrolled active student receives learner navigation without admini
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -241,7 +242,13 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(
     primaryHrefs,
-    ["/welcome", "/onboarding", "/rewards", "/settings/profile"],
+    [
+      "/welcome",
+      "/onboarding",
+      "/app/contributions",
+      "/rewards",
+      "/settings/profile",
+    ],
     "Primary navigation must retain complete student baseline",
   );
 
@@ -292,6 +299,7 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -340,6 +348,7 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -397,6 +406,7 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -458,6 +468,7 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);

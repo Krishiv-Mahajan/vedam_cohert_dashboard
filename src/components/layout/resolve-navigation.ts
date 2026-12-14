@@ -84,7 +84,7 @@ function formatFallbackRole(role: string): string {
  * Resolves the structured sections rendered inside the Mobile Navigation Drawer (DashboardHeader).
  *
  * Verifies the mobile UI contract:
- * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Rewards, Alumni, Settings).
+ * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, My Contributions, Rewards, Alumni, Settings).
  * 2. hasAdministrationSection: Boolean flag controlling the presence of the Administration header and divider.
  * 3. administrationLinks: Grouped administrative desk links (Approvals, Cohorts, System, Policies, Imports, Roles, Audit).
  */
@@ -122,6 +122,10 @@ export function resolveNavigation(
 
   if (caps.isEnrolledStudent) {
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+    primaryItems.push({
+      href: "/app/contributions",
+      label: "My Contributions",
+    });
   }
 
   if (caps.canAccessRewards) {
