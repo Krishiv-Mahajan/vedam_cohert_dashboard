@@ -307,6 +307,15 @@ function testLinkSafety() {
       "https://github.com/a/b/issues/7",
     "Test 6b: an https link is kept",
   );
+  assert(
+    asSafeHttpUrl("http://github.com/a/b/issues/7") === null,
+    "Test 6d: plain http is refused",
+  );
+  assert(
+    asSafeHttpUrl("https://user:pass@github.com/a/b/issues/7") === null &&
+      asSafeHttpUrl("https://token@github.com/a/b/issues/7") === null,
+    "Test 6e: a link with embedded credentials is refused",
+  );
 
   const row: ClaimRowInput = {
     id: "claim-9",

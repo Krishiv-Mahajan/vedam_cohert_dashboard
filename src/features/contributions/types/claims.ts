@@ -110,9 +110,11 @@ export interface MyClaimPullRequest {
 }
 
 /**
- * Links are stored and rendered as hrefs, so a URL is only kept when it is a
- * real http(s) URL. A `javascript:` or `data:` value from any source is
- * dropped rather than handed to the browser.
+ * Links are stored and rendered as hrefs, so a URL is kept only when it is an
+ * https URL with no credentials embedded in it. A `javascript:`, `data:` or
+ * plain http value is dropped rather than handed to the browser, and so is
+ * `https://user:pass@host/...`, which would send a credential from a link the
+ * member only meant to click.
  */
 export function asSafeHttpUrl(value: string | null | undefined): string | null {
   if (typeof value !== "string" || value.trim().length === 0) {
@@ -120,9 +122,13 @@ export function asSafeHttpUrl(value: string | null | undefined): string | null {
   }
   try {
     const url = new URL(value.trim());
-    return url.protocol === "https:" || url.protocol === "http:"
-      ? url.toString()
-      : null;
+    if (url.protocol !== "https:") {
+      return null;
+    }
+    if (url.username.length > 0 || url.password.length > 0) {
+      return null;
+    }
+    return url.toString();
   } catch {
     return null;
   }
