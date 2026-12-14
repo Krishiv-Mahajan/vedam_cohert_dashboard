@@ -76,15 +76,18 @@ function testUrlParsing() {
   assert(
     parsePullRequestUrl(
       "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47#discussion_r1",
-    ) === null,
-    "Test 1c: a fragment is refused, a deep link is not the pull request",
+    )?.number === 47,
+    "Test 1c: a copied link with a fragment resolves to the pull request",
   );
 
   assert(
     parsePullRequestUrl(
       "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47?diff=split",
-    ) === null,
-    "Test 1d: a query string is refused",
+    )?.number === 47 &&
+      parsePullRequestUrl(
+        "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47?w=1",
+      )?.number === 47,
+    "Test 1d: a copied link with a query string resolves to the pull request",
   );
 
   assert(
@@ -337,11 +340,14 @@ function testHardening() {
     "Test 6a: http is refused, only https is accepted",
   );
   assert(
+    parsePullRequestUrl("https://gitlab.com/a/b/pull/1") === null &&
+      parsePullRequestUrl("https://github.com.evil.test/a/b/pull/1") === null,
+    "Test 6h: another host is refused, including a lookalike host",
+  );
+  assert(
     parsePullRequestUrl("https://github.com/a/b/pull/1/files") === null &&
-      parsePullRequestUrl("https://github.com/a/b/pull/1#discussion_r1") ===
-        null &&
-      parsePullRequestUrl("https://github.com/a/b/pull/1?w=1") === null,
-    "Test 6b: a trailing path, fragment or query is refused",
+      parsePullRequestUrl("https://github.com/a/b/pull/1/commits") === null,
+    "Test 6b: a trailing path to part of a pull request is refused",
   );
   assert(
     parsePullRequestUrl("https://github.com/a/b/pull/1")?.number === 1 &&

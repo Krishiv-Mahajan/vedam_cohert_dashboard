@@ -23,8 +23,10 @@ export interface UpsertedPullRequest {
  *    `last_sync_error` are written on insert only, so a member pasting a URL
  *    cannot overwrite the integration state staff or a scheduled sync set.
  * 2. The pair is written together. If the pull request cannot be recorded and
- *    this call created the repository row, the repository row is removed, so a
- *    failed paste cannot leave an orphan behind.
+ *    this call created the repository row, that row is removed only when
+ *    nothing references it, so a failed paste does not leave an orphan and a
+ *    concurrent paste that is already using the row is not pulled out from
+ *    under it.
  */
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
@@ -48,9 +50,47 @@ export async function upsertPullRequest(
     return { pullRequestId, repositoryId };
   } catch (error) {
     if (createdRepository) {
-      await supabase.from("repositories").delete().eq("id", repositoryId);
+      await discardRepository(supabase, repositoryId);
     }
     throw error;
+  }
+}
+
+/**
+ * Removes a repository row this call created, but only when nothing points at
+ * it. A concurrent paste can read the row as existing while this call is still
+ * failing, so the reference count is checked first and a foreign-key refusal
+ * from the delete is treated as "someone is using it", not as an error to
+ * swallow.
+ */
+async function discardRepository(
+  supabase: AdminClient,
+  repositoryId: string,
+): Promise<void> {
+  const { count, error: countError } = await supabase
+    .from("pull_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("repository_id", repositoryId);
+
+  if (countError) {
+    console.error(
+      "Could not check references before removing a repository row",
+      countError,
+    );
+    return;
+  }
+
+  if ((count ?? 0) > 0) {
+    return;
+  }
+
+  const { error } = await supabase
+    .from("repositories")
+    .delete()
+    .eq("id", repositoryId);
+
+  if (error) {
+    console.error("Repository row was kept because it is referenced", error);
   }
 }
 
@@ -157,6 +197,9 @@ async function recordPullRequest(
     return created.id;
   }
 
+  // A concurrent paste can win the unique constraint between the read and the
+  // insert. When it does, the row exists now, so refresh it exactly as the
+  // existing-row path does rather than returning it untouched.
   const { data: raced } = await supabase
     .from("pull_requests")
     .select("id")
@@ -164,6 +207,15 @@ async function recordPullRequest(
     .maybeSingle();
 
   if (raced?.id) {
+    const { error } = await supabase
+      .from("pull_requests")
+      .update(buildPullRequestUpsert(row, repositoryId, syncedAt, "sync"))
+      .eq("id", raced.id);
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
     return raced.id;
   }
 
