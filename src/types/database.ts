@@ -7674,6 +7674,32 @@ export type Database = {
         Args: { p_grant_id: string; p_reason: string };
         Returns: undefined;
       };
+      save_assessment_definition: {
+        Args: {
+          p_code: string;
+          p_cohort_id: string;
+          p_day_number: number;
+          p_evidence_expectations: string;
+          p_expected_updated_at?: string;
+          p_id: string;
+          p_kind: Database["public"]["Enums"]["assessment_kind"];
+          p_publish?: boolean;
+          p_rubric: Json;
+          p_title: string;
+        };
+        Returns: string;
+      };
+      save_assessment_evidence: {
+        Args: {
+          p_action: string;
+          p_definition_id: string;
+          p_evidence?: string;
+          p_expected_updated_at?: string;
+          p_links?: Json;
+          p_membership_id: string;
+        };
+        Returns: string;
+      };
       save_project_draft: {
         Args: {
           p_cohort_id: string;

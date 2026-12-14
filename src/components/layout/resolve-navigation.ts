@@ -126,6 +126,7 @@ export function resolveNavigation(
 
   if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
     primaryItems.push({ href: "/app/projects", label: "Projects" });
+    primaryItems.push({ href: "/app/assessments", label: "Assessments" });
   }
 
   if (
@@ -136,6 +137,19 @@ export function resolveNavigation(
     primaryItems.push({
       href: "/work/projects",
       label: "Project verification",
+    });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role, scope_type }) =>
+        (role === "curriculum_lead" || role === "governance") &&
+        (scope_type === "cohort" || scope_type === "global"),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments",
+      label: "Assessment rubrics",
     });
   }
 
