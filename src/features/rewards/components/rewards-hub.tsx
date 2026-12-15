@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -8,6 +10,8 @@ import type {
   BenefitReservationItem,
   MemberWalletBalance,
 } from "../types/benefits";
+import { BenefitOptionForm } from "./benefit-option-form";
+import { BenefitTermsDesk } from "./benefit-terms-desk";
 import { BenefitCard } from "./benefit-card";
 import { FutureBenefitsTable } from "./future-benefits-table";
 import { MemberReservationsList } from "./member-reservations-list";
@@ -18,10 +22,17 @@ interface RewardsHubProps {
   publishedBenefits: FutureBenefitItem[];
   allBenefits: FutureBenefitItem[];
   approvedTerms: BenefitOfferTerms[];
+  allTerms: BenefitOfferTerms[];
+  viewerId: string;
+  canDraftTerms: boolean;
+  canApproveTerms: boolean;
+  canReleaseBenefit: boolean;
+  canRefundBenefit: boolean;
   memberReservations: BenefitReservationItem[];
   allReservations: BenefitReservationItem[];
   isD05Resolved: boolean;
   canManage: boolean;
+  canFulfill?: boolean;
   isMember: boolean;
   userRoleLabels: string[];
 }
@@ -31,10 +42,17 @@ export function RewardsHub({
   publishedBenefits,
   allBenefits,
   approvedTerms,
+  allTerms,
+  viewerId,
+  canDraftTerms,
+  canApproveTerms,
+  canReleaseBenefit,
+  canRefundBenefit,
   memberReservations,
   allReservations,
   isD05Resolved,
   canManage,
+  canFulfill = false,
   isMember,
   userRoleLabels,
 }: RewardsHubProps) {
@@ -78,7 +96,7 @@ export function RewardsHub({
           </p>
         </div>
 
-        {canManage && (
+        {canDraftTerms && (
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -91,6 +109,19 @@ export function RewardsHub({
         )}
       </div>
 
+      <Button asChild variant="outline" className="min-h-11">
+        <Link href="/rewards/catalogue">Browse all rewards &amp; sizes</Link>
+      </Button>
+
+      <Button asChild variant="outline" className="min-h-11">
+        <Link href="/rewards/reservations">My reservation requests</Link>
+      </Button>
+
+      {canFulfill && (
+        <Button asChild variant="outline" className="min-h-11">
+          <Link href="/rewards/fulfillment">Reward fulfillment desk</Link>
+        </Button>
+      )}
       {/* Wallet Balance Cards (Feature F17 / F18 / F37) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
@@ -288,11 +319,25 @@ export function RewardsHub({
               </span>
             </div>
 
+            {canDraftTerms && (
+              <BenefitOptionForm
+                benefits={allBenefits}
+                onRefresh={() => router.refresh()}
+              />
+            )}
+            <BenefitTermsDesk
+              benefits={allBenefits}
+              terms={allTerms}
+              viewerId={viewerId}
+              canDraft={canDraftTerms}
+              canApprove={canApproveTerms}
+              onRefresh={() => router.refresh()}
+            />
             <FutureBenefitsTable
               benefits={allBenefits}
               approvedTerms={approvedTerms}
               isD05Resolved={isD05Resolved}
-              canManage={canManage}
+              canManage={canDraftTerms}
               onRefresh={() => router.refresh()}
             />
           </div>
@@ -312,6 +357,10 @@ export function RewardsHub({
             <MemberReservationsList
               reservations={allReservations}
               canManage={canManage}
+              canFulfill={canFulfill}
+              canReleaseBenefit={canReleaseBenefit}
+              canRefundBenefit={canRefundBenefit}
+              viewerId={viewerId}
               onRefresh={() => router.refresh()}
             />
           </div>

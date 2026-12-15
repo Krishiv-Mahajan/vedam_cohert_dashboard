@@ -4,6 +4,7 @@ import type { BenefitOfferTerms } from "../types/benefits";
 interface OfferTermRow {
   id: string;
   version_number: number;
+  benefit_item_id: string | null;
   status: "draft" | "approved" | "superseded";
   hold_duration: unknown;
   collection_window: string | null;
@@ -39,6 +40,7 @@ export async function getBenefitTerms(): Promise<{
         `
         id,
         version_number,
+        benefit_item_id,
         status,
         hold_duration,
         collection_window,
@@ -93,6 +95,8 @@ export async function getBenefitTerms(): Promise<{
 
     const formatted: BenefitOfferTerms[] = termRows.map((t) => ({
       id: t.id,
+      benefitItemId: t.benefit_item_id,
+      draftedById: t.drafted_by,
       versionNumber: t.version_number,
       status: t.status,
       holdDuration: String(t.hold_duration),
