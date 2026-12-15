@@ -41,16 +41,15 @@ export interface UserAuthorizationResult {
   error?: string;
 }
 
-function logAuthDiagnostic(data: {
-  failedQuery?: "cohort_memberships" | "role_grants";
-  code?: string;
-  message?: string;
-  details?: string | null;
-  hint?: string | null;
-  userExists: boolean;
-  userId?: string;
-}) {
-  console.error("[AUTH_DIAGNOSTIC]", JSON.stringify(data, null, 2));
+function logAuthDiagnostic(
+  failedQuery: "cohort_memberships" | "role_grants",
+  error: { code?: string },
+) {
+  // Do not emit account IDs, SQL, messages, details or hints from the database.
+  const code = /^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(error.code ?? "")
+    ? error.code
+    : "unknown";
+  console.error("[AUTH_DIAGNOSTIC]", { failedQuery, code });
 }
 
 /**
@@ -62,30 +61,22 @@ export async function getUserAuthorization(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<UserAuthorizationResult> {
-  // 1. Query cohort memberships for the user (active or graduated students)
+  // 1. Query cohort memberships for the user (active, paused, or graduated students)
   const { data: memberships, error: memberError } = await supabase
     .from("cohort_memberships")
     .select("id, cohort_id, status, academic_year")
     .eq("user_id", userId)
-    .in("status", ["active", "graduated"]);
+    .in("status", ["active", "paused", "graduated"]);
 
   if (memberError) {
-    logAuthDiagnostic({
-      failedQuery: "cohort_memberships",
-      code: memberError.code,
-      message: memberError.message,
-      details: memberError.details,
-      hint: memberError.hint,
-      userExists: Boolean(userId),
-      userId,
-    });
+    logAuthDiagnostic("cohort_memberships", memberError);
     return {
       isAuthorized: false,
       isStudent: false,
       isStaff: false,
       cohortMemberships: [],
       activeRoles: [],
-      error: `Database error checking cohort memberships: [${memberError.code}] ${memberError.message}${memberError.details ? ` (details: ${memberError.details})` : ""}${memberError.hint ? ` (hint: ${memberError.hint})` : ""}`,
+      error: "Authorization could not be verified.",
     };
   }
 
@@ -99,22 +90,14 @@ export async function getUserAuthorization(
     .lte("valid_from", now);
 
   if (roleError) {
-    logAuthDiagnostic({
-      failedQuery: "role_grants",
-      code: roleError.code,
-      message: roleError.message,
-      details: roleError.details,
-      hint: roleError.hint,
-      userExists: Boolean(userId),
-      userId,
-    });
+    logAuthDiagnostic("role_grants", roleError);
     return {
       isAuthorized: false,
       isStudent: false,
       isStaff: false,
       cohortMemberships: [],
       activeRoles: [],
-      error: `Database error checking role grants: [${roleError.code}] ${roleError.message}${roleError.details ? ` (details: ${roleError.details})` : ""}${roleError.hint ? ` (hint: ${roleError.hint})` : ""}`,
+      error: "Authorization could not be verified.",
     };
   }
 

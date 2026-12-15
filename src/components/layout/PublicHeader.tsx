@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,15 +28,17 @@ export function PublicHeader() {
         <div className="flex items-center gap-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 font-heading text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-90"
-            aria-label="Vedam Cohort Dashboard - Home"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            aria-label="Vedam School of Technology - Home"
           >
-            <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#8A18FF] to-[#2B135C] text-sm font-black text-white shadow-xs">
-              V
-            </div>
-            <span className="font-heading font-extrabold tracking-tight">
-              Vedam Cohort
-            </span>
+            <Image
+              src="/brand/vedam-logo.png"
+              alt="Vedam School of Technology"
+              width={140}
+              height={36}
+              className="h-8 w-auto object-contain sm:h-9"
+              priority
+            />
           </Link>
 
           <nav

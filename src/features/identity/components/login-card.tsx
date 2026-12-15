@@ -34,18 +34,34 @@ export function LoginCard({
       const origin =
         typeof window !== "undefined" ? window.location.origin : "";
 
-      const { error } = await supabase.auth.signInWithOAuth({
+      let callbackUrl = `${origin}/auth/callback`;
+      if (typeof window !== "undefined") {
+        const searchParams = new URLSearchParams(window.location.search);
+        const target = searchParams.get("returnTo") || searchParams.get("next");
+        if (target) {
+          callbackUrl = `${origin}/auth/callback?next=${encodeURIComponent(target)}`;
+        }
+      }
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${origin}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       });
 
       if (error) {
+        console.error("[LOGIN_SIGN_IN_ERROR]", error);
         setInternalLoading(false);
         setErrorMsg("not_registered");
+        return;
       }
-    } catch {
+
+      if (data?.url) {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      console.error("[LOGIN_UNEXPECTED_ERROR]", err);
       setInternalLoading(false);
       setErrorMsg("not_registered");
     }

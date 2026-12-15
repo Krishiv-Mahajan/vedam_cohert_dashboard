@@ -25,15 +25,15 @@ Feature-specific screens stay under `src/features/<module>/components`. Cross-mo
 
 ## Document map
 
-| Doc | Purpose |
-| --- | ------- |
-| [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) | Visual direction, brand rules, product UX principles |
-| [`DESIGN_TOKENS.md`](DESIGN_TOKENS.md) | Colours, type, spacing, radii, shadows, elevation |
-| [`COMPONENT_GUIDELINES.md`](COMPONENT_GUIDELINES.md) | When/how to use buttons, forms, cards, tables, etc. |
-| [`LAYOUT_AND_RESPONSIVENESS.md`](LAYOUT_AND_RESPONSIVENESS.md) | Shells, nav, grid, breakpoints |
-| [`INTERACTION_STATES.md`](INTERACTION_STATES.md) | Loading, empty, error, validation, workflow status |
-| [`ACCESSIBILITY.md`](ACCESSIBILITY.md) | WCAG 2.2 AA requirements and PR checklist |
-| [`UI_DECISION_LOG.md`](UI_DECISION_LOG.md) | Official vs proposed, conflicts, open questions |
+| Doc                                                            | Purpose                                              |
+| -------------------------------------------------------------- | ---------------------------------------------------- |
+| [`DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md)                 | Visual direction, brand rules, product UX principles |
+| [`DESIGN_TOKENS.md`](DESIGN_TOKENS.md)                         | Colours, type, spacing, radii, shadows, elevation    |
+| [`COMPONENT_GUIDELINES.md`](COMPONENT_GUIDELINES.md)           | When/how to use buttons, forms, cards, tables, etc.  |
+| [`LAYOUT_AND_RESPONSIVENESS.md`](LAYOUT_AND_RESPONSIVENESS.md) | Shells, nav, grid, breakpoints                       |
+| [`INTERACTION_STATES.md`](INTERACTION_STATES.md)               | Loading, empty, error, validation, workflow status   |
+| [`ACCESSIBILITY.md`](ACCESSIBILITY.md)                         | WCAG 2.2 AA requirements and PR checklist            |
+| [`UI_DECISION_LOG.md`](UI_DECISION_LOG.md)                     | Official vs proposed, conflicts, open questions      |
 
 ---
 
@@ -41,11 +41,11 @@ Feature-specific screens stay under `src/features/<module>/components`. Cross-mo
 
 When sources disagree, resolve in this order:
 
-1. **Feature Book** — product behaviour, privacy, planned vs live, D01–D12 gates  
-2. **Brandbook** — logo, primary/secondary/neutral colours, Outfit + Nunito Sans  
-3. **This design system** (`docs/ui/`) — product UI application of brand + Feature Book  
-4. **UI/UX research PDF** — observed portal/marketing patterns and measured recommendations  
-5. **Live sites** (`student.vedam.org`, `www.vedam.org`) — precedent only; marketing site is **not** colour/type authority  
+1. **Feature Book** — product behaviour, privacy, planned vs live, D01–D12 gates
+2. **Brandbook** — logo, primary/secondary/neutral colours, Outfit + Nunito Sans
+3. **This design system** (`docs/ui/`) — product UI application of brand + Feature Book
+4. **UI/UX research PDF** — observed portal/marketing patterns and measured recommendations
+5. **Live sites** (`student.vedam.org`, `www.vedam.org`) — precedent only; marketing site is **not** colour/type authority
 
 Do **not** expand scope beyond the Feature Book (no community social feed, no hardware/LMS-course assumptions outside F01–F38).
 
@@ -53,13 +53,13 @@ Do **not** expand scope beyond the Feature Book (no community social feed, no ha
 
 ## Implementation status (repo today)
 
-| Area | Status |
-| ---- | ------ |
-| Docs in `docs/ui/` | This set |
+| Area                                  | Status                                                                |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| Docs in `docs/ui/`                    | This set                                                              |
 | Token wiring in `src/app/globals.css` | **Not yet** — still default shadcn neutral + Geist (see decision log) |
-| Shared UI primitives | `Button` only; add via `npx shadcn@latest add …` |
-| App shell / routes | Placeholders (`.gitkeep`) |
-| Feature UI | Not started |
+| Shared UI primitives                  | `Button` only; add via `npx shadcn@latest add …`                      |
+| App shell / routes                    | Placeholders (`.gitkeep`)                                             |
+| Feature UI                            | Not started                                                           |
 
 Token adoption into CSS/Tailwind is a **follow-up implementation task**, coordinated team-wide — not done by inventing per-module themes.
 
