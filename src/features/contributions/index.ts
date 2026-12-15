@@ -16,6 +16,28 @@ export {
   getRepositoryClassificationStates,
 } from "./queries/get-repository-classifications";
 
+// My Contributions (F12 / S09)
+export {
+  CLAIM_STATUS_LABELS,
+  CLAIM_STATUS_TONES,
+  buildTimeline,
+  describeClaimStatus,
+  describePullRequestState,
+  getClaimStatusTone,
+  isClaimOpen,
+  resolvePullRequestDisplay,
+  sortTimeline,
+  type ClaimStatusTone,
+  type ClaimTimelineEntry,
+  type ClaimTimelineEventInput,
+  type ClaimPullRequestState,
+  type ContributionClaimStatus,
+  type MyClaim,
+  type MyClaimPullRequest,
+} from "./types/claims";
+export { getMyClaims, type MyClaimsResult } from "./queries/get-my-claims";
+export { ContributionList } from "./components/contribution-list";
+
 // Server Actions
 export {
   claimIssueAction,
@@ -69,3 +91,12 @@ export {
   buildPullRequestUpsert,
   buildRepositoryUpsert,
 } from "./integrations/github/build-upsert-payload";
+
+// Access gates (single source of truth for pages and navigation)
+export {
+  canAccessIssueBank,
+  canAccessMyContributions,
+  canClaimIssues,
+  isActivelyEnrolled,
+  isIssueCurator,
+} from "./types/access";
