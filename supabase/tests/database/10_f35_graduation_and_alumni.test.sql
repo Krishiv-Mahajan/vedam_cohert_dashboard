@@ -3,7 +3,7 @@
 -- ============================================================================
 
 begin;
-select plan(22);
+select plan(26);
 
 -- ---------------------------------------------------------------------------
 -- Setup Fixtures
@@ -251,6 +251,87 @@ select throws_ok(
   'Test 6: Short learning outcome is rejected'
 );
 
+-- The signer must see authoritative competence for the latest final attempt.
+select throws_ok(
+  $$select public.complete_graduation('40000000-1111-4111-a111-111111111111',
+    'Completed final defense and handover', now() - interval '1 day')$$,
+  'P2408',null,'Graduation requires a published final assessment'
+);
+reset role;
+insert into public.cohort_days (cohort_id,day_number,planned_minutes)
+values ('20000000-1111-4111-a111-111111111111',179,60)
+on conflict (cohort_id,day_number) do nothing;
+
+create function pg_temp.graduation_rubric() returns uuid language sql immutable as $$
+  select '40000000-1111-4111-a111-111111111179'::uuid;
+$$;
+create function pg_temp.graduation_member() returns uuid language sql immutable as $$
+  select '40000000-1111-4111-a111-111111111111'::uuid;
+$$;
+create function pg_temp.graduation_evidence(p_action text, p_evidence text default null) returns uuid language sql as $$
+  select public.save_assessment_evidence(pg_temp.graduation_rubric(),pg_temp.graduation_member(),
+    p_action,p_evidence,'[]',(select updated_at from public.assessment_submissions
+      where definition_id=pg_temp.graduation_rubric() and membership_id=pg_temp.graduation_member()
+      order by attempt_number desc limit 1));
+$$;
+grant execute on function pg_temp.graduation_rubric(), pg_temp.graduation_member(),
+  pg_temp.graduation_evidence(text,text) to authenticated;
+set local role authenticated;
+select public.save_assessment_definition(pg_temp.graduation_rubric(),
+  '20000000-1111-4111-a111-111111111111','D179','technical_defense',179,'Defense',
+  '{"criteria":["Explain the implementation"],"individual_explanation":"Show individual work","failure_evidence":"Demonstrate recovery"}',
+  'Show technical competence',p_publish => true);
+
+select throws_ok(
+  $$select public.complete_graduation(pg_temp.graduation_member(),
+    'Completed final defense and handover', now() - interval '1 day')$$,
+  'P2408',null,'A rubric with no submitted evidence cannot authorize graduation'
+);
+
+do $$
+declare
+  learner constant text := '33333333-3333-4333-a333-333333333333';
+  signer constant text := '22222222-2222-4222-a222-222222222222';
+  evaluator constant text := '11111111-1111-4111-a111-111111111111';
+  attempt_id uuid;
+  assignment_id uuid;
+begin
+  perform set_config('request.jwt.claim.sub', learner, true);
+  attempt_id := pg_temp.graduation_evidence('submit','First defense evidence');
+  perform set_config('request.jwt.claim.sub', signer, true);
+  assignment_id := public.assign_assessment_evaluator(attempt_id,evaluator::uuid);
+  perform set_config('request.jwt.claim.sub', evaluator, true);
+  perform public.sign_assessment_evaluation(attempt_id,assignment_id,'reattempt_required',
+    'Repeat the recovery demonstration','Individual work reviewed','Recovery incomplete','Demonstrate recovery');
+  perform set_config('request.jwt.claim.sub', signer, true);
+end $$;
+
+select throws_ok(
+  $$select public.complete_graduation(pg_temp.graduation_member(),
+    'Completed final defense and handover', now() - interval '1 day')$$,
+  'P2408',null,'Unresolved remediation blocks graduation'
+);
+
+do $$
+declare
+  learner constant text := '33333333-3333-4333-a333-333333333333';
+  signer constant text := '22222222-2222-4222-a222-222222222222';
+  evaluator constant text := '11111111-1111-4111-a111-111111111111';
+  attempt_id uuid;
+  assignment_id uuid;
+begin
+  perform set_config('request.jwt.claim.sub', learner, true);
+  perform pg_temp.graduation_evidence('reattempt');
+  attempt_id := pg_temp.graduation_evidence('submit','Improved defense evidence');
+  perform set_config('request.jwt.claim.sub', signer, true);
+  assignment_id := public.assign_assessment_evaluator(attempt_id,evaluator::uuid);
+  perform set_config('request.jwt.claim.sub', evaluator, true);
+  perform set_config('test.f24_graduation_evaluation',
+    public.sign_assessment_evaluation(attempt_id,assignment_id,'competent',
+      'Recovery demonstrated','Individual work accepted','Failure and recovery explained')::text,true);
+  perform set_config('request.jwt.claim.sub', signer, true);
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- TEST 7: Valid graduation succeeds
 -- ---------------------------------------------------------------------------
@@ -279,6 +360,14 @@ select is(
   (select count(*)::integer from public.graduation_records where membership_id = '40000000-1111-4111-a111-111111111111'),
   1,
   'Test 8b: Exactly one graduation_records row created'
+);
+
+select is(
+  (select metadata->'assessment_evaluation_ids' from public.audit_events
+   where action='membership.graduated'
+     and entity_id=(select id from public.graduation_records where membership_id=pg_temp.graduation_member())),
+  jsonb_build_array(current_setting('test.f24_graduation_evaluation')),
+  'Graduation audit identifies the accepted signed evaluation'
 );
 
 select is(

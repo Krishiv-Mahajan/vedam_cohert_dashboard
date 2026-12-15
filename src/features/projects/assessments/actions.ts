@@ -68,7 +68,7 @@ const messages: Record<string, string> = {
   P2403:
     "Add criteria and evidence expectations. Final rubrics also need individual explanation and failure evidence.",
   P2405:
-    "A signed remediation outcome is required before starting another attempt.",
+    "Withdraw submitted evidence or receive a signed remediation outcome before starting another attempt.",
   P2406: "End the current assignment before choosing another evaluator.",
   P2404: "Add notes or an HTTPS link before submitting.",
   P2407: "Submit evidence before withdrawing it.",

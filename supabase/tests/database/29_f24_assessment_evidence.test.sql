@@ -268,6 +268,25 @@ select throws_ok(
   'P2401','Assessment evidence changed','The first-attempt command cannot rewrite a later imported attempt'
 );
 
+do $$ begin perform pg_temp.assessment_actor(2); end $$;
+create function pg_temp.peer_evidence(p_action text, p_evidence text default null) returns uuid language sql as $$
+  select public.save_assessment_evidence(pg_temp.assessment_definition(),
+    (select id from public.cohort_memberships where user_id=auth.uid()),p_action,p_evidence,'[]',
+    (select updated_at from public.assessment_submissions where definition_id=pg_temp.assessment_definition()
+      order by attempt_number desc limit 1));
+$$;
+select lives_ok($$ select pg_temp.peer_evidence('submit','First evidence') $$,'A learner can submit their first attempt');
+select lives_ok($$ select pg_temp.peer_evidence('withdraw') $$,'The learner can withdraw their first submitted attempt');
+select lives_ok($$ select pg_temp.peer_evidence('reattempt') $$,'A withdrawn first submission can restart');
+select results_eq(
+  $$ select a.status::text,a.evidence,b.status::text,b.evidence
+     from public.assessment_submissions a join public.assessment_submissions b on b.previous_attempt_id=a.id
+     where a.definition_id=pg_temp.assessment_definition() $$,
+  $$ values ('withdrawn'::text,'First evidence'::text,'draft'::text,null::text) $$,
+  'The replacement draft links to the first withdrawn attempt and preserves its evidence'
+);
+select lives_ok($$ select pg_temp.peer_evidence('submit','Replacement evidence') $$,'The replacement draft can be submitted');
+
 reset role;
 update public.profiles set display_name = 'Defense Evaluator'
 where id = 'f2400000-0000-4000-8000-000000000005';
@@ -298,7 +317,7 @@ $$;
 
 do $$ begin perform pg_temp.assessment_actor(1); end $$;
 select throws_ok($$ select pg_temp.defense_command('reattempt',1) $$,
-  'P2405','A signed remediation outcome is required for a new attempt','A reattempt cannot start before a signed decision');
+  'P2405','Withdraw submitted evidence or receive a signed remediation outcome before starting another attempt','A reattempt cannot start before a signed decision');
 select lives_ok($$ select pg_temp.defense_command('submit',1,'Initial defense evidence') $$,'The learner submits a defense');
 do $$ begin
   perform set_config('test.f24_defense_attempt',pg_temp.defense_attempt(1)::text,true);
@@ -434,7 +453,7 @@ select lives_ok($$ select public.sign_assessment_evaluation(pg_temp.defense_atte
   'Competence can be signed with no external merge dependency');
 do $$ begin perform pg_temp.assessment_actor(1); end $$;
 select throws_ok($$ select pg_temp.defense_command('reattempt',3) $$,
-  'P2405','A signed remediation outcome is required for a new attempt','A competent attempt does not reopen');
+  'P2405','Withdraw submitted evidence or receive a signed remediation outcome before starting another attempt','A competent attempt does not reopen');
 
 reset role;
 select is((select count(*) from public.audit_events where action='assessment.evaluation.signed'),2::bigint,

@@ -10,6 +10,7 @@ import {
   textList,
   type AssessmentQuery,
 } from "./assessment-fields";
+import { AssessmentGraduation } from "./assessment-graduation";
 import { RubricForm } from "./assessment-forms";
 import { EvaluationDetails } from "./evaluation-details";
 import { AssignmentForm, EndAssignmentForm } from "./review-forms";
@@ -39,7 +40,7 @@ export async function StaffAssessmentsPage({
   );
   if (auth.error || (!global && !allowed.length)) redirect("/access-denied");
 
-  const query = db.from("cohorts").select("id,name").order("name");
+  const query = db.from("cohorts").select("id,name,code").order("name");
   const membership = await (global ? query : query.in("id", allowed));
   const cohorts = membership.data ?? [];
   const ids = cohorts.map(({ id }) => id);
@@ -93,7 +94,7 @@ export async function StaffAssessmentsPage({
       ? await db
           .from("assessment_submissions")
           .select(
-            "id,status,membership:cohort_memberships!assessment_submissions_membership_id_fkey!inner(user_id,cohort_id)",
+            "id,status,membership:cohort_memberships!assessment_submissions_membership_id_fkey!inner(id,user_id,cohort_id,academic_year,status,profile:profiles!cohort_memberships_user_id_fkey(full_name,display_name))",
           )
           .eq("id", attemptSelection.data)
           .eq("definition_id", rubric.id)
@@ -125,6 +126,24 @@ export async function StaffAssessmentsPage({
           .order("signed_at")
       : null,
   ]);
+  const graduationCohort = cohorts.find(({ id }) => id === rubric?.cohort_id);
+  const graduationMember = review?.membership;
+  const canSignGraduation =
+    rubric?.status === "published" &&
+    ["capstone", "technical_defense"].includes(rubric.kind) &&
+    graduationCohort &&
+    graduationMember?.status === "active" &&
+    graduationMember.user_id !== user.id &&
+    canAccessCohortAdmin(auth, rubric.cohort_id) &&
+    feedback?.data?.length &&
+    feedback.data.every(({ outcome }) => outcome === "competent");
+  const graduationPolicy = canSignGraduation
+    ? await db
+        .from("policy_decisions")
+        .select("status")
+        .eq("code", "D12")
+        .maybeSingle()
+    : null;
   const evaluatorSearch = z
     .string()
     .trim()
@@ -182,15 +201,6 @@ export async function StaffAssessmentsPage({
                   {rubric.status}
                 </p>
                 <RubricDetails rubric={rubric} />
-                {["capstone", "technical_defense"].includes(rubric.kind) &&
-                  canAccessCohortAdmin(auth, rubric.cohort_id) && (
-                    <Link
-                      className="text-primary underline"
-                      href={`/settings/cohorts/${rubric.cohort_id}?tab=members`}
-                    >
-                      Open cohort graduation records
-                    </Link>
-                  )}
                 {detail?.error ||
                 assignments?.error ||
                 feedback?.error ||
@@ -204,7 +214,32 @@ export async function StaffAssessmentsPage({
                     <h3 className="font-semibold">Assessment review</h3>
                     {review.status === "evaluated" ? (
                       feedback?.data?.length ? (
-                        <EvaluationDetails evaluations={feedback.data} />
+                        <>
+                          <EvaluationDetails evaluations={feedback.data} />
+                          {canSignGraduation &&
+                          graduationMember &&
+                          graduationCohort ? (
+                            <AssessmentGraduation
+                              member={{
+                                id: graduationMember.id,
+                                fullName:
+                                  graduationMember.profile?.full_name ??
+                                  "Cohort learner",
+                                displayName:
+                                  graduationMember.profile?.display_name ??
+                                  null,
+                                academicYear: graduationMember.academic_year,
+                                status: graduationMember.status,
+                              }}
+                              cohortId={graduationCohort.id}
+                              cohortCode={graduationCohort.code}
+                              assessmentTitle={rubric.title}
+                              isD12Resolved={
+                                graduationPolicy?.data?.status === "resolved"
+                              }
+                            />
+                          ) : null}
+                        </>
                       ) : (
                         <p>A signed outcome is unavailable.</p>
                       )

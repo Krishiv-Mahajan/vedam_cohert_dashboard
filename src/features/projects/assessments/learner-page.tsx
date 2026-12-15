@@ -101,7 +101,9 @@ export async function LearnerAssessmentsPage({
   const canReattempt =
     activeMember &&
     attempt &&
-    ((attempt.status === "withdrawn" && attempt.previous_attempt_id !== null) ||
+    ((attempt.status === "withdrawn" &&
+      attempt.submitted_at !== null &&
+      (attempt.attempt_number === 1 || attempt.previous_attempt_id !== null)) ||
       (attempt.status === "evaluated" &&
         evaluations.length > 0 &&
         evaluations.every(({ outcome }) => outcome !== "competent")));
