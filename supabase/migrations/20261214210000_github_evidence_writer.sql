@@ -13,7 +13,50 @@
 -- authorization for the member stays in the route, on the signed-in session,
 -- before this function is reached.
 
+-- Who may record evidence.
+--
+-- The route already checks the session, but the database command is reachable by
+-- anything holding the service role, so it checks the actor it is told about as
+-- well: an active cohort member, or a profile holding an active role grant.
+-- GitHub-sourced evidence still enters only here, through the trusted
+-- integration path; a member session cannot execute this function at all.
+create or replace function private.assert_evidence_recording_authority(p_actor uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_actor is null then
+    raise exception 'Recording evidence requires the member it belongs to'
+      using errcode = '42501';
+  end if;
+
+  if exists (
+    select 1 from public.cohort_memberships m
+    where m.user_id = p_actor and m.status = 'active'
+  ) then
+    return;
+  end if;
+
+  if exists (
+    select 1 from public.role_grants g
+    where g.user_id = p_actor
+      and g.status = 'active'
+      and g.valid_from <= now()
+      and (g.valid_until is null or g.valid_until > now())
+  ) then
+    return;
+  end if;
+
+  raise exception 'Only active cohort members and authorized staff can record pull request evidence'
+    using errcode = '42501';
+end;
+$$;
+
 create function public.record_github_evidence(
+  p_actor uuid,
   p_repository jsonb,
   p_pull_request jsonb
 )
@@ -31,6 +74,8 @@ begin
     raise exception 'Both a repository and a pull request are required'
       using errcode = '22023';
   end if;
+
+  perform private.assert_evidence_recording_authority(p_actor);
 
   insert into public.repositories (
     github_repo_id, full_name, html_url, is_archived,
@@ -89,10 +134,10 @@ begin
 end;
 $$;
 
-comment on function public.record_github_evidence(jsonb, jsonb) is
-  'Evidence-only GitHub ingestion. Service role only: the member check happens in the route, on the signed-in session.';
+comment on function public.record_github_evidence(uuid, jsonb, jsonb) is
+  'Evidence-only GitHub ingestion. Service role only, and the actor it names must be an active member or authorized staff.';
 
-revoke all on function public.record_github_evidence(jsonb, jsonb) from public;
-revoke all on function public.record_github_evidence(jsonb, jsonb) from anon;
-revoke all on function public.record_github_evidence(jsonb, jsonb) from authenticated;
-grant execute on function public.record_github_evidence(jsonb, jsonb) to service_role;
+revoke all on function public.record_github_evidence(uuid, jsonb, jsonb) from public;
+revoke all on function public.record_github_evidence(uuid, jsonb, jsonb) from anon;
+revoke all on function public.record_github_evidence(uuid, jsonb, jsonb) from authenticated;
+grant execute on function public.record_github_evidence(uuid, jsonb, jsonb) to service_role;

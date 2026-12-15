@@ -6,8 +6,11 @@ import {
   GitHubIngestionError,
   ingestPullRequestInputSchema,
 } from "@/features/contributions/types/pull-requests";
+import { findRecentPullRequest } from "@/features/contributions/integrations/github/evidence-cache";
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
 import { resolvePullRequest } from "@/features/contributions/integrations/github/resolve-pull-request";
+import { submissionLimitReached } from "@/features/contributions/integrations/github/shared-quota";
+import { countRecentSubmissions } from "@/features/contributions/integrations/github/submission-limit";
 import { upsertPullRequest } from "@/features/contributions/integrations/github/upsert-pull-request";
 import { createClient } from "@/lib/supabase/server";
 
@@ -104,8 +107,27 @@ export async function POST(request: Request) {
   }
 
   try {
-    const resolved = await resolvePullRequest(reference);
-    const upserted = await upsertPullRequest(resolved);
+    // One member must not be able to spend the programme's shared GitHub quota
+    // in a loop.
+    const recentSubmissions = await countRecentSubmissions(supabase, user.id);
+
+    if (submissionLimitReached(recentSubmissions)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "rate_limited",
+          message:
+            "You have submitted a lot of pull requests in the last hour. Try again later.",
+        },
+        { status: 429 },
+      );
+    }
+
+    // A pull request recorded minutes ago is answered from our own rows, so a
+    // repeated paste costs GitHub nothing.
+    const recent = await findRecentPullRequest(supabase, reference);
+    const resolved = recent ?? (await resolvePullRequest(reference));
+    const upserted = await upsertPullRequest(resolved, user.id);
 
     return NextResponse.json({
       ok: true,

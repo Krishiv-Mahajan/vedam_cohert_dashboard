@@ -6,10 +6,25 @@
 
 begin;
 
+-- One actor with an active grant (authorized staff) and one with nothing.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000e1', 'recorder@test.local'),
+  ('00000000-0000-0000-0000-0000000000e2', 'outsider@test.local'),
+  ('00000000-0000-0000-0000-0000000000e3', 'chair@test.local');
+
+-- Profiles are created by the trigger on auth.users.
+
+insert into public.role_grants (user_id, role, scope_type, status, reason, requested_by, decided_by, decided_at)
+values ('00000000-0000-0000-0000-0000000000e1', 'verification_lead', 'global', 'active', 'fixture',
+        '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e3', now());
+
 set local role service_role;
+
+
 
 create temporary table first_call on commit drop as
 select * from public.record_github_evidence(
+  '00000000-0000-0000-0000-0000000000e1'::uuid,
   jsonb_build_object(
     'github_repo_id', 771001,
     'full_name', 'example/public-repo',
@@ -81,6 +96,7 @@ begin
 
   select * into v_repository, v_pull_request
   from public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
     jsonb_build_object(
       'github_repo_id', 771001,
       'full_name', 'example/public-repo',
@@ -130,6 +146,7 @@ do $$
 begin
   begin
     perform public.record_github_evidence(
+      '00000000-0000-0000-0000-0000000000e1'::uuid,
       jsonb_build_object(
         'github_repo_id', 771002,
         'full_name', 'example/second-repo',
@@ -167,6 +184,46 @@ begin
   raise notice 'ok: a failed pull request upsert rolls the repository upsert back';
 end $$;
 
+
+-- An actor with neither an active membership nor a role grant is refused.
+do $$
+begin
+  begin
+    perform public.record_github_evidence(
+      '00000000-0000-0000-0000-0000000000e2'::uuid,
+      jsonb_build_object(
+        'github_repo_id', 771003,
+        'full_name', 'example/third-repo',
+        'html_url', 'https://github.com/example/third-repo',
+        'is_archived', false,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      ),
+      jsonb_build_object(
+        'github_pr_id', 990003,
+        'number', 9,
+        'title', 'Evidence from nobody',
+        'html_url', 'https://github.com/example/third-repo/pull/9',
+        'author_github_user_id', 42,
+        'state', 'open',
+        'merged_at', null,
+        'closed_at', null,
+        'merge_commit_sha', null,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      )
+    );
+    raise exception 'Test 5 failed: an actor with no authority recorded evidence';
+  exception
+    when insufficient_privilege then
+      null;
+  end;
+
+  if exists (select 1 from public.repositories where github_repo_id = 771003) then
+    raise exception 'Test 5 failed: the refused call still wrote a repository';
+  end if;
+
+  raise notice 'ok: an actor without an active grant or membership is refused';
+end $$;
+
 reset role;
 
 -- A member session cannot reach the writer directly.
@@ -175,7 +232,7 @@ set local role authenticated;
 do $$
 begin
   begin
-    perform public.record_github_evidence('{}'::jsonb, '{}'::jsonb);
+    perform public.record_github_evidence('00000000-0000-0000-0000-0000000000e1'::uuid, '{}'::jsonb, '{}'::jsonb);
     raise exception 'Test 4 failed: a member session executed the evidence writer';
   exception
     when insufficient_privilege then

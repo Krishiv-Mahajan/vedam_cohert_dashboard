@@ -32,6 +32,7 @@ interface RecordedEvidence {
  */
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
+  actorId: string,
 ): Promise<UpsertedPullRequest> {
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();
@@ -42,6 +43,7 @@ export async function upsertPullRequest(
   delete (pullRequestPayload as { repository_id?: string }).repository_id;
 
   const { data, error } = await supabase.rpc("record_github_evidence", {
+    p_actor: actorId,
     p_repository: buildRepositoryUpsert(row, syncedAt),
     p_pull_request: pullRequestPayload,
   });

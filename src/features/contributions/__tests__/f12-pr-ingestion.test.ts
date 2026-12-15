@@ -7,7 +7,15 @@ import {
   toResolvedPullRequest,
   type GitHubPullRequestPayload,
 } from "../integrations/github/map-pull-request";
+import {
+  RECENT_RESULT_TTL_MINUTES,
+  isRecentResult,
+  submissionLimitReached,
+  submissionWindowStart,
+  toResolvedFromStored,
+} from "../integrations/github/shared-quota";
 import { parsePullRequestUrl } from "../integrations/github/parse-pr-url";
+import { SUBMISSIONS_PER_HOUR } from "../integrations/github/shared-quota";
 import {
   GitHubIngestionError,
   GITHUB_FAILURE_MESSAGES,
@@ -410,6 +418,86 @@ function testHardening() {
   );
 }
 
+function testSharedQuotaProtection() {
+  const now = new Date("2026-12-15T12:00:00.000Z");
+
+  assert(
+    isRecentResult("2026-12-15T11:55:00.000Z", now),
+    "Test 7a: a result recorded five minutes ago is reused instead of asking GitHub again",
+  );
+
+  assert(
+    !isRecentResult("2026-12-15T11:45:00.000Z", now),
+    "Test 7b: a result older than the reuse window is fetched again",
+  );
+
+  assert(
+    !isRecentResult(null, now) && !isRecentResult("not a date", now),
+    "Test 7c: a missing or unreadable timestamp is never treated as fresh",
+  );
+
+  assert(
+    !isRecentResult("2026-12-15T12:05:00.000Z", now),
+    "Test 7d: a timestamp in the future is not treated as fresh",
+  );
+
+  assert(
+    isRecentResult(
+      new Date(
+        now.getTime() - RECENT_RESULT_TTL_MINUTES * 60 * 1000,
+      ).toISOString(),
+      now,
+    ),
+    "Test 7e: the window boundary is inclusive",
+  );
+
+  assert(
+    submissionLimitReached(SUBMISSIONS_PER_HOUR) &&
+      !submissionLimitReached(SUBMISSIONS_PER_HOUR - 1),
+    "Test 7f: the per-member submission limit triggers at the limit and not before",
+  );
+
+  assert(
+    submissionWindowStart(now) === "2026-12-15T11:00:00.000Z",
+    "Test 7g: the counting window is the last hour",
+  );
+
+  const stored = toResolvedFromStored(
+    {
+      githubPrId: 1748293011,
+      number: 47,
+      title: "chore(05): sync module/05 with development",
+      htmlUrl:
+        "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47",
+      authorGithubUserId: 1234567,
+      state: "merged",
+      mergedAt: "2026-12-13T19:30:00.000Z",
+      closedAt: null,
+      mergeCommitSha: "abc123",
+      lastSyncedAt: "2026-12-15T11:55:00.000Z",
+    },
+    {
+      githubRepoId: 998877,
+      fullName: "Krishiv-Mahajan/vedam_cohert_dashboard",
+      htmlUrl: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+      isArchived: false,
+    },
+  );
+
+  assert(
+    stored.githubPrId === 1748293011 &&
+      stored.state === "merged" &&
+      stored.mergedAt === "2026-12-13T19:30:00.000Z" &&
+      stored.repository.githubRepoId === 998877,
+    "Test 7h: a reused row carries the same evidence a fresh fetch would",
+  );
+
+  assert(
+    stored.authorLogin === "",
+    "Test 7i: the stored row has no author login and none is invented for it",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
@@ -417,6 +505,7 @@ function main() {
   testUpsertPayloads();
   testFailureMapping();
   testHardening();
+  testSharedQuotaProtection();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
