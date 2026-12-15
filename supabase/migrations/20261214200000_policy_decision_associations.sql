@@ -23,6 +23,66 @@
 -- Each new arm requires a config path that carries the actual decision, so a
 -- version cannot be approved hollow.
 
+-- Required-value check for a decision's association.
+--
+-- `#>` distinguishes an absent path from a JSON null, so a presence test alone
+-- lets `{"collection_window_days": null}` through and the decision is closed on
+-- a value nobody supplied. A path also counts as unresolved when the version
+-- lists it, a parent of it, or anything under it in unresolved_keys.
+create or replace function private.assert_decision_config(
+  p_config jsonb,
+  p_unresolved_keys text[],
+  p_version_id uuid,
+  p_code text,
+  p_requirements jsonb
+)
+returns void
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_req record;
+  v_value jsonb;
+begin
+  for v_req in
+    select * from jsonb_to_recordset(p_requirements) as r(path text, type text)
+  loop
+    if exists (
+      select 1 from unnest(coalesce(p_unresolved_keys, array[]::text[])) k
+      where k = v_req.path
+         or k like v_req.path || '.%'
+         or v_req.path like k || '.%'
+    ) then
+      raise exception 'Cannot resolve decision %: policy version % marks % as unresolved', p_code, p_version_id, v_req.path
+        using errcode = '22023';
+    end if;
+
+    v_value := p_config #> string_to_array(v_req.path, '.');
+
+    if v_value is null or jsonb_typeof(v_value) = 'null' then
+      raise exception 'Cannot resolve decision %: policy version % config is missing required path %', p_code, p_version_id, v_req.path
+        using errcode = '22023';
+    end if;
+
+    if jsonb_typeof(v_value) <> v_req.type then
+      raise exception 'Cannot resolve decision %: policy version % config path % must be a % (found %)', p_code, p_version_id, v_req.path, v_req.type, jsonb_typeof(v_value)
+        using errcode = '22023';
+    end if;
+
+    if v_req.type = 'string' and btrim(coalesce(v_value #>> '{}', '')) = '' then
+      raise exception 'Cannot resolve decision %: policy version % config path % cannot be empty', p_code, p_version_id, v_req.path
+        using errcode = '22023';
+    end if;
+
+    if v_req.type = 'number' and (v_value #>> '{}')::numeric < 0 then
+      raise exception 'Cannot resolve decision %: policy version % config path % cannot be negative', p_code, p_version_id, v_req.path
+        using errcode = '22023';
+    end if;
+  end loop;
+end;
+$$;
+
 create or replace function public.approve_policy_version(
   p_version_id uuid,
   p_effective_from timestamptz,
@@ -177,41 +237,40 @@ begin
             raise exception 'Policy % cannot resolve decision D02: only inventory_planning is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if (v_version.config #> array['planning_stock', 'redeemable_after_qc']) is null then
-            raise exception 'Cannot resolve decision D02: policy version % config is missing required path planning_stock.redeemable_after_qc', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"planning_stock.redeemable_after_qc","type":"boolean"}]'::jsonb
+          );
 
         when 'D05' then
           if v_policy.key <> 'reservation_terms' then
             raise exception 'Policy % cannot resolve decision D05: only reservation_terms is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if (v_version.config #> array['collection_window_days']) is null then
-            raise exception 'Cannot resolve decision D05: policy version % config is missing required path collection_window_days', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"collection_window_days","type":"number"}]'::jsonb
+          );
 
         when 'D08' then
           if v_policy.key <> 'github_access' then
             raise exception 'Policy % cannot resolve decision D08: only github_access is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if (v_version.config #> array['connect_mode']) is null
-             or (v_version.config #> array['token_handling']) is null then
-            raise exception 'Cannot resolve decision D08: policy version % config is missing connect_mode or token_handling', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"connect_mode","type":"string"},{"path":"token_handling","type":"string"}]'::jsonb
+          );
 
         when 'D11' then
           if v_policy.key <> 'repository_eligibility' then
             raise exception 'Policy % cannot resolve decision D11: only repository_eligibility is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if (v_version.config #> array['eligibility_judged_at']) is null then
-            raise exception 'Cannot resolve decision D11: policy version % config is missing required path eligibility_judged_at', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"eligibility_judged_at","type":"string"}]'::jsonb
+          );
 
         else
           raise exception 'Policy % cannot resolve decision %: no authoritative association is established in repository contracts', v_policy.key, v_code

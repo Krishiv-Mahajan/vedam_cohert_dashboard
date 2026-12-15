@@ -28,7 +28,70 @@ begin
     raise exception 'Pass -v drafter and -v approver';
   end if;
 
-  -- 1. The authorized policy resolves each newly associated decision.
+  -- One policy per associated decision, created once and reused below.
+  for v_map in
+    select * from (values
+      ('inventory_planning', 'D02'),
+      ('reservation_terms', 'D05'),
+      ('github_access', 'D08'),
+      ('repository_eligibility', 'D11')
+    ) as m(key, code)
+  loop
+    insert into public.policies (key, title, created_by)
+    values (v_map.key, 'Association test ' || v_map.code, v_drafter);
+  end loop;
+
+  -- 1. A version that does not actually carry the value is rejected: null,
+  -- absent, wrong type, empty string, negative number, and any path the version
+  -- itself marks unresolved. The decision stays open through every attempt.
+  for v_map in
+    select * from (values
+      ('D02', '{"planning_stock":{"redeemable_after_qc":null}}'::jsonb, '{}'::text[], 'missing required path planning_stock.redeemable_after_qc'),
+      ('D02', '{}'::jsonb, '{}'::text[], 'missing required path planning_stock.redeemable_after_qc'),
+      ('D05', '{"collection_window_days":null}'::jsonb, '{}'::text[], 'missing required path collection_window_days'),
+      ('D05', '{"collection_window_days":"7"}'::jsonb, '{}'::text[], 'must be a number'),
+      ('D05', '{"collection_window_days":-1}'::jsonb, '{}'::text[], 'cannot be negative'),
+      ('D05', '{"collection_window_days":7}'::jsonb, '{collection_window_days}', 'marks collection_window_days as unresolved'),
+      ('D08', '{"connect_mode":"oauth_once"}'::jsonb, '{}'::text[], 'missing required path token_handling'),
+      ('D08', '{"connect_mode":"","token_handling":"discard_after_ownership"}'::jsonb, '{}'::text[], 'cannot be empty'),
+      ('D11', '{"eligibility_judged_at":"merge_date"}'::jsonb, '{eligibility_judged_at}', 'marks eligibility_judged_at as unresolved')
+    ) as m(code, config, unresolved, expected)
+  loop
+    select id into v_policy from public.policies where key = case v_map.code
+      when 'D02' then 'inventory_planning'
+      when 'D05' then 'reservation_terms'
+      when 'D08' then 'github_access'
+      else 'repository_eligibility' end;
+
+    insert into public.policy_versions (policy_id, version_number, config, drafted_by, unresolved_keys)
+    values (
+      v_policy,
+      (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_policy),
+      v_map.config, v_drafter, v_map.unresolved
+    )
+    returning id into v_version;
+
+    v_failed := false;
+    begin
+      perform set_config('request.jwt.claim.sub', v_approver::text, true);
+      perform public.approve_policy_version(v_version, now(), array[v_map.code]);
+    exception when others then
+      v_failed := true;
+      if position(v_map.expected in sqlerrm) = 0 then
+        raise exception 'a hollow % version was rejected for the wrong reason: % (expected %)', v_map.code, sqlerrm, v_map.expected;
+      end if;
+    end;
+    if not v_failed then
+      raise exception 'a hollow % version was approved with config %', v_map.code, v_map.config;
+    end if;
+
+    if (select status from public.policy_decisions where code = v_map.code) = 'resolved' then
+      raise exception '% was resolved by a version that does not carry its value', v_map.code;
+    end if;
+  end loop;
+  raise notice 'ok: null, absent, wrong-typed, empty, negative and unresolved values are rejected';
+
+  -- 2. The authorized policy, carrying a real value, resolves each decision.
   for v_map in
     select * from (values
       ('inventory_planning', 'D02', '{"planning_stock":{"redeemable_after_qc":true}}'::jsonb),
@@ -37,12 +100,14 @@ begin
       ('repository_eligibility', 'D11', '{"eligibility_judged_at":"merge_date"}'::jsonb)
     ) as m(key, code, config)
   loop
-    insert into public.policies (key, title, created_by)
-    values (v_map.key, 'Association test ' || v_map.code, v_drafter)
-    returning id into v_policy;
+    select id into v_policy from public.policies where key = v_map.key;
 
     insert into public.policy_versions (policy_id, version_number, config, drafted_by)
-    values (v_policy, 1, v_map.config, v_drafter)
+    values (
+      v_policy,
+      (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_policy),
+      v_map.config, v_drafter
+    )
     returning id into v_version;
 
     perform set_config('request.jwt.claim.sub', v_approver::text, true);
@@ -54,7 +119,7 @@ begin
   end loop;
   raise notice 'ok: the authorized policy resolved each of D02, D05, D08 and D11';
 
-  -- 2. A policy with the wrong key is rejected for D11.
+  -- 3. A policy with the wrong key is rejected for D11.
   insert into public.policies (key, title, created_by)
   values ('not_the_authorized_key', 'Wrong key', v_drafter)
   returning id into v_policy;
@@ -83,7 +148,7 @@ begin
   end if;
   raise notice 'ok: a policy with the wrong key was rejected';
 
-  -- 3. The drafter still cannot approve their own version.
+  -- 4. The drafter still cannot approve their own version.
   insert into public.policies (key, title, created_by)
   values ('self_approval_probe', 'Self approval probe', v_drafter)
   returning id into v_policy;
