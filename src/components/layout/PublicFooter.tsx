@@ -52,10 +52,10 @@ export function PublicFooter() {
             Policies
           </Link>
           <Link
-            href="/apply"
+            href="/login"
             className="font-semibold text-primary transition-colors hover:text-foreground"
           >
-            Apply
+            Login
           </Link>
         </nav>
       </div>
