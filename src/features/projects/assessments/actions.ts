@@ -71,6 +71,7 @@ const messages: Record<string, string> = {
     "A signed remediation outcome is required before starting another attempt.",
   P2406: "End the current assignment before choosing another evaluator.",
   P2404: "Add notes or an HTTPS link before submitting.",
+  P2407: "Submit evidence before withdrawing it.",
   "22023": "Check the assessment fields and try again.",
 };
 

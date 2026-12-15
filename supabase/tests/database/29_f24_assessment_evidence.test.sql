@@ -182,6 +182,19 @@ select throws_ok(
       'submit','Unconfirmed edit') $$,
   'P2401','Assessment evidence changed','The command requires the version of the draft being submitted'
 );
+select throws_ok(
+  $$ select public.save_assessment_evidence(pg_temp.assessment_definition(),pg_temp.learner_membership(),
+      'withdraw',p_expected_updated_at => (select updated_at from public.assessment_submissions
+        where id=current_setting('test.f24_attempt_id')::uuid)) $$,
+  'P2407','Submit evidence before withdrawing it','A learner cannot withdraw an unsubmitted draft'
+);
+select results_eq(
+  $$ select status::text,submitted_at,evidence,links from public.assessment_submissions
+     where id=current_setting('test.f24_attempt_id')::uuid $$,
+  $$ values ('draft'::text,null::timestamptz,'Private notes'::text,'["https://example.test/build"]'::jsonb) $$,
+  'A rejected withdrawal preserves the private draft'
+);
+
 select lives_ok(
   $$ select public.save_assessment_evidence(pg_temp.assessment_definition(),pg_temp.learner_membership(),
       'submit','Private notes','["https://example.test/build"]',
@@ -230,6 +243,8 @@ select results_eq(
   $$ values ('withdrawn'::text,'Private notes'::text,'["https://example.test/build"]'::jsonb) $$,
   'Withdrawal preserves the original evidence and link'
 );
+select is(public.save_assessment_evidence(pg_temp.assessment_definition(),pg_temp.learner_membership(),
+    'withdraw'),current_setting('test.f24_attempt_id')::uuid,'Retrying a submitted withdrawal returns the same attempt');
 select throws_ok(
   $$ select public.save_assessment_evidence(pg_temp.assessment_definition(),pg_temp.learner_membership(),'submit','Reopen the attempt') $$,
   'P2401','Assessment evidence changed','A withdrawn attempt cannot be reopened'
