@@ -406,9 +406,22 @@ select is((select previous_attempt_id from public.assessment_submissions where i
   pg_temp.defense_attempt(1),'A reattempt links to the retained evidence');
 select is((select evidence from public.assessment_submissions where id=pg_temp.defense_attempt(2)),
   null::text,'A reattempt does not copy earlier evidence');
+select lives_ok($$ select pg_temp.defense_command('draft',2,'Saved reattempt evidence') $$,'The learner can save a follow-up draft');
+select throws_ok($$ select pg_temp.defense_command('withdraw',2) $$,
+  'P2407','Submit evidence before withdrawing it','The shared withdrawal guard also rejects a reattempt draft');
+select results_eq(
+  $$ select status::text,submitted_at,evidence from public.assessment_submissions where id=pg_temp.defense_attempt(2) $$,
+  $$ values ('draft'::text,null::timestamptz,'Saved reattempt evidence'::text) $$,
+  'A rejected withdrawal preserves the reattempt draft and its evidence'
+);
 select lives_ok($$ select pg_temp.defense_command('submit',2,'Updated defense evidence') $$,'The learner can submit a new attempt');
 select lives_ok($$ select pg_temp.defense_command('withdraw',2) $$,'Learner can withdraw the workflow-created attempt');
 select lives_ok($$ select pg_temp.defense_command('reattempt',2) $$,'A withdrawn follow-up can restart without editing history');
+select results_eq(
+  $$ select status::text,evidence from public.assessment_submissions where id=pg_temp.defense_attempt(2) $$,
+  $$ values ('withdrawn'::text,'Updated defense evidence'::text) $$,
+  'A submitted follow-up stays withdrawn with its original evidence after restarting'
+);
 select lives_ok($$ select pg_temp.defense_command('submit',3,'Final defense evidence') $$,'The next attempt is separately submitted');
 do $$ begin
   perform pg_temp.assessment_actor(4);
