@@ -13,6 +13,8 @@ import {
   buildAppJwt,
   buildAppJwtClaims,
 } from "../integrations/github/app-jwt";
+import { parseLinkedIssueNumber } from "../integrations/github/linked-issue-parse";
+import { readRateLimit } from "../integrations/github/rate-limit";
 import {
   RECENT_RESULT_TTL_MINUTES,
   isRecentResult,
@@ -553,6 +555,53 @@ function testAppJwt() {
   );
 }
 
+function testLinkedIssueAndRateLimit() {
+  assert(
+    parseLinkedIssueNumber("This closes #12 after review") === 12,
+    "Test 9a: a closing keyword finds the issue number",
+  );
+  assert(
+    parseLinkedIssueNumber("Fixes: #7") === 7 &&
+      parseLinkedIssueNumber("resolved #3") === 3,
+    "Test 9b: the other closing keywords and a colon are accepted",
+  );
+  assert(
+    parseLinkedIssueNumber("Closes other/repo#42") === null,
+    "Test 9c: a cross-repository reference is not resolved against this repository",
+  );
+  assert(
+    parseLinkedIssueNumber("no keyword here #12") === null &&
+      parseLinkedIssueNumber(null) === null,
+    "Test 9d: a number without a closing keyword, and an empty body, give nothing",
+  );
+  assert(
+    parseLinkedIssueNumber("Closes #0") === null,
+    "Test 9e: a zero is not an issue number",
+  );
+
+  const headers = new Headers({
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4998",
+    "x-ratelimit-reset": "1767225600",
+    "x-ratelimit-resource": "core",
+  });
+  const snapshot = readRateLimit(headers);
+
+  assert(
+    snapshot.limit === 5000 &&
+      snapshot.remaining === 4998 &&
+      snapshot.resource === "core" &&
+      snapshot.resetAt === new Date(1767225600 * 1000).toISOString(),
+    "Test 9f: the rate-limit headers are read into a reportable snapshot",
+  );
+
+  const empty = readRateLimit(new Headers());
+  assert(
+    empty.limit === null && empty.remaining === null && empty.resetAt === null,
+    "Test 9g: a response without rate-limit headers reports nothing rather than zero",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
@@ -562,6 +611,7 @@ function main() {
   testHardening();
   testSharedQuotaProtection();
   testAppJwt();
+  testLinkedIssueAndRateLimit();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

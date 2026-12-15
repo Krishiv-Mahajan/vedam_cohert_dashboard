@@ -19,6 +19,7 @@ export interface GitHubPullRequestPayload {
   merged_at?: unknown;
   closed_at?: unknown;
   merge_commit_sha?: unknown;
+  body?: unknown;
   user?: { id?: unknown; login?: unknown } | null;
   base?: {
     repo?: {

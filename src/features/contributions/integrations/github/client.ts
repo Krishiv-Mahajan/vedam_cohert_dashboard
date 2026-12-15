@@ -16,6 +16,18 @@ import { getInstallationToken, readGitHubAppCredentials } from "./app-auth";
  * which would otherwise look like a rate limit and hide a configuration fault.
  */
 const GITHUB_API_BASE = "https://api.github.com";
+
+import { readRateLimit, type RateLimitSnapshot } from "./rate-limit";
+
+export { readRateLimit };
+export type { RateLimitSnapshot };
+
+let lastRateLimit: RateLimitSnapshot | null = null;
+
+/** The quota GitHub reported on the last request, for diagnostics and reports. */
+export function getLastRateLimit(): RateLimitSnapshot | null {
+  return lastRateLimit;
+}
 const GITHUB_REQUEST_TIMEOUT_MS = 10_000;
 const GITHUB_USER_AGENT = "vedam-cohort-dashboard";
 
@@ -71,6 +83,8 @@ export async function fetchGitHubJson<T>(path: string): Promise<T> {
       signal: controller.signal,
       cache: "no-store",
     });
+
+    lastRateLimit = readRateLimit(response.headers);
 
     if (!response.ok) {
       throw failureForStatus(response.status, response.headers);

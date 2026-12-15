@@ -9,18 +9,44 @@ import {
   toResolvedPullRequest,
   type GitHubPullRequestPayload,
 } from "./map-pull-request";
+import {
+  fetchLinkedIssueSummary,
+  parseLinkedIssueNumber,
+  type LinkedIssueSummary,
+} from "./linked-issue";
 
 /**
  * Reads one pull request from GitHub and normalizes it into the shape the
  * database expects. It records evidence only: nothing here approves a claim or
  * issues a reward.
  */
+export interface ResolvedEvidence {
+  pullRequest: ResolvedPullRequest;
+  linkedIssue: LinkedIssueSummary | null;
+}
+
 export async function resolvePullRequest(
   ref: GitHubPullRequestRef,
-): Promise<ResolvedPullRequest> {
+): Promise<ResolvedEvidence> {
   const payload = await fetchGitHubJson<GitHubPullRequestPayload>(
     `/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}/pulls/${ref.number}`,
   );
 
-  return toResolvedPullRequest(payload);
+  const pullRequest = toResolvedPullRequest(payload);
+  const issueNumber = parseLinkedIssueNumber(
+    typeof payload.body === "string" ? payload.body : null,
+  );
+
+  if (issueNumber === null) {
+    return { pullRequest, linkedIssue: null };
+  }
+
+  try {
+    const linkedIssue = await fetchLinkedIssueSummary(ref, issueNumber);
+    return { pullRequest, linkedIssue };
+  } catch {
+    // A missing or unreadable issue is not a failed ingestion: the pull request
+    // is the evidence, and the issue is context.
+    return { pullRequest, linkedIssue: null };
+  }
 }

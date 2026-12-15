@@ -8,6 +8,7 @@ import {
 } from "@/features/contributions/types/pull-requests";
 import { findRecentPullRequest } from "@/features/contributions/integrations/github/evidence-cache";
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
+import { getLastRateLimit } from "@/features/contributions/integrations/github/client";
 import { resolvePullRequest } from "@/features/contributions/integrations/github/resolve-pull-request";
 import { submissionLimitReached } from "@/features/contributions/integrations/github/shared-quota";
 import { countRecentSubmissions } from "@/features/contributions/integrations/github/submission-limit";
@@ -126,7 +127,10 @@ export async function POST(request: Request) {
     // A pull request recorded minutes ago is answered from our own rows, so a
     // repeated paste costs GitHub nothing.
     const recent = await findRecentPullRequest(supabase, reference);
-    const resolved = recent ?? (await resolvePullRequest(reference));
+    const evidence = recent
+      ? { pullRequest: recent, linkedIssue: null }
+      : await resolvePullRequest(reference);
+    const resolved = evidence.pullRequest;
     const upserted = await upsertPullRequest(resolved, user.id);
 
     return NextResponse.json({
@@ -137,6 +141,8 @@ export async function POST(request: Request) {
       title: resolved.title,
       htmlUrl: resolved.htmlUrl,
       state: resolved.state,
+      linkedIssue: evidence.linkedIssue,
+      rateLimit: getLastRateLimit(),
     });
   } catch (error) {
     if (error instanceof GitHubIngestionError) {
