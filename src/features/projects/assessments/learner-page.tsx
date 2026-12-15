@@ -105,8 +105,7 @@ export async function LearnerAssessmentsPage({
       attempt.submitted_at !== null &&
       (attempt.attempt_number === 1 || attempt.previous_attempt_id !== null)) ||
       (attempt.status === "evaluated" &&
-        evaluations.length > 0 &&
-        evaluations.every(({ outcome }) => outcome !== "competent")));
+        evaluations.some(({ outcome }) => outcome !== "competent")));
   const canWrite =
     membership &&
     activeMember &&

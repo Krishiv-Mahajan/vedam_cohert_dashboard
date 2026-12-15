@@ -3,7 +3,7 @@
 -- ============================================================================
 
 begin;
-select plan(26);
+select plan(28);
 
 -- ---------------------------------------------------------------------------
 -- Setup Fixtures
@@ -312,6 +312,23 @@ select throws_ok(
   'P2408',null,'Unresolved remediation blocks graduation'
 );
 
+-- Before signing was limited to one evaluation, another assessor decision
+-- could be recorded on the same attempt. Keep both signed decisions intact.
+reset role;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-a111-111111111111',true);
+insert into public.assessment_evaluations
+  (submission_id,evaluator_id,outcome,feedback,individual_explanation,failure_evidence,signed_at)
+select id,auth.uid(),'competent','Legacy competent signature','Individual work accepted','Recovery reviewed',now() + interval '1 second'
+from public.assessment_submissions where definition_id=pg_temp.graduation_rubric()
+  and membership_id=pg_temp.graduation_member() and attempt_number=1;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-a222-222222222222',true);
+select throws_ok(
+  $$select public.complete_graduation(pg_temp.graduation_member(),
+    'Completed final defense and handover', now() - interval '1 day')$$,
+  'P2408',null,'A later competent signature does not clear remediation on the same legacy attempt'
+);
+
 do $$
 declare
   learner constant text := '33333333-3333-4333-a333-333333333333';
@@ -331,6 +348,16 @@ begin
       'Recovery demonstrated','Individual work accepted','Failure and recovery explained')::text,true);
   perform set_config('request.jwt.claim.sub', signer, true);
 end $$;
+
+select results_eq(
+  $$select e.outcome::text from public.assessment_evaluations e
+    join public.assessment_submissions a on a.id=e.submission_id
+    where a.definition_id=pg_temp.graduation_rubric()
+      and a.membership_id=pg_temp.graduation_member() and a.attempt_number=1
+    order by e.outcome::text$$,
+  $$values ('competent'::text),('reattempt_required'::text)$$,
+  'A successful reattempt leaves both legacy evaluation signatures in history'
+);
 
 -- ---------------------------------------------------------------------------
 -- TEST 7: Valid graduation succeeds
