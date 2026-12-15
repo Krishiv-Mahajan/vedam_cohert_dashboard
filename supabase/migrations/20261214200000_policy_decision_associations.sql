@@ -21,7 +21,9 @@
 -- audit event are all as they were.
 --
 -- Each new arm requires a config path that carries the actual decision, so a
--- version cannot be approved hollow.
+-- version cannot be approved hollow. The older arms for D01 and D06 are moved
+-- onto the same check, which also rejects a JSON null and a value of the wrong
+-- type; D07 and D12 keep their unresolved-key check, which is all they had.
 
 -- Required-value check for a decision's association.
 --
@@ -177,34 +179,20 @@ begin
             raise exception 'Policy % cannot resolve decision D01: only contribution_awards is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if exists (
-            select 1 from unnest(v_version.unresolved_keys) k
-            where 'tiers.B1.xp' = k or 'tiers.B1.xp' like k || '.%'
-          ) then
-            raise exception 'Cannot resolve decision D01: policy version % marks tiers.B1.xp as unresolved', p_version_id
-              using errcode = '22023';
-          end if;
-          if (v_version.config #> array['tiers', 'B1', 'xp']) is null then
-            raise exception 'Cannot resolve decision D01: policy version % config is missing required path tiers.B1.xp', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"tiers.B1.xp","type":"number"}]'::jsonb
+          );
 
         when 'D06' then
           if v_policy.key <> 'contribution_awards' then
             raise exception 'Policy % cannot resolve decision D06: only contribution_awards is authorized', v_policy.key
               using errcode = '42501';
           end if;
-          if exists (
-            select 1 from unnest(v_version.unresolved_keys) k
-            where 'first_merge_bonus.coauthors_eligible' = k or 'first_merge_bonus.coauthors_eligible' like k || '.%'
-          ) then
-            raise exception 'Cannot resolve decision D06: policy version % marks first_merge_bonus.coauthors_eligible as unresolved', p_version_id
-              using errcode = '22023';
-          end if;
-          if (v_version.config #> array['first_merge_bonus', 'coauthors_eligible']) is null then
-            raise exception 'Cannot resolve decision D06: policy version % config is missing required path first_merge_bonus.coauthors_eligible', p_version_id
-              using errcode = '22023';
-          end if;
+          perform private.assert_decision_config(
+            v_version.config, v_version.unresolved_keys, p_version_id, v_code,
+            '[{"path":"first_merge_bonus.coauthors_eligible","type":"boolean"}]'::jsonb
+          );
 
         when 'D07' then
           if v_policy.key <> 'consent' then

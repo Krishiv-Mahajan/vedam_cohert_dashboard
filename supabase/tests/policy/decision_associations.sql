@@ -171,6 +171,48 @@ begin
     raise exception 'the drafter was allowed to approve their own version';
   end if;
   raise notice 'ok: the drafter cannot approve their own version';
+
+  -- 5. The older arms for D01 and D06 use the same check now, so a null or a
+  -- wrong type is refused there too.
+  insert into public.policies (key, title, created_by)
+  values ('contribution_awards', 'Awards probe', v_drafter)
+  returning id into v_policy;
+
+  for v_map in
+    select * from (values
+      ('D01', '{"tiers":{"B1":{"xp":null,"vc":10}}}'::jsonb, 'missing required path tiers.B1.xp'),
+      ('D01', '{"tiers":{"B1":{"xp":"150","vc":10}}}'::jsonb, 'must be a number'),
+      ('D06', '{"first_merge_bonus":{"coauthors_eligible":null}}'::jsonb, 'missing required path first_merge_bonus.coauthors_eligible'),
+      ('D06', '{"first_merge_bonus":{"coauthors_eligible":"no"}}'::jsonb, 'must be a boolean')
+    ) as m(code, config, expected)
+  loop
+    insert into public.policy_versions (policy_id, version_number, config, drafted_by)
+    values (
+      v_policy,
+      (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_policy),
+      v_map.config, v_drafter
+    )
+    returning id into v_version;
+
+    update public.policy_decisions
+    set status = 'open', resolved_by = null, resolved_by_version_id = null, resolved_at = null
+    where code = v_map.code;
+
+    v_failed := false;
+    begin
+      perform set_config('request.jwt.claim.sub', v_approver::text, true);
+      perform public.approve_policy_version(v_version, now(), array[v_map.code]);
+    exception when others then
+      v_failed := true;
+      if position(v_map.expected in sqlerrm) = 0 then
+        raise exception 'a hollow % version was rejected for the wrong reason: % (expected %)', v_map.code, sqlerrm, v_map.expected;
+      end if;
+    end;
+    if not v_failed then
+      raise exception 'a hollow % version was approved with config %', v_map.code, v_map.config;
+    end if;
+  end loop;
+  raise notice 'ok: D01 and D06 refuse a null or wrong-typed value like the new four do';
 end $$;
 
 rollback;
