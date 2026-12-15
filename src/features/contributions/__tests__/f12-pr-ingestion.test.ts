@@ -7,6 +7,12 @@ import {
   toResolvedPullRequest,
   type GitHubPullRequestPayload,
 } from "../integrations/github/map-pull-request";
+import crypto from "node:crypto";
+import {
+  APP_JWT_LIFETIME_SECONDS,
+  buildAppJwt,
+  buildAppJwtClaims,
+} from "../integrations/github/app-jwt";
 import {
   RECENT_RESULT_TTL_MINUTES,
   isRecentResult,
@@ -498,6 +504,55 @@ function testSharedQuotaProtection() {
   );
 }
 
+function testAppJwt() {
+  const now = Date.parse("2026-12-16T00:00:00.000Z");
+  const claims = buildAppJwtClaims("123456", now);
+
+  assert(
+    claims.iss === "123456" &&
+      claims.exp - claims.iat === APP_JWT_LIFETIME_SECONDS,
+    "Test 8a: the App JWT carries the App id and a lifetime inside GitHub's ten minutes",
+  );
+
+  assert(
+    claims.iat === Math.floor(now / 1000) - 60,
+    "Test 8b: the token is backdated a minute so a fast clock cannot reject it",
+  );
+
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const pem = privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+  const jwt = buildAppJwt("123456", pem, now);
+  const [header, payload, signature] = jwt.split(".");
+
+  assert(
+    header !== undefined && payload !== undefined && signature !== undefined,
+    "Test 8c: the JWT has three segments",
+  );
+
+  const decodedHeader = JSON.parse(
+    Buffer.from(header, "base64url").toString("utf8"),
+  ) as { alg: string; typ: string };
+  assert(
+    decodedHeader.alg === "RS256" && decodedHeader.typ === "JWT",
+    "Test 8d: the JWT is an RS256 token, which is what GitHub requires",
+  );
+
+  const verified = crypto
+    .createVerify("RSA-SHA256")
+    .update(`${header}.${payload}`)
+    .verify(
+      publicKey.export({ type: "spki", format: "pem" }).toString(),
+      Buffer.from(signature, "base64url"),
+    );
+
+  assert(
+    verified,
+    "Test 8e: the signature verifies against the App's public key",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
@@ -506,6 +561,7 @@ function main() {
   testFailureMapping();
   testHardening();
   testSharedQuotaProtection();
+  testAppJwt();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

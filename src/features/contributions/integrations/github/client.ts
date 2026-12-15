@@ -1,11 +1,16 @@
 import "server-only";
 
 import { GitHubIngestionError } from "../../types/pull-requests";
+import { getInstallationToken, readGitHubAppCredentials } from "./app-auth";
 
 /**
- * The only place that talks to GitHub. Unauthenticated on purpose: no token
- * exists for this repository yet, and an unauthenticated read is enough to
- * prove the flow. The rate limit is surfaced as a state rather than hidden.
+ * The only place that talks to GitHub.
+ *
+ * Reads go out as the App installation when its credentials are configured, so
+ * the quota is the App's and the audit log names the dashboard. Without them the
+ * request is unauthenticated, which is enough to prove the flow locally and is
+ * refused by GitHub for anything private. The rate limit is surfaced as a state
+ * rather than hidden.
  *
  * A User-Agent is mandatory: GitHub rejects requests without one with a 403,
  * which would otherwise look like a rate limit and hide a configuration fault.
@@ -35,6 +40,18 @@ function failureForStatus(
   return new GitHubIngestionError("unavailable");
 }
 
+async function authorizationHeader(): Promise<string | null> {
+  const credentials = readGitHubAppCredentials();
+
+  if (!credentials) {
+    return null;
+  }
+
+  const { token } = await getInstallationToken(credentials);
+
+  return `Bearer ${token}`;
+}
+
 export async function fetchGitHubJson<T>(path: string): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -43,11 +60,13 @@ export async function fetchGitHubJson<T>(path: string): Promise<T> {
   );
 
   try {
+    const authorization = await authorizationHeader();
     const response = await fetch(`${GITHUB_API_BASE}${path}`, {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": GITHUB_USER_AGENT,
+        ...(authorization ? { Authorization: authorization } : {}),
       },
       signal: controller.signal,
       cache: "no-store",
