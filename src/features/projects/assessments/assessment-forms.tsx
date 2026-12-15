@@ -74,7 +74,7 @@ export function EvidenceForm({
               </Button>
             </>
           )}
-          {attempt && (
+          {attempt?.status === "submitted" && (
             <Button
               name="action"
               value="withdraw"
