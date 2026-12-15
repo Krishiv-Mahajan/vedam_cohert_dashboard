@@ -80,8 +80,8 @@ export default async function ProgrammeOverviewPage() {
                 size="lg"
                 className="gap-2 font-bold shadow-xs hover:shadow-card"
               >
-                <Link href="/apply">
-                  Apply for Cohort
+                <Link href="/login">
+                  Login
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
@@ -354,14 +354,13 @@ export default async function ProgrammeOverviewPage() {
               Ready to Build Your Engineering Track Record?
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Admission is selective based on readiness diagnostics and
-              university eligibility. Take the first step and submit your
-              application.
+              Sign in with your registered Google account to access your cohort
+              dashboard.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Button asChild size="lg" className="gap-2 font-semibold">
-                <Link href="/apply">
-                  Apply Now
+                <Link href="/login">
+                  Login
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
