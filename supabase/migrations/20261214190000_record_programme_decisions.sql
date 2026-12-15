@@ -1,54 +1,87 @@
--- Records the programme council's decisions of 14 December 2026.
+-- Records the programme council's decisions of 14 December 2026 as draft policy
+-- versions, and nothing else.
 --
--- Four decisions can be closed through the audited approval path today: the
--- schema only authorises a policy version to resolve D01 and D06 through
--- `contribution_awards`, D07 through `consent`, and D12 through `graduate_terms`
--- (see 20261118190000_policy_versions_hardening.sql). Those four are approved
--- here, through public.approve_policy_version, so the approval is stamped with
--- the approver, the time, and an audit event.
+-- No approval happens in this migration. Approving a version is a governance
+-- action that belongs to a signed-in governance user through the audited
+-- workflow (public.approve_policy_version, the policy screen), which stamps the
+-- approver, the time and the audit event. A migration cannot do that safely: a
+-- clean database has no profiles, no session identity and no approver, so
+-- approving here either fails the reset or records an approval nobody made.
 --
--- The other eight decisions have no authoritative policy association in the
--- repository contracts. They are recorded here as draft policy versions carrying
--- the council's words, so nothing is lost, but they stay open: approving them
--- would need a schema change that establishes the association, which is the
--- module owner's decision, not this migration's.
---
--- The approver is Krishiv Mahajan (governance). The drafter must be a different
--- profile. Both ids are supplied by whoever applies this migration, in the same
--- session:
+-- On a clean reset this migration writes nothing: it needs one profile id to
+-- attribute the drafts to, and without it it skips with a notice instead of
+-- failing. Supply it in the session that applies it:
 --
 --   set vedam.decisions_drafted_by = '<profile uuid>';
---   set vedam.decisions_approved_by = '<krishiv profile uuid>';
 --
--- The migration refuses to run without them and never writes an approval
--- itself.
+-- The drafts then wait for the governance screen. D01, D06, D07 and D12 are
+-- fully settled and carry complete configs, so a governance user can approve
+-- them as they are. D02, D05, D08 and D11 are keyed with the names the guards
+-- read and are approved once the association migration is in. D03, D04, D09 and
+-- D10 keep provisional keys and stay unapprovable because their answers defer
+-- the substance.
+--
+-- The awards draft carries the whole approved tier table forward and changes
+-- only B1 XP. Approving a partial table would leave tiers.B1.vc unset, and the
+-- award command reads XP and VC together, so B1 issuance would stay blocked.
 
 do $$
 declare
   v_drafter uuid := nullif(current_setting('vedam.decisions_drafted_by', true), '')::uuid;
-  v_approver uuid := nullif(current_setting('vedam.decisions_approved_by', true), '')::uuid;
   v_awards uuid;
   v_consent uuid;
   v_graduate uuid;
-  v_version uuid;
+  v_existing jsonb;
+  v_tiers jsonb;
+  v_config jsonb;
 begin
-  if v_drafter is null or v_approver is null then
-    raise exception 'Set vedam.decisions_drafted_by and vedam.decisions_approved_by before applying this migration';
+  if v_drafter is null then
+    raise notice 'Skipped the 14 December decisions: set vedam.decisions_drafted_by to a profile id to record them.';
+    return;
   end if;
 
-  if v_drafter = v_approver then
-    raise exception 'The drafter and the approver must be different profiles';
-  end if;
-
-  if not exists (
-    select 1 from public.role_grants
-    where user_id = v_approver and role = 'governance' and status = 'active'
-      and scope_type = 'global'
-  ) then
-    raise exception 'The approver % does not hold an active global governance grant', v_approver;
+  if not exists (select 1 from public.profiles where id = v_drafter) then
+    raise notice 'Skipped the 14 December decisions: profile % does not exist.', v_drafter;
+    return;
   end if;
 
   -- ---------------------------------------------------------------- D01 + D06
+  select v.config into v_existing
+  from public.policy_versions v
+  join public.policies p on p.id = v.policy_id
+  where p.key = 'contribution_awards' and v.status = 'approved'
+  order by v.approved_at desc nulls last
+  limit 1;
+
+  v_tiers := coalesce(v_existing -> 'tiers', '{}'::jsonb);
+  v_tiers := jsonb_set(
+    v_tiers,
+    '{B1}',
+    coalesce(v_tiers -> 'B1', '{}'::jsonb) || jsonb_build_object('xp', 150),
+    true
+  );
+
+  v_config := coalesce(v_existing, '{}'::jsonb)
+    || jsonb_build_object('decided_on', '2026-12-14', 'decided_by', 'Krishiv Mahajan')
+    || jsonb_build_object('tiers', v_tiers)
+    || jsonb_build_object(
+      'first_merge_bonus',
+      coalesce(v_existing -> 'first_merge_bonus', '{}'::jsonb) || jsonb_build_object(
+        'vc', coalesce((v_existing #>> '{first_merge_bonus,vc}')::integer, 50),
+        'once_per_member', true,
+        'primary_author_only', true,
+        'coauthors_eligible', false
+      )
+    )
+    || jsonb_build_object(
+      'decision_text',
+      'Set B1 at 150 XP from the approved policy''s effective date. Preserve awards already issued. Award 50 VC once per member on their first qualifying PR as primary author. Coauthors can share the underlying award and still qualify for their own first-merge bonus later.'
+    );
+
+  if (v_config #>> '{tiers,B1,vc}') is null then
+    raise notice 'The awards draft carries no B1 VC value: B1 issuance stays blocked until the tier table supplies it.';
+  end if;
+
   insert into public.policies (key, title, description, created_by)
   values (
     'contribution_awards',
@@ -62,30 +95,12 @@ begin
   insert into public.policy_versions (policy_id, version_number, status, config, public_summary, drafted_by)
   values (
     v_awards,
-    1,
+    (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_awards),
     'draft',
-    jsonb_build_object(
-      'decided_on', '2026-12-14',
-      'decided_by', 'Krishiv Mahajan',
-      'tiers', jsonb_build_object('B1', jsonb_build_object('xp', 150)),
-      'first_merge_bonus', jsonb_build_object(
-        'vc', 50,
-        'once_per_member', true,
-        'primary_author_only', true,
-        'coauthors_eligible', false
-      ),
-      'decision_text', 'Set B1 at 150 XP from the approved policy''s effective date. Preserve awards already issued. Award 50 VC once per member on their first qualifying PR as primary author. Coauthors can share the underlying award and still qualify for their own first-merge bonus later.'
-    ),
+    v_config,
     'B1 at 150 XP; 50 VC first-merge bonus once per member as primary author, coauthors not eligible for the bonus.',
     v_drafter
-  )
-  on conflict (policy_id, version_number) do nothing
-  returning id into v_version;
-
-  if v_version is not null then
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
-    perform public.approve_policy_version(v_version, now(), array['D01', 'D06']);
-  end if;
+  );
 
   -- --------------------------------------------------------------------- D07
   insert into public.policies (key, title, description, created_by)
@@ -96,7 +111,7 @@ begin
   insert into public.policy_versions (policy_id, version_number, status, config, public_summary, drafted_by)
   values (
     v_consent,
-    1,
+    (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_consent),
     'draft',
     jsonb_build_object(
       'decided_on', '2026-12-14',
@@ -108,14 +123,7 @@ begin
     ),
     'Opt-in per item, withdrawal removes public access; evidence kept 24 months past the programme; exports expire after 30 days.',
     v_drafter
-  )
-  on conflict (policy_id, version_number) do nothing
-  returning id into v_version;
-
-  if v_version is not null then
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
-    perform public.approve_policy_version(v_version, now(), array['D07']);
-  end if;
+  );
 
   -- --------------------------------------------------------------------- D12
   insert into public.policies (key, title, description, created_by)
@@ -126,7 +134,7 @@ begin
   insert into public.policy_versions (policy_id, version_number, status, config, public_summary, drafted_by)
   values (
     v_graduate,
-    1,
+    (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = v_graduate),
     'draft',
     jsonb_build_object(
       'decided_on', '2026-12-14',
@@ -139,24 +147,13 @@ begin
     ),
     '12 months of eligibility, 90 days to redeem; early exit ends new eligibility with the same 90-day window; directory opt-in is separate.',
     v_drafter
-  )
-  on conflict (policy_id, version_number) do nothing
-  returning id into v_version;
-
-  if v_version is not null then
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
-    perform public.approve_policy_version(v_version, now(), array['D12']);
-  end if;
-
-  perform set_config('request.jwt.claim.sub', '', true);
+  );
 
   -- ------------------------------------- recorded, but not approvable today
-  -- These eight have no policy association in the repository contracts, so a
-  -- draft carries the council's words and the decision stays open. The four
-  -- that are fully settled (D02, D05, D08, D11) are keyed with the names the
-  -- guards read, so the follow-up that adds the associations can approve these
-  -- same drafts without a rename. The four still partly open keep provisional
-  -- keys: nothing reads them, and they must not be approvable yet.
+  -- The four that are fully settled (D02, D05, D08, D11) are keyed with the
+  -- names the guards read, so the follow-up that adds the associations can
+  -- approve these same drafts without a rename. The four still partly open keep
+  -- provisional keys: nothing reads them, and they must not be approvable yet.
   insert into public.policies (key, title, description, created_by)
   select key, title, 'Recorded from the programme council decision of 14 December 2026.', v_drafter
   from (values
@@ -172,7 +169,9 @@ begin
   on conflict (key) do nothing;
 
   insert into public.policy_versions (policy_id, version_number, status, config, public_summary, drafted_by)
-  select p.id, 1, 'draft',
+  select p.id,
+    (select coalesce(max(version_number), 0) + 1 from public.policy_versions where policy_id = p.id),
+    'draft',
     jsonb_build_object('decided_on', '2026-12-14', 'decided_by', 'Krishiv Mahajan',
       'decision_text', d.text, 'deferred', d.deferred),
     left(d.text, 200), v_drafter
@@ -186,6 +185,5 @@ begin
     ('d10_pilot_scale', 'Test with 100 students, 10 mentors, and 20 concurrently active users.', 'Expected usage and service targets to be confirmed before launch.'),
     ('repository_eligibility', 'Judge eligibility as of the PR''s merge date, even if it''s reviewed after revocation. Preserve existing awards and use the formal correction process when an integrity finding warrants it.', null)
   ) as d(key, text, deferred)
-  join public.policies p on p.key = d.key
-  on conflict (policy_id, version_number) do nothing;
+  join public.policies p on p.key = d.key;
 end $$;
