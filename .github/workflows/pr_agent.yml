@@ -22,7 +22,10 @@ jobs:
           # Update to any NVIDIA NIM model ID available on your key
           CONFIG__MODEL: "openai/nvidia/nemotron-3-ultra-550b-a55b"
           CONFIG__CUSTOM_MODEL_MAX_TOKENS: "128000"
-          CONFIG__FALLBACK_MODELS: '["openai/qwen/qwen2.5-coder-32b-instruct"]'
+          # No fallback model: the previous entry, qwen/qwen2.5-coder-32b-instruct,
+          # reached end of life on 2026-05-12 and answers 410, so every review spent
+          # its retries on a model that cannot serve and the check failed repo-wide.
+          CONFIG__FALLBACK_MODELS: "[]"
 
           # Generate the PR description automatically.
           GITHUB_ACTION_CONFIG__AUTO_DESCRIBE: "true"
