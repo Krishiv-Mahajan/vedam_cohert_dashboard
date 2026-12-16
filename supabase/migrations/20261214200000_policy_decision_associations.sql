@@ -48,7 +48,8 @@ declare
   v_value jsonb;
 begin
   for v_req in
-    select * from jsonb_to_recordset(p_requirements) as r(path text, type text)
+    select * from jsonb_to_recordset(p_requirements)
+      as r(path text, type text, min_value numeric, whole boolean, allowed jsonb)
   loop
     if exists (
       select 1 from unnest(coalesce(p_unresolved_keys, array[]::text[])) k
@@ -77,8 +78,25 @@ begin
         using errcode = '22023';
     end if;
 
-    if v_req.type = 'number' and (v_value #>> '{}')::numeric < 0 then
-      raise exception 'Cannot resolve decision %: policy version % config path % cannot be negative', p_code, p_version_id, v_req.path
+    if v_req.type = 'number' then
+      if (v_value #>> '{}')::numeric < 0 then
+        raise exception 'Cannot resolve decision %: policy version % config path % cannot be negative', p_code, p_version_id, v_req.path
+          using errcode = '22023';
+      end if;
+
+      if coalesce(v_req.whole, false) and (v_value #>> '{}')::numeric <> trunc((v_value #>> '{}')::numeric) then
+        raise exception 'Cannot resolve decision %: policy version % config path % must be a whole number', p_code, p_version_id, v_req.path
+          using errcode = '22023';
+      end if;
+
+      if v_req.min_value is not null and (v_value #>> '{}')::numeric < v_req.min_value then
+        raise exception 'Cannot resolve decision %: policy version % config path % must be at least %', p_code, p_version_id, v_req.path, v_req.min_value
+          using errcode = '22023';
+      end if;
+    end if;
+
+    if v_req.allowed is not null and not (v_req.allowed @> jsonb_build_array(v_value)) then
+      raise exception 'Cannot resolve decision %: policy version % config path % must be one of %', p_code, p_version_id, v_req.path, v_req.allowed
         using errcode = '22023';
     end if;
   end loop;
@@ -237,7 +255,7 @@ begin
           end if;
           perform private.assert_decision_config(
             v_version.config, v_version.unresolved_keys, p_version_id, v_code,
-            '[{"path":"collection_window_days","type":"number"}]'::jsonb
+            '[{"path":"collection_window_days","type":"number","min_value":1,"whole":true}]'::jsonb
           );
 
         when 'D08' then
@@ -257,7 +275,7 @@ begin
           end if;
           perform private.assert_decision_config(
             v_version.config, v_version.unresolved_keys, p_version_id, v_code,
-            '[{"path":"eligibility_judged_at","type":"string"}]'::jsonb
+            '[{"path":"eligibility_judged_at","type":"string","allowed":["merge_date"]}]'::jsonb
           );
 
         else

@@ -51,10 +51,13 @@ begin
       ('D05', '{"collection_window_days":null}'::jsonb, '{}'::text[], 'missing required path collection_window_days'),
       ('D05', '{"collection_window_days":"7"}'::jsonb, '{}'::text[], 'must be a number'),
       ('D05', '{"collection_window_days":-1}'::jsonb, '{}'::text[], 'cannot be negative'),
+      ('D05', '{"collection_window_days":0}'::jsonb, '{}'::text[], 'must be at least 1'),
+      ('D05', '{"collection_window_days":7.5}'::jsonb, '{}'::text[], 'must be a whole number'),
       ('D05', '{"collection_window_days":7}'::jsonb, '{collection_window_days}', 'marks collection_window_days as unresolved'),
       ('D08', '{"connect_mode":"oauth_once"}'::jsonb, '{}'::text[], 'missing required path token_handling'),
       ('D08', '{"connect_mode":"","token_handling":"discard_after_ownership"}'::jsonb, '{}'::text[], 'cannot be empty'),
-      ('D11', '{"eligibility_judged_at":"merge_date"}'::jsonb, '{eligibility_judged_at}', 'marks eligibility_judged_at as unresolved')
+      ('D11', '{"eligibility_judged_at":"merge_date"}'::jsonb, '{eligibility_judged_at}', 'marks eligibility_judged_at as unresolved'),
+      ('D11', '{"eligibility_judged_at":"review_date"}'::jsonb, '{}'::text[], 'must be one of')
     ) as m(code, config, unresolved, expected)
   loop
     select id into v_policy from public.policies where key = case v_map.code
