@@ -186,6 +186,22 @@ begin
   end if;
 
   v_policy := private.active_policy_version('contribution_awards');
+
+  -- D01 must be resolved by the awards policy itself, carrying the B1 VC value
+  -- the award is about to pay. Resolved by any other version leaves the amount
+  -- unstated, so the award fails closed instead of paying it.
+  if p_tier = 'B1' then
+    if (select d.resolved_by_version_id from public.policy_decisions d where d.code = 'D01') is distinct from v_policy.id then
+      raise exception 'Blocked: policy decision D01 is not resolved by the active contribution_awards version'
+        using errcode = 'P0001';
+    end if;
+
+    if (private.policy_value(v_policy.id, array['tiers', 'B1', 'vc'])) is null then
+      raise exception 'Blocked: policy decision D01 is resolved without a B1 VC value'
+        using errcode = 'P0001';
+    end if;
+  end if;
+
   v_total_xp := (private.policy_value(v_policy.id, array['tiers', p_tier::text, 'xp']))::integer;
   v_total_vc := (private.policy_value(v_policy.id, array['tiers', p_tier::text, 'vc']))::integer;
 
