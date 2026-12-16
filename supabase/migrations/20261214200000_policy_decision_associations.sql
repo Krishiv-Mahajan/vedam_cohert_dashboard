@@ -265,7 +265,7 @@ begin
           end if;
           perform private.assert_decision_config(
             v_version.config, v_version.unresolved_keys, p_version_id, v_code,
-            '[{"path":"connect_mode","type":"string"},{"path":"token_handling","type":"string"}]'::jsonb
+            '[{"path":"connect_mode","type":"string","allowed":["oauth_once"]},{"path":"token_handling","type":"string","allowed":["discard_after_ownership"]}]'::jsonb
           );
 
         when 'D11' then

@@ -56,6 +56,8 @@ begin
       ('D05', '{"collection_window_days":7}'::jsonb, '{collection_window_days}', 'marks collection_window_days as unresolved'),
       ('D08', '{"connect_mode":"oauth_once"}'::jsonb, '{}'::text[], 'missing required path token_handling'),
       ('D08', '{"connect_mode":"","token_handling":"discard_after_ownership"}'::jsonb, '{}'::text[], 'cannot be empty'),
+      ('D08', '{"connect_mode":"placeholder","token_handling":"placeholder"}'::jsonb, '{}'::text[], 'must be one of'),
+      ('D08', '{"connect_mode":"oauth_once","token_handling":"store_forever"}'::jsonb, '{}'::text[], 'must be one of'),
       ('D11', '{"eligibility_judged_at":"merge_date"}'::jsonb, '{eligibility_judged_at}', 'marks eligibility_judged_at as unresolved'),
       ('D11', '{"eligibility_judged_at":"review_date"}'::jsonb, '{}'::text[], 'must be one of')
     ) as m(code, config, unresolved, expected)
