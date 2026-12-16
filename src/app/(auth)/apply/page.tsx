@@ -9,6 +9,8 @@ import {
   ApplicationForm,
   ApplicationStatusCard,
   ApplicantSignInButton,
+  getApplicationRosterEntry,
+  SignOutButton,
 } from "@/features/identity";
 
 export const metadata: Metadata = {
@@ -70,18 +72,34 @@ export default async function ApplyPage() {
     );
   }
 
-  // 1. Fetch available cohorts
-  const { cohorts, error: cohortError } = await getActiveCohorts();
-
-  // 2. Fetch existing application draft for this applicant
-  const {
-    application,
-    history,
-    error: appError,
-  } = await getApplicantApplication(user.id);
-
+  const [roster, cohortResult, applicationResult] = await Promise.all([
+    getApplicationRosterEntry(supabase, user.email),
+    getActiveCohorts(),
+    getApplicantApplication(user.id),
+  ]);
+  const { cohorts, error: cohortError } = cohortResult;
+  const { application, history, error: appError } = applicationResult;
   const selectedCohort =
-    cohorts.find((c) => c.id === application?.cohort_id) || cohorts[0];
+    cohorts.find((cohort) => cohort.id === application?.cohort_id) ||
+    cohorts[0];
+  const { entry } = roster;
+  const allowedCohorts = entry
+    ? cohorts
+        .filter(
+          (cohort) =>
+            (!entry.cohort_id || cohort.id === entry.cohort_id) &&
+            cohort.eligible_academic_years.includes(entry.academic_year),
+        )
+        .map((cohort) => ({
+          ...cohort,
+          eligible_academic_years: [entry.academic_year],
+        }))
+    : [];
+  const mayEdit =
+    !appError &&
+    !!allowedCohorts.length &&
+    (!application ||
+      allowedCohorts.some((cohort) => cohort.id === application.cohort_id));
 
   return (
     <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
@@ -104,12 +122,7 @@ export default async function ApplyPage() {
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>Signed in as: {user.email}</span>
-            <Link
-              href="/login"
-              className="font-medium text-primary hover:underline"
-            >
-              Sign out
-            </Link>
+            <SignOutButton variant="outline" />
           </div>
         </div>
 
@@ -142,12 +155,19 @@ export default async function ApplyPage() {
           }
         />
 
-        {/* Application Form */}
-        <ApplicationForm
-          initialApplication={application}
-          cohorts={cohorts}
-          applicantEmail={user.email}
-        />
+        {mayEdit ? (
+          <ApplicationForm
+            initialApplication={application}
+            cohorts={allowedCohorts}
+            applicantEmail={user.email}
+          />
+        ) : (
+          <p className="rounded-xl border border-border bg-card p-4 text-sm">
+            {roster.error || appError || cohortError
+              ? "We could not check your application eligibility. Please try again."
+              : "Your signed-in account is not eligible to edit an application for an available cohort. Use your registered account or contact admissions."}
+          </p>
+        )}
       </div>
     </main>
   );

@@ -287,8 +287,11 @@ select throws_ok(
   'later intakes admit first-years only'
 );
 
+insert into public.allowed_students (email, academic_year)
+values ('applicant@test.local', 1);
+
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b3", "role": "authenticated"}';
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b3", "role": "authenticated", "email": "applicant@test.local"}';
 
 insert into public.applications (id, applicant_id, cohort_id, academic_year, consent_policy_version_id, consent_given_at)
 values ('22000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000b3',

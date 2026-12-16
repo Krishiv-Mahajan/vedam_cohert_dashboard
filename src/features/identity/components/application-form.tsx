@@ -24,7 +24,9 @@ export function ApplicationForm({
 
   const [cohortId, setCohortId] = useState(defaultCohortId);
   const [academicYear, setAcademicYear] = useState<number>(
-    initialApplication?.academic_year || 1,
+    cohorts[0]?.eligible_academic_years[0] ??
+      initialApplication?.academic_year ??
+      1,
   );
   const [institutionName, setInstitutionName] = useState(
     initialApplication?.institution_name || "",
