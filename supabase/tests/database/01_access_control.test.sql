@@ -293,9 +293,9 @@ values ('applicant@test.local', 1);
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000b3", "role": "authenticated", "email": "applicant@test.local"}';
 
-insert into public.applications (id, applicant_id, cohort_id, academic_year, consent_policy_version_id, consent_given_at)
+insert into public.applications (id, applicant_id, cohort_id, academic_year)
 values ('22000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-0000000000b3',
-        '20000000-0000-0000-0000-000000000001', 1, '11000000-0000-0000-0000-000000000001', now());
+        '20000000-0000-0000-0000-000000000001', 1);
 
 select throws_like(
   $$ update public.applications set status = 'submitted' where id = '22000000-0000-0000-0000-000000000003' $$,

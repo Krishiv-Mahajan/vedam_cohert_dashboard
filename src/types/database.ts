@@ -7526,6 +7526,14 @@ export type Database = {
         };
         Returns: string;
       };
+      get_application_submission_consent: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          policy_version_id: string;
+          public_summary: string;
+          version_number: number;
+        }[];
+      };
       get_inventory_import_existing_keys: {
         Args: { p_cohort_id: string; p_keys: string[] };
         Returns: {
@@ -7815,6 +7823,15 @@ export type Database = {
       start_diagnostic_reattempt: {
         Args: { p_membership_id: string };
         Returns: Json;
+      };
+      submit_application: {
+        Args: {
+          p_application_id: string;
+          p_consent_accepted: boolean;
+          p_expected_updated_at: string;
+          p_policy_version_id: string;
+        };
+        Returns: string;
       };
       submit_approval_request: {
         Args: {
