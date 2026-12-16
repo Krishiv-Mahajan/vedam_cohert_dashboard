@@ -134,6 +134,9 @@ begin
         raise;
       end if;
   end;
+
+  reset role;
+  reset request.jwt.claims;
 end $$;
 
 select pass('Authenticated publisher idempotent retry and payload mismatch checks pass');
@@ -165,10 +168,10 @@ begin
   values (v_cohort_id, 'F27C1', 'F27 Cohort', 9901, 'active', array[1]::smallint[]);
 
   insert into public.tracks (id, code, name)
-  values (v_track_id, 'F27T1', 'F27 Track');
+  values (v_track_id, 'f27_track_test', 'F27 Track');
 
   insert into public.cohort_tracks (cohort_id, track_id, status)
-  values (v_cohort_id, v_track_id, 'active');
+  values (v_cohort_id, v_track_id, 'open');
 
   insert into public.role_grants (
     user_id, role, scope_type, scope_id, reason, status,
@@ -211,6 +214,9 @@ begin
   if v_other_visible <> 0 then
     raise exception 'Track-scoped publisher should not read out-of-scope announcement';
   end if;
+
+  reset role;
+  reset request.jwt.claims;
 end $$;
 
 select pass('Track-scoped publisher history visibility and isolation pass');
@@ -244,6 +250,13 @@ begin
 
   insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years)
   values (v_cohort_id, 'F27C2', 'F27 Cohort 2', 9902, 'active', array[1]::smallint[]);
+
+  insert into public.applications (
+    applicant_id, cohort_id, academic_year, status,
+    decided_by, decided_at, decision_reason
+  ) values
+    (v_active_stu_id, v_cohort_id, 1, 'accepted', v_approver_id, now(), 'F27 active test'),
+    (v_paused_stu_id, v_cohort_id, 1, 'accepted', v_approver_id, now(), 'F27 paused test');
 
   insert into public.cohort_memberships (cohort_id, user_id, academic_year, status) values
     (v_cohort_id, v_active_stu_id, 1, 'active'),

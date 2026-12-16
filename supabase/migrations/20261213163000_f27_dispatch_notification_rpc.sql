@@ -413,26 +413,32 @@ $$;
 revoke all on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, uuid, text) from public;
 grant execute on function public.dispatch_notification(text, text, text, text, uuid, uuid, uuid, uuid, text) to authenticated;
 
-drop policy if exists "notifications: dispatchers read announcements" on public.notifications;
-
-create policy "notifications: dispatchers read announcements"
-on public.notifications for select to authenticated
-using (
-  entity_table = 'announcement_dispatch'
-  and exists (
+create or replace function private.can_read_dispatched_notification(
+  p_notification_id uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
     select 1
-    from public.role_grants rg
-    where rg.user_id = (select auth.uid())
-      and rg.status = 'active'
-      and rg.revoked_at is null
-      and rg.valid_from <= now()
-      and (rg.valid_until is null or rg.valid_until > now())
-      and rg.role in ('community_publisher', 'governance', 'platform_admin')
+    from public.notifications n
+    join public.role_grants rg
+      on rg.user_id = (select auth.uid())
+     and rg.status = 'active'
+     and rg.revoked_at is null
+     and rg.valid_from <= now()
+     and (rg.valid_until is null or rg.valid_until > now())
+     and rg.role in ('community_publisher', 'governance', 'platform_admin')
+    where n.id = p_notification_id
+      and n.entity_table = 'announcement_dispatch'
       and (
         rg.scope_type = 'global'
         or (
           rg.scope_type = 'cohort'
-          and rg.scope_id = notifications.cohort_id
+          and rg.scope_id = n.cohort_id
         )
         or (
           rg.scope_type in ('track', 'pod')
@@ -440,7 +446,7 @@ using (
             select 1
             from public.audit_events ae
             where ae.entity_table = 'notifications'
-              and ae.entity_id = notifications.id
+              and ae.entity_id = n.id
               and ae.action = 'notification.dispatched'
               and (
                 (
@@ -466,5 +472,17 @@ using (
           )
         )
       )
-  )
+  );
+$$;
+
+revoke all on function private.can_read_dispatched_notification(uuid) from public;
+grant execute on function private.can_read_dispatched_notification(uuid) to authenticated;
+
+drop policy if exists "notifications: dispatchers read announcements" on public.notifications;
+
+create policy "notifications: dispatchers read announcements"
+on public.notifications for select to authenticated
+using (
+  entity_table = 'announcement_dispatch'
+  and (select private.can_read_dispatched_notification(id))
 );
