@@ -67,7 +67,7 @@ begin
     || jsonb_build_object(
       'first_merge_bonus',
       coalesce(v_existing -> 'first_merge_bonus', '{}'::jsonb) || jsonb_build_object(
-        'vc', coalesce((v_existing #>> '{first_merge_bonus,vc}')::integer, 50),
+        'vc', 50,
         'once_per_member', true,
         'primary_author_only', true,
         'coauthors_eligible', false
@@ -79,7 +79,7 @@ begin
     );
 
   if (v_config #>> '{tiers,B1,vc}') is null then
-    raise notice 'The awards draft carries no B1 VC value: B1 issuance stays blocked until the tier table supplies it.';
+    raise notice 'The awards draft carries no B1 VC value. D01 cannot be approved until the tier table supplies it: the approval function requires tiers.B1.vc.';
   end if;
 
   insert into public.policies (key, title, description, created_by)
