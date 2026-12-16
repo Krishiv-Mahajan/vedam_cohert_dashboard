@@ -49,7 +49,7 @@ interface CohortDetailViewProps {
   diagnostics?: StaffDiagnosticItem[];
   diagnosticsSummary?: CohortDiagnosticsSummary;
   placementsDeskData?: CohortPlacementDeskData | null;
-  initialTab?:
+  activeTab?:
     | "overview"
     | "calendar"
     | "tracks"
@@ -83,7 +83,7 @@ export function CohortDetailView({
   diagnostics = [],
   diagnosticsSummary = emptyDiagnosticsSummary,
   placementsDeskData = null,
-  initialTab = "overview",
+  activeTab = "overview",
   currentUserId,
   canManageGraduation = false,
   canManageAdmissions = true,
@@ -91,17 +91,6 @@ export function CohortDetailView({
   canManagePlacements = true,
   isD12Resolved = false,
 }: CohortDetailViewProps) {
-  const [activeTab, setActiveTab] = useState<
-    | "overview"
-    | "calendar"
-    | "tracks"
-    | "schedule"
-    | "members"
-    | "admissions"
-    | "diagnostics"
-    | "placements"
-  >(initialTab);
-
   // State for Settings Form
   const [name, setName] = useState(cohort.name);
   const [summary, setSummary] = useState(cohort.summary ?? "");
@@ -257,10 +246,15 @@ export function CohortDetailView({
       )}
 
       {/* Tabs Navigation */}
-      <div className="flex border-b border-gray-200">
-        <button
-          onClick={() => setActiveTab("overview")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+      <nav
+        aria-label="Cohort sections"
+        className="flex overflow-x-auto border-b border-gray-200"
+      >
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=overview`}
+          aria-current={activeTab === "overview" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "overview"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -268,11 +262,13 @@ export function CohortDetailView({
         >
           <Settings className="h-4 w-4" />
           <span>Intake &amp; Settings</span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("calendar")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=calendar`}
+          aria-current={activeTab === "calendar" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "calendar"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -283,11 +279,13 @@ export function CohortDetailView({
           {cohort.approvedCalendar && (
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           )}
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("tracks")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=tracks`}
+          aria-current={activeTab === "tracks" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "tracks"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -298,11 +296,13 @@ export function CohortDetailView({
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
             {cohort.tracks.length}
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("schedule")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=schedule`}
+          aria-current={activeTab === "schedule" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "schedule"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -313,11 +313,13 @@ export function CohortDetailView({
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
             {cohort.daysCount} / {cohort.plannedDays} Days
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("members")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=members`}
+          aria-current={activeTab === "members" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "members"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -328,11 +330,13 @@ export function CohortDetailView({
           <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
             {members.length}
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("admissions")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=admissions`}
+          aria-current={activeTab === "admissions" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "admissions"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -351,11 +355,13 @@ export function CohortDetailView({
           >
             {applications.length}
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("diagnostics")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=diagnostics`}
+          aria-current={activeTab === "diagnostics" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "diagnostics"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -372,12 +378,14 @@ export function CohortDetailView({
               {diagnostics.length}
             </span>
           )}
-        </button>
+        </Link>
 
         {canManagePlacements && (
-          <button
-            onClick={() => setActiveTab("placements")}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+          <Link
+            href={`/settings/cohorts/${cohort.id}?tab=placements`}
+            aria-current={activeTab === "placements" ? "page" : undefined}
+            scroll={false}
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
               activeTab === "placements"
                 ? "border-purple-700 text-purple-900"
                 : "border-transparent text-gray-500 hover:text-gray-700"
@@ -397,9 +405,9 @@ export function CohortDetailView({
                 {placementsDeskData.summary.totalMembers}
               </span>
             )}
-          </button>
+          </Link>
         )}
-      </div>
+      </nav>
 
       {/* TAB 1: INTAKE & SETTINGS */}
       {activeTab === "overview" && (

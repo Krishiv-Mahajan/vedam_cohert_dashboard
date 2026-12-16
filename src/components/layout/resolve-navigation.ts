@@ -126,7 +126,10 @@ export function resolveNavigation(
   const primaryItems: NavItem[] = [{ href: "/welcome", label: "Overview" }];
 
   if (caps.isEnrolledStudent) {
-    primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+    primaryItems.push({
+      href: "/onboarding",
+      label: "Onboarding & Diagnostics",
+    });
   }
 
   if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
