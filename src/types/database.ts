@@ -85,6 +85,45 @@ export type Database = {
         ];
       };
 
+      allowed_students: {
+        Row: {
+          academic_year: number;
+          cohort_id: string | null;
+          created_at: string;
+          email: string;
+          id: string;
+          is_active: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          academic_year: number;
+          cohort_id?: string | null;
+          created_at?: string;
+          email: string;
+          id?: string;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          academic_year?: number;
+          cohort_id?: string | null;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "allowed_students_cohort_id_fkey";
+            columns: ["cohort_id"];
+            isOneToOne: false;
+            referencedRelation: "cohorts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       alumni_memberships: {
         Row: {
           directory_opt_in: boolean;
@@ -7806,6 +7845,15 @@ export type Database = {
           p_action: string;
           p_expected_updated_at: string;
           p_project_id: string;
+        };
+        Returns: string;
+      };
+      upsert_allowed_student: {
+        Args: {
+          p_academic_year: number;
+          p_cohort_id?: string;
+          p_email: string;
+          p_is_active?: boolean;
         };
         Returns: string;
       };
