@@ -199,7 +199,7 @@ begin
           end if;
           perform private.assert_decision_config(
             v_version.config, v_version.unresolved_keys, p_version_id, v_code,
-            '[{"path":"tiers.B1.xp","type":"number"}]'::jsonb
+            '[{"path":"tiers.B1.xp","type":"number","min_value":0},{"path":"tiers.B1.vc","type":"number","min_value":0}]'::jsonb
           );
 
         when 'D06' then

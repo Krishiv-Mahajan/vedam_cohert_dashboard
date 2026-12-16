@@ -185,6 +185,7 @@ begin
     select * from (values
       ('D01', '{"tiers":{"B1":{"xp":null,"vc":10}}}'::jsonb, 'missing required path tiers.B1.xp'),
       ('D01', '{"tiers":{"B1":{"xp":"150","vc":10}}}'::jsonb, 'must be a number'),
+      ('D01', '{"tiers":{"B1":{"xp":150}}}'::jsonb, 'missing required path tiers.B1.vc'),
       ('D06', '{"first_merge_bonus":{"coauthors_eligible":null}}'::jsonb, 'missing required path first_merge_bonus.coauthors_eligible'),
       ('D06', '{"first_merge_bonus":{"coauthors_eligible":"no"}}'::jsonb, 'must be a boolean')
     ) as m(code, config, expected)
