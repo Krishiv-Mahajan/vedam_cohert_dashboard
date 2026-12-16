@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('32000000-0000-0000-0000-000000000001', 'applicant@example.test'),
@@ -188,6 +188,16 @@ select is(
      and user_id = '32000000-0000-0000-0000-000000000001'
      and cohort_id = '32100000-0000-0000-0000-000000000001'),
   1::bigint, 'acceptance creates membership in the correct cohort'
+);
+
+select is(
+  (select count(*) from public.audit_events
+   where action = 'admission.application.submitted'
+     and entity_id = '32200000-0000-0000-0000-000000000001'
+     and actor_id = '32000000-0000-0000-0000-000000000001'
+     and policy_version_id = '32400000-0000-0000-0000-000000000001'
+     and (metadata ->> 'consent_given_at')::timestamptz = now()),
+  2::bigint, 'each submission preserves its consent independently and retries create no duplicate audit event'
 );
 
 select * from finish();

@@ -203,6 +203,12 @@ begin
       consent_given_at = now()
   where id = v_application.id;
 
+  perform private.record_audit(
+    'admission.application.submitted', 'applications', v_application.id,
+    v_application.cohort_id, null, v_policy.id,
+    jsonb_build_object('consent_given_at', now())
+  );
+
   return v_application.id;
 end;
 $$;
