@@ -17,11 +17,33 @@ import { isRecentResult, toResolvedFromStored } from "./shared-quota";
  * programme. A row recorded inside the reuse window is fresh enough to answer
  * with: pull request facts change when the pull request changes, not on a paste.
  */
+export type RecentPullRequest = {
+  pullRequestId: string;
+  repositoryId: string;
+  resolved: ResolvedPullRequest;
+};
+
 export async function findRecentPullRequest(
   supabase: SupabaseClient<Database>,
   ref: GitHubPullRequestRef,
   now: Date = new Date(),
 ): Promise<ResolvedPullRequest | null> {
+  const recent = await findRecentPullRequestRecord(supabase, ref, now);
+
+  return recent?.resolved ?? null;
+}
+
+/**
+ * The same lookup, keeping the row ids so a caller can answer a repeat without
+ * writing the row back. A cache hit must not refresh `last_synced_at`: a rewrite
+ * on every paste would keep a stale row inside the reuse window with no GitHub
+ * read behind it, and the window would never close.
+ */
+export async function findRecentPullRequestRecord(
+  supabase: SupabaseClient<Database>,
+  ref: GitHubPullRequestRef,
+  now: Date = new Date(),
+): Promise<RecentPullRequest | null> {
   const fullName = `${ref.owner}/${ref.repo}`;
 
   const { data: repository, error: repositoryError } = await supabase
@@ -38,7 +60,7 @@ export async function findRecentPullRequest(
   const { data: pullRequest, error: pullRequestError } = await supabase
     .from("pull_requests")
     .select(
-      "github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at",
+      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at",
     )
     .eq("repository_id", repository.id)
     .eq("number", ref.number)
@@ -52,7 +74,7 @@ export async function findRecentPullRequest(
     return null;
   }
 
-  return toResolvedFromStored(
+  const resolved = toResolvedFromStored(
     {
       githubPrId: pullRequest.github_pr_id,
       number: pullRequest.number,
@@ -72,4 +94,10 @@ export async function findRecentPullRequest(
       isArchived: repository.is_archived,
     },
   );
+
+  return {
+    pullRequestId: pullRequest.id,
+    repositoryId: repository.id,
+    resolved,
+  };
 }

@@ -6,12 +6,9 @@ import {
   GitHubIngestionError,
   ingestPullRequestInputSchema,
 } from "@/features/contributions/types/pull-requests";
-import { findRecentPullRequest } from "@/features/contributions/integrations/github/evidence-cache";
+import { recordPullRequest } from "@/features/contributions/integrations/github/record-pull-request";
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
-import { getLastRateLimit } from "@/features/contributions/integrations/github/client";
-import { resolvePullRequest } from "@/features/contributions/integrations/github/resolve-pull-request";
-import { SUBMISSIONS_PER_HOUR } from "@/features/contributions/integrations/github/shared-quota";
-import { upsertPullRequest } from "@/features/contributions/integrations/github/upsert-pull-request";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -107,17 +104,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    // One member must not be able to spend the programme's shared GitHub quota
-    // in a loop. The slot is reserved in shared storage before the request, and
-    // the reservation itself is the spend, so a repeated ingestion of the same
-    // pull request still costs a slot.
-    const { data: slotReserved, error: slotError } = await supabase.rpc(
-      "reserve_github_ingestion_slot",
-      { p_actor: user.id, p_limit: SUBMISSIONS_PER_HOUR },
-    );
+    const admin = createAdminClient();
+    const outcome = await recordPullRequest({
+      supabase,
+      admin,
+      actorId: user.id,
+      reference,
+    });
 
-    if (slotError) {
-      console.error("GitHub ingestion quota check failed", slotError);
+    if (outcome.kind === "unavailable") {
       return NextResponse.json(
         {
           ok: false,
@@ -128,7 +123,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (slotReserved !== true) {
+    if (outcome.kind === "rate_limited") {
       return NextResponse.json(
         {
           ok: false,
@@ -140,25 +135,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // A pull request recorded minutes ago is answered from our own rows, so a
-    // repeated paste costs GitHub nothing.
-    const recent = await findRecentPullRequest(supabase, reference);
-    const evidence = recent
-      ? { pullRequest: recent, linkedIssue: null }
-      : await resolvePullRequest(reference);
-    const resolved = evidence.pullRequest;
-    const upserted = await upsertPullRequest(resolved, user.id);
-
     return NextResponse.json({
       ok: true,
-      pullRequestId: upserted.pullRequestId,
-      repositoryId: upserted.repositoryId,
-      number: resolved.number,
-      title: resolved.title,
-      htmlUrl: resolved.htmlUrl,
-      state: resolved.state,
-      linkedIssue: evidence.linkedIssue,
-      rateLimit: getLastRateLimit(),
+      pullRequestId: outcome.pullRequestId,
+      repositoryId: outcome.repositoryId,
+      number: outcome.resolved.number,
+      title: outcome.resolved.title,
+      htmlUrl: outcome.resolved.htmlUrl,
+      state: outcome.resolved.state,
+      linkedIssue: outcome.linkedIssue,
+      rateLimit: outcome.rateLimit,
     });
   } catch (error) {
     if (error instanceof GitHubIngestionError) {
