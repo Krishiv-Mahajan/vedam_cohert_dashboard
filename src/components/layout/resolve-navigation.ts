@@ -4,6 +4,10 @@ import {
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
+import {
+  canAccessIssueBank,
+  canAccessMyContributions,
+} from "@/features/contributions/types/access";
 
 export interface NavItem {
   href: string;
@@ -85,7 +89,7 @@ function formatFallbackRole(role: string): string {
  * Resolves the structured sections rendered inside the Mobile Navigation Drawer (DashboardHeader).
  *
  * Verifies the mobile UI contract:
- * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Rewards, Alumni, Settings).
+ * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Issue Bank, My Contributions, Rewards, Alumni, Settings).
  * 2. hasAdministrationSection: Boolean flag controlling the presence of the Administration header and divider.
  * 3. administrationLinks: Grouped administrative desk links (Approvals, Cohorts, System, Policies, Imports, Roles, Audit).
  */
@@ -162,6 +166,20 @@ export function resolveNavigation(
     primaryItems.push({
       href: "/work/assessments",
       label: "Assessment rubrics",
+    });
+  }
+
+  // The navigation offers exactly what the pages allow: the issue bank to
+  // actively enrolled students and issue curators, my contributions to actively
+  // enrolled students only. Both call the same gate functions the pages call.
+  if (canAccessIssueBank(auth)) {
+    primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
+  }
+
+  if (canAccessMyContributions(auth)) {
+    primaryItems.push({
+      href: "/app/contributions",
+      label: "My Contributions",
     });
   }
 

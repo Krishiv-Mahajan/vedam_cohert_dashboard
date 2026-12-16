@@ -9,6 +9,8 @@ import { getUserAuthorization } from "@/features/identity/queries/get-user-autho
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 import {
   IssueBankWorkspace,
+  canAccessIssueBank,
+  canClaimIssues,
   deriveW05Permissions,
   getCuratedIssues,
 } from "@/features/contributions";
@@ -42,12 +44,12 @@ export default async function LearnerIssueBankPage() {
     );
   }
 
-  if (!auth.isAuthorized) {
+  if (!canAccessIssueBank(auth)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
-          title="Cohort access required"
-          message="The Issue Bank (S08) is available to enrolled cohort members and authorized operating staff."
+          title="Active enrolment required"
+          message="The Issue Bank (S08) is for actively enrolled students, and for authorized issue curators within their assigned scope. Claiming an issue requires active enrolment."
           actionHref="/apply"
           actionLabel="View Application"
         />
@@ -56,9 +58,9 @@ export default async function LearnerIssueBankPage() {
   }
 
   const callerMembershipIds = auth.cohortMemberships.map((m) => m.id);
-  const hasActiveMembership = auth.cohortMemberships.some(
-    (m) => m.status === "active",
-  );
+  // Claiming is a member action, so it needs active enrolment even for a
+  // curator who is only browsing.
+  const hasActiveMembership = canClaimIssues(auth);
   const w05Perms = deriveW05Permissions(auth.activeRoles);
 
   const issueBankData = await getCuratedIssues(

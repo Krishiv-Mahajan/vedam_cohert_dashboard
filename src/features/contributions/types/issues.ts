@@ -173,6 +173,220 @@ export function parseEffectivePeriod(value: unknown): ParsedEffectivePeriod {
   };
 }
 
+// Offset must be a complete PostgreSQL-accepted form (Z, ±HH, ±HHMM,
+// ±HHMMSS, ±HH:MM or ±HH:MM:SS). Mixed spellings like +0530:00 and non-ASCII
+// whitespace such as non-breaking spaces never match, so malformed cursors
+// fail validation up front instead of reaching PostgreSQL (SQLSTATE 22007 /
+// 22009) and surfacing as a generic internal error (Issues #29, #30).
+const POSTGRES_TIMESTAMPTZ_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))? *(?:(Z|z)|([+-])(?:(\d{2}):(\d{2})(?::(\d{2}))?|(\d{2})(\d{2})?(\d{2})?))$/;
+
+/**
+ * Parses a PostgreSQL `timestamptz` / ISO-8601 timestamp string into exact UTC
+ * epoch microseconds (`bigint`), normalizing timezone offsets and rounding
+ * >6 fractional digits using PostgreSQL-compatible round-half-to-even (`rint`).
+ * Returns `null` for malformed dates, out-of-range clock/offset fields,
+ * strings without an explicit timezone specifier, mixed offset spellings
+ * (e.g. `+0530:00`), or non-ASCII whitespace such as non-breaking spaces.
+ */
+export function parseTimestampMicros(value: unknown): bigint | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  const match = POSTGRES_TIMESTAMPTZ_RE.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const frac = match[7] ?? "";
+  const isUtcZ = Boolean(match[8]);
+  const tzSignChar = match[9];
+  // Colon-style offsets (±HH:MM[:SS]) capture groups 10-12; compact offsets
+  // (±HH[MM[SS]]) capture groups 13-15.
+  const isColonOffset = match[10] !== undefined;
+  const tzHourStr = isColonOffset ? match[10] : match[13];
+  const tzMinStr = isColonOffset ? match[11] : match[14];
+  const tzSecStr = isColonOffset ? match[12] : match[15];
+
+  if (
+    year < 1 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return null;
+  }
+
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, 0);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  let offsetSeconds = 0;
+  if (!isUtcZ) {
+    const tzHour = Number(tzHourStr);
+    const tzMin = tzMinStr !== undefined ? Number(tzMinStr) : 0;
+    const tzSec = tzSecStr !== undefined ? Number(tzSecStr) : 0;
+    if (
+      tzHour > 15 ||
+      tzMin > 59 ||
+      tzSec > 59 ||
+      (tzHour === 15 && (tzMin > 0 || tzSec > 0))
+    ) {
+      return null;
+    }
+    const sign = tzSignChar === "-" ? -1 : 1;
+    offsetSeconds = sign * (tzHour * 3600 + tzMin * 60 + tzSec);
+  }
+
+  let micros = 0;
+  if (frac.length > 0) {
+    micros = Number(frac.slice(0, 6).padEnd(6, "0"));
+    if (frac.length > 6) {
+      const seventhDigit = Number(frac[6]);
+      const hasTrailingNonZero = /[1-9]/.test(frac.slice(7));
+      if (
+        seventhDigit > 5 ||
+        (seventhDigit === 5 && (hasTrailingNonZero || micros % 2 === 1))
+      ) {
+        micros += 1;
+      }
+    }
+  }
+
+  const utcEpochSeconds =
+    BigInt(Math.trunc(date.getTime() / 1000)) - BigInt(offsetSeconds);
+  return utcEpochSeconds * BigInt(1_000_000) + BigInt(micros);
+}
+
+function unwrapTstzRangeSegment(segment: string): string | null {
+  const segmentTrimmed = segment.trim();
+  if (segmentTrimmed === "") {
+    return "";
+  }
+
+  let unquoted = segmentTrimmed;
+  if (segmentTrimmed.startsWith('"') || segmentTrimmed.endsWith('"')) {
+    if (
+      segmentTrimmed.length < 2 ||
+      !segmentTrimmed.startsWith('"') ||
+      !segmentTrimmed.endsWith('"')
+    ) {
+      return null;
+    }
+    unquoted = segmentTrimmed.slice(1, -1).trim();
+    if (!unquoted) {
+      return null;
+    }
+  }
+
+  if (unquoted.includes('"') || unquoted.includes("\\")) {
+    return null;
+  }
+
+  return unquoted;
+}
+
+/**
+ * Validates a PostgreSQL `tstzrange` pagination cursor and returns the exact
+ * PostgREST filter literal for keyset comparisons (`<` and `>=`).
+ *
+ * Compares bounds at exact PostgreSQL microsecond precision after timezone
+ * normalization, rejecting inverted bounds and empty ranges (`[t,t)`, `(t,t]`,
+ * `(t,t)`) while accepting valid single-point ranges (`[t,t]`).
+ *
+ * For open-ended periods with an inclusive lower bound (`[t,)`), anchors the
+ * comparison to the point range `["t","t"]` preserving raw sub-millisecond
+ * precision. Otherwise, when a concurrent reclassification closes `[t,)` to
+ * `[t, t_end)`, PostgreSQL range ordering evaluates `[t, t_end) < [t,)` as
+ * true and shifts the cursor row across the boundary.
+ */
+export function resolveEffectivePeriodCursorAnchor(
+  value: unknown,
+): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toLowerCase() === "empty" || trimmed.length < 3) {
+    return null;
+  }
+
+  const openBracket = trimmed[0];
+  const closeBracket = trimmed[trimmed.length - 1];
+  if (
+    (openBracket !== "[" && openBracket !== "(") ||
+    (closeBracket !== "]" && closeBracket !== ")")
+  ) {
+    return null;
+  }
+
+  const inner = trimmed.slice(1, -1);
+  const commaIdx = inner.indexOf(",");
+  if (commaIdx === -1 || commaIdx !== inner.lastIndexOf(",")) {
+    return null;
+  }
+
+  const rawLower = unwrapTstzRangeSegment(inner.slice(0, commaIdx));
+  const rawUpper = unwrapTstzRangeSegment(inner.slice(commaIdx + 1));
+  if (rawLower === null || rawUpper === null) {
+    return null;
+  }
+
+  const lowerLowerCase = rawLower.toLowerCase();
+  if (
+    !rawLower ||
+    lowerLowerCase === "infinity" ||
+    lowerLowerCase === "-infinity"
+  ) {
+    return null;
+  }
+
+  const lowerUs = parseTimestampMicros(rawLower);
+  if (lowerUs === null) {
+    return null;
+  }
+
+  const upperLowerCase = rawUpper.toLowerCase();
+  if (!rawUpper || upperLowerCase === "infinity") {
+    return openBracket === "[" ? `["${rawLower}","${rawLower}"]` : trimmed;
+  }
+
+  if (upperLowerCase === "-infinity") {
+    return null;
+  }
+
+  const upperUs = parseTimestampMicros(rawUpper);
+  if (upperUs === null || upperUs < lowerUs) {
+    return null;
+  }
+
+  if (upperUs === lowerUs && (openBracket === "(" || closeBracket === ")")) {
+    return null;
+  }
+
+  return trimmed;
+}
+
 export interface RepositoryEligibilityMeta {
   category: RepositoryCategory | null;
   label: string;
@@ -533,6 +747,9 @@ export type ClassifyRepositoryInput = z.input<
   typeof classifyRepositoryInputSchema
 >;
 
+export const INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE =
+  "Invalid effective period pagination cursor.";
+
 export const repositoryClassificationHistoryInputSchema = z
   .object({
     repositoryId: z.string().uuid("Invalid repository identifier."),
@@ -546,6 +763,7 @@ export const repositoryClassificationHistoryInputSchema = z
       )
       .optional()
       .default(REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE),
+    /** Ignored when `beforeEffectivePeriod` is supplied; cursor metadata derives from DB counts. */
     offset: z
       .number()
       .int("History offset must be a whole number.")
@@ -556,8 +774,8 @@ export const repositoryClassificationHistoryInputSchema = z
     beforeEffectivePeriod: z
       .string()
       .trim()
-      .refine((val) => parseEffectivePeriod(val).start !== null, {
-        message: "Invalid effective period pagination cursor.",
+      .refine((val) => resolveEffectivePeriodCursorAnchor(val) !== null, {
+        message: INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
       })
       .optional()
       .nullable(),
@@ -634,13 +852,41 @@ export interface DbErrorLike {
   hint?: string | null;
 }
 
+const NORMALIZED_INVALID_CURSOR_SENTINEL =
+  INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE.toLowerCase();
+const NORMALIZED_INVALID_CURSOR_SENTINEL_NO_DOT =
+  NORMALIZED_INVALID_CURSOR_SENTINEL.replace(/\.$/, "");
+
 export function mapContributionDbError(error: DbErrorLike): {
   code: ActionErrorCode;
   message: string;
 } {
-  const pgCode = error.code ?? "";
-  const msg = error.message ?? "";
+  const pgCode =
+    typeof error?.code === "string" ? error.code.trim().toUpperCase() : "";
+  const msg = typeof error?.message === "string" ? error.message : "";
   const lower = msg.toLowerCase();
+  const trimmedLower = lower.trim();
+
+  // Application-generated invalid pagination cursor ONLY (never map unrelated PG 22P02)
+  if (
+    (pgCode === "22P02" || pgCode === "") &&
+    (trimmedLower === NORMALIZED_INVALID_CURSOR_SENTINEL ||
+      trimmedLower === NORMALIZED_INVALID_CURSOR_SENTINEL_NO_DOT)
+  ) {
+    return {
+      code: "validation_error",
+      message: "Invalid pagination cursor.",
+    };
+  }
+
+  // Any other PostgreSQL 22P02 (invalid_text_representation) must never be
+  // misclassified as a cursor error or accidentally match domain/RLS text rules.
+  if (pgCode === "22P02") {
+    return {
+      code: "internal_error",
+      message: "The operation could not be completed. Please try again.",
+    };
+  }
 
   // Curated issue identity immutability trigger (must run before generic checks)
   if (
@@ -650,16 +896,6 @@ export function mapContributionDbError(error: DbErrorLike): {
       code: "validation_error",
       message:
         "Repository and issue number cannot change for an existing curated issue.",
-    };
-  }
-
-  if (
-    pgCode === "22P02" ||
-    lower.includes("invalid effective period pagination cursor")
-  ) {
-    return {
-      code: "validation_error",
-      message: "Invalid pagination cursor.",
     };
   }
 

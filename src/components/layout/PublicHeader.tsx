@@ -18,6 +18,8 @@ const navItems = [
 
 export function PublicHeader() {
   const pathname = usePathname();
+  const isHome = pathname === "/";
+  const actionHref = isHome ? "/login" : "/apply";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -73,8 +75,8 @@ export function PublicHeader() {
             size="sm"
             className="hidden gap-1.5 font-bold shadow-xs hover:shadow-sm sm:inline-flex"
           >
-            <Link href="/apply">
-              Apply
+            <Link href={actionHref}>
+              {isHome ? "Login" : "Apply"}
               <ArrowRight
                 className="size-3.5 transition group-hover:translate-x-0.5"
                 aria-hidden="true"
@@ -127,8 +129,11 @@ export function PublicHeader() {
             })}
             <div className="mt-2 border-t border-border pt-2">
               <Button asChild className="w-full justify-center gap-2">
-                <Link href="/apply" onClick={() => setMobileMenuOpen(false)}>
-                  Apply to Cohort
+                <Link
+                  href={actionHref}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {isHome ? "Login" : "Apply to Cohort"}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
