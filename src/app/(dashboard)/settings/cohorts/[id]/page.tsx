@@ -135,7 +135,7 @@ export default async function SettingsCohortDetailPage({
 
   const isD12Resolved = d12Res.data?.status === "resolved";
 
-  const initialTab =
+  const activeTab =
     queryParams.tab === "placements"
       ? "placements"
       : queryParams.tab === "diagnostics"
@@ -164,7 +164,7 @@ export default async function SettingsCohortDetailPage({
           diagnostics={diagnosticsRes.diagnostics}
           diagnosticsSummary={diagnosticsRes.summary}
           placementsDeskData={placementsDeskData}
-          initialTab={initialTab}
+          activeTab={activeTab}
           currentUserId={user.id}
           canManageGraduation={canManageGraduation}
           canManageAdmissions={canManageAdmissions}

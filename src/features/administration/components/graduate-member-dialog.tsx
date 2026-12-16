@@ -71,7 +71,7 @@ export function GraduateMemberDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!member) return;
+    if (!member || !isD12Resolved) return;
 
     setError(null);
     setIsSubmitting(true);
@@ -172,8 +172,7 @@ export function GraduateMemberDialog({
                   <p className="mt-0.5 text-amber-800">
                     Completing graduation requires an active, approved{" "}
                     <strong>graduate_terms</strong> policy resolving decision
-                    D12. Submitting will fail closed at the database level if
-                    not resolved.
+                    D12.
                   </p>
                 </div>
               </div>
@@ -317,7 +316,11 @@ export function GraduateMemberDialog({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || learningOutcome.trim().length < 10}
+              disabled={
+                !isD12Resolved ||
+                isSubmitting ||
+                learningOutcome.trim().length < 10
+              }
               className="flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:opacity-50"
             >
               {isSubmitting ? (
