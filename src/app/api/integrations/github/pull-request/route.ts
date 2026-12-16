@@ -10,8 +10,7 @@ import { findRecentPullRequest } from "@/features/contributions/integrations/git
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
 import { getLastRateLimit } from "@/features/contributions/integrations/github/client";
 import { resolvePullRequest } from "@/features/contributions/integrations/github/resolve-pull-request";
-import { submissionLimitReached } from "@/features/contributions/integrations/github/shared-quota";
-import { countRecentSubmissions } from "@/features/contributions/integrations/github/submission-limit";
+import { SUBMISSIONS_PER_HOUR } from "@/features/contributions/integrations/github/shared-quota";
 import { upsertPullRequest } from "@/features/contributions/integrations/github/upsert-pull-request";
 import { createClient } from "@/lib/supabase/server";
 
@@ -109,10 +108,27 @@ export async function POST(request: Request) {
 
   try {
     // One member must not be able to spend the programme's shared GitHub quota
-    // in a loop.
-    const recentSubmissions = await countRecentSubmissions(supabase, user.id);
+    // in a loop. The slot is reserved in shared storage before the request, and
+    // the reservation itself is the spend, so a repeated ingestion of the same
+    // pull request still costs a slot.
+    const { data: slotReserved, error: slotError } = await supabase.rpc(
+      "reserve_github_ingestion_slot",
+      { p_actor: user.id, p_limit: SUBMISSIONS_PER_HOUR },
+    );
 
-    if (submissionLimitReached(recentSubmissions)) {
+    if (slotError) {
+      console.error("GitHub ingestion quota check failed", slotError);
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "unavailable",
+          message: "Could not record the pull request just now. Try again.",
+        },
+        { status: 503 },
+      );
+    }
+
+    if (slotReserved !== true) {
       return NextResponse.json(
         {
           ok: false,

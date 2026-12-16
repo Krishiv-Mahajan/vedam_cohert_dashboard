@@ -5225,6 +5225,24 @@ export type Database = {
           },
         ];
       };
+      github_ingestion_requests: {
+        Row: {
+          requests: number;
+          user_id: string;
+          window_start: string;
+        };
+        Insert: {
+          requests?: number;
+          user_id: string;
+          window_start: string;
+        };
+        Update: {
+          requests?: number;
+          user_id?: string;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
       repositories: {
         Row: {
           created_at: string;
@@ -7099,6 +7117,14 @@ export type Database = {
       };
       get_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
+        Returns: boolean;
+      };
+      reserve_github_ingestion_slot: {
+        Args: {
+          p_actor: string;
+          p_limit?: number;
+          p_window_minutes?: number;
+        };
         Returns: boolean;
       };
       record_github_evidence: {
