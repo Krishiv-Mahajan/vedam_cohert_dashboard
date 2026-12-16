@@ -72,11 +72,13 @@ export default async function ApplyPage() {
     );
   }
 
-  const [roster, cohortResult, applicationResult] = await Promise.all([
-    getApplicationRosterEntry(supabase, user.email),
-    getActiveCohorts(),
-    getApplicantApplication(user.id),
-  ]);
+  const [roster, cohortResult, applicationResult, consentResult] =
+    await Promise.all([
+      getApplicationRosterEntry(supabase, user.email),
+      getActiveCohorts(),
+      getApplicantApplication(user.id),
+      supabase.rpc("get_application_submission_consent").maybeSingle(),
+    ]);
   const { cohorts, error: cohortError } = cohortResult;
   const { application, history, error: appError } = applicationResult;
   const selectedCohort =
@@ -160,6 +162,7 @@ export default async function ApplyPage() {
             initialApplication={application}
             cohorts={allowedCohorts}
             applicantEmail={user.email}
+            submissionConsent={consentResult.data}
           />
         ) : (
           <p className="rounded-xl border border-border bg-card p-4 text-sm">
