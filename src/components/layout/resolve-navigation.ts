@@ -1,3 +1,4 @@
+import { evaluatorRoles } from "@/features/projects/assessments/assessment-fields";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
   getAdditiveCapabilities,
@@ -126,6 +127,46 @@ export function resolveNavigation(
 
   if (caps.isEnrolledStudent) {
     primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+  }
+
+  if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/app/projects", label: "Projects" });
+    primaryItems.push({ href: "/app/assessments", label: "Assessments" });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role }) => role === "technical_lead" || role === "verification_lead",
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/projects",
+      label: "Project verification",
+    });
+  }
+
+  if (
+    activeRoles.some(({ role }) =>
+      evaluatorRoles.some((candidate) => candidate === role),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments/review",
+      label: "Assigned assessments",
+    });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role, scope_type }) =>
+        (role === "curriculum_lead" || role === "governance") &&
+        (scope_type === "cohort" || scope_type === "global"),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments",
+      label: "Assessment rubrics",
+    });
   }
 
   // The navigation offers exactly what the pages allow: the issue bank to

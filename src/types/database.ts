@@ -767,6 +767,7 @@ export type Database = {
           id: string;
           links: NonNullable<Json>;
           membership_id: string;
+          previous_attempt_id: string | null;
           status: Database["public"]["Enums"]["assessment_submission_status"];
           submitted_at: string | null;
           updated_at: string;
@@ -780,6 +781,7 @@ export type Database = {
           id?: string;
           links?: NonNullable<Json>;
           membership_id: string;
+          previous_attempt_id?: string | null;
           status?: Database["public"]["Enums"]["assessment_submission_status"];
           submitted_at?: string | null;
           updated_at?: string;
@@ -792,6 +794,7 @@ export type Database = {
           id?: string;
           links?: NonNullable<Json>;
           membership_id?: string;
+          previous_attempt_id?: string | null;
           status?: Database["public"]["Enums"]["assessment_submission_status"];
           submitted_at?: string | null;
           updated_at?: string;
@@ -809,6 +812,13 @@ export type Database = {
             columns: ["membership_id"];
             isOneToOne: false;
             referencedRelation: "cohort_memberships";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_submissions_previous_attempt_id_fkey";
+            columns: ["previous_attempt_id"];
+            isOneToOne: true;
+            referencedRelation: "assessment_submissions";
             referencedColumns: ["id"];
           },
         ];
@@ -4776,28 +4786,34 @@ export type Database = {
       };
       project_reviews: {
         Row: {
+          verification_round: number;
           created_at: string;
           decision: Database["public"]["Enums"]["project_review_decision"];
           id: string;
           notes: string;
           project_id: string;
+          repository_confirmed: boolean;
           reviewer_id: string;
         };
         ComputedFields: never;
         Insert: {
+          verification_round?: number;
           created_at?: string;
           decision: Database["public"]["Enums"]["project_review_decision"];
           id?: string;
           notes: string;
           project_id: string;
+          repository_confirmed?: boolean;
           reviewer_id: string;
         };
         Update: {
+          verification_round?: number;
           created_at?: string;
           decision?: Database["public"]["Enums"]["project_review_decision"];
           id?: string;
           notes?: string;
           project_id?: string;
+          repository_confirmed?: boolean;
           reviewer_id?: string;
         };
         Relationships: [
@@ -4819,6 +4835,7 @@ export type Database = {
       };
       projects: {
         Row: {
+          verification_round: number;
           cohort_id: string;
           contributor_docs_url: string | null;
           created_at: string;
@@ -4838,6 +4855,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          verification_round?: number;
           cohort_id: string;
           contributor_docs_url?: string | null;
           created_at?: string;
@@ -4856,6 +4874,7 @@ export type Database = {
           working_example_url?: string | null;
         };
         Update: {
+          verification_round?: number;
           cohort_id?: string;
           contributor_docs_url?: string | null;
           created_at?: string;
@@ -7086,6 +7105,18 @@ export type Database = {
       };
     };
     Functions: {
+      assign_assessment_evaluator: {
+        Args: { p_evaluator_id: string; p_submission_id: string };
+        Returns: string;
+      };
+      end_assessment_evaluator: {
+        Args: {
+          p_assignment_id: string;
+          p_reason: string;
+          p_submission_id: string;
+        };
+        Returns: string;
+      };
       get_original_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
         Returns: boolean;
@@ -7097,6 +7128,13 @@ export type Database = {
       get_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
         Returns: boolean;
+      };
+      list_assessment_evaluators: {
+        Args: { p_name?: string; p_submission_id: string };
+        Returns: {
+          display_name: string;
+          evaluator_id: string;
+        }[];
       };
       reconcile_stock_count: {
         Args: { p_count_id: string; p_notes: string };
@@ -7316,6 +7354,14 @@ export type Database = {
         Args: { p_issue_id: string; p_membership_id: string; p_note?: string };
         Returns: string;
       };
+      approve_project_verification: {
+        Args: {
+          p_expected_round: number;
+          p_project_id: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
       cancel_benefit_offer: {
         Args: { p_item_id: string; p_reason: string };
         Returns: string;
@@ -7450,6 +7496,25 @@ export type Database = {
       get_programme_health_reporting_data: {
         Args: { p_cohort_id: string; p_track_id?: string | null };
         Returns: Json;
+      };
+      get_project_review_queue: {
+        Args: never;
+        Returns: {
+          can_review: boolean;
+          can_verify: boolean;
+          contributor_docs_url: string | null;
+          id: string;
+          license: string | null;
+          name: string;
+          purpose: string | null;
+          repository_name: string | null;
+          route: Database["public"]["Enums"]["project_route"];
+          status: Database["public"]["Enums"]["project_status"];
+          updated_at: string;
+          verification_round: number;
+          verified_at: string | null;
+          working_example_url: string | null;
+        }[];
       };
       grant_deadline_extension: {
         Args: {
@@ -7616,9 +7681,68 @@ export type Database = {
         };
         Returns: string;
       };
+      review_project: {
+        Args: {
+          p_decision: Database["public"]["Enums"]["project_review_decision"];
+          p_expected_round: number;
+          p_notes: string;
+          p_project_id: string;
+          p_repository_confirmed?: boolean;
+        };
+        Returns: string;
+      };
+      revoke_project: {
+        Args: {
+          p_expected_updated_at: string;
+          p_project_id: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
       revoke_role_grant: {
         Args: { p_grant_id: string; p_reason: string };
         Returns: undefined;
+      };
+      save_assessment_definition: {
+        Args: {
+          p_code: string;
+          p_cohort_id: string;
+          p_day_number: number;
+          p_evidence_expectations: string;
+          p_expected_updated_at?: string;
+          p_id: string;
+          p_kind: Database["public"]["Enums"]["assessment_kind"];
+          p_publish?: boolean;
+          p_rubric: Json;
+          p_title: string;
+        };
+        Returns: string;
+      };
+      save_assessment_evidence: {
+        Args: {
+          p_action: string;
+          p_definition_id: string;
+          p_evidence?: string;
+          p_expected_updated_at?: string;
+          p_links?: Json;
+          p_membership_id: string;
+        };
+        Returns: string;
+      };
+      save_project_draft: {
+        Args: {
+          p_cohort_id: string;
+          p_contributor_docs_url?: string;
+          p_expected_updated_at?: string;
+          p_id: string;
+          p_license?: string;
+          p_name: string;
+          p_purpose?: string;
+          p_repository_name?: string;
+          p_route: Database["public"]["Enums"]["project_route"];
+          p_working_example_url?: string;
+        };
+        Returns: string;
       };
       set_claim_status: {
         Args: {
@@ -7636,6 +7760,18 @@ export type Database = {
           p_status: Database["public"]["Enums"]["membership_status"];
         };
         Returns: undefined;
+      };
+      sign_assessment_evaluation: {
+        Args: {
+          p_assignment_id: string;
+          p_failure_evidence?: string;
+          p_feedback: string;
+          p_individual_explanation?: string;
+          p_outcome: Database["public"]["Enums"]["assessment_outcome"];
+          p_remediation_plan?: string;
+          p_submission_id: string;
+        };
+        Returns: string;
       };
       start_diagnostic_reattempt: {
         Args: { p_membership_id: string };
@@ -7662,6 +7798,14 @@ export type Database = {
           p_recommendation: Database["public"]["Enums"]["review_recommendation"];
           p_recommended_tier?: Database["public"]["Enums"]["contribution_tier"];
           p_scores: Json;
+        };
+        Returns: string;
+      };
+      transition_project: {
+        Args: {
+          p_action: string;
+          p_expected_updated_at: string;
+          p_project_id: string;
         };
         Returns: string;
       };

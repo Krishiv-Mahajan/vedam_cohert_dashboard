@@ -128,6 +128,27 @@ supabase db push --remote --dry-run
 - Do **not** use production DB passwords or service-role keys as your day-to-day local target. Develop against `supabase start` and keys from `supabase status`.
 - Remote `db push` is a deliberate team action, not part of normal feature work.
 
+### Module 7 rollout on an existing database
+
+A database at the pre-Module 7 `development` head already has migration `20261213171258`. The pending F23 migrations `20261213111350` and `20261213112032` have earlier versions. The default upgrade stops at that history gap. Use `--include-all` to include both pending versions and apply the remaining Module 7 migrations in version order.
+
+From the Module 7 checkout, rehearse against a local database initialized from the prior `development` schema.
+
+```bash
+supabase migration list --local
+supabase migration up --local --include-all
+npm run db:test
+```
+
+For a team-approved rollout, inspect the linked target’s migration history and dry-run the push with the same flag.
+
+```bash
+supabase migration list --remote
+supabase db push --remote --dry-run --include-all
+```
+
+On a database at the tested baseline, the dry run should list all 11 Module 7 migrations, beginning with the two F23 versions above and ending with `20261216120000`. If the target has a different migration history, review the pending list against that target before applying. Once the team approves the apply, use `supabase db push --remote --include-all` and confirm the expected versions are recorded with `supabase migration list --remote`.
+
 ---
 
 ## Database testing and types

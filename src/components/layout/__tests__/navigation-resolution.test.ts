@@ -68,6 +68,8 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/work/assessments/review",
+    "/work/assessments",
     "/rewards",
     "/settings/profile",
   ]);
@@ -127,6 +129,8 @@ test("Test 2: Enrolled active student receives learner navigation without admini
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
@@ -198,6 +202,8 @@ test("Test 4: Graduated alumni receives Alumni portal and rewards without Onboar
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/app/projects",
+    "/app/assessments",
     "/rewards",
     "/alumni",
     "/settings/profile",
@@ -246,6 +252,8 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
     [
       "/welcome",
       "/onboarding",
+      "/app/projects",
+      "/app/assessments",
       "/app/issues",
       "/app/contributions",
       "/rewards",
@@ -301,6 +309,9 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
     "/rewards",
@@ -351,6 +362,10 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
@@ -410,6 +425,9 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
     "/rewards",
@@ -473,6 +491,10 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
@@ -564,7 +586,11 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.strictEqual(hasMentorScope(auth, "pod-other"), false);
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
-  assert.deepStrictEqual(primaryHrefs, ["/welcome", "/settings/profile"]);
+  assert.deepStrictEqual(primaryHrefs, [
+    "/welcome",
+    "/work/assessments/review",
+    "/settings/profile",
+  ]);
   assert.strictEqual(nav.adminWorkspaceItems.length, 0);
   assert.strictEqual(nav.roleBadge.label, "Staff · Mentor");
 });
