@@ -41,6 +41,8 @@ export interface GitHubRepositoryIdentity {
   fullName: string;
   htmlUrl: string;
   isArchived: boolean;
+  /** Evidence is recorded from public repositories only. */
+  isPublic: boolean;
 }
 
 export interface ResolvedPullRequest {
@@ -58,7 +60,12 @@ export interface ResolvedPullRequest {
 }
 
 export type GitHubIngestionFailure =
-  "invalid_url" | "not_found" | "gone" | "rate_limited" | "unavailable";
+  | "invalid_url"
+  | "not_found"
+  | "gone"
+  | "rate_limited"
+  | "unavailable"
+  | "not_public";
 
 /** Plain sentences. These reach a learner, so they never name an internal state. */
 export const GITHUB_FAILURE_MESSAGES: Record<GitHubIngestionFailure, string> = {
@@ -69,6 +76,8 @@ export const GITHUB_FAILURE_MESSAGES: Record<GitHubIngestionFailure, string> = {
   rate_limited:
     "GitHub is rate limiting this dashboard right now. Try again in a few minutes.",
   unavailable: "GitHub did not answer. Try again in a moment.",
+  not_public:
+    "Only public repositories can be recorded as evidence. This repository is private.",
 };
 
 export const GITHUB_FAILURE_STATUS: Record<GitHubIngestionFailure, number> = {
@@ -77,6 +86,7 @@ export const GITHUB_FAILURE_STATUS: Record<GitHubIngestionFailure, number> = {
   gone: 410,
   rate_limited: 429,
   unavailable: 502,
+  not_public: 422,
 };
 
 export class GitHubIngestionError extends Error {

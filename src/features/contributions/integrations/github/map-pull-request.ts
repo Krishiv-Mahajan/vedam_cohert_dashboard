@@ -27,6 +27,8 @@ export interface GitHubPullRequestPayload {
       full_name?: unknown;
       html_url?: unknown;
       archived?: unknown;
+      private?: unknown;
+      visibility?: unknown;
     } | null;
   } | null;
 }
@@ -135,6 +137,13 @@ export function toResolvedPullRequest(
     fullName: repositoryFullName,
     htmlUrl: repositoryHtmlUrl,
     isArchived: repository?.archived === true,
+    // Evidence is recorded from public repositories only. GitHub reports
+    // `private` on every repository and `visibility` on newer payloads; a
+    // repository counts as public only when it says so explicitly.
+    isPublic:
+      repository?.private === false &&
+      (repository?.visibility === undefined ||
+        repository?.visibility === "public"),
   };
 
   return {

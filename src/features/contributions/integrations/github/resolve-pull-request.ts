@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  GitHubIngestionError,
   type GitHubPullRequestRef,
   type ResolvedPullRequest,
 } from "../../types/pull-requests";
@@ -33,6 +34,13 @@ export async function resolvePullRequest(
   );
 
   const pullRequest = toResolvedPullRequest(payload);
+
+  if (!pullRequest.repository.isPublic) {
+    throw new GitHubIngestionError(
+      "not_public",
+      "Only public repositories can be recorded as evidence.",
+    );
+  }
   const issueNumber = parseLinkedIssueNumber(
     typeof payload.body === "string" ? payload.body : null,
   );

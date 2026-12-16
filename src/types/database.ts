@@ -5233,6 +5233,7 @@ export type Database = {
           html_url: string;
           id: string;
           is_archived: boolean;
+          is_public: boolean;
           is_deleted: boolean;
           last_sync_error: string | null;
           last_synced_at: string | null;
@@ -5247,6 +5248,7 @@ export type Database = {
           html_url: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
@@ -5260,6 +5262,7 @@ export type Database = {
           html_url?: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;

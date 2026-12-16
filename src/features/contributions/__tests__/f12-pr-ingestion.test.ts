@@ -602,6 +602,63 @@ function testLinkedIssueAndRateLimit() {
   );
 }
 
+function testPublicRepositoryRule() {
+  const publicPayload = basePayload();
+  publicPayload.base = {
+    repo: {
+      id: 998877,
+      full_name: "Krishiv-Mahajan/vedam_cohert_dashboard",
+      html_url: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+      archived: false,
+      private: false,
+      visibility: "public",
+    },
+  };
+
+  assert(
+    toResolvedPullRequest(publicPayload).repository.isPublic,
+    "Test 10a: a public repository is accepted as evidence",
+  );
+
+  const privatePayload = basePayload();
+  privatePayload.base = {
+    repo: {
+      id: 998877,
+      full_name: "Krishiv-Mahajan/vedam_cohert_dashboard",
+      html_url: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+      archived: false,
+      private: true,
+      visibility: "private",
+    },
+  };
+
+  assert(
+    !toResolvedPullRequest(privatePayload).repository.isPublic,
+    "Test 10b: a private repository is not accepted as evidence",
+  );
+
+  const silentPayload = basePayload();
+  silentPayload.base = {
+    repo: {
+      id: 998877,
+      full_name: "Krishiv-Mahajan/vedam_cohert_dashboard",
+      html_url: "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard",
+      archived: false,
+    },
+  };
+
+  assert(
+    !toResolvedPullRequest(silentPayload).repository.isPublic,
+    "Test 10c: a payload that does not say the repository is public is treated as not public",
+  );
+
+  assert(
+    GITHUB_FAILURE_STATUS.not_public === 422 &&
+      GITHUB_FAILURE_MESSAGES.not_public.includes("public repositories"),
+    "Test 10d: a private repository is refused with its own message and status",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
@@ -612,6 +669,7 @@ function main() {
   testSharedQuotaProtection();
   testAppJwt();
   testLinkedIssueAndRateLimit();
+  testPublicRepositoryRule();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

@@ -31,6 +31,7 @@ export function buildRepositoryUpsert(
     full_name: row.repository.fullName,
     html_url: row.repository.htmlUrl,
     is_archived: row.repository.isArchived,
+    is_public: row.repository.isPublic,
     last_synced_at: syncedAt,
   };
 

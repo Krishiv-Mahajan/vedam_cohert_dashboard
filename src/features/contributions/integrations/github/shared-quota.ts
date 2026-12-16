@@ -90,6 +90,6 @@ export function toResolvedFromStored(
     mergedAt: row.mergedAt,
     closedAt: row.closedAt,
     mergeCommitSha: row.mergeCommitSha,
-    repository,
+    repository: { ...repository, isPublic: true },
   };
 }

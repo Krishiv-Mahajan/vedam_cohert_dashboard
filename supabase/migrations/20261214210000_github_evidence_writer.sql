@@ -55,6 +55,12 @@ begin
 end;
 $$;
 
+-- Evidence is recorded from public repositories only. The column makes that
+-- checkable after the fact as well as at write time, and lets the reuse path
+-- refuse a row recorded before this rule existed.
+alter table public.repositories
+  add column if not exists is_public boolean not null default false;
+
 create function public.record_github_evidence(
   p_actor uuid,
   p_repository jsonb,
@@ -77,8 +83,13 @@ begin
 
   perform private.assert_evidence_recording_authority(p_actor);
 
+  if coalesce((p_repository->>'is_public')::boolean, false) is not true then
+    raise exception 'Only public repositories can be recorded as evidence'
+      using errcode = '42501';
+  end if;
+
   insert into public.repositories (
-    github_repo_id, full_name, html_url, is_archived,
+    github_repo_id, full_name, html_url, is_archived, is_public,
     sync_status, last_synced_at, last_sync_error
   )
   values (
@@ -86,6 +97,7 @@ begin
     p_repository->>'full_name',
     p_repository->>'html_url',
     coalesce((p_repository->>'is_archived')::boolean, false),
+    true,
     'ok',
     v_synced_at,
     null
@@ -94,6 +106,7 @@ begin
     set full_name = excluded.full_name,
         html_url = excluded.html_url,
         is_archived = excluded.is_archived,
+        is_public = excluded.is_public,
         last_synced_at = excluded.last_synced_at
   returning id into v_repository;
 

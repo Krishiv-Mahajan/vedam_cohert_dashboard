@@ -30,6 +30,7 @@ select * from public.record_github_evidence(
     'full_name', 'example/public-repo',
     'html_url', 'https://github.com/example/public-repo',
     'is_archived', false,
+    'is_public', true,
     'last_synced_at', '2026-12-14T14:00:00Z'
   ),
   jsonb_build_object(
@@ -102,6 +103,7 @@ begin
       'full_name', 'example/public-repo',
       'html_url', 'https://github.com/example/public-repo',
       'is_archived', true,
+      'is_public', true,
       'last_synced_at', '2026-12-14T15:00:00Z'
     ),
     jsonb_build_object(
@@ -152,6 +154,8 @@ begin
         'full_name', 'example/second-repo',
         'html_url', 'https://github.com/example/second-repo',
         'is_archived', false,
+      'is_public', true,
+    'is_public', true,
         'last_synced_at', '2026-12-14T14:00:00Z'
       ),
       jsonb_build_object(
@@ -196,6 +200,8 @@ begin
         'full_name', 'example/third-repo',
         'html_url', 'https://github.com/example/third-repo',
         'is_archived', false,
+      'is_public', true,
+    'is_public', true,
         'last_synced_at', '2026-12-14T14:00:00Z'
       ),
       jsonb_build_object(
@@ -222,6 +228,47 @@ begin
   end if;
 
   raise notice 'ok: an actor without an active grant or membership is refused';
+end $$;
+
+
+-- A repository that is not public is refused, whatever else the payload says.
+do $$
+begin
+  begin
+    perform public.record_github_evidence(
+      '00000000-0000-0000-0000-0000000000e1'::uuid,
+      jsonb_build_object(
+        'github_repo_id', 771004,
+        'full_name', 'example/private-repo',
+        'html_url', 'https://github.com/example/private-repo',
+        'is_archived', false,
+        'is_public', false,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      ),
+      jsonb_build_object(
+        'github_pr_id', 990004,
+        'number', 10,
+        'title', 'Evidence from a private repository',
+        'html_url', 'https://github.com/example/private-repo/pull/10',
+        'author_github_user_id', 42,
+        'state', 'open',
+        'merged_at', null,
+        'closed_at', null,
+        'merge_commit_sha', null,
+        'last_synced_at', '2026-12-14T14:00:00Z'
+      )
+    );
+    raise exception 'Test 6 failed: a private repository was recorded as evidence';
+  exception
+    when insufficient_privilege then
+      null;
+  end;
+
+  if exists (select 1 from public.repositories where github_repo_id = 771004) then
+    raise exception 'Test 6 failed: the refused call wrote a private repository';
+  end if;
+
+  raise notice 'ok: a private repository is refused before anything is written';
 end $$;
 
 reset role;

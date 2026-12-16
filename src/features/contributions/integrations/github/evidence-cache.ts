@@ -28,6 +28,7 @@ export async function findRecentPullRequest(
     .from("repositories")
     .select("id, github_repo_id, full_name, html_url, is_archived")
     .eq("full_name", fullName)
+    .eq("is_public", true)
     .maybeSingle();
 
   if (repositoryError || !repository) {
