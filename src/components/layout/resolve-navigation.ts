@@ -1,3 +1,4 @@
+import { evaluatorRoles } from "@/features/projects/assessments/assessment-fields";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
   getAdditiveCapabilities,
@@ -137,6 +138,17 @@ export function resolveNavigation(
     primaryItems.push({
       href: "/work/projects",
       label: "Project verification",
+    });
+  }
+
+  if (
+    activeRoles.some(({ role }) =>
+      evaluatorRoles.some((candidate) => candidate === role),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments/review",
+      label: "Assigned assessments",
     });
   }
 

@@ -15,7 +15,11 @@ import type { CohortMemberItem } from "../queries/get-cohort-members";
 import { completeGraduation } from "../actions/complete-graduation";
 
 interface GraduateMemberDialogProps {
-  member: CohortMemberItem | null;
+  member: Pick<
+    CohortMemberItem,
+    "id" | "fullName" | "displayName" | "academicYear" | "status"
+  > | null;
+  assessmentTitle?: string;
   cohortId: string;
   cohortCode: string;
   isOpen: boolean;
@@ -28,6 +32,7 @@ export function GraduateMemberDialog({
   member,
   cohortId,
   cohortCode,
+  assessmentTitle,
   isOpen,
   onClose,
   onSuccess,
@@ -205,6 +210,12 @@ export function GraduateMemberDialog({
                 </p>
               </div>
             </div>
+
+            {assessmentTitle && (
+              <p className="text-sm break-words">
+                Signed competent assessment · {assessmentTitle}
+              </p>
+            )}
 
             {/* Learning Outcome (Required) */}
             <div>

@@ -30,7 +30,9 @@ export function EvidenceForm({
     <form action={save}>
       <input type="hidden" name="definitionId" value={definitionId} />
       <input type="hidden" name="membershipId" value={membershipId} />
-      <input type="hidden" name="version" value={attempt?.updated_at ?? ""} />
+      {attempt && (
+        <input type="hidden" name="version" value={attempt.updated_at} />
+      )}
       <fieldset className="grid gap-4" disabled={pending}>
         {editable && (
           <>
@@ -126,7 +128,7 @@ export function RubricForm({
   return (
     <form action={save}>
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="version" value={draft?.updated_at ?? ""} />
+      {draft && <input type="hidden" name="version" value={draft.updated_at} />}
       <fieldset className="grid gap-4" disabled={pending}>
         {draft ? (
           <input type="hidden" name="cohortId" value={draft.cohort_id} />
