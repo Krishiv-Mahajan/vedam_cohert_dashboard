@@ -109,22 +109,29 @@ export function DiagnosticPracticalCard({
       submit,
     };
 
-    const res = await saveDiagnosticAttempt(payload);
+    try {
+      const res = await saveDiagnosticAttempt(payload);
 
-    if (res.success && res.data) {
-      setSaveState("saved");
-      setAttemptId(res.data.id);
-      setAttemptNumber(res.data.attempt_number);
-      setStatus(res.data.status);
-      setSubmittedAt(res.data.submitted_at);
-      router.refresh();
-      setTimeout(() => setSaveState("idle"), 3000);
-    } else {
+      if (res.success && res.data) {
+        setSaveState("saved");
+        setAttemptId(res.data.id);
+        setAttemptNumber(res.data.attempt_number);
+        setStatus(res.data.status);
+        setSubmittedAt(res.data.submitted_at);
+        router.refresh();
+        return;
+      }
+
       setSaveState("error");
       setErrorMessage(res.error || "Failed to save diagnostic attempt.");
       if (res.fieldErrors) {
         setFieldErrors(res.fieldErrors);
       }
+    } catch {
+      setSaveState("error");
+      setErrorMessage(
+        "The save could not be confirmed. Your evidence is still in the form. Please try again.",
+      );
     }
   };
 
@@ -390,7 +397,10 @@ export function DiagnosticPracticalCard({
 
         {/* Error / Success Feedback */}
         {errorMessage && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+          >
             {errorMessage}
           </div>
         )}
@@ -402,7 +412,10 @@ export function DiagnosticPracticalCard({
         )}
 
         {saveState === "saved" && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+          <div
+            role="status"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
@@ -415,12 +428,19 @@ export function DiagnosticPracticalCard({
                 clipRule="evenodd"
               />
             </svg>
-            Attempt {attemptNumber} updated successfully!
+            {status === "draft"
+              ? "Diagnostic draft saved."
+              : "Diagnostic evidence submitted."}
           </div>
         )}
 
         {/* Evidence Fields */}
-        <div className="space-y-5">
+        <div
+          className="space-y-5"
+          onChange={() => {
+            if (saveState === "saved") setSaveState("idle");
+          }}
+        >
           {/* 1. Git Evidence */}
           <div>
             <div className="mb-1 flex items-center justify-between">
@@ -440,7 +460,7 @@ export function DiagnosticPracticalCard({
               id="git_evidence"
               rows={3}
               maxLength={2000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={gitEvidence}
               onChange={(e) => setGitEvidence(e.target.value)}
               placeholder="e.g. Repository link, feature branch names, clean rebase or merge commit hashes demonstrating Git proficiency..."
@@ -473,7 +493,7 @@ export function DiagnosticPracticalCard({
               id="code_evidence"
               rows={4}
               maxLength={5000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={codeEvidence}
               onChange={(e) => setCodeEvidence(e.target.value)}
               placeholder="e.g. Code structure, architecture decisions, algorithmic logic, or test execution logs..."
@@ -505,7 +525,7 @@ export function DiagnosticPracticalCard({
               id="debugging_evidence"
               rows={4}
               maxLength={5000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={debuggingEvidence}
               onChange={(e) => setDebuggingEvidence(e.target.value)}
               placeholder="e.g. Bug root-cause diagnosis, stack-trace analysis, test failure resolutions, or performance optimizations..."
