@@ -143,6 +143,75 @@ begin
   raise notice 'ok: a repeated call is idempotent and leaves the sync state alone';
 end $$;
 
+-- The issue a pull request closes is recorded with it, and a later call that
+-- says nothing about an issue keeps the one already stored.
+do $$
+declare
+  v_pull_request uuid;
+begin
+  perform public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', false,
+      'is_public', true,
+      'last_synced_at', '2026-12-14T15:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T15:00:00Z',
+      'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open')
+    )
+  );
+
+  select id into v_pull_request from public.pull_requests where github_pr_id = 990001;
+
+  if (select linked_issue from public.pull_requests where id = v_pull_request)
+      <> jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open') then
+    raise exception 'Test 2b failed: the linked issue was not recorded with the pull request';
+  end if;
+
+  perform public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', false,
+      'is_public', true,
+      'last_synced_at', '2026-12-14T16:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T16:00:00Z'
+    )
+  );
+
+  if (select linked_issue from public.pull_requests where id = v_pull_request) is null then
+    raise exception 'Test 2c failed: a refresh with no linked issue erased the stored one';
+  end if;
+
+  raise notice 'ok: the linked issue is recorded with the pull request and survives a refresh';
+end $$;
+
 -- A pull request that cannot be recorded leaves no repository behind.
 do $$
 begin
