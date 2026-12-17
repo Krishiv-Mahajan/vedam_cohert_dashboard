@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import type { Database } from "@/types/database";
 import { saveProjectDraft } from "./save-project-draft";
@@ -33,7 +34,20 @@ export function ProjectDraftForm({
   draft?: ProjectDraft;
   cohorts: ProjectCohort[];
 }) {
-  const [error, save, pending] = useActionState(saveProjectDraft, "");
+  // A server re-render can supply a fresh candidate ID after a failed save.
+  // Keep this editor's ID so a retry replays the original database command.
+  const [projectId] = useState(id);
+  const [error, save, pending] = useActionState(
+    async (previous: string, form: FormData) => {
+      try {
+        return await saveProjectDraft(previous, form);
+      } catch (error) {
+        unstable_rethrow(error);
+        return "Could not confirm the save. Check your connection and retry this draft.";
+      }
+    },
+    "",
+  );
   const [fields, setFields] = useState({
     cohortId: draft?.cohort_id ?? cohorts[0]?.id ?? "",
     name: draft?.name ?? "",
@@ -74,7 +88,7 @@ export function ProjectDraftForm({
 
   return (
     <form action={save}>
-      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="id" value={projectId} />
       <input
         type="hidden"
         name="expectedUpdatedAt"
