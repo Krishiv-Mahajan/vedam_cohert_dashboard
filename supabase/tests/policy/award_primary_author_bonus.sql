@@ -207,11 +207,11 @@ end $$;
 -- in force.
 insert into public.policy_versions (id, policy_id, version_number, status, config, unresolved_keys, drafted_by)
 select '11000000-0000-0000-0000-000000000006', policy_id, 2, 'draft', config, '{}',
-       '00000000-0000-0000-0000-0000000000a1'
+       '00000000-0000-0000-0000-0000000000a2'
 from public.policy_versions where id = '11000000-0000-0000-0000-000000000003';
 
 set local role authenticated;
-set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
 
 select public.approve_policy_version('11000000-0000-0000-0000-000000000006', now(), '{}');
 
