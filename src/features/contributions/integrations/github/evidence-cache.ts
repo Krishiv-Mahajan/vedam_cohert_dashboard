@@ -7,6 +7,7 @@ import type {
   GitHubPullRequestRef,
   ResolvedPullRequest,
 } from "../../types/pull-requests";
+import type { LinkedIssueSummary } from "./linked-issue";
 import { isRecentResult, toResolvedFromStored } from "./shared-quota";
 
 /**
@@ -21,6 +22,7 @@ export type RecentPullRequest = {
   pullRequestId: string;
   repositoryId: string;
   resolved: ResolvedPullRequest;
+  linkedIssue: LinkedIssueSummary | null;
 };
 
 export async function findRecentPullRequest(
@@ -60,7 +62,7 @@ export async function findRecentPullRequestRecord(
   const { data: pullRequest, error: pullRequestError } = await supabase
     .from("pull_requests")
     .select(
-      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at",
+      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at, linked_issue",
     )
     .eq("repository_id", repository.id)
     .eq("number", ref.number)
@@ -99,5 +101,32 @@ export async function findRecentPullRequestRecord(
     pullRequestId: pullRequest.id,
     repositoryId: repository.id,
     resolved,
+    linkedIssue: toLinkedIssueSummary(pullRequest.linked_issue),
+  };
+}
+
+/**
+ * The stored linked issue, if the row has one. Anything that is not a complete
+ * summary is treated as absent rather than passed on half-filled.
+ */
+function toLinkedIssueSummary(value: unknown): LinkedIssueSummary | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  const candidate = value as Record<string, unknown>;
+
+  if (
+    typeof candidate.number !== "number" ||
+    typeof candidate.title !== "string" ||
+    typeof candidate.state !== "string"
+  ) {
+    return null;
+  }
+
+  return {
+    number: candidate.number,
+    title: candidate.title,
+    state: candidate.state,
   };
 }

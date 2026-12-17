@@ -41,8 +41,18 @@ export async function recordPullRequest(options: {
   admin: SupabaseClient<Database>;
   actorId: string;
   reference: GitHubPullRequestRef;
+  /** The GitHub read and the writer, injectable so the flow can be tested. */
+  resolve?: typeof resolvePullRequest;
+  record?: typeof upsertPullRequest;
 }): Promise<RecordPullRequestResult> {
-  const { supabase, admin, actorId, reference } = options;
+  const {
+    supabase,
+    admin,
+    actorId,
+    reference,
+    resolve = resolvePullRequest,
+    record = upsertPullRequest,
+  } = options;
 
   const { data: slotReserved, error: slotError } = await admin.rpc(
     "reserve_github_ingestion_slot",
@@ -61,7 +71,8 @@ export async function recordPullRequest(options: {
   // A row recorded inside the reuse window answers the paste as it stands, and
   // is not written back: the window is measured from the GitHub read, so a
   // cached answer that refreshed `last_synced_at` would keep a stale row inside
-  // the window with no read behind it.
+  // the window with no read behind it. The stored linked issue comes back with
+  // it, so a repeated paste reports the same issue a fresh read would.
   const recent = await findRecentPullRequestRecord(supabase, reference);
 
   if (recent) {
@@ -70,13 +81,17 @@ export async function recordPullRequest(options: {
       pullRequestId: recent.pullRequestId,
       repositoryId: recent.repositoryId,
       resolved: recent.resolved,
-      linkedIssue: null,
+      linkedIssue: recent.linkedIssue,
       rateLimit: getLastRateLimit(),
     };
   }
 
-  const evidence = await resolvePullRequest(reference);
-  const upserted = await upsertPullRequest(evidence.pullRequest, actorId);
+  const evidence = await resolve(reference);
+  const upserted = await record(
+    evidence.pullRequest,
+    actorId,
+    evidence.linkedIssue,
+  );
 
   return {
     kind: "recorded",

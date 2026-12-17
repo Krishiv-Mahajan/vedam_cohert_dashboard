@@ -50,11 +50,14 @@ function row(minutesAgo: number) {
     merged_at: "2026-12-13T19:30:00Z",
     closed_at: "2026-12-13T19:30:00Z",
     merge_commit_sha: "abc123",
+    linked_issue: LINKED_ISSUE,
     last_synced_at: new Date(
       NOW.getTime() - minutesAgo * 60 * 1000,
     ).toISOString(),
   };
 }
+
+const LINKED_ISSUE = { number: 12, title: "Fix the export", state: "open" };
 
 const REPOSITORY = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -131,6 +134,12 @@ async function testCacheExpiry() {
       freshHit?.repositoryId === REPOSITORY.id,
     "the cached answer carries the stored row ids",
   );
+  assert(
+    freshHit?.linkedIssue?.number === LINKED_ISSUE.number &&
+      freshHit?.linkedIssue?.title === LINKED_ISSUE.title &&
+      freshHit?.linkedIssue?.state === LINKED_ISSUE.state,
+    "the cached answer carries the issue the pull request closes",
+  );
 
   const expired = fakeLearner(row(RECENT_RESULT_TTL_MINUTES + 1));
   const expiredHit = await findRecentPullRequestRecord(
@@ -167,6 +176,11 @@ async function testAuthorizedLearner() {
     "a repeated paste inside the window returns the recorded pull request",
   );
   assert(
+    outcome.kind === "cached" &&
+      outcome.linkedIssue?.number === LINKED_ISSUE.number,
+    "a repeated paste reports the same linked issue the fresh read stored",
+  );
+  assert(
     learner.writes.length === 0,
     "a cached answer writes nothing, so last_synced_at keeps the time of the GitHub read",
   );
@@ -198,9 +212,65 @@ async function testAuthorizedLearner() {
   );
 }
 
+async function testFreshLookupStoresLinkedIssue() {
+  const learner = fakeLearner(null);
+  const admin = fakeAdmin(true);
+  const written: Array<{ linkedIssue: unknown }> = [];
+
+  const resolvedRow = {
+    repository: {
+      githubRepoId: REPOSITORY.github_repo_id,
+      fullName: REPOSITORY.full_name,
+      htmlUrl: REPOSITORY.html_url,
+      isArchived: false,
+      isPublic: true,
+    },
+    githubPrId: 1748293011,
+    number: 47,
+    title: "chore(05): sync module/05 with development",
+    htmlUrl:
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47",
+    authorGithubUserId: 4242,
+    authorLogin: "student-one",
+    state: "open" as const,
+    mergedAt: null,
+    closedAt: null,
+    mergeCommitSha: null,
+  };
+
+  const outcome = await recordPullRequest({
+    supabase: learner.client,
+    admin: admin.client,
+    actorId: "33333333-3333-3333-3333-333333333333",
+    reference: REF,
+    resolve: async () => ({
+      pullRequest: resolvedRow,
+      linkedIssue: LINKED_ISSUE,
+    }),
+    record: async (_row, _actorId, linkedIssue) => {
+      written.push({ linkedIssue });
+      return {
+        pullRequestId: "44444444-4444-4444-4444-444444444444",
+        repositoryId: REPOSITORY.id,
+      };
+    },
+  });
+
+  assert(
+    written.length === 1 && written[0].linkedIssue === LINKED_ISSUE,
+    "a fresh lookup hands the linked issue to the writer, so it is stored with the pull request",
+  );
+  assert(
+    outcome.kind === "recorded" &&
+      outcome.linkedIssue?.number === LINKED_ISSUE.number,
+    "a fresh lookup returns the issue it read",
+  );
+}
+
 async function main() {
   await testCacheExpiry();
   await testAuthorizedLearner();
+  await testFreshLookupStoresLinkedIssue();
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {

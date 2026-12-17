@@ -1,5 +1,6 @@
 import type { Database } from "@/types/database";
 import type { ResolvedPullRequest } from "../../types/pull-requests";
+import type { LinkedIssueSummary } from "./linked-issue";
 
 type RepositoryInsert = Database["public"]["Tables"]["repositories"]["Insert"];
 type RepositoryUpdate = Database["public"]["Tables"]["repositories"]["Update"];
@@ -48,6 +49,7 @@ export function buildPullRequestUpsert(
   repositoryId: string,
   syncedAt: string,
   mode: UpsertMode = "insert",
+  linkedIssue: LinkedIssueSummary | null = null,
 ): PullRequestInsert & PullRequestUpdate {
   const payload: PullRequestInsert & PullRequestUpdate = {
     repository_id: repositoryId,
@@ -66,6 +68,16 @@ export function buildPullRequestUpsert(
   if (mode === "insert") {
     payload.sync_status = "ok";
     payload.last_sync_error = null;
+  }
+
+  // The issue the pull request closes is stored with it, so a later read from
+  // our own rows reports the same issue a fresh GitHub read would.
+  if (linkedIssue) {
+    payload.linked_issue = {
+      number: linkedIssue.number,
+      title: linkedIssue.title,
+      state: linkedIssue.state,
+    };
   }
 
   return payload;

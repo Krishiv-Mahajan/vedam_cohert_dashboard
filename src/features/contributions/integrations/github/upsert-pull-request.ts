@@ -6,6 +6,7 @@ import {
   buildPullRequestUpsert,
   buildRepositoryUpsert,
 } from "./build-upsert-payload";
+import type { LinkedIssueSummary } from "./linked-issue";
 
 export interface UpsertedPullRequest {
   pullRequestId: string;
@@ -33,11 +34,18 @@ interface RecordedEvidence {
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
   actorId: string,
+  linkedIssue: LinkedIssueSummary | null = null,
 ): Promise<UpsertedPullRequest> {
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();
 
-  const pullRequestPayload = buildPullRequestUpsert(row, "", syncedAt);
+  const pullRequestPayload = buildPullRequestUpsert(
+    row,
+    "",
+    syncedAt,
+    "insert",
+    linkedIssue,
+  );
   // The function takes the repository from its own upsert, so the payload
   // carries no foreign key.
   delete (pullRequestPayload as { repository_id?: string }).repository_id;
