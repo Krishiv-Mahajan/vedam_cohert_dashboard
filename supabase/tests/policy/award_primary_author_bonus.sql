@@ -202,4 +202,77 @@ begin
   raise notice 'ok: the bonus is once per member';
 end $$;
 
+-- A later approval supersedes the awards policy. D01 keeps the version that
+-- originally resolved it, so a B1 award must keep working against the version
+-- in force.
+insert into public.policy_versions (id, policy_id, version_number, status, config, unresolved_keys, drafted_by)
+select '11000000-0000-0000-0000-000000000006', policy_id, 2, 'draft', config, '{}',
+       '00000000-0000-0000-0000-0000000000a1'
+from public.policy_versions where id = '11000000-0000-0000-0000-000000000003';
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a2", "role": "authenticated"}';
+
+select public.approve_policy_version('11000000-0000-0000-0000-000000000006', now(), '{}');
+
+reset role;
+
+insert into public.pull_requests (id, repository_id, github_pr_id, number, title, html_url, author_github_user_id,
+                                  state, merged_at, closed_at) values
+  ('31000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001', 9003, 3, 'Third fix',
+   'https://github.com/vedam/example/pull/3', 1001, 'merged', now() - interval '2 seconds', now() - interval '2 seconds');
+
+insert into public.contribution_claims (id, pull_request_id, claimant_membership_id, cohort_id, status) values
+  ('32000000-0000-0000-0000-000000000003', '31000000-0000-0000-0000-000000000003',
+   '23000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'submitted');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c1", "role": "authenticated"}';
+
+insert into public.claim_evidence_checks (claim_id, check_type, result, checked_by)
+select '32000000-0000-0000-0000-000000000003', t::public.evidence_check_type, 'pass',
+       '00000000-0000-0000-0000-0000000000c1'
+from unnest(array['membership', 'merge', 'repository_eligibility', 'authenticity', 'duplicate']) t;
+
+select public.assign_claim_reviewer('32000000-0000-0000-0000-000000000003',
+  '00000000-0000-0000-0000-0000000000c2', 'primary');
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c2", "role": "authenticated"}';
+
+select public.submit_claim_review(
+  (select id from public.claim_reviewer_assignments
+    where reviewer_id = '00000000-0000-0000-0000-0000000000c2'
+      and claim_id = '32000000-0000-0000-0000-000000000003'),
+  '{"c1": {"score": 25, "reason": "x"}, "c2": {"score": 20, "reason": "x"}, "c3": {"score": 15, "reason": "x"},
+    "c4": {"score": 12, "reason": "x"}, "c5": {"score": 8, "reason": "x"}}',
+  'recommend_award', 'solid fix with tests', 'B1');
+
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000c1", "role": "authenticated"}';
+
+select public.finalize_contribution_claim('32000000-0000-0000-0000-000000000003', 'approved',
+  'meets the rubric', 'Approved at B1', 'req-b1-superseded', 'B1');
+
+reset role;
+
+do $$
+declare
+  v_xp integer;
+  v_vc integer;
+begin
+  select total_xp, total_vc into v_xp, v_vc
+  from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000003';
+
+  if v_xp is null then
+    raise exception 'Test 5 failed: a B1 award did not issue after the awards policy was superseded';
+  end if;
+  if v_xp <> 150 or v_vc <> 10 then
+    raise exception 'Test 5 failed: the superseded policy paid % XP and % VC', v_xp, v_vc;
+  end if;
+  raise notice 'ok: a B1 award still issues after the awards policy is superseded';
+end $$;
+
 rollback;

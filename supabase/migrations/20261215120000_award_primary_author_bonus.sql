@@ -187,17 +187,25 @@ begin
 
   v_policy := private.active_policy_version('contribution_awards');
 
-  -- D01 must be resolved by the awards policy itself, carrying the B1 VC value
-  -- the award is about to pay. Resolved by any other version leaves the amount
-  -- unstated, so the award fails closed instead of paying it.
+  -- D01 must be resolved by the awards policy, and the version in force must
+  -- name the B1 VC value the award pays. The resolution record is historical:
+  -- approving a successor version supersedes the active policy without
+  -- rewriting which version resolved the decision, so the lineage is checked on
+  -- the policy itself rather than on the version id.
   if p_tier = 'B1' then
-    if (select d.resolved_by_version_id from public.policy_decisions d where d.code = 'D01') is distinct from v_policy.id then
-      raise exception 'Blocked: policy decision D01 is not resolved by the active contribution_awards version'
+    if not exists (
+      select 1
+      from public.policy_decisions d
+      join public.policy_versions resolved on resolved.id = d.resolved_by_version_id
+      join public.policies policy on policy.id = resolved.policy_id
+      where d.code = 'D01' and policy.key = 'contribution_awards'
+    ) then
+      raise exception 'Blocked: policy decision D01 is not resolved by a contribution_awards version'
         using errcode = 'P0001';
     end if;
 
     if (private.policy_value(v_policy.id, array['tiers', 'B1', 'vc'])) is null then
-      raise exception 'Blocked: policy decision D01 is resolved without a B1 VC value'
+      raise exception 'Blocked: the contribution_awards version in force names no B1 VC value'
         using errcode = 'P0001';
     end if;
   end if;
