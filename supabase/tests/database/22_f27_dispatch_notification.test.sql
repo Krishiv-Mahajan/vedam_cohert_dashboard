@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 -- Test 1: dispatch_notification rejects protocol-relative deep links (//evil.com)
 select throws_ok(
@@ -229,6 +229,10 @@ declare
   v_active_stu_id uuid := gen_random_uuid();
   v_paused_stu_id uuid := gen_random_uuid();
   v_cohort_id uuid := gen_random_uuid();
+  v_consent_policy_id uuid;
+  v_consent_pv_id uuid;
+  v_active_app_id uuid := gen_random_uuid();
+  v_paused_app_id uuid := gen_random_uuid();
   v_dispatched jsonb;
   v_notif_id uuid;
   v_delivery_count integer;
@@ -251,16 +255,40 @@ begin
   insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years)
   values (v_cohort_id, 'F27C2', 'F27 Cohort 2', 9902, 'active', array[1]::smallint[]);
 
+  insert into public.policies (key, title)
+  values ('consent', 'Consent Policy')
+  on conflict (key) do nothing;
+
+  select p.id into v_consent_policy_id
+  from public.policies p
+  where p.key = 'consent';
+
+  select pv.id into v_consent_pv_id
+  from public.policy_versions pv
+  where pv.policy_id = v_consent_policy_id
+    and pv.status = 'approved'
+  limit 1;
+
+  if v_consent_pv_id is null then
+    insert into public.policy_versions (
+      policy_id, version_number, status, drafted_by, approved_by, approved_at, effective_from
+    ) values (
+      v_consent_policy_id, 1, 'approved', v_global_pub_id, v_approver_id, now(), now()
+    )
+    returning id into v_consent_pv_id;
+  end if;
+
   insert into public.applications (
-    applicant_id, cohort_id, academic_year, status,
+    id, applicant_id, cohort_id, academic_year, status,
+    consent_policy_version_id, consent_given_at,
     decided_by, decided_at, decision_reason
   ) values
-    (v_active_stu_id, v_cohort_id, 1, 'accepted', v_approver_id, now(), 'F27 active test'),
-    (v_paused_stu_id, v_cohort_id, 1, 'accepted', v_approver_id, now(), 'F27 paused test');
+    (v_active_app_id, v_active_stu_id, v_cohort_id, 1, 'accepted', v_consent_pv_id, now(), v_approver_id, now(), 'F27 active test'),
+    (v_paused_app_id, v_paused_stu_id, v_cohort_id, 1, 'accepted', v_consent_pv_id, now(), v_approver_id, now(), 'F27 paused test');
 
-  insert into public.cohort_memberships (cohort_id, user_id, academic_year, status) values
-    (v_cohort_id, v_active_stu_id, 1, 'active'),
-    (v_cohort_id, v_paused_stu_id, 1, 'paused');
+  insert into public.cohort_memberships (cohort_id, user_id, application_id, academic_year, status) values
+    (v_cohort_id, v_active_stu_id, v_active_app_id, 1, 'active'),
+    (v_cohort_id, v_paused_stu_id, v_paused_app_id, 1, 'paused');
 
   insert into public.role_grants (
     user_id, role, scope_type, scope_id, reason, status,
@@ -293,9 +321,123 @@ begin
   if v_delivery_count <> 2 then
     raise exception 'Expected 2 in_app deliveries (active + paused), got %', v_delivery_count;
   end if;
+
+  reset role;
+  reset request.jwt.claims;
 end $$;
 
 select pass('all_enrolled delivers in_app notifications to both active and paused learners');
+
+-- Test 9: Irrelevant track_id / pod_id on all_enrolled dispatch does not broaden track/pod publisher history visibility
+do $$
+declare
+  v_global_pub_id uuid := gen_random_uuid();
+  v_track_pub_id uuid := gen_random_uuid();
+  v_pod_pub_id uuid := gen_random_uuid();
+  v_approver_id uuid := gen_random_uuid();
+  v_cohort_id uuid := gen_random_uuid();
+  v_track_id uuid := gen_random_uuid();
+  v_cohort_track_id uuid := gen_random_uuid();
+  v_pod_id uuid := gen_random_uuid();
+  v_dispatched jsonb;
+  v_notif_id uuid;
+  v_meta jsonb;
+  v_track_visible integer;
+  v_pod_visible integer;
+begin
+  insert into auth.users (id, email) values
+    (v_global_pub_id, 'f27-r9-gpub@vedam.test'),
+    (v_track_pub_id, 'f27-r9-tpub@vedam.test'),
+    (v_pod_pub_id, 'f27-r9-ppub@vedam.test'),
+    (v_approver_id, 'f27-r9-app@vedam.test');
+
+  insert into public.profiles (id, full_name, display_name) values
+    (v_global_pub_id, 'R9 Global Pub', 'R9 Global Pub'),
+    (v_track_pub_id, 'R9 Track Pub', 'R9 Track Pub'),
+    (v_pod_pub_id, 'R9 Pod Pub', 'R9 Pod Pub'),
+    (v_approver_id, 'R9 Approver', 'R9 Approver')
+  on conflict (id) do update
+    set full_name = excluded.full_name,
+        display_name = excluded.display_name;
+
+  insert into public.cohorts (id, code, name, intake_number, status, eligible_academic_years)
+  values (v_cohort_id, 'F27C3', 'F27 Cohort 3', 9903, 'active', array[1]::smallint[]);
+
+  insert into public.tracks (id, code, name)
+  values (v_track_id, 'f27_r9_track', 'F27 R9 Track');
+
+  insert into public.cohort_tracks (id, cohort_id, track_id, status)
+  values (v_cohort_track_id, v_cohort_id, v_track_id, 'open');
+
+  insert into public.pods (id, cohort_id, cohort_track_id, code, name, status)
+  values (v_pod_id, v_cohort_id, v_cohort_track_id, 'f27_r9_pod', 'F27 R9 Pod', 'active');
+
+  insert into public.role_grants (
+    user_id, role, scope_type, scope_id, reason, status,
+    requested_by, decided_by, decided_at, valid_from
+  ) values
+    (v_global_pub_id, 'community_publisher', 'global', null, 'R9 global', 'active', v_global_pub_id, v_approver_id, now(), now()),
+    (v_track_pub_id, 'community_publisher', 'track', v_track_id, 'R9 track', 'active', v_track_pub_id, v_approver_id, now(), now()),
+    (v_pod_pub_id, 'community_publisher', 'pod', v_pod_id, 'R9 pod', 'active', v_pod_pub_id, v_approver_id, now(), now());
+
+  execute format('set local role authenticated');
+  execute format(
+    'set local request.jwt.claims = %L',
+    json_build_object('sub', v_global_pub_id::text, 'role', 'authenticated')::text
+  );
+
+  v_dispatched := public.dispatch_notification(
+    'Cohort Wide', 'Should not leak to track/pod', 'announcement', 'all_enrolled',
+    gen_random_uuid(), v_cohort_id, v_track_id, v_pod_id, '/notifications'
+  );
+  v_notif_id := (v_dispatched->>'notification_id')::uuid;
+
+  reset role;
+  reset request.jwt.claims;
+
+  select ae.metadata into v_meta
+  from public.audit_events ae
+  where ae.entity_table = 'notifications'
+    and ae.entity_id = v_notif_id
+    and ae.action = 'notification.dispatched'
+  limit 1;
+
+  if (v_meta->>'track_id') is not null or (v_meta->>'pod_id') is not null then
+    raise exception 'Expected canonical null track_id and pod_id for all_enrolled, got %', v_meta;
+  end if;
+
+  execute format('set local role authenticated');
+  execute format(
+    'set local request.jwt.claims = %L',
+    json_build_object('sub', v_track_pub_id::text, 'role', 'authenticated')::text
+  );
+
+  select count(*)::integer into v_track_visible
+  from public.notifications
+  where id = v_notif_id;
+
+  if v_track_visible <> 0 then
+    raise exception 'Track-scoped publisher should not read all_enrolled announcement';
+  end if;
+
+  execute format(
+    'set local request.jwt.claims = %L',
+    json_build_object('sub', v_pod_pub_id::text, 'role', 'authenticated')::text
+  );
+
+  select count(*)::integer into v_pod_visible
+  from public.notifications
+  where id = v_notif_id;
+
+  if v_pod_visible <> 0 then
+    raise exception 'Pod-scoped publisher should not read all_enrolled announcement';
+  end if;
+
+  reset role;
+  reset request.jwt.claims;
+end $$;
+
+select pass('Irrelevant track_id/pod_id on all_enrolled does not broaden track/pod publisher visibility');
 
 select * from finish();
 rollback;

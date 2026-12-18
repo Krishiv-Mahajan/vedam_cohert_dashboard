@@ -89,6 +89,9 @@ declare
   v_notification_id uuid;
   v_recipient_count integer := 0;
   v_resolved_cohort_id uuid := p_cohort_id;
+  v_target_cohort_id uuid := null;
+  v_target_track_id uuid := null;
+  v_target_pod_id uuid := null;
   v_pod_cohort_id uuid;
   v_pod_track_id uuid;
   v_pod_status public.pod_status;
@@ -131,6 +134,7 @@ begin
     if v_resolved_cohort_id is null then
       raise exception 'cohort_id is required for all_enrolled audience';
     end if;
+    v_target_cohort_id := v_resolved_cohort_id;
   elsif v_audience = 'track' then
     if v_resolved_cohort_id is null or p_track_id is null then
       raise exception 'cohort_id and track_id are required for track audience';
@@ -143,6 +147,8 @@ begin
     ) then
       raise exception 'Track does not belong to the specified cohort';
     end if;
+    v_target_cohort_id := v_resolved_cohort_id;
+    v_target_track_id := p_track_id;
   elsif v_audience = 'pod' then
     if p_pod_id is null then
       raise exception 'pod_id is required for pod audience';
@@ -168,6 +174,9 @@ begin
       raise exception 'Target pod does not belong to the specified track';
     end if;
     v_resolved_cohort_id := v_pod_cohort_id;
+    v_target_cohort_id := v_pod_cohort_id;
+    v_target_track_id := v_pod_track_id;
+    v_target_pod_id := p_pod_id;
   end if;
 
   -- Enforce grant scope and full validity window (revoked_at, valid_from, valid_until)
@@ -278,7 +287,7 @@ begin
     v_deep_link,
     false,
     'announcement_dispatch',
-    v_resolved_cohort_id
+    v_target_cohort_id
   )
   on conflict (event_key) do nothing
   returning id into v_notification_id;
@@ -395,9 +404,9 @@ begin
       'category', v_category,
       'audience_type', v_audience,
       'recipient_count', v_recipient_count,
-      'cohort_id', v_resolved_cohort_id,
-      'track_id', p_track_id,
-      'pod_id', p_pod_id,
+      'cohort_id', v_target_cohort_id,
+      'track_id', v_target_track_id,
+      'pod_id', v_target_pod_id,
       'request_id', p_request_id,
       'payload_fingerprint', v_fingerprint
     )
@@ -436,24 +445,28 @@ as $$
       and n.entity_table = 'announcement_dispatch'
       and (
         rg.scope_type = 'global'
-        or (
-          rg.scope_type = 'cohort'
-          and rg.scope_id = n.cohort_id
-        )
-        or (
-          rg.scope_type in ('track', 'pod')
-          and exists (
-            select 1
-            from public.audit_events ae
-            where ae.entity_table = 'notifications'
-              and ae.entity_id = n.id
-              and ae.action = 'notification.dispatched'
-              and (
-                (
-                  rg.scope_type = 'track'
-                  and (
-                    ae.metadata->>'track_id' = rg.scope_id::text
-                    or exists (
+        or exists (
+          select 1
+          from public.audit_events ae
+          where ae.entity_table = 'notifications'
+            and ae.entity_id = n.id
+            and ae.action = 'notification.dispatched'
+            and (
+              (
+                rg.scope_type = 'cohort'
+                and ae.metadata->>'audience_type' in ('all_enrolled', 'track', 'pod')
+                and ae.metadata->>'cohort_id' = rg.scope_id::text
+              )
+              or (
+                rg.scope_type = 'track'
+                and (
+                  (
+                    ae.metadata->>'audience_type' = 'track'
+                    and ae.metadata->>'track_id' = rg.scope_id::text
+                  )
+                  or (
+                    ae.metadata->>'audience_type' = 'pod'
+                    and exists (
                       select 1
                       from public.pods p
                       join public.cohort_tracks ct
@@ -464,12 +477,13 @@ as $$
                     )
                   )
                 )
-                or (
-                  rg.scope_type = 'pod'
-                  and ae.metadata->>'pod_id' = rg.scope_id::text
-                )
               )
-          )
+              or (
+                rg.scope_type = 'pod'
+                and ae.metadata->>'audience_type' = 'pod'
+                and ae.metadata->>'pod_id' = rg.scope_id::text
+              )
+            )
         )
       )
   );
