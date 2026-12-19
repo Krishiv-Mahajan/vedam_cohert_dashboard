@@ -170,14 +170,15 @@ begin
       'closed_at', null,
       'merge_commit_sha', null,
       'last_synced_at', '2026-12-14T15:00:00Z',
-      'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open')
+      'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open'),
+      'linked_issue_state', 'present'
     )
   );
 
   select id into v_pull_request from public.pull_requests where github_pr_id = 990001;
 
   if (select linked_issue from public.pull_requests where id = v_pull_request)
-      <> jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open') then
+      is distinct from jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open') then
     raise exception 'Test 2b failed: the linked issue was not recorded with the pull request';
   end if;
 
@@ -269,7 +270,7 @@ begin
   );
 
   if (select linked_issue from public.pull_requests where id = v_pull_request)
-      <> jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
+      is distinct from jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
     raise exception 'Test 2e failed: a present issue was not recorded after a confirmed absence';
   end if;
 
@@ -300,7 +301,7 @@ begin
   );
 
   if (select linked_issue from public.pull_requests where id = v_pull_request)
-      <> jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
+      is distinct from jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
     raise exception 'Test 2f failed: an unknown issue read changed the stored issue';
   end if;
 
