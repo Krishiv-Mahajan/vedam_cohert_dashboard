@@ -10,7 +10,7 @@ alter table public.pull_requests
   add column linked_issue jsonb;
 
 comment on column public.pull_requests.linked_issue is
-  'The issue the pull request closes, as GitHub reported it: number, title and state. Null when the pull request names none.';
+  'The issue the pull request closes, as GitHub reported it: number, title and state. Null when the pull request names none, including after a refresh confirmed the reference was removed.';
 
 alter table public.pull_requests
   add constraint pull_requests_linked_issue_shape
@@ -39,6 +39,7 @@ declare
   v_repository uuid;
   v_pull_request uuid;
   v_linked_issue jsonb;
+  v_issue_state text;
 begin
   if p_repository is null or p_pull_request is null then
     raise exception 'Both a repository and a pull request are required'
@@ -52,13 +53,26 @@ begin
       using errcode = '42501';
   end if;
 
-  -- The linked issue travels with the pull request it belongs to. An absent key
-  -- leaves the stored value alone on refresh, because a pull request whose body
-  -- names no issue says nothing about one recorded earlier.
+  -- The linked issue travels with the pull request it belongs to, and the
+  -- payload states what the read established about it. A confirmed absence is a
+  -- real answer and clears the stored issue; a failed read is not, and leaves it
+  -- alone. A state that is neither is refused rather than guessed at.
+  v_issue_state := coalesce(p_pull_request->>'linked_issue_state', 'unknown');
+
+  if v_issue_state not in ('present', 'absent', 'unknown') then
+    raise exception 'Unknown linked issue state: %', v_issue_state
+      using errcode = '22023';
+  end if;
+
   v_linked_issue := case
     when jsonb_typeof(p_pull_request->'linked_issue') = 'object' then p_pull_request->'linked_issue'
     else null
   end;
+
+  if v_issue_state = 'present' and v_linked_issue is null then
+    raise exception 'A present linked issue must carry the issue itself'
+      using errcode = '22023';
+  end if;
 
   insert into public.repositories (
     github_repo_id, full_name, html_url, is_archived, is_public,
@@ -114,7 +128,11 @@ begin
         closed_at = excluded.closed_at,
         merge_commit_sha = excluded.merge_commit_sha,
         last_synced_at = excluded.last_synced_at,
-        linked_issue = coalesce(excluded.linked_issue, public.pull_requests.linked_issue)
+        linked_issue = case v_issue_state
+          when 'present' then v_linked_issue
+          when 'absent' then null
+          else public.pull_requests.linked_issue
+        end
   returning id into v_pull_request;
 
   return query select v_repository, v_pull_request;

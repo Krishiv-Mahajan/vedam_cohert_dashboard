@@ -1,6 +1,6 @@
 import type { Database } from "@/types/database";
 import type { ResolvedPullRequest } from "../../types/pull-requests";
-import type { LinkedIssueSummary } from "./linked-issue";
+import type { LinkedIssueEvidence } from "./linked-issue";
 
 type RepositoryInsert = Database["public"]["Tables"]["repositories"]["Insert"];
 type RepositoryUpdate = Database["public"]["Tables"]["repositories"]["Update"];
@@ -21,6 +21,18 @@ type PullRequestUpdate =
  * member pasting a URL must not overwrite them.
  */
 export type UpsertMode = "insert" | "sync";
+
+/**
+ * The pull request payload the evidence writer receives.
+ *
+ * `linked_issue_state` is not a column. It carries what the read established
+ * about the issue, so the writer can tell a confirmed absence, which clears the
+ * stored issue, from a failed read, which must leave it alone.
+ */
+export type PullRequestEvidencePayload = PullRequestInsert &
+  PullRequestUpdate & {
+    linked_issue_state?: LinkedIssueEvidence["status"];
+  };
 
 export function buildRepositoryUpsert(
   row: ResolvedPullRequest,
@@ -49,9 +61,9 @@ export function buildPullRequestUpsert(
   repositoryId: string,
   syncedAt: string,
   mode: UpsertMode = "insert",
-  linkedIssue: LinkedIssueSummary | null = null,
-): PullRequestInsert & PullRequestUpdate {
-  const payload: PullRequestInsert & PullRequestUpdate = {
+  linkedIssue: LinkedIssueEvidence = { status: "unknown" },
+): PullRequestEvidencePayload {
+  const payload: PullRequestEvidencePayload = {
     repository_id: repositoryId,
     github_pr_id: row.githubPrId,
     number: row.number,
@@ -71,14 +83,20 @@ export function buildPullRequestUpsert(
   }
 
   // The issue the pull request closes is stored with it, so a later read from
-  // our own rows reports the same issue a fresh GitHub read would.
-  if (linkedIssue) {
+  // our own rows reports the same issue a fresh GitHub read would. A confirmed
+  // absence is written as an explicit null; an unknown read says nothing, and
+  // the writer keeps whatever was stored.
+  if (linkedIssue.status === "present") {
     payload.linked_issue = {
-      number: linkedIssue.number,
-      title: linkedIssue.title,
-      state: linkedIssue.state,
+      number: linkedIssue.issue.number,
+      title: linkedIssue.issue.title,
+      state: linkedIssue.issue.state,
     };
+  } else if (linkedIssue.status === "absent") {
+    payload.linked_issue = null;
   }
+
+  payload.linked_issue_state = linkedIssue.status;
 
   return payload;
 }

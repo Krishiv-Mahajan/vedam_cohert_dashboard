@@ -22,6 +22,19 @@ export interface LinkedIssueSummary {
   state: string;
 }
 
+/**
+ * What the last read established about the issue a pull request closes.
+ *
+ * `present` carries the issue GitHub returned. `absent` is a confirmed answer:
+ * the pull request names no issue, or the number it names is not an issue.
+ * `unknown` is a read that failed, so nothing was learned and the stored value
+ * must be left as it was rather than cleared on a bad guess.
+ */
+export type LinkedIssueEvidence =
+  | { status: "present"; issue: LinkedIssueSummary }
+  | { status: "absent" }
+  | { status: "unknown" };
+
 interface GitHubIssuePayload {
   number?: unknown;
   title?: unknown;

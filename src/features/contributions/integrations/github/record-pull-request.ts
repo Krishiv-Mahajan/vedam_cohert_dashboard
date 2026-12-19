@@ -7,7 +7,7 @@ import type {
   GitHubPullRequestRef,
   ResolvedPullRequest,
 } from "../../types/pull-requests";
-import type { LinkedIssueSummary } from "./linked-issue";
+import type { LinkedIssueEvidence, LinkedIssueSummary } from "./linked-issue";
 import { getLastRateLimit } from "./client";
 import { findRecentPullRequestRecord } from "./evidence-cache";
 import { resolvePullRequest } from "./resolve-pull-request";
@@ -98,7 +98,12 @@ export async function recordPullRequest(options: {
     pullRequestId: upserted.pullRequestId,
     repositoryId: upserted.repositoryId,
     resolved: evidence.pullRequest,
-    linkedIssue: evidence.linkedIssue,
+    linkedIssue: summarize(evidence.linkedIssue),
     rateLimit: getLastRateLimit(),
   };
+}
+
+/** The response carries the issue when there is one, and null otherwise. */
+function summarize(evidence: LinkedIssueEvidence): LinkedIssueSummary | null {
+  return evidence.status === "present" ? evidence.issue : null;
 }

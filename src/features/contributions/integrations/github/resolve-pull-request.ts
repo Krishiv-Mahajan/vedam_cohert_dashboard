@@ -13,7 +13,7 @@ import {
 import {
   fetchLinkedIssueSummary,
   parseLinkedIssueNumber,
-  type LinkedIssueSummary,
+  type LinkedIssueEvidence,
 } from "./linked-issue";
 
 /**
@@ -23,7 +23,7 @@ import {
  */
 export interface ResolvedEvidence {
   pullRequest: ResolvedPullRequest;
-  linkedIssue: LinkedIssueSummary | null;
+  linkedIssue: LinkedIssueEvidence;
 }
 
 export async function resolvePullRequest(
@@ -46,15 +46,23 @@ export async function resolvePullRequest(
   );
 
   if (issueNumber === null) {
-    return { pullRequest, linkedIssue: null };
+    // The pull request itself names no issue. That is an answer, not a gap.
+    return { pullRequest, linkedIssue: { status: "absent" } };
   }
 
   try {
-    const linkedIssue = await fetchLinkedIssueSummary(ref, issueNumber);
-    return { pullRequest, linkedIssue };
+    const issue = await fetchLinkedIssueSummary(ref, issueNumber);
+
+    // GitHub answered. A number that resolves to another pull request names no
+    // issue, which is the same confirmed absence as naming none at all.
+    return {
+      pullRequest,
+      linkedIssue: issue ? { status: "present", issue } : { status: "absent" },
+    };
   } catch {
-    // A missing or unreadable issue is not a failed ingestion: the pull request
-    // is the evidence, and the issue is context.
-    return { pullRequest, linkedIssue: null };
+    // The read failed, so nothing was learned about the issue. Ingestion still
+    // succeeds: the pull request is the evidence and the issue is context. The
+    // unknown state keeps whatever was stored rather than clearing it.
+    return { pullRequest, linkedIssue: { status: "unknown" } };
   }
 }

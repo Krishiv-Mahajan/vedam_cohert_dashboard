@@ -6,7 +6,7 @@ import {
   buildPullRequestUpsert,
   buildRepositoryUpsert,
 } from "./build-upsert-payload";
-import type { LinkedIssueSummary } from "./linked-issue";
+import type { LinkedIssueEvidence } from "./linked-issue";
 
 export interface UpsertedPullRequest {
   pullRequestId: string;
@@ -34,7 +34,7 @@ interface RecordedEvidence {
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
   actorId: string,
-  linkedIssue: LinkedIssueSummary | null = null,
+  linkedIssue: LinkedIssueEvidence = { status: "unknown" },
 ): Promise<UpsertedPullRequest> {
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();

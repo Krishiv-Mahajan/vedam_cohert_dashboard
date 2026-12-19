@@ -206,10 +206,151 @@ begin
   );
 
   if (select linked_issue from public.pull_requests where id = v_pull_request) is null then
-    raise exception 'Test 2c failed: a refresh with no linked issue erased the stored one';
+    raise exception 'Test 2c failed: a refresh whose issue read failed erased the stored one';
   end if;
 
-  raise notice 'ok: the linked issue is recorded with the pull request and survives a refresh';
+  -- 2d: GitHub confirmed the pull request no longer closes an issue, so the
+  -- stored summary must go rather than be resurrected by the next cache hit.
+  perform public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', false,
+      'is_public', true,
+      'last_synced_at', '2026-12-14T17:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T17:00:00Z',
+      'linked_issue', null,
+      'linked_issue_state', 'absent'
+    )
+  );
+
+  if (select linked_issue from public.pull_requests where id = v_pull_request) is not null then
+    raise exception 'Test 2d failed: a confirmed absence kept the removed issue';
+  end if;
+
+  -- 2e: a later read that does find an issue records it again.
+  perform public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', false,
+      'is_public', true,
+      'last_synced_at', '2026-12-14T18:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T18:00:00Z',
+      'linked_issue', jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed'),
+      'linked_issue_state', 'present'
+    )
+  );
+
+  if (select linked_issue from public.pull_requests where id = v_pull_request)
+      <> jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
+    raise exception 'Test 2e failed: a present issue was not recorded after a confirmed absence';
+  end if;
+
+  -- 2f: a failed read after that keeps what 2e recorded.
+  perform public.record_github_evidence(
+    '00000000-0000-0000-0000-0000000000e1'::uuid,
+    jsonb_build_object(
+      'github_repo_id', 771001,
+      'full_name', 'example/public-repo',
+      'html_url', 'https://github.com/example/public-repo',
+      'is_archived', false,
+      'is_public', true,
+      'last_synced_at', '2026-12-14T19:00:00Z'
+    ),
+    jsonb_build_object(
+      'github_pr_id', 990001,
+      'number', 7,
+      'title', 'Add the evidence writer (renamed)',
+      'html_url', 'https://github.com/example/public-repo/pull/7',
+      'author_github_user_id', 42,
+      'state', 'open',
+      'merged_at', null,
+      'closed_at', null,
+      'merge_commit_sha', null,
+      'last_synced_at', '2026-12-14T19:00:00Z',
+      'linked_issue_state', 'unknown'
+    )
+  );
+
+  if (select linked_issue from public.pull_requests where id = v_pull_request)
+      <> jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed') then
+    raise exception 'Test 2f failed: an unknown issue read changed the stored issue';
+  end if;
+
+  raise notice 'ok: the linked issue is recorded, survives a failed read, and is cleared only when GitHub confirms it is gone';
+end $$;
+
+-- A linked issue state that is neither of the three is refused, and a present
+-- state that carries no issue is refused rather than stored as a silent clear.
+do $$
+declare
+  v_repository jsonb := jsonb_build_object(
+    'github_repo_id', 771002,
+    'full_name', 'example/other-public-repo',
+    'html_url', 'https://github.com/example/other-public-repo',
+    'is_archived', false,
+    'is_public', true,
+    'last_synced_at', '2026-12-14T20:00:00Z'
+  );
+  v_pull_request jsonb := jsonb_build_object(
+    'github_pr_id', 990002,
+    'number', 8,
+    'title', 'Refuse a bad linked issue state',
+    'html_url', 'https://github.com/example/other-public-repo/pull/8',
+    'author_github_user_id', 42,
+    'state', 'open',
+    'merged_at', null,
+    'closed_at', null,
+    'merge_commit_sha', null,
+    'last_synced_at', '2026-12-14T20:00:00Z',
+    'linked_issue_state', 'maybe'
+  );
+begin
+  begin
+    perform public.record_github_evidence(
+      '00000000-0000-0000-0000-0000000000e1'::uuid, v_repository, v_pull_request);
+    raise exception 'Test 2g failed: an unknown linked issue state was accepted';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
+  v_pull_request := jsonb_set(v_pull_request, '{linked_issue_state}', '"present"');
+  begin
+    perform public.record_github_evidence(
+      '00000000-0000-0000-0000-0000000000e1'::uuid, v_repository, v_pull_request);
+    raise exception 'Test 2h failed: a present state with no issue was accepted';
+  exception when sqlstate '22023' then
+    null;
+  end;
+
+  raise notice 'ok: a linked issue state outside the three is refused, and present without an issue is refused';
 end $$;
 
 -- A pull request that cannot be recorded leaves no repository behind.

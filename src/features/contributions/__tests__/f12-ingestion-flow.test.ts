@@ -215,7 +215,8 @@ async function testAuthorizedLearner() {
 async function testFreshLookupStoresLinkedIssue() {
   const learner = fakeLearner(null);
   const admin = fakeAdmin(true);
-  const written: Array<{ linkedIssue: unknown }> = [];
+  const written: Array<{ linkedIssue: { status: string; issue?: unknown } }> =
+    [];
 
   const resolvedRow = {
     repository: {
@@ -245,10 +246,10 @@ async function testFreshLookupStoresLinkedIssue() {
     reference: REF,
     resolve: async () => ({
       pullRequest: resolvedRow,
-      linkedIssue: LINKED_ISSUE,
+      linkedIssue: { status: "present", issue: LINKED_ISSUE },
     }),
     record: async (_row, _actorId, linkedIssue) => {
-      written.push({ linkedIssue });
+      written.push({ linkedIssue: linkedIssue ?? { status: "missing" } });
       return {
         pullRequestId: "44444444-4444-4444-4444-444444444444",
         repositoryId: REPOSITORY.id,
@@ -257,8 +258,10 @@ async function testFreshLookupStoresLinkedIssue() {
   });
 
   assert(
-    written.length === 1 && written[0].linkedIssue === LINKED_ISSUE,
-    "a fresh lookup hands the linked issue to the writer, so it is stored with the pull request",
+    written.length === 1 &&
+      written[0]?.linkedIssue.status === "present" &&
+      written[0]?.linkedIssue.issue === LINKED_ISSUE,
+    "a fresh lookup hands the linked issue to the writer as present, so it is stored with the pull request",
   );
   assert(
     outcome.kind === "recorded" &&
@@ -267,10 +270,69 @@ async function testFreshLookupStoresLinkedIssue() {
   );
 }
 
+// A confirmed absence and a failed read are different answers: only the first
+// may clear what is stored, so each has to reach the writer as its own state.
+async function testAbsenceAndFailedReadReachTheWriter() {
+  const resolvedRow = {
+    repository: {
+      githubRepoId: REPOSITORY.github_repo_id,
+      fullName: REPOSITORY.full_name,
+      htmlUrl: REPOSITORY.html_url,
+      isArchived: false,
+      isPublic: true,
+    },
+    githubPrId: 1748293011,
+    number: 47,
+    title: "chore(05): sync module/05 with development",
+    htmlUrl:
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/47",
+    authorGithubUserId: 4242,
+    authorLogin: "student-one",
+    state: "open" as const,
+    mergedAt: null,
+    closedAt: null,
+    mergeCommitSha: null,
+  };
+
+  for (const state of ["absent", "unknown"] as const) {
+    const learner = fakeLearner(null);
+    const admin = fakeAdmin(true);
+    const written: Array<{ status: string }> = [];
+
+    const outcome = await recordPullRequest({
+      supabase: learner.client,
+      admin: admin.client,
+      actorId: "33333333-3333-3333-3333-333333333333",
+      reference: REF,
+      resolve: async () => ({
+        pullRequest: resolvedRow,
+        linkedIssue: { status: state },
+      }),
+      record: async (_row, _actorId, linkedIssue) => {
+        written.push({ status: linkedIssue?.status ?? "missing" });
+        return {
+          pullRequestId: "44444444-4444-4444-4444-444444444444",
+          repositoryId: REPOSITORY.id,
+        };
+      },
+    });
+
+    assert(
+      written.length === 1 && written[0].status === state,
+      `a ${state} linked issue read reaches the writer as ${state}`,
+    );
+    assert(
+      outcome.kind === "recorded" && outcome.linkedIssue === null,
+      `a ${state} linked issue read reports no issue to the caller`,
+    );
+  }
+}
+
 async function main() {
   await testCacheExpiry();
   await testAuthorizedLearner();
   await testFreshLookupStoresLinkedIssue();
+  await testAbsenceAndFailedReadReachTheWriter();
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {
