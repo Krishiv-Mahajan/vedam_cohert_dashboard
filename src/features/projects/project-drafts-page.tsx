@@ -267,7 +267,7 @@ export async function ProjectDraftsPage({
                 </p>
               )}
               <ProjectDraftForm
-                key={`${formId}:${draft?.updated_at ?? ""}`}
+                key={draft ? `${draft.id}:${draft.updated_at}` : "new"}
                 id={formId}
                 draft={draft}
                 cohorts={cohorts}
