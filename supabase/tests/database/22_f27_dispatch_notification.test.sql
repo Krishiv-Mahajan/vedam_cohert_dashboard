@@ -311,6 +311,9 @@ begin
 
   v_notif_id := (v_dispatched->>'notification_id')::uuid;
 
+  reset role;
+  reset request.jwt.claims;
+
   select count(*)::integer into v_delivery_count
   from public.notification_recipients nr
   join public.notification_deliveries nd on nd.recipient_id = nr.id
@@ -321,9 +324,6 @@ begin
   if v_delivery_count <> 2 then
     raise exception 'Expected 2 in_app deliveries (active + paused), got %', v_delivery_count;
   end if;
-
-  reset role;
-  reset request.jwt.claims;
 end $$;
 
 select pass('all_enrolled delivers in_app notifications to both active and paused learners');
@@ -369,8 +369,8 @@ begin
   insert into public.cohort_tracks (id, cohort_id, track_id, status)
   values (v_cohort_track_id, v_cohort_id, v_track_id, 'open');
 
-  insert into public.pods (id, cohort_id, cohort_track_id, code, name, status)
-  values (v_pod_id, v_cohort_id, v_cohort_track_id, 'f27_r9_pod', 'F27 R9 Pod', 'active');
+  insert into public.pods (id, cohort_id, cohort_track_id, name, status)
+  values (v_pod_id, v_cohort_id, v_cohort_track_id, 'F27 R9 Pod', 'active');
 
   insert into public.role_grants (
     user_id, role, scope_type, scope_id, reason, status,
