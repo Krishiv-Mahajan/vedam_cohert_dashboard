@@ -171,6 +171,7 @@ begin
       'merge_commit_sha', null,
       'last_synced_at', '2026-12-14T15:00:00Z',
       'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open'),
+      'linked_issue_number', 12,
       'linked_issue_state', 'present'
     )
   );
@@ -265,6 +266,7 @@ begin
       'merge_commit_sha', null,
       'last_synced_at', '2026-12-14T18:00:00Z',
       'linked_issue', jsonb_build_object('number', 14, 'title', 'Second issue', 'state', 'closed'),
+      'linked_issue_number', 14,
       'linked_issue_state', 'present'
     )
   );
@@ -306,6 +308,79 @@ begin
   end if;
 
   raise notice 'ok: the linked issue is recorded, survives a failed read, and is cleared only when GitHub confirms it is gone';
+end $$;
+
+-- Two requests can be in flight at once, and the slower one carries what GitHub
+-- said earlier. An older observation never overwrites newer evidence, and the
+-- stale submission still answers with the rows that stand.
+do $$
+declare
+  v_repository jsonb := jsonb_build_object(
+    'github_repo_id', 771005,
+    'full_name', 'example/out-of-order',
+    'html_url', 'https://github.com/example/out-of-order',
+    'is_archived', false,
+    'is_public', true,
+    'last_synced_at', '2026-12-15T10:00:02Z'
+  );
+  v_newer jsonb := jsonb_build_object(
+    'github_pr_id', 990005,
+    'number', 9,
+    'title', 'Newer read',
+    'html_url', 'https://github.com/example/out-of-order/pull/9',
+    'author_github_user_id', 42,
+    'state', 'open',
+    'merged_at', null,
+    'closed_at', null,
+    'merge_commit_sha', null,
+    'last_synced_at', '2026-12-15T10:00:02Z',
+    'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open'),
+    'linked_issue_number', 12,
+    'linked_issue_state', 'present'
+  );
+  v_older jsonb := jsonb_build_object(
+    'github_pr_id', 990005,
+    'number', 9,
+    'title', 'Older read',
+    'html_url', 'https://github.com/example/out-of-order/pull/9',
+    'author_github_user_id', 42,
+    'state', 'open',
+    'merged_at', null,
+    'closed_at', null,
+    'merge_commit_sha', null,
+    'last_synced_at', '2026-12-15T10:00:01Z',
+    'linked_issue', jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open'),
+    'linked_issue_number', 12,
+    'linked_issue_state', 'present'
+  );
+  v_newer_id uuid;
+  v_older_id uuid;
+begin
+  select pull_request_id into v_newer_id
+  from public.record_github_evidence('00000000-0000-0000-0000-0000000000e1'::uuid, v_repository, v_newer);
+
+  select pull_request_id into v_older_id
+  from public.record_github_evidence('00000000-0000-0000-0000-0000000000e1'::uuid, v_repository, v_older);
+
+  if v_older_id is distinct from v_newer_id then
+    raise exception 'Test 3 failed: a stale submission created or returned a different row';
+  end if;
+
+  if (select title from public.pull_requests where id = v_newer_id) <> 'Newer read' then
+    raise exception 'Test 3 failed: an older observation overwrote newer evidence';
+  end if;
+
+  if (select last_synced_at from public.pull_requests where id = v_newer_id)
+      <> '2026-12-15T10:00:02Z'::timestamptz then
+    raise exception 'Test 3 failed: the observation time went backwards';
+  end if;
+
+  if (select linked_issue from public.pull_requests where id = v_newer_id)
+      is distinct from jsonb_build_object('number', 12, 'title', 'Fix the export', 'state', 'open') then
+    raise exception 'Test 3 failed: the linked issue was changed by an older observation';
+  end if;
+
+  raise notice 'ok: an older observation does not overwrite newer evidence, and the stale submission returns the current row';
 end $$;
 
 -- A linked issue state that is neither of the three is refused, and a present

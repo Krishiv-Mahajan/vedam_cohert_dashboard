@@ -63,6 +63,9 @@ export async function resolvePullRequest(
     // The read failed, so nothing was learned about the issue. Ingestion still
     // succeeds: the pull request is the evidence and the issue is context. The
     // unknown state keeps whatever was stored rather than clearing it.
-    return { pullRequest, linkedIssue: { status: "unknown" } };
+    return {
+      pullRequest,
+      linkedIssue: { status: "unknown", number: issueNumber },
+    };
   }
 }

@@ -27,13 +27,15 @@ export interface LinkedIssueSummary {
  *
  * `present` carries the issue GitHub returned. `absent` is a confirmed answer:
  * the pull request names no issue, or the number it names is not an issue.
- * `unknown` is a read that failed, so nothing was learned and the stored value
- * must be left as it was rather than cleared on a bad guess.
+ * `unknown` is a read that failed, so nothing was learned about the issue
+ * itself. It still carries the number the pull request body named, because a
+ * body that now points at #14 has stopped referring to a stored summary of #12
+ * even when the #14 fetch failed.
  */
 export type LinkedIssueEvidence =
   | { status: "present"; issue: LinkedIssueSummary }
   | { status: "absent" }
-  | { status: "unknown" };
+  | { status: "unknown"; number: number | null };
 
 interface GitHubIssuePayload {
   number?: unknown;

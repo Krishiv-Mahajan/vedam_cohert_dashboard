@@ -51,6 +51,8 @@ function row(minutesAgo: number) {
     closed_at: "2026-12-13T19:30:00Z",
     merge_commit_sha: "abc123",
     linked_issue: LINKED_ISSUE,
+    linked_issue_number: LINKED_ISSUE.number,
+    linked_issue_state: "present",
     last_synced_at: new Date(
       NOW.getTime() - minutesAgo * 60 * 1000,
     ).toISOString(),
@@ -306,7 +308,7 @@ async function testAbsenceAndFailedReadReachTheWriter() {
       reference: REF,
       resolve: async () => ({
         pullRequest: resolvedRow,
-        linkedIssue: { status: state },
+        linkedIssue: { status: state, number: state === "unknown" ? 14 : null },
       }),
       record: async (_row, _actorId, linkedIssue) => {
         written.push({ status: linkedIssue?.status ?? "missing" });
@@ -328,11 +330,52 @@ async function testAbsenceAndFailedReadReachTheWriter() {
   }
 }
 
+// A failed lookup for the issue the pull request now names must not leave the
+// previous issue looking current: the fresh answer is empty, and so is the next
+// cache hit, even though the older summary is still on the row.
+async function testChangedReferenceWithFailedLookup() {
+  const previous = row(2);
+  const learner = fakeLearner({
+    ...previous,
+    linked_issue: { number: 12, title: "Fix the export", state: "open" },
+    linked_issue_number: 14,
+    linked_issue_state: "unknown",
+  });
+  const admin = fakeAdmin(true);
+
+  const outcome = await recordPullRequest({
+    supabase: learner.client,
+    admin: admin.client,
+    actorId: "33333333-3333-3333-3333-333333333333",
+    reference: REF,
+  });
+
+  assert(
+    outcome.kind === "cached" && outcome.linkedIssue === null,
+    "a cache hit after a failed lookup for a new issue reference reports no issue",
+  );
+  assert(
+    learner.writes.length === 0,
+    "that cache hit still writes nothing, so the stored summary is left as history",
+  );
+
+  const stored = await findRecentPullRequestRecord(
+    learner.client,
+    REF,
+    new Date(),
+  );
+  assert(
+    stored !== null && stored.linkedIssue === null,
+    "the stored summary is not returned while the row is in the unknown state",
+  );
+}
+
 async function main() {
   await testCacheExpiry();
   await testAuthorizedLearner();
   await testFreshLookupStoresLinkedIssue();
   await testAbsenceAndFailedReadReachTheWriter();
+  await testChangedReferenceWithFailedLookup();
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {

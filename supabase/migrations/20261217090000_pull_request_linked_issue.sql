@@ -7,10 +7,25 @@
 -- pasted. Storing it makes a cached answer and a fresh read say the same thing.
 
 alter table public.pull_requests
-  add column linked_issue jsonb;
+  add column linked_issue jsonb,
+  add column linked_issue_number integer,
+  add column linked_issue_state text;
 
 comment on column public.pull_requests.linked_issue is
   'The issue the pull request closes, as GitHub reported it: number, title and state. Null when the pull request names none, including after a refresh confirmed the reference was removed.';
+
+comment on column public.pull_requests.linked_issue_number is
+  'The issue number the pull request body currently names, whether or not the issue read succeeded. Null when the body names none.';
+
+comment on column public.pull_requests.linked_issue_state is
+  'What the last read established about the issue: present, absent, or unknown when the issue read failed. A stored summary is only current while this is present.';
+
+alter table public.pull_requests
+  add constraint pull_requests_linked_issue_state_check
+  check (
+    linked_issue_state is null
+    or linked_issue_state in ('present', 'absent', 'unknown')
+  );
 
 alter table public.pull_requests
   add constraint pull_requests_linked_issue_shape
@@ -36,10 +51,14 @@ set search_path = ''
 as $$
 declare
   v_synced_at timestamptz := coalesce((p_repository->>'last_synced_at')::timestamptz, now());
+  -- The pull request carries its own observation time: it is the moment its
+  -- facts were read, and it decides whether this write is newer than the row.
+  v_pull_request_synced_at timestamptz := coalesce((p_pull_request->>'last_synced_at')::timestamptz, v_synced_at);
   v_repository uuid;
   v_pull_request uuid;
   v_linked_issue jsonb;
   v_issue_state text;
+  v_issue_number integer;
 begin
   if p_repository is null or p_pull_request is null then
     raise exception 'Both a repository and a pull request are required'
@@ -69,8 +88,15 @@ begin
     else null
   end;
 
+  v_issue_number := nullif(p_pull_request->>'linked_issue_number', '')::integer;
+
   if v_issue_state = 'present' and v_linked_issue is null then
     raise exception 'A present linked issue must carry the issue itself'
+      using errcode = '22023';
+  end if;
+
+  if v_issue_state = 'present' and v_issue_number is null then
+    raise exception 'A present linked issue must carry the number it belongs to'
       using errcode = '22023';
   end if;
 
@@ -94,12 +120,21 @@ begin
         is_archived = excluded.is_archived,
         is_public = excluded.is_public,
         last_synced_at = excluded.last_synced_at
+    where excluded.last_synced_at >= coalesce(public.repositories.last_synced_at, '-infinity'::timestamptz)
   returning id into v_repository;
+
+  -- A write older than what is stored loses, and the caller still gets the
+  -- rows that stand so a stale submission answers with the current evidence.
+  if v_repository is null then
+    select id into v_repository from public.repositories
+    where github_repo_id = (p_repository->>'github_repo_id')::bigint;
+  end if;
 
   insert into public.pull_requests (
     repository_id, github_pr_id, number, title, html_url,
     author_github_user_id, state, merged_at, closed_at, merge_commit_sha,
-    sync_status, last_synced_at, last_sync_error, linked_issue
+    sync_status, last_synced_at, last_sync_error, linked_issue,
+    linked_issue_number, linked_issue_state
   )
   values (
     v_repository,
@@ -113,9 +148,11 @@ begin
     nullif(p_pull_request->>'closed_at', '')::timestamptz,
     nullif(p_pull_request->>'merge_commit_sha', ''),
     'ok',
-    v_synced_at,
+    v_pull_request_synced_at,
     null,
-    v_linked_issue
+    v_linked_issue,
+    case when v_issue_state = 'absent' then null else v_issue_number end,
+    v_issue_state
   )
   on conflict (github_pr_id) do update
     set repository_id = excluded.repository_id,
@@ -132,8 +169,22 @@ begin
           when 'present' then v_linked_issue
           when 'absent' then null
           else public.pull_requests.linked_issue
-        end
+        end,
+        linked_issue_number = case v_issue_state
+          when 'absent' then null
+          else coalesce(v_issue_number, public.pull_requests.linked_issue_number)
+        end,
+        linked_issue_state = v_issue_state
+    -- An older observation never overwrites newer evidence. Two requests can be
+    -- in flight at once and the slower one can carry what GitHub said earlier.
+    -- An equal timestamp is the same observation moment, so it is applied.
+    where excluded.last_synced_at >= coalesce(public.pull_requests.last_synced_at, '-infinity'::timestamptz)
   returning id into v_pull_request;
+
+  if v_pull_request is null then
+    select id into v_pull_request from public.pull_requests
+    where github_pr_id = (p_pull_request->>'github_pr_id')::bigint;
+  end if;
 
   return query select v_repository, v_pull_request;
 end;

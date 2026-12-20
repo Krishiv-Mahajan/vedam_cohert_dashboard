@@ -61,7 +61,7 @@ export function buildPullRequestUpsert(
   repositoryId: string,
   syncedAt: string,
   mode: UpsertMode = "insert",
-  linkedIssue: LinkedIssueEvidence = { status: "unknown" },
+  linkedIssue: LinkedIssueEvidence = { status: "unknown", number: null },
 ): PullRequestEvidencePayload {
   const payload: PullRequestEvidencePayload = {
     repository_id: repositoryId,
@@ -92,8 +92,15 @@ export function buildPullRequestUpsert(
       title: linkedIssue.issue.title,
       state: linkedIssue.issue.state,
     };
+    payload.linked_issue_number = linkedIssue.issue.number;
   } else if (linkedIssue.status === "absent") {
     payload.linked_issue = null;
+    payload.linked_issue_number = null;
+  } else {
+    // A failed read says nothing about the issue, but it does say which issue
+    // the pull request now points at. Storing that number is what stops a later
+    // cache hit from reporting the previous issue as the current one.
+    payload.linked_issue_number = linkedIssue.number;
   }
 
   payload.linked_issue_state = linkedIssue.status;

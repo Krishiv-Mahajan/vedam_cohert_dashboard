@@ -4938,6 +4938,8 @@ export type Database = {
           last_sync_error: string | null;
           last_synced_at: string | null;
           linked_issue: Json | null;
+          linked_issue_number: number | null;
+          linked_issue_state: string | null;
           merge_commit_sha: string | null;
           merged_at: string | null;
           number: number;
@@ -4958,6 +4960,8 @@ export type Database = {
           last_sync_error?: string | null;
           last_synced_at?: string | null;
           linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number: number;
@@ -4977,6 +4981,8 @@ export type Database = {
           last_sync_error?: string | null;
           last_synced_at?: string | null;
           linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number?: number;

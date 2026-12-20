@@ -62,7 +62,7 @@ export async function findRecentPullRequestRecord(
   const { data: pullRequest, error: pullRequestError } = await supabase
     .from("pull_requests")
     .select(
-      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at, linked_issue",
+      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at, linked_issue, linked_issue_number, linked_issue_state",
     )
     .eq("repository_id", repository.id)
     .eq("number", ref.number)
@@ -101,8 +101,41 @@ export async function findRecentPullRequestRecord(
     pullRequestId: pullRequest.id,
     repositoryId: repository.id,
     resolved,
-    linkedIssue: toLinkedIssueSummary(pullRequest.linked_issue),
+    linkedIssue: currentLinkedIssue(pullRequest),
   };
+}
+
+/**
+ * The stored issue, but only while it is current.
+ *
+ * A stored summary describes the issue the last successful read saw. If that
+ * read failed, or the pull request now names a different issue, the summary is
+ * history rather than the answer, and a cache hit must not present it as though
+ * it were current.
+ */
+function currentLinkedIssue(row: {
+  linked_issue: unknown;
+  linked_issue_number: number | null;
+  linked_issue_state: string | null;
+}): LinkedIssueSummary | null {
+  if (row.linked_issue_state !== "present") {
+    return null;
+  }
+
+  const summary = toLinkedIssueSummary(row.linked_issue);
+
+  if (!summary) {
+    return null;
+  }
+
+  if (
+    row.linked_issue_number !== null &&
+    summary.number !== row.linked_issue_number
+  ) {
+    return null;
+  }
+
+  return summary;
 }
 
 /**

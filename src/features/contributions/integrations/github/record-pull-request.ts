@@ -86,11 +86,16 @@ export async function recordPullRequest(options: {
     };
   }
 
+  // The read starts now, so this is the moment the evidence describes. Passing
+  // it to the writer lets a slower, older request lose to a newer one instead of
+  // restoring what GitHub said a moment earlier.
+  const observedAt = new Date();
   const evidence = await resolve(reference);
   const upserted = await record(
     evidence.pullRequest,
     actorId,
     evidence.linkedIssue,
+    observedAt,
   );
 
   return {

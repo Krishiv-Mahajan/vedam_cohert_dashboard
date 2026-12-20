@@ -34,10 +34,14 @@ interface RecordedEvidence {
 export async function upsertPullRequest(
   row: ResolvedPullRequest,
   actorId: string,
-  linkedIssue: LinkedIssueEvidence = { status: "unknown" },
+  linkedIssue: LinkedIssueEvidence = { status: "unknown", number: null },
+  observedAt: Date = new Date(),
 ): Promise<UpsertedPullRequest> {
   const supabase = createAdminClient();
-  const syncedAt = new Date().toISOString();
+  // The observation time is when the read started, not when the write happens:
+  // two requests can be in flight and the slower one carries older facts, so the
+  // writer has to know which evidence it is holding.
+  const syncedAt = observedAt.toISOString();
 
   const pullRequestPayload = buildPullRequestUpsert(
     row,
