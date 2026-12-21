@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import {
   Upload,
@@ -13,11 +13,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { createImportJob } from "../actions/create-import-job";
-import type { ImportType } from "../types/imports";
+import type { SupportedImportType as ImportType } from "../types/imports";
 import {
   parseCSV,
   parseJSON,
-  computeChecksum,
   validateAndPreviewImport,
   type ParseImportResult,
 } from "../utils/import-parser";
@@ -56,12 +55,12 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   },
   sessions: {
     csv: `code,sequence,day_number,title,audience,status,objectives
-"S01",1,1,"Opening Cohort Keynote","cohort","scheduled","Align on 180-day expectations and graduation criteria"
-"S02",2,2,"Git Rebase and Branching Patterns","track","scheduled","Master collaborative branch workflows"
-"S03",3,3,"PostgreSQL RLS & Zero-Trust Security","cohort","scheduled","Enforce row-level security and command RPCs"`,
+"S01",1,1,"Opening Cohort Keynote","cohort","draft","Align on 180-day expectations and graduation criteria"
+"S02",2,2,"Git Rebase and Branching Patterns","cohort","draft","Master collaborative branch workflows"
+"S03",3,3,"PostgreSQL RLS & Zero-Trust Security","cohort","draft","Enforce row-level security and command RPCs"`,
     json: `[
-  { "code": "S01", "sequence": 1, "day_number": 1, "title": "Opening Keynote", "audience": "cohort", "status": "scheduled" },
-  { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "track", "status": "scheduled" }
+  { "code": "S01", "sequence": 1, "day_number": 1, "title": "Opening Keynote", "audience": "cohort", "status": "draft" },
+  { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "cohort", "status": "draft" }
 ]`,
   },
   inventory_plan: {
@@ -80,6 +79,7 @@ export function CreateImportDialog({
   canCreate,
 }: CreateImportDialogProps) {
   const router = useRouter();
+  const fieldId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,12 +126,11 @@ export function CreateImportDialog({
         return;
       }
 
-      const checksum = computeChecksum(rawContent);
       const res = validateAndPreviewImport({
         importType,
         rawRows: rows,
         existingKeys: new Set(), // Client-side quick preview
-        contentChecksum: checksum,
+        contentChecksum: "", // Authoritative checksum is computed on the server.
       });
 
       setPreviewResult(res);
@@ -203,11 +202,19 @@ export function CreateImportDialog({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${fieldId}-title`}
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
+          >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-zinc-900">
+                <h2
+                  id={`${fieldId}-title`}
+                  className="text-lg font-semibold text-zinc-900"
+                >
                   New Programme & Cohort Import
                 </h2>
                 <p className="text-xs text-zinc-500">
@@ -216,6 +223,7 @@ export function CreateImportDialog({
                 </p>
               </div>
               <button
+                aria-label="Close import dialog"
                 onClick={() => setIsOpen(false)}
                 className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
               >
@@ -224,7 +232,10 @@ export function CreateImportDialog({
             </div>
 
             {error && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+              >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -234,10 +245,14 @@ export function CreateImportDialog({
               {/* Target Cohort & Import Type */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-cohort`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Target Cohort *
                   </label>
                   <select
+                    id={`${fieldId}-cohort`}
                     value={cohortId}
                     onChange={(e) => setCohortId(e.target.value)}
                     className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
@@ -251,10 +266,14 @@ export function CreateImportDialog({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-type`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Import Type *
                   </label>
                   <select
+                    id={`${fieldId}-type`}
                     value={importType}
                     onChange={(e) => {
                       setImportType(e.target.value as ImportType);
@@ -270,8 +289,6 @@ export function CreateImportDialog({
                     <option value="inventory_plan">
                       Gift & Merchandise Proposals (inventory_plan)
                     </option>
-                    <option value="missions">Practical Missions</option>
-                    <option value="speakers">Guest Speakers</option>
                   </select>
                 </div>
               </div>
@@ -279,10 +296,14 @@ export function CreateImportDialog({
               {/* Source Reference & Format */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-source`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Source Reference (Filename / Google Sheet URL) *
                   </label>
                   <input
+                    id={`${fieldId}-source`}
                     type="text"
                     value={sourceReference}
                     onChange={(e) => setSourceReference(e.target.value)}
@@ -325,7 +346,10 @@ export function CreateImportDialog({
               {/* Raw Data Input & Template Action */}
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-content`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Content ({format.toUpperCase()}) *
                   </label>
                   <button
@@ -338,6 +362,7 @@ export function CreateImportDialog({
                   </button>
                 </div>
                 <textarea
+                  id={`${fieldId}-content`}
                   rows={8}
                   value={rawContent}
                   onChange={(e) => {

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { buildAuditSearchFilter } from "../utils/audit-search";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessAuditAdmin } from "../utils/admin-authorization";
 import {
@@ -148,10 +149,7 @@ export async function exportAuditTrail(
       query = query.lte("occurred_at", filters.endDate);
     }
     if (filters.searchQuery) {
-      const q = filters.searchQuery.trim();
-      query = query.or(
-        `action.ilike.%${q}%,entity_table.ilike.%${q}%,reason.ilike.%${q}%,entity_key.ilike.%${q}%`,
-      );
+      query = query.or(buildAuditSearchFilter(filters.searchQuery));
     }
 
     // Deterministic ordering: occurred_at DESC, id DESC
