@@ -1,32 +1,30 @@
--- Decision-to-policy association tests.
---
--- Run against a database with the migrations applied, two profiles, and an
--- active global governance grant for the approver:
---
---   psql "$DATABASE_URL" -v drafter=<uuid> -v approver=<uuid> \
---     -f supabase/tests/policy/decision_associations.sql
---
--- Everything runs in one transaction and is rolled back, so it leaves no
--- policy, version or resolved decision behind.
-
-\set ON_ERROR_STOP on
+-- Self-contained, rolled-back policy association regressions for npm run db:test.
 begin;
-
-select set_config('test.drafter', :'drafter', true);
-select set_config('test.approver', :'approver', true);
+create extension if not exists pgtap with schema extensions;
+select plan(1);
+insert into auth.users (id, email) values
+ ('33000000-0000-0000-0000-000000000001', 'association-drafter@example.test'),
+ ('33000000-0000-0000-0000-000000000002', 'association-approver@example.test'),
+ ('33000000-0000-0000-0000-000000000003', 'association-requester@example.test');
+insert into public.role_grants (user_id, role, scope_type, reason, requested_by, status, decided_by, decided_at)
+values
+ ('33000000-0000-0000-0000-000000000001', 'governance', 'global', 'Synthetic association test', '33000000-0000-0000-0000-000000000003', 'active', '33000000-0000-0000-0000-000000000002', now()),
+ ('33000000-0000-0000-0000-000000000002', 'governance', 'global', 'Synthetic association test', '33000000-0000-0000-0000-000000000003', 'active', '33000000-0000-0000-0000-000000000001', now());
+-- Isolate canonical keys and decisions from seed state within this transaction.
+update public.policies set key = key || '_association_fixture' where key in ('inventory_planning', 'reservation_terms', 'github_access', 'repository_eligibility', 'contribution_awards');
+update public.policy_decisions set status = 'open', resolved_by = null, resolved_by_version_id = null, resolved_at = null
+where code in ('D01', 'D02', 'D05', 'D06', 'D08', 'D11');
 
 do $$
 declare
-  v_drafter uuid := nullif(current_setting('test.drafter', true), '')::uuid;
-  v_approver uuid := nullif(current_setting('test.approver', true), '')::uuid;
+  v_drafter uuid := '33000000-0000-0000-0000-000000000001';
+  v_approver uuid := '33000000-0000-0000-0000-000000000002';
   v_map record;
   v_policy uuid;
   v_version uuid;
   v_failed boolean;
 begin
-  if v_drafter is null or v_approver is null then
-    raise exception 'Pass -v drafter and -v approver';
-  end if;
+
 
   -- One policy per associated decision, created once and reused below.
   for v_map in
@@ -78,7 +76,7 @@ begin
 
     v_failed := false;
     begin
-      perform set_config('request.jwt.claim.sub', v_approver::text, true);
+      perform set_config('request.jwt.claims', jsonb_build_object('sub', v_approver, 'role', 'authenticated')::text, true);
       perform public.approve_policy_version(v_version, now(), array[v_map.code]);
     exception when others then
       v_failed := true;
@@ -115,7 +113,7 @@ begin
     )
     returning id into v_version;
 
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_approver, 'role', 'authenticated')::text, true);
     perform public.approve_policy_version(v_version, now(), array[v_map.code]);
 
     if (select status from public.policy_decisions where code = v_map.code) <> 'resolved' then
@@ -140,7 +138,7 @@ begin
 
   v_failed := false;
   begin
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_approver, 'role', 'authenticated')::text, true);
     perform public.approve_policy_version(v_version, now(), array['D11']);
   exception when others then
     v_failed := true;
@@ -164,7 +162,7 @@ begin
 
   v_failed := false;
   begin
-    perform set_config('request.jwt.claim.sub', v_approver::text, true);
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', v_approver, 'role', 'authenticated')::text, true);
     perform public.approve_policy_version(v_version, now(), array[]::text[]);
   exception when others then
     v_failed := true;
@@ -206,7 +204,7 @@ begin
 
     v_failed := false;
     begin
-      perform set_config('request.jwt.claim.sub', v_approver::text, true);
+      perform set_config('request.jwt.claims', jsonb_build_object('sub', v_approver, 'role', 'authenticated')::text, true);
       perform public.approve_policy_version(v_version, now(), array[v_map.code]);
     exception when others then
       v_failed := true;
@@ -221,4 +219,6 @@ begin
   raise notice 'ok: D01 and D06 refuse a null or wrong-typed value like the new four do';
 end $$;
 
+select pass('Decision associations reject hollow/wrong-policy/self-approved versions and resolve valid independent approvals');
+select * from finish();
 rollback;
