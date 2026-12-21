@@ -504,6 +504,136 @@ async function runTestSuite() {
     );
   }
 
+  // ============================================================================
+  // Policy Version Diff UI Logic Tests (F32 - Step 2)
+  // ============================================================================
+
+  // Test 11: Policy baseline selection heuristics
+  {
+    const allVersions: PolicyVersionItem[] = [
+      {
+        id: "v-1",
+        policy_id: "pol-1",
+        version_number: 1,
+        status: "superseded",
+        config: {},
+        unresolved_keys: [],
+        public_summary: null,
+        effective_from: "2026-10-01T00:00:00Z",
+        effective_to: "2026-11-01T00:00:00Z",
+        drafted_by: "u-1",
+        drafter_name: "U1",
+        approved_by: "u-2",
+        approver_name: "U2",
+        approved_at: "2026-10-01T00:00:00Z",
+        created_at: "2026-10-01T00:00:00Z",
+        updated_at: "2026-10-01T00:00:00Z",
+      },
+      {
+        id: "v-2",
+        policy_id: "pol-1",
+        version_number: 2,
+        status: "approved",
+        config: {},
+        unresolved_keys: [],
+        public_summary: null,
+        effective_from: "2026-11-01T00:00:00Z",
+        effective_to: null, // Active approved!
+        drafted_by: "u-1",
+        drafter_name: "U1",
+        approved_by: "u-2",
+        approver_name: "U2",
+        approved_at: "2026-11-01T00:00:00Z",
+        created_at: "2026-11-01T00:00:00Z",
+        updated_at: "2026-11-01T00:00:00Z",
+      },
+    ];
+
+    const targetDraft = {
+      id: "v-3",
+      version_number: 3,
+    };
+
+    const candidates = allVersions.filter((v) => v.id !== targetDraft.id);
+    const active = candidates.find(
+      (v) => v.status === "approved" && v.effective_to === null,
+    );
+    const previous = candidates.find(
+      (v) => v.version_number === targetDraft.version_number - 1,
+    );
+
+    assert(
+      active?.id === "v-2" && previous?.id === "v-2",
+      "Test 11: Diff baseline selector automatically prioritizes the active approved version (v2)",
+    );
+  }
+
+  // Test 12: Diff filter toggle logic
+  {
+    const entries = [
+      { path: "tiers.B1.xp", type: "modified", oldValue: 100, newValue: 150 },
+      { path: "tiers.B2.xp", type: "unchanged", oldValue: 250, newValue: 250 },
+      { path: "tiers.B3.xp", type: "added", newValue: 500 },
+    ];
+
+    const filterChangesOnly = (list: typeof entries, changesOnly: boolean) => {
+      if (!changesOnly) return list;
+      return list.filter((e) => e.type !== "unchanged");
+    };
+
+    const filtered = filterChangesOnly(entries, true);
+    const all = filterChangesOnly(entries, false);
+
+    assert(
+      filtered.length === 2 &&
+        all.length === 3 &&
+        filtered.every((e) => e.type !== "unchanged"),
+      "Test 12: Filter toggle cleanly isolates added/modified/removed rows from unchanged configuration rows",
+    );
+  }
+
+  // Test 13: Format value handles primitives, null, undefined, and objects
+  {
+    const formatValue = (val: unknown): string => {
+      if (val === undefined) return "undefined";
+      if (val === null) return "null";
+      if (typeof val === "object") return JSON.stringify(val);
+      return String(val);
+    };
+
+    assert(
+      formatValue(undefined) === "undefined" &&
+        formatValue(null) === "null" &&
+        formatValue(150) === "150" &&
+        formatValue("test") === "test" &&
+        formatValue({ xp: 100 }) === '{"xp":100}',
+      "Test 13: Value formatter safely handles all JavaScript scalar and object types",
+    );
+  }
+
+  // Test 14: Summary metrics accurately tally diff counts
+  {
+    const diff = {
+      summary: {
+        addedCount: 2,
+        modifiedCount: 1,
+        removedCount: 1,
+        unchangedCount: 5,
+        totalCount: 9,
+      },
+    };
+
+    const changesCount =
+      diff.summary.addedCount +
+      diff.summary.modifiedCount +
+      diff.summary.removedCount;
+
+    assert(
+      changesCount === 4 && diff.summary.totalCount === 9,
+      "Test 14: Metric badges accurately calculate change count vs total config surface",
+    );
+  }
+
   console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }

@@ -12,6 +12,7 @@ import {
 import type { ImportJobItem } from "../types/imports";
 import { ImportJobCard } from "./import-job-card";
 import { CreateImportDialog } from "./create-import-dialog";
+import { EmptyState } from "@/components/shared/EmptyState";
 
 interface CohortSummary {
   id: string;
@@ -232,17 +233,15 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
       {/* Import Jobs List */}
       <div className="space-y-3">
         {filteredJobs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 p-12 text-center">
-            <FileSpreadsheet className="mx-auto h-10 w-10 text-zinc-400" />
-            <h3 className="mt-3 text-sm font-semibold text-zinc-900">
-              No import jobs found
-            </h3>
-            <p className="mx-auto mt-1 max-w-sm text-xs text-zinc-500">
-              {jobs.length === 0
+          <EmptyState
+            icon={FileSpreadsheet}
+            title="No import jobs found"
+            description={
+              jobs.length === 0
                 ? "No programme or cohort import jobs have been staged yet. Click 'New Import' to start."
-                : "No import jobs match the selected filter criteria."}
-            </p>
-          </div>
+                : "No import jobs match the selected filter criteria."
+            }
+          />
         ) : (
           filteredJobs.map((job) => <ImportJobCard key={job.id} job={job} />)
         )}

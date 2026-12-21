@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import type {
   ImportJobDetail,
   ImportJobItem,
@@ -54,6 +56,15 @@ export async function getImportJobDetail(
       data: { user },
     } = await supabase.auth.getUser();
 
+    if (!user) {
+      return null;
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessImportsAdmin(authResult)) {
+      return null;
+    }
+
     // 1. Fetch import job
     const { data: jobData, error: jobError } = await supabase
       .from("import_jobs")
@@ -88,6 +99,10 @@ export async function getImportJobDetail(
     }
 
     const row = jobData as unknown as ImportJobDetailRow;
+
+    if (row.cohort_id && !canAccessImportsAdmin(authResult, row.cohort_id)) {
+      return null;
+    }
 
     // 2. Fetch staged rows
     const { data: rowsData, error: rowsError } = await supabase

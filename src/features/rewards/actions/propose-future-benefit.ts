@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessRewardsAdmin } from "@/features/administration/utils/admin-authorization";
 import {
   ProposeFutureBenefitSchema,
   type ProposeFutureBenefitInput,
@@ -36,6 +38,15 @@ export async function proposeFutureBenefit(
       return { success: false, error: "Authentication required" };
     }
 
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessRewardsAdmin(authResult)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only rewards custodians or finance leads can propose future benefits.",
+      };
+    }
+
     const { data, error } = await supabase.rpc("propose_future_benefit", {
       p_name: parsed.data.name,
       p_description: parsed.data.description || "",
@@ -46,7 +57,16 @@ export async function proposeFutureBenefit(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      if (error.code === "42501")
+        return {
+          success: false,
+          error: "Rewards or finance access is required.",
+        };
+      return {
+        success: false,
+        error:
+          "The benefit proposal could not be saved. Review the current benefit and its inputs.",
+      };
     }
 
     revalidatePath("/rewards");
@@ -57,9 +77,11 @@ export async function proposeFutureBenefit(
       variantId:
         typeof result?.variant_id === "string" ? result.variant_id : undefined,
     };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to propose future benefit";
-    return { success: false, error: message };
+  } catch {
+    return {
+      success: false,
+      error:
+        "The benefit proposal could not be confirmed. Refresh before retrying.",
+    };
   }
 }

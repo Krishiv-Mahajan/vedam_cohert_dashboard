@@ -1,16 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import {
-  User,
-  ArrowLeft,
-  Layers,
-  Scale,
-  GraduationCap,
-  FileSpreadsheet,
-} from "lucide-react";
+import { AdminSubNav } from "@/components/layout";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -20,6 +11,8 @@ import {
   RoleGrantsInbox,
   APP_ROLES,
   GRANT_SCOPE_TYPES,
+  canAccessRolesAdmin,
+  getAdminSubNavCapabilities,
   type AppRole,
   type GrantScopeType,
 } from "@/features/administration";
@@ -55,6 +48,10 @@ export default async function SettingsRolesPage({
 
   // 1. Evaluate user authorization & staff roles
   const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessRolesAdmin(authResult)) {
+    redirect("/access-denied");
+  }
+
   const isGovernance = authResult.activeRoles.some(
     (r) => r.role === "governance",
   );
@@ -62,6 +59,7 @@ export default async function SettingsRolesPage({
     (r) => r.role === "platform_admin",
   );
   const isGovOrAdmin = isGovernance || isPlatformAdmin;
+  const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Parse query parameters
   const resolvedParams = await searchParams;
@@ -110,90 +108,20 @@ export default async function SettingsRolesPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Roles & Access Desk (A08)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/welcome"
-              className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-purple-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Dashboard</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Navigation Breadcrumb / Settings Navigation */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
-              Scoped Roles & Access Control
-            </h1>
-            <p className="mt-1 text-xs text-gray-500">
-              Audit staff permissions, review two-person role requests, and
-              manage access revocations.
-            </p>
-          </div>
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/settings/profile"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <User className="h-3.5 w-3.5 text-gray-500" />
-              <span>Personal Profile</span>
-            </Link>
-            <Link
-              href="/settings/policies"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Scale className="h-3.5 w-3.5 text-gray-500" />
-              <span>Policies &amp; Governance</span>
-            </Link>
-            <Link
-              href="/approvals"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Layers className="h-3.5 w-3.5 text-gray-500" />
-              <span>Operational Approvals</span>
-            </Link>
-            <Link
-              href="/settings/cohorts"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <GraduationCap className="h-3.5 w-3.5 text-gray-500" />
-              <span>Cohorts</span>
-            </Link>
-            <Link
-              href="/settings/imports"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-gray-500" />
-              <span>Imports</span>
-            </Link>
-          </div>
+        {/* Header Title */}
+        <div className="mb-6">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Scoped Roles & Access Control
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Audit staff permissions, review two-person role requests, and manage
+            access revocations.
+          </p>
         </div>
 
         {/* Non-Admin Notice if applicable */}

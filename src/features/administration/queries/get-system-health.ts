@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import type { SystemHealthReport } from "../types/system";
 
 /**
@@ -12,6 +14,41 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
   let storageBucketsStatus: "healthy" | "degraded" | "unavailable" = "healthy";
 
   const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      isDatabaseConnected: false,
+      databaseLatencyMs: 0,
+      isAuthHealthy: false,
+      storageBucketsStatus: "unavailable",
+      governanceStatus: {
+        totalDecisions: 12,
+        resolvedCount: 0,
+        openCount: 12,
+      },
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessSystemAdmin(authResult)) {
+    return {
+      isDatabaseConnected: false,
+      databaseLatencyMs: 0,
+      isAuthHealthy: false,
+      storageBucketsStatus: "unavailable",
+      governanceStatus: {
+        totalDecisions: 12,
+        resolvedCount: 0,
+        openCount: 12,
+      },
+      timestamp: new Date().toISOString(),
+    };
+  }
 
   // 1. Check database connectivity & latency
   try {

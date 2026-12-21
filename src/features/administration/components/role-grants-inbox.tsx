@@ -12,10 +12,13 @@ import {
   Info,
   Inbox,
   RefreshCw,
+  UserPlus,
 } from "lucide-react";
 import { RoleGrantCard } from "./role-grant-card";
 import { DecideRoleGrantDialog } from "./decide-role-grant-dialog";
 import { RevokeRoleGrantDialog } from "./revoke-role-grant-dialog";
+import { RequestRoleGrantDialog } from "./request-role-grant-dialog";
+import { EmptyState } from "@/components/shared/EmptyState";
 import {
   APP_ROLES,
   GRANT_SCOPE_TYPES,
@@ -71,6 +74,10 @@ export function RoleGrantsInbox({
   const [grantToRevoke, setGrantToRevoke] = useState<RoleGrantItem | null>(
     null,
   );
+  const [isRequestDialogOpen, setIsRequestDialogOpen] =
+    useState<boolean>(false);
+
+  const isGovOrAdmin = isGovernance || isPlatformAdmin;
 
   const updateQueryParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams?.toString() ?? "");
@@ -172,8 +179,19 @@ export function RoleGrantsInbox({
           })}
         </div>
 
-        {/* Refresh Action */}
+        {/* Action Controls */}
         <div className="flex items-center gap-2">
+          {isGovOrAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsRequestDialogOpen(true)}
+              disabled={isNavigating}
+              className="flex items-center gap-1.5 rounded-lg bg-purple-900 px-3 py-1.5 text-xs font-medium text-white shadow-xs hover:bg-purple-800 disabled:opacity-50"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Request Role Grant</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRefresh}
@@ -252,25 +270,23 @@ export function RoleGrantsInbox({
       {/* Grant Items List */}
       <div className="space-y-3">
         {result.items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-white p-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-50 text-purple-700 ring-1 ring-purple-600/20">
-              <Inbox className="h-6 w-6" />
-            </div>
-            <h3 className="mt-3 text-sm font-semibold text-gray-900">
-              {activeTab === "active"
+          <EmptyState
+            icon={Inbox}
+            title={
+              activeTab === "active"
                 ? "No active role grants found"
                 : activeTab === "pending"
                   ? "No pending grant requests"
-                  : "No grant history records found"}
-            </h3>
-            <p className="mt-1 max-w-sm text-xs text-gray-500">
-              {activeTab === "active"
+                  : "No grant history records found"
+            }
+            description={
+              activeTab === "active"
                 ? "There are currently no active staff role grants matching your filter criteria."
                 : activeTab === "pending"
                   ? "All role grant requests have been resolved. Check the Grant History tab to review past decisions."
-                  : "No historical decisions or revocations match the selected parameters."}
-            </p>
-          </div>
+                  : "No historical decisions or revocations match the selected parameters."
+            }
+          />
         ) : (
           result.items.map((grant) => (
             <RoleGrantCard
@@ -328,6 +344,8 @@ export function RoleGrantsInbox({
           isOpen={Boolean(grantToDecide)}
           onClose={() => setGrantToDecide(null)}
           onSuccess={handleRefresh}
+          currentUserId={currentUserId}
+          isGovernance={isGovernance}
         />
       )}
 
@@ -338,6 +356,23 @@ export function RoleGrantsInbox({
           isOpen={Boolean(grantToRevoke)}
           onClose={() => setGrantToRevoke(null)}
           onSuccess={handleRefresh}
+          currentUserId={currentUserId}
+          isGovOrAdmin={isGovOrAdmin}
+        />
+      )}
+
+      {/* Request Role Grant Dialog */}
+      {isRequestDialogOpen && (
+        <RequestRoleGrantDialog
+          isOpen={isRequestDialogOpen}
+          onClose={() => setIsRequestDialogOpen(false)}
+          onSuccess={() => {
+            handleTabChange("pending");
+            handleRefresh();
+          }}
+          currentUserId={currentUserId}
+          isGovernance={isGovernance}
+          isPlatformAdmin={isPlatformAdmin}
         />
       )}
     </div>

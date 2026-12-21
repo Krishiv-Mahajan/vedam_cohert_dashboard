@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import {
   validateAddCalendarPauseInput,
   type AddCalendarPauseInput,
@@ -64,6 +66,15 @@ export async function addCalendarPause(
       return {
         success: false,
         error: "Calendar version not found.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, calendarVersion.cohort_id)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: recording calendar pauses requires a governance or scoped curriculum_lead role grant.",
       };
     }
 

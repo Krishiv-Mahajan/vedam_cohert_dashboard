@@ -183,9 +183,47 @@ After schema PRs: `npm run db:reset`, `npm run db:test`, `npm run db:types` as a
 
 ---
 
-## G. Business rules that must not be violated
+## G. PRD Invariants and business rules that must not be violated
 
-From the Feature Book and database docs — do **not** simplify or reinterpret:
+From the Feature Book, PRD, and database architecture — do **not** simplify, bypass, or reinterpret.
+
+> [!WARNING]
+> **Anti-Simplification Guardrail:** Never reduce multi-stage workflows into basic CRUD or happy-path shortcuts. The following operational domains must strictly follow their full domain lifecycles: contribution awards, independent verification & scoring, appeals & reviewer recusal, award correction & reversal, wallet/ledger operations, reward reservation & fulfillment, inventory receiving & reconciliation, finance approvals, scoped authorization, audit logging, and portfolio consent/withdrawal.
+
+### PRD Invariants
+
+#### 1. Contribution integrity
+- GitHub events and PR evidence do not automatically constitute contribution awards.
+- Contribution verification, quality scoring, reviewer requirements, award decisions, appeals, and corrections are distinct operational stages.
+- Eligibility must be evaluated according to the applicable PRD rules, including merge-date eligibility (repository eligibility active on merge date).
+- Required independent reviews and reviewer conflict/recusal rules must not be bypassed (B3/B4 require two independent reviews; B4 also requires senior review; owners and conflicted reviewers recuse).
+
+#### 2. Learning and rewards separation
+- Learning completion or acceptance must never automatically generate contribution XP or VC.
+- XP and VC are separate systems: XP is persistent and non-spendable; VC is an internal catalogue redemption reference.
+- Spending VC must never reduce contribution XP.
+
+#### 3. Identity and access control
+- Immutable GitHub user ID is canonical identity; usernames and handles can change.
+- Authorization must be capability-based and respect resource/record scope (global, cohort, track, pod).
+- Role membership alone must not grant unrestricted access.
+- Revoked access must immediately stop authorizing subsequent requests.
+- Sensitive actions must follow applicable independent approval rules (separation of duties).
+
+#### 4. Financial and inventory integrity
+- Proposed inventory is not received inventory and cannot be treated as available or redeemable stock; imports create drafts until confirmed.
+- Reward reservations, VC holds, fulfillment, and final debit must follow the PRD transaction lifecycle: available VC = posted VC − active holds.
+- VC is held at reservation (with inventory stock) and must only be permanently debited upon confirmed fulfillment. Cancellation or expiration releases holds.
+- Financial states (proposed, approved, committed, actual) must remain distinct where applicable.
+
+#### 5. History and privacy
+- Awards, corrections, reversals, and audit history must preserve complete traceability; do not silently overwrite historical decisions.
+- Ledger history is strictly append-only; corrections use linked reversals and superseding rows. Clients must never directly INSERT or mutate `audit_events`.
+- Portfolio visibility must honor item-level student consent and withdrawal.
+- Private cases, evidence, finance data, rubrics, and sensitive records must follow scoped visibility rules.
+- Graduation must not automatically grant mentor or staff permissions.
+
+### Canonical business rules
 
 1. One **primary track** per student after placement.
 2. Accepting **learning evidence** must **never** automatically create contribution XP or VC.

@@ -1,7 +1,5 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -10,8 +8,10 @@ import {
   getApprovalHistory,
   ApprovalsInbox,
   VALID_STATUSES,
+  isAuthorizedForApprovals,
 } from "@/features/administration";
 import type { ApprovalKind, ApprovalStatus } from "@/features/administration";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 
 export const metadata: Metadata = {
   title: "Operational Approvals (F38) | Vedam School of Technology",
@@ -51,6 +51,11 @@ export default async function ApprovalsPage({
     redirect("/login");
   }
 
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!isAuthorizedForApprovals(authResult)) {
+    redirect("/access-denied");
+  }
+
   const resolvedParams = await searchParams;
 
   const rawTab = resolvedParams.tab;
@@ -87,40 +92,20 @@ export default async function ApprovalsPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Operations & Governance (F38)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/welcome"
-              className="text-xs font-medium text-purple-600 hover:text-purple-700"
-            >
-              &larr; Back to Dashboard
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Title */}
+        <div className="mb-6">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Operational Approvals Desk (F38)
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Review and resolve operational approvals, financial commitments, and
+            policy exceptions with separation of duties.
+          </p>
+        </div>
+
         <ApprovalsInbox
           activeTab={activeTab}
           result={result}

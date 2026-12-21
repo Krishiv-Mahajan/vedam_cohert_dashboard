@@ -45,6 +45,14 @@ export async function getSystemSettings(): Promise<SystemSettingsQueryResult> {
     const canInspectSettings =
       canManageSettings || roles.includes("governance");
 
+    if (!canInspectSettings) {
+      return {
+        settings: [],
+        canManageSettings: false,
+        canInspectSettings: false,
+      };
+    }
+
     // 2. Fetch system settings
     const { data: rawSettings, error } = await supabase
       .from("system_settings")

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import {
   completeGraduationSchema,
   type CompleteGraduationInput,
@@ -34,6 +36,37 @@ export async function completeGraduation(
       return {
         success: false,
         error: "Authentication required to complete graduation.",
+      };
+    }
+
+    // Pre-check membership, separation of duties, and cohort authority
+    const { data: membership, error: memberError } = await supabase
+      .from("cohort_memberships")
+      .select("id, user_id, cohort_id, status")
+      .eq("id", validated.data.membershipId)
+      .maybeSingle();
+
+    if (memberError || !membership) {
+      return {
+        success: false,
+        error: "Cohort membership not found.",
+      };
+    }
+
+    if (membership.user_id === user.id) {
+      return {
+        success: false,
+        error:
+          "Self-signing graduation is prohibited. Graduation must be authorized by an independent curriculum lead or governance reviewer.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, membership.cohort_id)) {
+      return {
+        success: false,
+        error:
+          "You do not possess the required curriculum_lead or governance role grant for this cohort to sign graduations.",
       };
     }
 
@@ -90,6 +123,14 @@ export async function completeGraduation(
         };
       }
 
+      if (error.code === "P2408") {
+        return {
+          success: false,
+          error:
+            "Publish the final assessments and resolve missing evidence or remediation with signed competent outcomes before signing graduation.",
+        };
+      }
+
       if (error.code === "22023") {
         return {
           success: false,
@@ -110,6 +151,8 @@ export async function completeGraduation(
     }
     revalidatePath("/settings/cohorts");
     revalidatePath("/alumni");
+    revalidatePath("/app/assessments");
+    revalidatePath("/work/assessments");
 
     return {
       success: true,

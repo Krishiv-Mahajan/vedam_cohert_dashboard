@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessAuditAdmin } from "../utils/admin-authorization";
 import type {
   AuditEventDetail,
   AuditEventItem,
@@ -42,6 +44,11 @@ export async function getAuditEventDetail(
     } = await supabase.auth.getUser();
 
     if (!user) {
+      return null;
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessAuditAdmin(authResult)) {
       return null;
     }
 

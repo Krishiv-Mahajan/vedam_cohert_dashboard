@@ -1,4 +1,10 @@
+import { procurementHref } from "@/features/rewards/procurement/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import {
+  isAuthorizedForApprovals,
+  canDecideApprovalRequest,
+} from "../utils/approvals-authorization";
 import type {
   ApprovalDecisionItem,
   ApprovalRequestDetail,
@@ -32,6 +38,11 @@ export async function getApprovalRequestDetail(
       return null;
     }
 
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
+      return null;
+    }
+
     // 1. Fetch approval request
     const { data: request, error: requestError } = await supabase
       .from("approval_requests")
@@ -62,6 +73,77 @@ export async function getApprovalRequestDetail(
       return null;
     }
 
+    const payload = (request.payload as Record<string, unknown>) ?? {};
+    let stockVariantSku: string | undefined;
+    if (
+      request.kind === "stock_exception" &&
+      request.subject_table === "stock_adjustments" &&
+      request.subject_id &&
+      typeof payload.variant_id === "string"
+    ) {
+      const { data: adjustment } = await supabase
+        .from("stock_adjustments")
+        .select(
+          "variant_id,variant:reward_variants!stock_adjustments_variant_id_fkey(sku)",
+        )
+        .eq("id", request.subject_id)
+        .eq("approval_request_id", request.id)
+        .maybeSingle();
+      if (adjustment?.variant_id === payload.variant_id)
+        stockVariantSku = adjustment.variant?.sku;
+    }
+
+    let procurementRevisionHref: string | undefined;
+    if (
+      request.requested_by === user.id &&
+      request.status === "changes_requested" &&
+      request.subject_id
+    ) {
+      if (
+        request.kind === "budget" &&
+        request.subject_table === "budget_lines"
+      ) {
+        const { data: budget } = await supabase
+          .from("budget_lines")
+          .select("id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .not("proposal_revision", "is", null)
+          .maybeSingle();
+        if (budget) procurementRevisionHref = procurementHref(budget.id);
+      } else if (
+        request.kind === "quote" &&
+        request.subject_table === "quotes"
+      ) {
+        const { data: quote } = await supabase
+          .from("quotes")
+          .select("id,budget_line_id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .not("proposal_revision", "is", null)
+          .maybeSingle();
+        if (quote)
+          procurementRevisionHref = procurementHref(quote.budget_line_id, {
+            quote: quote.id,
+          });
+      } else if (
+        request.kind === "commitment" &&
+        request.subject_table === "commitment_requests"
+      ) {
+        const { data: spendingRequest } = await supabase
+          .from("commitment_requests")
+          .select("budget_line_id,quote_id")
+          .eq("id", request.subject_id)
+          .eq("approval_request_id", request.id)
+          .maybeSingle();
+        if (spendingRequest)
+          procurementRevisionHref = procurementHref(
+            spendingRequest.budget_line_id,
+            { quote: spendingRequest.quote_id },
+          );
+      }
+    }
+
     // 2. Fetch decision history
     const { data: decisionsData } = await supabase
       .from("approval_decisions")
@@ -80,59 +162,30 @@ export async function getApprovalRequestDetail(
       .eq("request_id", requestId)
       .order("created_at", { ascending: true });
 
-    // 3. Fetch caller role grants to determine decision eligibility (presentation hint)
-    const { data: userGrants } = await supabase
-      .from("role_grants")
-      .select(
-        "role, scope_type, scope_id, status, valid_from, valid_until, revoked_at",
-      )
-      .eq("user_id", user.id)
-      .eq("status", "active");
-
-    const now = new Date();
-    const hasActiveGrant = (userGrants ?? []).some((grant) => {
-      // Must not be revoked
-      if (grant.revoked_at) return false;
-      // Must be within valid time window
-      if (grant.valid_from && new Date(grant.valid_from) > now) return false;
-      if (grant.valid_until && new Date(grant.valid_until) <= now) return false;
-
-      // In PostgreSQL decide_approval_request RPC:
-      // v_actor := private.require_role(array[v_request.approver_role], v_request.cohort_id);
-      // Caller must hold the exact approver_role configured on the request.
-      if (grant.role !== request.approver_role) return false;
-
-      // Scope verification: global grant satisfies any cohort; cohort grant must match request.cohort_id
-      if (grant.scope_type === "global") return true;
-      if (
-        request.cohort_id &&
-        grant.scope_type === "cohort" &&
-        grant.scope_id === request.cohort_id
-      ) {
-        return true;
-      }
-      return false;
-    });
-
+    // 3. Compute decision and withdrawal eligibility based on authResult & scope invariants
     const isRequester = user.id === request.requested_by;
+
+    const isGovOrAdmin = (authResult.activeRoles ?? []).some(
+      (g) => g.role === "governance" || g.role === "platform_admin",
+    );
 
     // In PostgreSQL withdraw_approval_request RPC:
     // Caller must be requester OR hold active governance or platform_admin role
-    const isGovOrAdmin = (userGrants ?? []).some((g) => {
-      if (g.revoked_at) return false;
-      if (g.valid_from && new Date(g.valid_from) > now) return false;
-      if (g.valid_until && new Date(g.valid_until) <= now) return false;
-      return g.role === "governance" || g.role === "platform_admin";
-    });
-
-    // Presentation hints only: RPCs enforce authoritative authorization on mutation
     const canWithdraw =
       (isRequester || isGovOrAdmin) &&
       ["submitted", "changes_requested"].includes(request.status);
 
-    // Separation of duties: requesters must recuse from deciding their own request
-    const canDecide =
-      !isRequester && request.status === "submitted" && hasActiveGrant;
+    // Separation of duties & scope checks enforced via canDecideApprovalRequest
+    const decisionCheck = canDecideApprovalRequest(
+      authResult,
+      {
+        requested_by: request.requested_by,
+        approver_role: request.approver_role,
+        cohort_id: request.cohort_id,
+      },
+      user.id,
+    );
+    const canDecide = request.status === "submitted" && decisionCheck.canDecide;
 
     const cohort = Array.isArray(request.cohorts)
       ? request.cohorts[0]
@@ -187,7 +240,9 @@ export async function getApprovalRequestDetail(
       requester_name: profile?.display_name || profile?.full_name || null,
       created_at: request.created_at,
       updated_at: request.updated_at,
-      payload: (request.payload as Record<string, unknown>) ?? {},
+      payload,
+      stockVariantSku,
+      procurementRevisionHref,
       decisions,
       canDecide,
       canWithdraw,

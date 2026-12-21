@@ -1,57 +1,21 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
-import {
-  ReserveBenefitSchema,
-  type ReserveBenefitInput,
-} from "../types/benefits";
+import type { ReserveBenefitInput } from "../types/benefits";
+import type { ReserveResult } from "../types/reservations";
+import { reserveReward } from "./reserve-reward";
 
 export interface ReserveBenefitActionResult {
   success: boolean;
   reservationId?: string;
   error?: string;
+  code?: Extract<ReserveResult, { ok: false }>["code"];
 }
 
 export async function reserveFutureBenefit(
   input: ReserveBenefitInput,
 ): Promise<ReserveBenefitActionResult> {
-  const parsed = ReserveBenefitSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid reservation input",
-    };
-  }
-
-  try {
-    const supabase = await createClient();
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return { success: false, error: "Authentication required" };
-    }
-
-    const { data, error } = await supabase.rpc("reserve_reward", {
-      p_variant_id: parsed.data.variantId,
-      p_request_id: parsed.data.requestId,
-    });
-
-    if (error) {
-      return { success: false, error: error.message };
-    }
-
-    revalidatePath("/rewards");
-    return {
-      success: true,
-      reservationId: data as string,
-    };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Failed to reserve benefit pass";
-    return { success: false, error: message };
-  }
+  const result = await reserveReward(input);
+  return result.ok
+    ? { success: true, reservationId: result.reservationId }
+    : { success: false, error: result.message, code: result.code };
 }

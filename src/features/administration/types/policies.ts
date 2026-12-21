@@ -41,11 +41,20 @@ export type PolicyDecisionCode = (typeof POLICY_DECISION_CODES)[number];
 
 /**
  * Authoritative policy-to-decision associations established in database RPC approve_policy_version.
+ *
+ * This mirrors the case arms of public.approve_policy_version. The screen can
+ * only offer a decision the database will accept, so a missing entry here makes
+ * a decision unapprovable through the product even though the database allows
+ * it. A unit test compares this map with the migrations so the two cannot drift.
  */
 export const AUTHORIZED_DECISION_RESOLUTIONS: Record<string, string[]> = {
   contribution_awards: ["D01", "D06"],
   consent: ["D07"],
   graduate_terms: ["D12"],
+  inventory_planning: ["D02"],
+  reservation_terms: ["D05"],
+  github_access: ["D08"],
+  repository_eligibility: ["D11"],
 };
 
 // ============================================================================

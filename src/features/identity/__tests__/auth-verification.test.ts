@@ -166,6 +166,33 @@ async function runTests() {
     );
   }
 
+  // Test 2b: Authorized Student Login (Paused Cohort Membership)
+  {
+    const client = createMockSupabaseClient({
+      memberships: {
+        data: [
+          {
+            id: "mem-paused",
+            cohort_id: "cohort-1",
+            status: "paused",
+            academic_year: 1,
+          },
+        ],
+        error: null,
+      },
+      roles: { data: [], error: null },
+    });
+
+    const res = await getUserAuthorization(client, "user-student-paused");
+    assert(
+      res.isAuthorized === true &&
+        res.isStudent === true &&
+        res.isStaff === false &&
+        res.cohortMemberships[0]?.status === "paused",
+      "Test 2b: Authorized student with paused cohort membership is preserved",
+    );
+  }
+
   // Test 3: Authorized Staff Login (Active Curriculum Lead)
   {
     const client = createMockSupabaseClient({
@@ -333,8 +360,9 @@ async function runTests() {
     assert(
       res.isAuthorized === false &&
         res.error !== undefined &&
-        res.error.includes("connection timeout"),
-      "Test 8: Database query error accurately captured and distinguished",
+        res.error === "Authorization could not be verified." &&
+        !res.error.includes("connection timeout"),
+      "Test 8: Database query error is distinguished without exposing raw diagnostics",
       res.error,
     );
   }

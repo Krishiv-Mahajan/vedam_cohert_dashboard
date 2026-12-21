@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, X, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,8 @@ const navItems = [
 
 export function PublicHeader() {
   const pathname = usePathname();
+  const isHome = pathname === "/";
+  const actionHref = isHome ? "/login" : "/apply";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -25,15 +28,17 @@ export function PublicHeader() {
         <div className="flex items-center gap-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 font-heading text-lg font-bold tracking-tight text-foreground transition-opacity hover:opacity-90"
-            aria-label="Vedam Cohort Dashboard - Home"
+            className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            aria-label="Vedam School of Technology - Home"
           >
-            <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#8A18FF] to-[#2B135C] text-sm font-black text-white shadow-xs">
-              V
-            </div>
-            <span className="font-heading font-extrabold tracking-tight">
-              Vedam Cohort
-            </span>
+            <Image
+              src="/brand/vedam-logo.png"
+              alt="Vedam School of Technology"
+              width={140}
+              height={36}
+              className="h-8 w-auto object-contain sm:h-9"
+              priority
+            />
           </Link>
 
           <nav
@@ -70,8 +75,8 @@ export function PublicHeader() {
             size="sm"
             className="hidden gap-1.5 font-bold shadow-xs hover:shadow-sm sm:inline-flex"
           >
-            <Link href="/apply">
-              Apply
+            <Link href={actionHref}>
+              {isHome ? "Login" : "Apply"}
               <ArrowRight
                 className="size-3.5 transition group-hover:translate-x-0.5"
                 aria-hidden="true"
@@ -124,8 +129,11 @@ export function PublicHeader() {
             })}
             <div className="mt-2 border-t border-border pt-2">
               <Button asChild className="w-full justify-center gap-2">
-                <Link href="/apply" onClick={() => setMobileMenuOpen(false)}>
-                  Apply to Cohort
+                <Link
+                  href={actionHref}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {isHome ? "Login" : "Apply to Cohort"}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>

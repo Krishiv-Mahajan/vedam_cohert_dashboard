@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { JsonPayloadViewer } from "./json-payload-viewer";
 import { ApprovalHistoryList } from "./approval-history-list";
+import { stockExceptionSummary } from "../utils/stock-exception-summary";
 import { DecisionDesk } from "./decision-desk";
 import type { ApprovalRequestDetail } from "../types/approvals";
 
@@ -63,6 +64,7 @@ export function ApprovalRequestDetailView({
     return kind.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   };
 
+  const stock = stockExceptionSummary(request.payload, request.stockVariantSku);
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {/* Back button and title bar */}
@@ -226,14 +228,10 @@ export function ApprovalRequestDetailView({
           <div className="mt-3 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
             <div>
               <span className="mb-0.5 block text-muted-foreground">
-                Item Variant SKU
+                {stock.variantLabel}
               </span>
               <span className="font-mono text-sm font-bold text-foreground">
-                {String(
-                  request.payload.variant_sku ||
-                    request.payload.sku ||
-                    "UNSPECIFIED",
-                )}
+                {stock.variant}
               </span>
             </div>
             <div>
@@ -241,7 +239,7 @@ export function ApprovalRequestDetailView({
                 Discrepancy Quantity
               </span>
               <span className="font-mono text-sm font-bold text-foreground">
-                {String(request.payload.quantity ?? "0")} units
+                {stock.quantity}
               </span>
             </div>
             <div>
@@ -249,7 +247,7 @@ export function ApprovalRequestDetailView({
                 Adjustment Type
               </span>
               <span className="font-medium text-foreground">
-                {String(request.payload.type || "Write-off").replace(/_/g, " ")}
+                {stock.adjustmentType}
               </span>
             </div>
             <div>

@@ -1,9 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -12,6 +12,7 @@ import {
   getPolicyVersionDetail,
   getPolicyDecisions,
   PolicyDetailView,
+  canAccessPoliciesAdmin,
   type PolicyItem,
   type PolicyVersionItem,
   type PolicyVersionDetail,
@@ -65,9 +66,16 @@ export default async function PolicyDetailPage({
 
   // 1. Evaluate user authorization
   const authResult = await getUserAuthorization(supabase, user.id);
-  const isGovernance = authResult.activeRoles.some(
-    (r) => r.role === "governance",
+  if (!canAccessPoliciesAdmin(authResult)) {
+    redirect("/access-denied");
+  }
+
+  const isPlatformAdmin = authResult.activeRoles.some(
+    (r) => r.role === "platform_admin",
   );
+  const isGovernance =
+    isPlatformAdmin ||
+    authResult.activeRoles.some((r) => r.role === "governance");
 
   // 2. Fetch all policies
   const policies = await getPolicies();
@@ -88,57 +96,21 @@ export default async function PolicyDetailPage({
 
   if (!targetPolicy) {
     return (
-      <div className="min-h-screen bg-[#FAF8FF]">
-        <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3">
-              <Link href="/welcome">
-                <Image
-                  src="/brand/vedam-logo.png"
-                  alt="Vedam School of Technology"
-                  width={140}
-                  height={40}
-                  className="h-8 w-auto object-contain"
-                  priority
-                />
-              </Link>
-              <span className="text-gray-300">|</span>
-              <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-                Policy &amp; Governance Desk (A04)
-              </span>
-            </div>
-            <div className="flex items-center gap-4">
-              <Link
-                href="/settings/policies"
-                className="text-xs font-medium text-purple-600 hover:text-purple-700"
-              >
-                &larr; Back to Policies
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
-          <div className="rounded-xl border border-border bg-card p-10 shadow-xs">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-              <Inbox className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <h1 className="mt-4 text-lg font-bold text-foreground">
-              Policy Not Found
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              The requested policy identifier does not exist or your account
-              does not have authorization to view it.
-            </p>
-            <div className="mt-6">
+      <div className="py-12">
+        <main className="mx-auto max-w-xl px-4 text-center sm:px-6">
+          <EmptyState
+            icon={Inbox}
+            title="Policy Not Found"
+            description="The requested policy identifier does not exist or your account does not have authorization to view it."
+            action={
               <Link
                 href="/settings/policies"
                 className="inline-flex items-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-primary/90"
               >
                 Return to Policy Catalogue
               </Link>
-            </div>
-          </div>
+            }
+          />
         </main>
       </div>
     );
@@ -176,41 +148,9 @@ export default async function PolicyDetailPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-gray-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Policy &amp; Governance Desk (A04)
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/settings/policies"
-              className="flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-purple-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Policy Catalogue</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <PolicyDetailView
           policy={targetPolicy}
           allPolicies={policies}

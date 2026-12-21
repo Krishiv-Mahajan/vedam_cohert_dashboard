@@ -234,6 +234,7 @@ export interface ReportingMetadata {
   isDifferencingProtected: boolean;
   scopedPopulation: number;
   suppressedFields?: string[];
+  windowDays?: number | null;
 }
 
 /**

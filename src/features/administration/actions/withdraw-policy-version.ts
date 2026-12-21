@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessPoliciesAdmin } from "../utils/admin-authorization";
 import {
   validateWithdrawPolicyVersionInput,
   type PolicyActionResult,
@@ -44,6 +46,14 @@ export async function withdrawPolicyVersion(
         success: false,
         error:
           "Authentication required. Please sign in to withdraw this version.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessPoliciesAdmin(authResult)) {
+      return {
+        success: false,
+        error: "Governance authority required to withdraw policy versions.",
       };
     }
 

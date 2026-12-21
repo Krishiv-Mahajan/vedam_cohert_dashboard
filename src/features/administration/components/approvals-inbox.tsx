@@ -17,6 +17,7 @@ import {
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { SubmitApprovalDialog } from "./submit-approval-dialog";
 import type {
   ApprovalKind,
@@ -283,25 +284,17 @@ export function ApprovalsInbox({
 
       {/* Request List or Empty State */}
       {result.items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card/50 p-12 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Inbox className="h-6 w-6 text-muted-foreground" />
-          </div>
-          <h3 className="mt-4 text-sm font-semibold text-foreground">
-            No approval requests found
-          </h3>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {activeTab === "pending"
+        <EmptyState
+          icon={Inbox}
+          title="No approval requests found"
+          description={
+            activeTab === "pending"
               ? "There are no pending requests awaiting review matching your filters."
               : activeTab === "mine"
                 ? "You have not submitted any approval requests."
-                : "No historical approval decisions recorded yet."}
-          </p>
-          <p className="mt-3 text-xs text-muted-foreground italic">
-            Direct creation of new requests is paused awaiting governance
-            ratification.
-          </p>
-        </div>
+                : "No historical approval decisions recorded yet."
+          }
+        />
       ) : (
         <div className="space-y-3">
           {result.items.map((request) => (

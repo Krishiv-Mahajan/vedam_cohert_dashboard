@@ -1,13 +1,12 @@
 import React from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   getImportJobDetail,
   ImportDetailView,
+  canAccessImportsAdmin,
 } from "@/features/administration";
 
 interface ImportDetailPageProps {
@@ -46,48 +45,28 @@ export default async function ImportDetailPage({
     redirect("/login");
   }
 
+  const authResult = await getUserAuthorization(supabase, user.id);
+  if (!canAccessImportsAdmin(authResult)) {
+    redirect("/access-denied");
+  }
+
   const detail = await getImportJobDetail(id);
 
   if (!detail) {
     notFound();
   }
 
+  if (
+    detail.job.cohortId &&
+    !canAccessImportsAdmin(authResult, detail.job.cohortId)
+  ) {
+    redirect("/access-denied");
+  }
+
   return (
-    <div className="min-h-screen bg-[#FAF8FF]">
-      {/* Top Header */}
-      <header className="border-b border-purple-100 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link href="/welcome">
-              <Image
-                src="/brand/vedam-logo.png"
-                alt="Vedam School of Technology"
-                width={140}
-                height={40}
-                className="h-8 w-auto object-contain"
-                priority
-              />
-            </Link>
-            <span className="text-zinc-300">|</span>
-            <span className="text-xs font-semibold tracking-wide text-purple-900 uppercase">
-              Import Reconciliation Inspector
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <Link
-              href="/settings/imports"
-              className="flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-purple-900"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Imports</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <div className="py-6 sm:py-8">
       {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <ImportDetailView detail={detail} />
       </main>
     </div>

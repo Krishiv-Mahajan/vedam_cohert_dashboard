@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
+import { canAccessCohortAdmin } from "../utils/admin-authorization";
 import type { CohortDayItem } from "../types/cohorts";
 
 /**
@@ -12,6 +14,19 @@ export async function getCohortSchedule(
 ): Promise<CohortDayItem[]> {
   try {
     const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return [];
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!canAccessCohortAdmin(authResult, cohortId)) {
+      return [];
+    }
 
     // 1. Fetch cohort days with phase metadata
     const { data: daysData, error: daysError } = await supabase

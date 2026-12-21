@@ -2,14 +2,39 @@
 export * from "./types/approvals";
 export * from "./types/policies";
 export * from "./types/cohorts";
+export * from "./types/placements";
 export * from "./types/imports";
 export * from "./types/audit";
 export * from "./types/reporting";
 export * from "./utils/import-parser";
 export * from "./utils/audit-sanitizer";
+export * from "./utils/policy-diff";
+export {
+  isAuthorizedForApprovals,
+  canDecideApprovalRequest,
+} from "./utils/approvals-authorization";
 export {
   hasGlobalAdmin,
+  canAccessCohortAdmin,
+  canAccessCohortLead,
+  canAccessMentor,
+  hasMentorCapability,
+  hasMentorScope,
+  canAccessRolesAdmin,
+  canAccessPoliciesAdmin,
+  canAccessImportsAdmin,
+  canAccessAuditAdmin,
+  canAccessSystemAdmin,
   canAccessProgrammeHealth,
+  canAccessOnboarding,
+  canAccessAlumni,
+  canReserveRewards,
+  canAccessRewards,
+  hasApprovalsAccess,
+  hasRoleGrant,
+  getAdditiveCapabilities,
+  getAdminSubNavCapabilities,
+  type AdditiveCapabilities,
 } from "./utils/admin-authorization";
 export {
   type GrantScopeType,
@@ -53,6 +78,7 @@ export { getAdminCohorts } from "./queries/get-admin-cohorts";
 export { getCohortDetail } from "./queries/get-cohort-detail";
 export { getCohortSchedule } from "./queries/get-cohort-schedule";
 export { getCohortMembers } from "./queries/get-cohort-members";
+export { getTrackPlacementsDesk } from "./queries/get-track-placements-desk";
 export { getAdminImportJobs } from "./queries/get-admin-import-jobs";
 export { getImportJobDetail } from "./queries/get-import-job-detail";
 export { getAuditEvents } from "./queries/get-audit-events";
@@ -60,7 +86,25 @@ export { getAuditEventDetail } from "./queries/get-audit-event-detail";
 export {
   getProgrammeHealth,
   aggregateProgrammeHealth,
+  calculateAgingBreakdown,
 } from "./queries/get-programme-health";
+export { getAuthorizedReportingFilterOptions } from "./queries/get-reporting-filter-options";
+export { exportProgrammeHealth } from "./actions/export-programme-health";
+export {
+  formatProgrammeHealthAsCSV,
+  formatProgrammeHealthAsJSON,
+  sanitizeCSVValue,
+} from "./utils/reporting-export";
+export { ProgrammeHealthView } from "./components/programme-health-view";
+export { ProgrammeHealthKpiScorecards } from "./components/programme-health-kpi-scorecards";
+export { QueueAgingVisualization } from "./components/queue-aging-visualization";
+export { BlockerHealthBreakdown } from "./components/blocker-health-breakdown";
+export { MilestonesSummaryTable } from "./components/milestones-summary-table";
+export { MentorWorkloadBreakdown } from "./components/mentor-workload-breakdown";
+export { StaleDataBanner } from "./components/stale-data-banner";
+export { ProgrammeHealthFilterBar } from "./components/programme-health-filter-bar";
+export { ProgrammeHealthExportDialog } from "./components/programme-health-export-dialog";
+export { MetricCatalogDialog } from "./components/metric-catalog-dialog";
 
 // Server Actions
 export { decideApproval } from "./actions/decide-approval";
@@ -89,6 +133,8 @@ export { executeImportJob } from "./actions/execute-import-job";
 export { cancelImportJob } from "./actions/cancel-import-job";
 export { exportAuditTrail } from "./actions/export-audit-trail";
 export { completeGraduation } from "./actions/complete-graduation";
+export { placeStudentInTrack } from "./actions/place-student-in-track";
+export { transferStudentTrack } from "./actions/transfer-student-track";
 
 // UI Components
 export { ApprovalsInbox } from "./components/approvals-inbox";
@@ -102,12 +148,14 @@ export { RoleGrantStatusBadge } from "./components/role-grant-status-badge";
 export { RoleGrantCard } from "./components/role-grant-card";
 export { DecideRoleGrantDialog } from "./components/decide-role-grant-dialog";
 export { RevokeRoleGrantDialog } from "./components/revoke-role-grant-dialog";
+export { RequestRoleGrantDialog } from "./components/request-role-grant-dialog";
 export { RoleGrantsInbox } from "./components/role-grants-inbox";
 export { PolicyStatusBadge } from "./components/policy-status-badge";
 export { PolicyDecisionBadge } from "./components/policy-decision-badge";
 export { PolicyCard } from "./components/policy-card";
 export { PoliciesInbox } from "./components/policies-inbox";
 export { PolicyDetailView } from "./components/policy-detail-view";
+export { PolicyVersionDiff } from "./components/policy-version-diff";
 export { CreatePolicyDraftDialog } from "./components/create-policy-draft-dialog";
 export { EditPolicyDraftDialog } from "./components/edit-policy-draft-dialog";
 export { SubmitForReviewDialog } from "./components/submit-for-review-dialog";
@@ -141,6 +189,8 @@ export { AuditTimelineTable } from "./components/audit-timeline-table";
 export { AuditInbox } from "./components/audit-inbox";
 export { GraduateMemberDialog } from "./components/graduate-member-dialog";
 export { CohortMembersTab } from "./components/cohort-members-tab";
+export { TrackPlacementDesk } from "./components/track-placement-desk";
+export { PlacementDecisionDialog } from "./components/placement-decision-dialog";
 
 // System Settings & Health (F36 / A08)
 export * from "./types/system";

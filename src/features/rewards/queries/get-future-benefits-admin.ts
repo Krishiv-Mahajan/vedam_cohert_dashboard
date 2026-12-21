@@ -87,7 +87,7 @@ export async function getFutureBenefitsAdmin(): Promise<{
           available_qty,
           created_at
         ),
-        reward_offer_terms (
+        reward_offer_terms:reward_offer_terms!reward_items_offer_terms_id_fkey (
           id,
           version_number,
           status,

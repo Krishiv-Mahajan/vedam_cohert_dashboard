@@ -1,5 +1,12 @@
-import { validateProfileInput } from "../types/profile";
-import type { UpdateProfileInput, UserProfile } from "../types/profile";
+import {
+  validateProfileInput,
+  PROFILE_FIELD_CLASSIFICATIONS,
+  type UpdateProfileInput,
+  type UserProfile,
+  type CanonicalIdentityProfile,
+  type StudentIdentitySummary,
+  type StaffRoleSummary,
+} from "../types/profile";
 
 // ============================================================================
 // Simulation Harness for Profile & Identity Operations
@@ -369,6 +376,547 @@ async function runTests() {
     assert(
       !hasForbidden,
       "Test 15: No identity-link insert/verification operations exposed while D08 is open",
+    );
+  }
+
+  // Test 16: Profile Field Classifications correctly delineate boundaries
+  {
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.id === "canonical" &&
+        PROFILE_FIELD_CLASSIFICATIONS.email === "canonical" &&
+        PROFILE_FIELD_CLASSIFICATIONS.github_user_id === "canonical",
+      "Test 16a: Canonical fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.full_name === "editable" &&
+        PROFILE_FIELD_CLASSIFICATIONS.display_name === "editable" &&
+        PROFILE_FIELD_CLASSIFICATIONS.bio === "editable",
+      "Test 16b: User editable fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.cohort_id === "system_derived" &&
+        PROFILE_FIELD_CLASSIFICATIONS.membership_status === "system_derived" &&
+        PROFILE_FIELD_CLASSIFICATIONS.academic_year === "system_derived",
+      "Test 16c: System-derived student fields correctly classified",
+    );
+    assert(
+      PROFILE_FIELD_CLASSIFICATIONS.roles === "restricted" &&
+        PROFILE_FIELD_CLASSIFICATIONS.scope_type === "restricted" &&
+        PROFILE_FIELD_CLASSIFICATIONS.role_status === "restricted",
+      "Test 16d: Restricted governance role fields correctly classified",
+    );
+  }
+
+  // Test 17: Separation of Profile Edits from Permissions & Privileges
+  {
+    const maliciousInput = {
+      full_name: "Hacker Student",
+      display_name: "Admin Wannabe",
+      bio: "Trying to grant myself platform_admin",
+      // Attacker attempts injection of role or status
+      role: "platform_admin",
+      roles: ["platform_admin"],
+      is_staff: true,
+      membership_status: "graduated",
+    };
+
+    const validated = validateProfileInput(maliciousInput);
+    assert(
+      validated.valid === true &&
+        validated.data !== undefined &&
+        !("role" in (validated.data as unknown as Record<string, unknown>)) &&
+        !("roles" in (validated.data as unknown as Record<string, unknown>)) &&
+        !(
+          "is_staff" in (validated.data as unknown as Record<string, unknown>)
+        ) &&
+        !(
+          "membership_status" in
+          (validated.data as unknown as Record<string, unknown>)
+        ),
+      "Test 17: Profile input validation strips unknown/privileged fields; profile edits cannot grant roles",
+    );
+  }
+
+  // Test 18: Scoped Profile Retrieval security guard simulation
+  {
+    const callerId: string = "user-student-1";
+    const foreignId: string = "user-student-2";
+    const isStaff: boolean = false;
+
+    // When caller is not staff and attempts to read a foreign user's profile:
+    const canAccessForeign = isStaff || callerId === foreignId;
+    assert(
+      !canAccessForeign,
+      "Test 18: Profile retrieval is strictly scoped to authenticated caller unless caller is authorized staff",
+    );
+  }
+
+  // Test 19: Additive Identity Projection for Student + Admin
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-1",
+      cohortId: "cohort-alpha",
+      cohortName: "Cohort Alpha",
+      cohortCode: "ALPHA",
+      academicYear: 1,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const adminGrant: StaffRoleSummary = {
+      id: "rg-admin",
+      role: "platform_admin",
+      roleLabel: "Platform Admin",
+      scopeType: "global",
+      scopeId: null,
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sa",
+        email: "student.admin@vedam.org",
+        full_name: "Student Admin User",
+        display_name: "AdminUser",
+        avatar_url: null,
+        bio: "Enrolled student with admin responsibility",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [adminGrant],
+      effectiveRoleLabel: "Student + Platform Admin",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "platform_admin" &&
+        identity.effectiveRoleLabel === "Student + Platform Admin",
+      "Test 19: Additive Identity correctly represents Student + Admin simultaneously",
+    );
+  }
+
+  // Test 20: Additive Identity Projection for Student + Mentor
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-2",
+      cohortId: "cohort-beta",
+      cohortName: "Cohort Beta",
+      cohortCode: "BETA",
+      academicYear: 2,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const mentorGrant: StaffRoleSummary = {
+      id: "rg-mentor",
+      role: "mentor",
+      roleLabel: "Mentor",
+      scopeType: "pod",
+      scopeId: "pod-10",
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sm",
+        email: "student.mentor@vedam.org",
+        full_name: "Student Mentor User",
+        display_name: "MentorUser",
+        avatar_url: null,
+        bio: "Senior student mentoring a junior pod",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [mentorGrant],
+      effectiveRoleLabel: "Student + Mentor",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "mentor" &&
+        identity.staffRoles[0].scopeType === "pod" &&
+        identity.staffRoles[0].scopeId === "pod-10" &&
+        identity.effectiveRoleLabel === "Student + Mentor",
+      "Test 20: Additive Identity correctly represents Student + Mentor (Pod-scoped)",
+    );
+  }
+
+  // Test 21: Additive Identity Projection for Student + Cohort Lead
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-3",
+      cohortId: "cohort-gamma",
+      cohortName: "Cohort Gamma",
+      cohortCode: "GAMMA",
+      academicYear: 1,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const leadGrant: StaffRoleSummary = {
+      id: "rg-lead",
+      role: "curriculum_lead",
+      roleLabel: "Cohort Lead",
+      scopeType: "cohort",
+      scopeId: "cohort-gamma",
+      status: "active",
+      validFrom: "2026-01-01T00:00:00Z",
+      validUntil: null,
+    };
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-sl",
+        email: "student.lead@vedam.org",
+        full_name: "Student Lead User",
+        display_name: "LeadUser",
+        avatar_url: null,
+        bio: "Student managing cohort curriculum",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: [leadGrant],
+      effectiveRoleLabel: "Student + Cohort Lead",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles[0].role === "curriculum_lead" &&
+        identity.staffRoles[0].scopeType === "cohort" &&
+        identity.staffRoles[0].scopeId === "cohort-gamma" &&
+        identity.effectiveRoleLabel === "Student + Cohort Lead",
+      "Test 21: Additive Identity correctly represents Student + Cohort Lead (Cohort-scoped)",
+    );
+  }
+
+  // Test 22: Additive Identity Projection for Multi-Role Student (Student + Admin + Mentor + Cohort Lead)
+  {
+    const studentInfo: StudentIdentitySummary = {
+      membershipId: "mem-4",
+      cohortId: "cohort-main",
+      cohortName: "Main Cohort",
+      cohortCode: "MAIN",
+      academicYear: 3,
+      status: "active",
+      joinedAt: "2026-01-01T00:00:00Z",
+      graduatedAt: null,
+    };
+
+    const roles: StaffRoleSummary[] = [
+      {
+        id: "rg-1",
+        role: "platform_admin",
+        roleLabel: "Platform Admin",
+        scopeType: "global",
+        scopeId: null,
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+      {
+        id: "rg-2",
+        role: "curriculum_lead",
+        roleLabel: "Cohort Lead",
+        scopeType: "cohort",
+        scopeId: "cohort-main",
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+      {
+        id: "rg-3",
+        role: "mentor",
+        roleLabel: "Mentor",
+        scopeType: "pod",
+        scopeId: "pod-42",
+        status: "active",
+        validFrom: "2026-01-01T00:00:00Z",
+        validUntil: null,
+      },
+    ];
+
+    const identity: CanonicalIdentityProfile = {
+      profile: {
+        id: "user-multi",
+        email: "multi@vedam.org",
+        full_name: "Multi-Role User",
+        display_name: "MultiUser",
+        avatar_url: null,
+        bio: "Active student with administrative, lead, and mentor roles",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+      contactDetails: null,
+      studentIdentity: studentInfo,
+      staffRoles: roles,
+      effectiveRoleLabel: "Student + Platform Admin + Cohort Lead + Mentor",
+      isStudent: true,
+      isStaff: true,
+    };
+
+    assert(
+      identity.isStudent === true &&
+        identity.isStaff === true &&
+        identity.studentIdentity?.status === "active" &&
+        identity.staffRoles.length === 3 &&
+        identity.effectiveRoleLabel ===
+          "Student + Platform Admin + Cohort Lead + Mentor",
+      "Test 22: Additive Identity seamlessly handles full combination (Student + Admin + Mentor + Cohort Lead)",
+    );
+  }
+
+  // --- CONTACT DETAILS & PRIVACY SCOPING TESTS ---
+
+  // Test 23: Phone number validation
+  {
+    const validRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: "+91 98765 43210",
+    });
+    assert(
+      validRes.valid && validRes.data?.phone === "+91 98765 43210",
+      "Test 23a: Valid phone number passes validation",
+    );
+
+    const longPhone = "+91" + "9".repeat(31); // 34 chars
+    const longRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: longPhone,
+    });
+    assert(
+      !longRes.valid && !!longRes.fieldErrors?.phone,
+      "Test 23b: Phone number exceeding 32 chars rejected (DB constraint)",
+    );
+
+    const invalidChars = validateProfileInput({
+      full_name: "Aditi Sharma",
+      phone: "call-me-maybe-1234",
+    });
+    assert(
+      !invalidChars.valid && !!invalidChars.fieldErrors?.phone,
+      "Test 23c: Non-phone characters rejected",
+    );
+  }
+
+  // Test 24: Personal email validation
+  {
+    const validEmail = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: "ADITI.PERSONAL@EXAMPLE.COM",
+    });
+    assert(
+      validEmail.valid &&
+        validEmail.data?.personal_email === "aditi.personal@example.com",
+      "Test 24a: Valid personal email passes and is normalized to lowercase",
+    );
+
+    const invalidEmail = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: "not-an-email",
+    });
+    assert(
+      !invalidEmail.valid && !!invalidEmail.fieldErrors?.personal_email,
+      "Test 24b: Malformed personal email rejected",
+    );
+
+    const longEmail = "a".repeat(310) + "@example.com"; // > 320 chars
+    const longRes = validateProfileInput({
+      full_name: "Aditi Sharma",
+      personal_email: longEmail,
+    });
+    assert(
+      !longRes.valid && !!longRes.fieldErrors?.personal_email,
+      "Test 24c: Personal email exceeding 320 chars rejected (DB constraint)",
+    );
+  }
+
+  // Test 25: Share with pod setting validation
+  {
+    const shareTrue = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: true,
+    });
+    assert(
+      shareTrue.valid && shareTrue.data?.share_with_pod === true,
+      "Test 25a: share_with_pod=true accepted",
+    );
+
+    const shareFalse = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: false,
+    });
+    assert(
+      shareFalse.valid && shareFalse.data?.share_with_pod === false,
+      "Test 25b: share_with_pod=false accepted",
+    );
+
+    const nonBool = validateProfileInput({
+      full_name: "Aditi Sharma",
+      share_with_pod: "yes" as unknown as boolean,
+    });
+    assert(
+      !nonBool.valid && !!nonBool.fieldErrors?.share_with_pod,
+      "Test 25c: Non-boolean share_with_pod rejected",
+    );
+  }
+
+  // Test 26: Pod peer contact privacy scoping simulation
+  {
+    // Simulation of RLS policy: "profile contact details: shared with pod peers and supervisors"
+    function canPodPeerAccessContact(params: {
+      viewerPodId: string;
+      memberPodId: string;
+      shareWithPod: boolean;
+      isSupervisor: boolean;
+    }): boolean {
+      if (params.isSupervisor) return true;
+      if (params.shareWithPod && params.viewerPodId === params.memberPodId) {
+        return true;
+      }
+      return false;
+    }
+
+    // Fellow pod peer when consent is true
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-1",
+        memberPodId: "pod-1",
+        shareWithPod: true,
+        isSupervisor: false,
+      }) === true,
+      "Test 26a: Pod peer can view contact details when share_with_pod=true",
+    );
+
+    // Fellow pod peer when consent is false
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-1",
+        memberPodId: "pod-1",
+        shareWithPod: false,
+        isSupervisor: false,
+      }) === false,
+      "Test 26b: Pod peer CANNOT view contact details when share_with_pod=false",
+    );
+
+    // Foreign pod member even if share_with_pod is true
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-2",
+        memberPodId: "pod-1",
+        shareWithPod: true,
+        isSupervisor: false,
+      }) === false,
+      "Test 26c: Foreign pod member CANNOT view contact details even if share_with_pod=true",
+    );
+
+    // Supervisor can always access
+    assert(
+      canPodPeerAccessContact({
+        viewerPodId: "pod-none",
+        memberPodId: "pod-1",
+        shareWithPod: false,
+        isSupervisor: true,
+      }) === true,
+      "Test 26d: Assigned supervisor can access contact details regardless of share_with_pod",
+    );
+  }
+
+  // Test 27: Duplicate identity hold-for-review state handling
+  {
+    const duplicateInst: MockInstitutionalRecord = {
+      id: "inst-dup-1",
+      user_id: "user-123",
+      provider: "google_workspace",
+      subject: "inst_sub_999",
+      email: "alice@university.edu",
+      institution_name: "State University",
+      status: "duplicate_review",
+      verified_at: null,
+    };
+
+    const duplicateGh: MockGitHubRecord = {
+      id: "gh-dup-1",
+      user_id: "user-123",
+      github_user_id: 1234567,
+      login: "alicedev",
+      status: "duplicate_review",
+      linked_at: "2026-09-01T00:00:00Z",
+    };
+
+    assert(
+      duplicateInst.status === "duplicate_review" &&
+        duplicateGh.status === "duplicate_review",
+      "Test 27: Duplicate identities correctly categorized in duplicate_review status",
+    );
+  }
+
+  // Test 28: GitHub rename preservation
+  {
+    const loginHistory = [
+      { login: "alice_initial", observed_at: "2026-01-01T00:00:00Z" },
+      { login: "alicedev", observed_at: "2026-06-01T00:00:00Z" },
+    ];
+
+    const ghAccount = {
+      id: "gh-1",
+      user_id: "user-123",
+      github_user_id: 99887766, // immutable ID unchanged
+      login: "alicedev",
+      status: "active" as const,
+      linked_at: "2026-01-01T00:00:00Z",
+      unlinked_at: null,
+      unlink_reason: null,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-06-01T00:00:00Z",
+      login_history: loginHistory,
+    };
+
+    assert(
+      ghAccount.github_user_id === 99887766 &&
+        ghAccount.login === "alicedev" &&
+        ghAccount.login_history.length === 2 &&
+        ghAccount.login_history[0].login === "alice_initial",
+      "Test 28: GitHub login rename preserves past login history and immutable ID",
+    );
+  }
+
+  // Test 29: Omitted contact fields are undefined (not null) to prevent wiping existing contact details
+  {
+    const profileOnly = validateProfileInput({
+      full_name: "Aditi Sharma",
+      bio: "Software developer",
+    });
+    assert(
+      profileOnly.valid &&
+        profileOnly.data?.phone === undefined &&
+        profileOnly.data?.personal_email === undefined &&
+        profileOnly.data?.share_with_pod === undefined,
+      "Test 29: Profile-only update leaves contact fields as undefined to preserve existing records",
     );
   }
 

@@ -1597,6 +1597,147 @@ async function runTests() {
     );
   }
 
+  // ============================================================================
+  // Policy Comparison & Structural Diff Tests (F32 - Step 2)
+  // ============================================================================
+
+  // Test 49: flattenConfig flattens nested objects into dotted paths
+  {
+    const { flattenConfig } = await import("../utils/policy-diff");
+    const nested = {
+      tiers: {
+        B1: { xp: 100, vc: 10 },
+        B2: { xp: 250 },
+      },
+      tags: ["oss", "web"],
+      active: true,
+      empty: {},
+    };
+    const flat = flattenConfig(nested);
+
+    assert(
+      flat["tiers.B1.xp"] === 100 &&
+        flat["tiers.B1.vc"] === 10 &&
+        flat["tiers.B2.xp"] === 250 &&
+        Array.isArray(flat["tags"]) &&
+        flat["active"] === true,
+      "Test 49: flattenConfig recursively collapses nested configuration into dotted key paths",
+    );
+  }
+
+  // Test 50: computePolicyDiff detects added, modified, and removed keys
+  {
+    const { computePolicyDiff } = await import("../utils/policy-diff");
+    const baseConfig = {
+      tiers: {
+        B1: { xp: 100, vc: 10 },
+        B2: { xp: 200 },
+      },
+      cutoff: 50,
+    };
+    const targetConfig = {
+      tiers: {
+        B1: { xp: 150, vc: 10 }, // modified
+        B3: { xp: 500 }, // added
+      },
+      // B2 removed, cutoff removed
+    };
+
+    const diff = computePolicyDiff(
+      baseConfig,
+      targetConfig,
+      ["tiers.B1.xp"], // base unresolved
+      ["tiers.B3.xp"], // target unresolved (newly disputed; B1 resolved)
+    );
+
+    assert(
+      diff.hasChanges === true &&
+        diff.summary.addedCount === 1 && // tiers.B3.xp
+        diff.summary.modifiedCount === 1 && // tiers.B1.xp
+        diff.summary.removedCount === 2 && // tiers.B2.xp, cutoff
+        diff.summary.unchangedCount === 1, // tiers.B1.vc
+      "Test 50: computePolicyDiff accurately categorizes added, modified, removed, and unchanged keys",
+    );
+
+    assert(
+      diff.unresolvedKeysDiff.newlyDisputed.includes("tiers.B3.xp") &&
+        diff.unresolvedKeysDiff.resolved.includes("tiers.B1.xp"),
+      "Test 51: computePolicyDiff tracks newly disputed and reconciled decision paths",
+    );
+  }
+
+  // Test 52: computePolicyDiff returns hasChanges === false for identical configs
+  {
+    const { computePolicyDiff } = await import("../utils/policy-diff");
+    const cfg = {
+      rubric: { weight: 0.8 },
+      rules: ["a", "b"],
+    };
+    const diff = computePolicyDiff(
+      cfg,
+      cfg,
+      ["rubric.weight"],
+      ["rubric.weight"],
+    );
+
+    assert(
+      diff.hasChanges === false &&
+        diff.summary.addedCount === 0 &&
+        diff.summary.modifiedCount === 0 &&
+        diff.summary.removedCount === 0 &&
+        diff.summary.unchangedCount === 2 &&
+        diff.unresolvedKeysDiff.newlyDisputed.length === 0 &&
+        diff.unresolvedKeysDiff.resolved.length === 0,
+      "Test 52: computePolicyDiff correctly reports zero diffs for identical configurations",
+    );
+  }
+
+  // Test 53: Effective-version selection logic filters future-dated effective_from
+  {
+    const now = new Date("2026-11-20T12:00:00.000Z");
+    const activeVersion = {
+      id: "v-active",
+      status: "approved",
+      effective_from: "2026-11-01T00:00:00.000Z",
+      effective_to: null,
+    };
+    const futureApprovedVersion = {
+      id: "v-future",
+      status: "approved",
+      effective_from: "2026-12-01T00:00:00.000Z", // future!
+      effective_to: null,
+    };
+    const supersededVersion = {
+      id: "v-superseded",
+      status: "superseded",
+      effective_from: "2026-10-01T00:00:00.000Z",
+      effective_to: "2026-11-01T00:00:00.000Z",
+    };
+
+    const isCurrentActive = (
+      v: {
+        status: string;
+        effective_from: string;
+        effective_to: string | null;
+      },
+      refDate: Date,
+    ) => {
+      const refIso = refDate.toISOString();
+      return (
+        v.status === "approved" &&
+        v.effective_from <= refIso &&
+        (v.effective_to === null || v.effective_to > refIso)
+      );
+    };
+
+    assert(
+      isCurrentActive(activeVersion, now) === true &&
+        isCurrentActive(futureApprovedVersion, now) === false &&
+        isCurrentActive(supersededVersion, now) === false,
+      "Test 53: Effective-version selection rejects future-dated approvals and past superseded versions",
+    );
+  }
+
   console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`);
   if (failed > 0) process.exit(1);
 }

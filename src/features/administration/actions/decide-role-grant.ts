@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   validateDecideRoleGrantInput,
   type DecideRoleGrantInput,
@@ -46,6 +47,18 @@ export async function decideRoleGrant(
         success: false,
         error:
           "Authentication required. Please sign in to decide this role grant.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    const isGovernance = (authResult.activeRoles || []).some(
+      (r) => r.role === "governance" && r.scope_type === "global",
+    );
+    if (!isGovernance) {
+      return {
+        success: false,
+        error:
+          "Permission denied: Only governance members can decide role grants. Platform administrators receive no implicit decision authority.",
       };
     }
 

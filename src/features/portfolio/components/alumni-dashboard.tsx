@@ -43,6 +43,11 @@ export function AlumniDashboard({
     hasMentorRole,
   } = data;
 
+  const isEnrolled = cohortEnrollment
+    ? cohortEnrollment.status === "active" ||
+      cohortEnrollment.status === "paused"
+    : false;
+
   const handleToggleDirectory = (checked: boolean) => {
     if (!alumniMembership) return;
     setOptInError(null);
@@ -83,7 +88,9 @@ export function AlumniDashboard({
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
             {isGraduated
               ? "Welcome to the Vedam Alumni Network"
-              : "Continuing Academic Progression"}
+              : isEnrolled
+                ? "Continuing Academic Progression"
+                : "Alumni & Continuing Community"}
           </h1>
 
           <p className="text-sm leading-relaxed text-purple-100/90 sm:text-base">
@@ -100,9 +107,11 @@ export function AlumniDashboard({
                       )
                     : "record completion"
                 }. Your lifetime XP, contribution history, and wallet balances are 100% preserved.`
-              : `You are currently enrolled in ${cohortEnrollment?.cohortName || "your cohort"} (Year ${
-                  cohortEnrollment?.academicYear || 1
-                }). Review your graduation trajectory and published alumni continuity terms below.`}
+              : isEnrolled
+                ? `You are currently enrolled in ${cohortEnrollment?.cohortName || "your cohort"} (Year ${
+                    cohortEnrollment?.academicYear || 1
+                  }). Review your graduation trajectory and published alumni continuity terms below.`
+                : "Review published graduation policies, continuity benefits, and lifetime alumni community terms below."}
           </p>
         </div>
 
@@ -171,7 +180,9 @@ export function AlumniDashboard({
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tracking-wider uppercase ${
                 isGraduated
                   ? "border border-purple-200 bg-purple-100 text-purple-900"
-                  : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : isEnrolled
+                    ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border border-zinc-200 bg-zinc-100 text-zinc-700"
               }`}
             >
               {isGraduated ? (
@@ -179,10 +190,15 @@ export function AlumniDashboard({
                   <GraduationCap className="h-3.5 w-3.5" />
                   <span>Alumni Active</span>
                 </>
-              ) : (
+              ) : isEnrolled ? (
                 <>
                   <Clock className="h-3.5 w-3.5" />
                   <span>Enrolled Student</span>
+                </>
+              ) : (
+                <>
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Community Member</span>
                 </>
               )}
             </span>

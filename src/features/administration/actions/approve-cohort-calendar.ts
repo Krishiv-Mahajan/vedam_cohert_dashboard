@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   validateApproveCohortCalendarInput,
   type ApproveCohortCalendarInput,
@@ -65,6 +66,25 @@ export async function approveCohortCalendar(
       return {
         success: false,
         error: "Calendar version not found.",
+      };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    const isGovernance =
+      authResult.isAuthorized &&
+      (authResult.activeRoles || []).some(
+        (r) =>
+          r.role === "governance" &&
+          (r.scope_type === "global" ||
+            (r.scope_type === "cohort" &&
+              r.scope_id === calendarVersion.cohort_id)),
+      );
+
+    if (!isGovernance) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: only governance officers can approve cohort calendars.",
       };
     }
 

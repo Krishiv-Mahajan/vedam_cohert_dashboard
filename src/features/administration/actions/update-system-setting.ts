@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity";
 import {
   updateSystemSettingSchema,
   type UpdateSystemSettingInput,
@@ -63,16 +64,15 @@ export async function updateSystemSetting(
 
     const { key, value, description, runTestBeforeSave } = validation.data;
 
-    // 3. Verify platform_admin role
-    const { data: grants } = await supabase
-      .from("role_grants")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("role", "platform_admin")
-      .eq("status", "active")
-      .limit(1);
+    // 3. Verify active platform_admin role via authoritative authorization resolver
+    const authResult = await getUserAuthorization(supabase, user.id);
+    const isPlatformAdmin =
+      authResult.isAuthorized &&
+      (authResult.activeRoles || []).some(
+        (r) => r.role === "platform_admin" && r.scope_type === "global",
+      );
 
-    if (!grants || grants.length === 0) {
+    if (!isPlatformAdmin) {
       return {
         success: false,
         error:

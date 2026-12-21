@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { isAuthorizedForApprovals } from "../utils/approvals-authorization";
 import type {
   ApprovalFilterOptions,
   ApprovalRequestItem,
@@ -46,6 +48,11 @@ export async function getMySubmittedRequests(
     } = await supabase.auth.getUser();
 
     if (authError || !user) {
+      return { items: [], total: 0, page, limit, totalPages: 0 };
+    }
+
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!isAuthorizedForApprovals(authResult)) {
       return { items: [], total: 0, page, limit, totalPages: 0 };
     }
 

@@ -1,3 +1,8 @@
+import { inventoryAccess } from "@/features/rewards/utils/inventory";
+import Link from "next/link";
+import { procurementScope } from "@/features/rewards/procurement/access";
+import { canOperateFulfillment } from "@/features/rewards/utils/fulfillment";
+import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
@@ -9,6 +14,7 @@ import {
   getMemberBenefitReservations,
   getMemberWallet,
 } from "@/features/rewards";
+import { canAccessRewards } from "@/features/administration";
 
 export const metadata = {
   title: "Future Benefits & Rewards | Vedam Cohort",
@@ -29,6 +35,10 @@ export default async function RewardsPage() {
 
   // Check user authorization and staff roles
   const auth = await getUserAuthorization(supabase, user.id);
+  if (!canAccessRewards(auth)) {
+    redirect("/access-denied");
+  }
+
   const isMember = auth.isStudent || auth.cohortMemberships.length > 0;
 
   const staffRoles = new Set<string>([
@@ -39,6 +49,13 @@ export default async function RewardsPage() {
   ]);
   const userRoles = auth.activeRoles.map((r) => r.role);
   const canManage = userRoles.some((r) => staffRoles.has(r));
+  const hasGlobalRole = (...roles: string[]) =>
+    auth.activeRoles.some(
+      (grant) =>
+        grant.scope_type === "global" &&
+        grant.scope_id === null &&
+        roles.includes(grant.role),
+    );
 
   // Parallel data fetching
   const [
@@ -65,15 +82,37 @@ export default async function RewardsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-6 flex flex-wrap justify-end gap-3">
+        {inventoryAccess(auth).manage && (
+          <Button asChild variant="outline">
+            <Link href="/rewards/inventory">Merchandise inventory</Link>
+          </Button>
+        )}
+        {procurementScope(auth) && (
+          <Button asChild variant="outline">
+            <Link href="/rewards/procurement">Budgets and quotes</Link>
+          </Button>
+        )}
+        <Button asChild variant="outline">
+          <Link href="/rewards/wallet">My wallet &amp; history</Link>
+        </Button>
+      </div>
       <RewardsHub
         wallet={walletRes.data}
         publishedBenefits={publishedRes.data}
         allBenefits={adminBenefitsRes.data}
         approvedTerms={termsRes.approvedTerms}
+        allTerms={termsRes.allTerms}
+        viewerId={user.id}
+        canDraftTerms={hasGlobalRole("rewards_custodian", "finance_lead")}
+        canApproveTerms={hasGlobalRole("governance", "finance_lead")}
+        canReleaseBenefit={hasGlobalRole("rewards_custodian")}
+        canRefundBenefit={hasGlobalRole("finance_lead")}
         memberReservations={myReservationsRes.data}
         allReservations={allReservationsRes.data}
         isD05Resolved={termsRes.isD05Resolved}
         canManage={canManage}
+        canFulfill={canOperateFulfillment(auth)}
         isMember={isMember}
         userRoleLabels={userRoles}
       />
