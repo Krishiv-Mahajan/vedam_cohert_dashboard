@@ -73,7 +73,6 @@ export async function exportSystemSettings(
       const exportPayload = {
         exportedAt: new Date().toISOString(),
         exportedBy: user.id,
-        environment: "production",
         totalSettings: settings.length,
         settings: settings.map((s) => ({
           key: s.key,
