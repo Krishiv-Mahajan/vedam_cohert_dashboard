@@ -137,3 +137,9 @@ The six code fixes (#92, #94, #95, #96, #97, #98) merge cleanly in the local int
 GitHub CI is **not green**: the PR-Agent description job fails because its configured NVIDIA inference endpoint returns HTTP 400, `DEGRADED function cannot be invoked`. Workflow run `50848207388` was retried once; attempt 2 completed with the same provider failure. This job is configured for descriptions only, with auto-review disabled. It neither replaces the required independent developer review nor proves an application test failure. No workflow check was disabled, no provider/model was changed, and no approval bypass was used. Provider recovery or an authorized shared CI configuration decision is an additional external blocker.
 
 No new feature PR is merged into a module or development. Independent developer review is still absent, and the previously documented PR #57/owner-contract/governance dependencies remain. The goal remains active; this continuation made implementation and verification progress but does not meet the requested integration completion criterion.
+
+## Review readiness handoff
+
+PRs #92–#98 have now been marked **ready for review** after local validation; they are no longer drafts. A fresh GitHub GraphQL check confirmed **zero reviews on every PR**. The repository's `docs/GIT_WORKFLOW.md:179` explicitly requires another developer's review before each merge, so self-review and passing local tests cannot authorize integration. Development remains at `f91813345dfaae6536ff920eff41a809e278e89f` and the original checkout is clean.
+
+The ready-for-review events triggered new PR-Agent description runs; their current state must be observed before declaring that CI work terminal. Existing run 50848207388 attempt 2 is completed/failed with the verified degraded-provider error. Owner contracts, real roster/cohort inputs, policy approvals and the pending Dev-owned portion of PR #57 remain the other documented external dependencies.
