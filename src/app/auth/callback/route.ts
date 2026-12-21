@@ -34,7 +34,17 @@ export async function GET(request: Request) {
 
   // Verify user authorization against cohort memberships and staff role grants
   try {
-    const authResult = await getUserAuthorization(supabase, user.id);
+    let authResult = await getUserAuthorization(supabase, user.id);
+
+    if (!authResult.error && !authResult.isAuthorized) {
+      const { error: provisioningError } = await supabase.rpc(
+        "provision_roster_membership",
+      );
+      if (provisioningError) {
+        return NextResponse.redirect(`${origin}/access-denied`);
+      }
+      authResult = await getUserAuthorization(supabase, user.id);
+    }
 
     if (authResult.error) {
       // Internal database query failure: log safely and redirect without exposing internal details
@@ -54,8 +64,8 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.redirect(`${origin}${destination}`);
-  } catch (err) {
-    console.error("[AUTH_CALLBACK_UNHANDLED_ERROR]", err);
+  } catch {
+    console.error("[AUTH_CALLBACK_UNHANDLED_ERROR]");
     return NextResponse.redirect(`${origin}/login?error=not_registered`);
   }
 }

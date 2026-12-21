@@ -22,6 +22,28 @@ export const metadata: Metadata = {
 export default async function ApplyPage() {
   const supabase = await createClient();
 
+  const { data: submissionConsent } = await supabase
+    .rpc("get_application_submission_consent")
+    .maybeSingle();
+  if (!submissionConsent) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+        <div className="max-w-md space-y-5 rounded-2xl border bg-card p-8 text-center">
+          <h1 className="text-2xl font-bold">Vedam student pilot</h1>
+          <p className="text-sm text-muted-foreground">
+            Existing Vedam students can sign in with the Google account on their
+            approved roster. No application is required. If your account does
+            not match, contact the programme team to review your cohort
+            assignment.
+          </p>
+          <Link href="/login" className="font-medium text-primary underline">
+            Sign in with Google
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
