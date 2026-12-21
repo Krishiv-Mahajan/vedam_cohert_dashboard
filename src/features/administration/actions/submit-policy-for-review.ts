@@ -109,7 +109,7 @@ export async function submitPolicyForReview(
       });
     }
 
-    revalidatePath("/admin/policies");
+    revalidatePath("/settings/policies", "layout");
     revalidatePath("/policies");
 
     return {
