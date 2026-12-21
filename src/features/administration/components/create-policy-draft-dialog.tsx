@@ -77,6 +77,20 @@ export function CreatePolicyDraftDialog({
       setPublicSummary(
         "Student data retention rules, consent withdrawal guidelines, and portfolio showcase terms.",
       );
+    } else if (selectedPolicy.key === "issue_claims") {
+      setConfigText(
+        JSON.stringify(
+          {
+            claim_days: 7,
+          },
+          null,
+          2,
+        ),
+      );
+      setUnresolvedKeysText("claim_days");
+      setPublicSummary(
+        "Duration in days (positive integer) that an open-source issue claim remains active before expiring.",
+      );
     } else {
       setConfigText(
         JSON.stringify(
