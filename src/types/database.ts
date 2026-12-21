@@ -7154,10 +7154,6 @@ export type Database = {
       };
     };
     Functions: {
-      provision_roster_membership: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
       assign_assessment_evaluator: {
         Args: { p_evaluator_id: string; p_submission_id: string };
         Returns: string;
@@ -7632,6 +7628,10 @@ export type Database = {
           p_vc_price: number;
         };
         Returns: Json;
+      };
+      provision_roster_membership: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
       };
       publish_content_version: {
         Args: { p_version_id: string };
