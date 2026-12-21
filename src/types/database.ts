@@ -7144,6 +7144,17 @@ export type Database = {
       };
     };
     Functions: {
+      stage_programme_import: {
+        Args: {
+          p_cohort_id: string;
+          p_import_type: Database["public"]["Enums"]["import_type"];
+          p_preview: Json;
+          p_rows: Json;
+          p_source_checksum: string;
+          p_source_reference: string;
+        };
+        Returns: string;
+      };
       assign_assessment_evaluator: {
         Args: { p_evaluator_id: string; p_submission_id: string };
         Returns: string;
