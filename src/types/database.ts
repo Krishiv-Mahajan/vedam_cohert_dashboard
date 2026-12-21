@@ -1754,12 +1754,13 @@ export type Database = {
       cohort_memberships: {
         Row: {
           academic_year: number;
-          application_id: string;
+          application_id: string | null;
           cohort_id: string;
           created_at: string;
           graduated_at: string | null;
           id: string;
           joined_at: string;
+          roster_entry_id: string | null;
           status: Database["public"]["Enums"]["membership_status"];
           updated_at: string;
           user_id: string;
@@ -1767,24 +1768,26 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           academic_year: number;
-          application_id: string;
+          application_id?: string | null;
           cohort_id: string;
           created_at?: string;
           graduated_at?: string | null;
           id?: string;
           joined_at?: string;
+          roster_entry_id?: string | null;
           status?: Database["public"]["Enums"]["membership_status"];
           updated_at?: string;
           user_id: string;
         };
         Update: {
           academic_year?: number;
-          application_id?: string;
+          application_id?: string | null;
           cohort_id?: string;
           created_at?: string;
           graduated_at?: string | null;
           id?: string;
           joined_at?: string;
+          roster_entry_id?: string | null;
           status?: Database["public"]["Enums"]["membership_status"];
           updated_at?: string;
           user_id?: string;
@@ -1802,6 +1805,13 @@ export type Database = {
             columns: ["cohort_id"];
             isOneToOne: false;
             referencedRelation: "cohorts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cohort_memberships_roster_entry_id_fkey";
+            columns: ["roster_entry_id"];
+            isOneToOne: true;
+            referencedRelation: "allowed_students";
             referencedColumns: ["id"];
           },
           {
@@ -7618,6 +7628,10 @@ export type Database = {
           p_vc_price: number;
         };
         Returns: Json;
+      };
+      provision_roster_membership: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
       };
       publish_content_version: {
         Args: { p_version_id: string };
