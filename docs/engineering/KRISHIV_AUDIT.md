@@ -114,3 +114,9 @@ Final local evidence: each code PR passes npm run check/build. The combined clea
 Both Notion trackers now contain the verified baseline, PR evidence, in-review statuses, the closed local F38 procurement QA item, and explicit policy/owner/review blockers. Earlier tracker baseline paragraphs are labelled historical. Existing rows for other owners are not a new acceptance audit of their work.
 
 No remote schema deployment or live governance change occurred. The original checkout and its branch were left clean and unchanged. The goal remains active because independent review, module → development merges, real roster loading and the documented owner/policy dependencies are outstanding.
+
+## Additional branch reconciliation: PR #57 is not in development
+
+A final ancestry/file check found a material discrepancy with the “sync” PR title. `origin/module/05-contributions-verification` at `e57866f` contains PR #57 commits absent from development. The four pending files are `20261214190000_record_programme_decisions.sql`, `20261215120000_award_primary_author_bonus.sql`, `tests/policy/recorded_decisions.sql`, and `tests/policy/award_primary_author_bonus.sql`.
+
+The current draft-recording migration explicitly performs **no approval**, skips on a clean reset without an attributed drafter, and preserves unresolved decisions. PR #57's body still describes an older automatic-approval design and is not reliable evidence of the final behavior. The same pending patch changes contribution award issuance and bonus allocation, owned by Dev. This is a genuine cross-module integration dependency: coordinate with Dev, validate the new parameterized/non-TAP scripts and award regressions in isolation, then use a reviewed module → development PR. These four files are **not included** in the reported 41-file development-plus-fixes test result. No claim is made that their integration passes. Notion now has an explicit blocked reconciliation item.
