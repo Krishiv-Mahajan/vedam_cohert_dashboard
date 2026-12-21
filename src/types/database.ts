@@ -7834,6 +7834,17 @@ export type Database = {
         };
         Returns: string;
       };
+      stage_programme_import: {
+        Args: {
+          p_cohort_id: string;
+          p_import_type: Database["public"]["Enums"]["import_type"];
+          p_preview: Json;
+          p_rows: Json;
+          p_source_checksum: string;
+          p_source_reference: string;
+        };
+        Returns: string;
+      };
       start_diagnostic_reattempt: {
         Args: { p_membership_id: string };
         Returns: Json;
@@ -7878,6 +7889,10 @@ export type Database = {
           p_project_id: string;
         };
         Returns: string;
+      };
+      update_system_setting: {
+        Args: { p_description?: string; p_key: string; p_value: Json };
+        Returns: undefined;
       };
       upsert_allowed_student: {
         Args: {

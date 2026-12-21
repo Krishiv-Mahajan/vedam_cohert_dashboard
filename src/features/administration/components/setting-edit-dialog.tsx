@@ -72,13 +72,11 @@ function SettingEditForm({
         latencyMs: res.latencyMs,
       });
       if (!res.success) {
-        setErrorMessage(`Pre-flight test failed: ${res.message}`);
+        setErrorMessage(`Configuration validation failed: ${res.message}`);
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : "Integration test execution failed.",
+        err instanceof Error ? err.message : "Configuration validation failed.",
       );
     } finally {
       setIsTesting(false);
@@ -183,7 +181,7 @@ function SettingEditForm({
               ) : (
                 <Play className="h-3 w-3" />
               )}
-              <span>Test Integration Pre-flight</span>
+              <span>Validate Configuration</span>
             </button>
           </div>
           <textarea
@@ -210,8 +208,8 @@ function SettingEditForm({
             <div className="space-y-0.5">
               <span className="font-semibold">
                 {testResult.success
-                  ? "Pre-flight Verification Passed"
-                  : "Pre-flight Verification Failed"}
+                  ? "Configuration Validated"
+                  : "Configuration Validation Failed"}
               </span>
               <p className="text-2xs">{testResult.message}</p>
               {testResult.latencyMs !== undefined && (
@@ -245,7 +243,7 @@ function SettingEditForm({
               onChange={(e) => setRunPreflight(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
             />
-            <span>Run pre-flight integration test before saving</span>
+            <span>Run configuration diagnostics before saving</span>
           </label>
 
           <div className="flex items-center gap-2">
