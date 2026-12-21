@@ -6,15 +6,13 @@ export type ImportStatus = Database["public"]["Enums"]["import_status"];
 export type ImportRowAction = Database["public"]["Enums"]["import_row_action"];
 export type ImportRowStatus = Database["public"]["Enums"]["import_row_status"];
 
-export const IMPORT_TYPES: readonly ImportType[] = [
+export const IMPORT_TYPES = [
   "cohort_days",
   "phases",
   "sessions",
-  "missions",
   "inventory_plan",
-  "speakers",
-  "budget",
-] as const;
+] as const satisfies readonly ImportType[];
+export type SupportedImportType = (typeof IMPORT_TYPES)[number];
 
 export const IMPORT_STATUSES: readonly ImportStatus[] = [
   "draft",
@@ -112,7 +110,7 @@ export interface ImportActionResult {
 // Row Level Zod Schemas for Curriculum & Programme Datasets
 // -----------------------------------------------------------------------------
 
-export const cohortDaysRowSchema = z.object({
+export const cohortDaysRowSchema = z.strictObject({
   day_number: z.coerce
     .number()
     .int("Day number must be an integer")
@@ -141,7 +139,7 @@ export const cohortDaysRowSchema = z.object({
 export type CohortDaysRowInput = z.infer<typeof cohortDaysRowSchema>;
 
 export const phasesRowSchema = z
-  .object({
+  .strictObject({
     sequence: z.coerce
       .number()
       .int("Sequence must be an integer")
@@ -160,8 +158,13 @@ export const phasesRowSchema = z
     start_day: z.coerce
       .number()
       .int()
-      .positive("Start day must be greater than 0"),
-    end_day: z.coerce.number().int().positive("End day must be greater than 0"),
+      .positive("Start day must be greater than 0")
+      .max(180),
+    end_day: z.coerce
+      .number()
+      .int()
+      .positive("End day must be greater than 0")
+      .max(180),
   })
   .refine((data) => data.end_day >= data.start_day, {
     message: "End day must be greater than or equal to start day",
@@ -170,7 +173,7 @@ export const phasesRowSchema = z
 
 export type PhasesRowInput = z.infer<typeof phasesRowSchema>;
 
-export const sessionsRowSchema = z.object({
+export const sessionsRowSchema = z.strictObject({
   code: z
     .string()
     .trim()
@@ -199,15 +202,13 @@ export const sessionsRowSchema = z.object({
     .max(2000, "Objectives cannot exceed 2000 characters")
     .optional()
     .nullable(),
-  audience: z.enum(["cohort", "public", "track", "pod"]).default("cohort"),
-  status: z
-    .enum(["draft", "scheduled", "delivered", "cancelled"])
-    .default("scheduled"),
+  audience: z.enum(["cohort", "public", "track"]).default("cohort"),
+  status: z.literal("draft").default("draft"),
 });
 
 export type SessionsRowInput = z.infer<typeof sessionsRowSchema>;
 
-export const inventoryPlanRowSchema = z.object({
+export const inventoryPlanRowSchema = z.strictObject({
   sku: z
     .string()
     .trim()
@@ -238,24 +239,19 @@ export const inventoryPlanRowSchema = z.object({
 export type InventoryPlanRowInput = z.infer<typeof inventoryPlanRowSchema>;
 
 // Generic schema for creating an import job
-export const createImportJobSchema = z.object({
+export const createImportJobSchema = z.strictObject({
   cohortId: z.string().uuid("Cohort ID must be a valid UUID"),
-  importType: z.enum([
-    "cohort_days",
-    "phases",
-    "sessions",
-    "missions",
-    "inventory_plan",
-    "speakers",
-    "budget",
-  ]),
+  importType: z.enum(["cohort_days", "phases", "sessions", "inventory_plan"]),
   sourceReference: z
     .string()
     .trim()
     .min(1, "Source reference (filename/URL) is required")
     .max(300, "Source reference cannot exceed 300 characters"),
   sourceChecksum: z.string().trim().max(128).optional().nullable(),
-  rawContent: z.string().min(1, "File content is empty"),
+  rawContent: z
+    .string()
+    .min(1, "File content is empty")
+    .max(2_000_000, "Import exceeds the file size limit"),
   format: z.enum(["csv", "json"]).default("csv"),
 });
 
