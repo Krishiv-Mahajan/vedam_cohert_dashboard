@@ -7865,6 +7865,10 @@ export type Database = {
         };
         Returns: string;
       };
+      update_system_setting: {
+        Args: { p_description?: string; p_key: string; p_value: Json };
+        Returns: undefined;
+      };
       upsert_allowed_student: {
         Args: {
           p_academic_year: number;
