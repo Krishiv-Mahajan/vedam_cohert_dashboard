@@ -7144,10 +7144,6 @@ export type Database = {
       };
     };
     Functions: {
-      update_system_setting: {
-        Args: { p_description?: string; p_key: string; p_value: Json };
-        Returns: undefined;
-      };
       assign_assessment_evaluator: {
         Args: { p_evaluator_id: string; p_submission_id: string };
         Returns: string;
@@ -7868,6 +7864,10 @@ export type Database = {
           p_project_id: string;
         };
         Returns: string;
+      };
+      update_system_setting: {
+        Args: { p_description?: string; p_key: string; p_value: Json };
+        Returns: undefined;
       };
       upsert_allowed_student: {
         Args: {
