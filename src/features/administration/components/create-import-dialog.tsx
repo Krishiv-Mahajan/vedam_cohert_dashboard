@@ -30,9 +30,14 @@ interface CohortOption {
 interface CreateImportDialogProps {
   cohorts: CohortOption[];
   canCreate: boolean;
+  canImportRoster?: boolean;
 }
 
 const TEMPLATES: Record<string, { csv: string; json: string }> = {
+  admissions_roster: {
+    csv: "email,academic_year\nstudent01@example.test,1\nstudent02@example.test,1",
+    json: '[{"email":"student01@example.test","academic_year":1}]',
+  },
   cohort_days: {
     csv: `day_number,title,planned_minutes,notes
 1,"Day 1: Programme Orientation & Cohort Kickoff",120,"Welcome ceremony and pod assignment"
@@ -77,6 +82,7 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
 export function CreateImportDialog({
   cohorts,
   canCreate,
+  canImportRoster = false,
 }: CreateImportDialogProps) {
   const router = useRouter();
   const fieldId = useId();
@@ -281,6 +287,11 @@ export function CreateImportDialog({
                     }}
                     className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
                   >
+                    {canImportRoster && (
+                      <option value="admissions_roster">
+                        Approved Student Roster
+                      </option>
+                    )}
                     <option value="cohort_days">Cohort 180-Day Plan</option>
                     <option value="phases">Curriculum Phases</option>
                     <option value="sessions">
@@ -361,6 +372,35 @@ export function CreateImportDialog({
                     <span>Insert sample template</span>
                   </button>
                 </div>
+                <label className="mb-2 block text-xs text-zinc-600">
+                  Upload a CSV exported from Google Sheets or Excel
+                  <input
+                    type="file"
+                    accept=".csv,.json,text/csv,application/json"
+                    className="mt-1 block w-full text-xs"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 2_000_000) {
+                        setError("Import exceeds the file size limit");
+                        return;
+                      }
+                      try {
+                        setRawContent(await file.text());
+                        setSourceReference(file.name);
+                        setFormat(
+                          file.name.toLowerCase().endsWith(".json")
+                            ? "json"
+                            : "csv",
+                        );
+                        setPreviewResult(null);
+                        setError(null);
+                      } catch {
+                        setError("Unable to read file.");
+                      }
+                    }}
+                  />
+                </label>
                 <textarea
                   id={`${fieldId}-content`}
                   rows={8}

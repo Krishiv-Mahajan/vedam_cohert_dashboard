@@ -90,7 +90,15 @@ export default async function SettingsImportsPage() {
         )}
 
         {/* Imports Inbox Component */}
-        <ImportsInbox jobs={jobs} cohorts={cohorts} canCreate={canCreate} />
+        <ImportsInbox
+          jobs={jobs}
+          cohorts={cohorts}
+          canCreate={canCreate}
+          canImportRoster={authResult.activeRoles.some(
+            (grant) =>
+              grant.role === "governance" && grant.scope_type === "global",
+          )}
+        />
       </main>
     </div>
   );

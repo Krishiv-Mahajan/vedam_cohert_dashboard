@@ -8073,7 +8073,8 @@ export type Database = {
         | "missions"
         | "inventory_plan"
         | "speakers"
-        | "budget";
+        | "budget"
+        | "admissions_roster";
       issue_claim_status: "active" | "released" | "expired" | "completed";
       learning_review_decision: "accepted" | "changes_requested";
       learning_submission_status:
@@ -8484,6 +8485,7 @@ export const Constants = {
         "inventory_plan",
         "speakers",
         "budget",
+        "admissions_roster",
       ],
       issue_claim_status: ["active", "released", "expired", "completed"],
       learning_review_decision: ["accepted", "changes_requested"],

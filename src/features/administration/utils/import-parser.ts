@@ -1,5 +1,6 @@
 import {
   cohortDaysRowSchema,
+  rosterRowSchema,
   phasesRowSchema,
   sessionsRowSchema,
   inventoryPlanRowSchema,
@@ -157,7 +158,11 @@ export function validateAndPreviewImport(params: {
     let rowError: string | undefined;
 
     try {
-      if (importType === "cohort_days") {
+      if (importType === "admissions_roster") {
+        const parsed = rosterRowSchema.parse(raw);
+        sourceKey = parsed.email;
+        validatedPayload = parsed;
+      } else if (importType === "cohort_days") {
         const parsed = cohortDaysRowSchema.parse(raw);
         sourceKey = String(parsed.day_number);
         validatedPayload = parsed as unknown as Record<string, unknown>;
