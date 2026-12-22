@@ -17,38 +17,9 @@ export function LoginCard({
   initialError,
 }: LoginCardProps) {
   const [internalLoading, setInternalLoading] = useState(false);
-  const [qaEmail, setQaEmail] = useState("");
-  const [qaPassword, setQaPassword] = useState("");
-  const [qaError, setQaError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(
     initialError ? "not_registered" : null,
   );
-
-  const handleQaPasswordSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setInternalLoading(true);
-      setQaError(null);
-      setErrorMsg(null);
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: qaEmail.trim(),
-        password: qaPassword,
-      });
-      if (error) {
-        setQaError(error.message);
-        setInternalLoading(false);
-        return;
-      }
-      const searchParams = new URLSearchParams(window.location.search);
-      const target =
-        searchParams.get("returnTo") || searchParams.get("next") || "/welcome";
-      window.location.href = target;
-    } catch (err) {
-      setQaError(err instanceof Error ? err.message : "Sign-in failed");
-      setInternalLoading(false);
-    }
-  };
 
   const handleSignIn = async () => {
     if (onGoogleSignIn) {
@@ -141,42 +112,6 @@ export function LoginCard({
         <div className="mt-8 w-full sm:mt-10">
           <GoogleButton onClick={handleSignIn} disabled={loading} />
         </div>
-
-        {/* Temporary local-only QA email/password login */}
-        {process.env.NODE_ENV === "development" && (
-          <form
-            onSubmit={handleQaPasswordSignIn}
-            className="mt-6 space-y-3 rounded-2xl border border-dashed border-border bg-muted p-4"
-          >
-            <p className="text-xs font-semibold text-foreground">
-              Local QA Sign-In (Dev Only)
-            </p>
-            {qaError && <p className="text-xs text-[#991b1b]">{qaError}</p>}
-            <input
-              type="email"
-              required
-              value={qaEmail}
-              onChange={(e) => setQaEmail(e.target.value)}
-              placeholder="QA email (e.g. admin.qa@vedam.test)"
-              className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-[#8a18ff] focus:ring-1 focus:ring-[#8a18ff] focus:outline-none"
-            />
-            <input
-              type="password"
-              required
-              value={qaPassword}
-              onChange={(e) => setQaPassword(e.target.value)}
-              placeholder="Password"
-              className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-[#8a18ff] focus:ring-1 focus:ring-[#8a18ff] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="h-11 w-full cursor-pointer rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors duration-120 hover:bg-[#5c0fb0] active:bg-[#530e99] disabled:opacity-50"
-            >
-              {loading ? "Signing in..." : "Sign in with Email (QA)"}
-            </button>
-          </form>
-        )}
       </div>
     </div>
   );
