@@ -295,19 +295,11 @@ begin
     -- than one author holds the bonus for everyone rather than guessing.
     if not exists (select 1 from public.first_merge_bonuses b where b.user_id = v_author.user_id) then
       begin
+        v_coauthors_eligible := coalesce(
+          (private.policy_value(v_policy.id, array['first_merge_bonus', 'coauthors_eligible']))::boolean,
+          false
+        );
         v_bonus_vc := (private.policy_value(v_policy.id, array['first_merge_bonus', 'vc']))::integer;
-
-        -- The coauthor rule only decides anything when this pull request has
-        -- more than one author. Reading it for a single-author claim made an
-        -- unresolved coauthor key hold a bonus the decision never withheld.
-        if v_author_count > 1 then
-          v_coauthors_eligible := coalesce(
-            (private.policy_value(v_policy.id, array['first_merge_bonus', 'coauthors_eligible']))::boolean,
-            false
-          );
-        else
-          v_coauthors_eligible := false;
-        end if;
       exception when others then
         insert into public.first_merge_bonuses (user_id, award_id, status, policy_version_id, held_reason)
         values (v_author.user_id, v_award_id, 'held', v_policy.id, sqlerrm);
