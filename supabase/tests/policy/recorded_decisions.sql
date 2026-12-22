@@ -14,7 +14,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(3);
+select plan(4);
 
 -- The approver this script uses: a governor who is not the drafter, with a grant
 -- requested and decided by two other people, so no external variable is needed.
@@ -34,7 +34,6 @@ do $$
 declare
   v_approver uuid := '55555555-5555-5555-5555-555555555555';
   v_version public.policy_versions;
-  v_draft uuid;
   v_xp text;
   v_vc text;
   v_bonus_vc text;
@@ -49,47 +48,45 @@ begin
   order by v.version_number desc
   limit 1;
 
-  if v_version.id is null then
-    perform ok(false, 'Test 1 failed: the migration recorded no awards draft'); return;
-  end if;
-
   v_xp := v_version.config #>> '{tiers,B1,xp}';
   v_vc := v_version.config #>> '{tiers,B1,vc}';
   v_bonus_vc := v_version.config #>> '{first_merge_bonus,vc}';
   v_coauthors := v_version.config #>> '{first_merge_bonus,coauthors_eligible}';
 
-  if v_xp is distinct from '150' then
-    perform ok(false, format('Test 1 failed: B1 XP is % rather than 150',  coalesce(v_xp, 'missing'))); return;
-  end if;
-  if v_vc is null then
-    perform ok(false, 'Test 1 failed: B1 VC was not carried forward'); return;
-  end if;
-  if v_bonus_vc is distinct from '50' then
-    perform ok(false, format('Test 1 failed: the first-merge bonus is % rather than the 50 the decision names',  coalesce(v_bonus_vc, 'missing'))); return;
-  end if;
-  if v_coauthors is distinct from 'false' then
-    perform ok(false, format('Test 1 failed: coauthors_eligible is % rather than false',  coalesce(v_coauthors, 'missing'))); return;
-  end if;
-  perform ok(true, 'the awards draft carries the full tier table, B1 at 150 XP and a 50 VC bonus');
+  perform ok(v_version.id is not null, 'the migration recorded an awards draft');
+
+  perform ok(
+    v_xp is not distinct from '150'
+    and v_vc is not null
+    and v_bonus_vc is not distinct from '50'
+    and v_coauthors is not distinct from 'false',
+    format(
+      'the awards draft carries the full tier table, B1 at 150 XP and a 50 VC bonus (B1 %s XP, %s VC, bonus %s, coauthors %s)',
+      coalesce(v_xp, 'missing'), coalesce(v_vc, 'missing'),
+      coalesce(v_bonus_vc, 'missing'), coalesce(v_coauthors, 'missing')
+    )
+  );
 
   -- 2. Recording a draft resolves nothing on its own.
-  if exists (
-    select 1 from public.policy_decisions
-    where code in ('D01', 'D06', 'D07', 'D12') and status = 'resolved'
-  ) then
-    perform ok(false, 'Test 2 failed: the migration resolved a decision without an approval'); return;
-  end if;
-  perform ok(true, 'recording the drafts resolved no decision');
+  perform ok(
+    not exists (
+      select 1 from public.policy_decisions
+      where code in ('D01', 'D06', 'D07', 'D12') and status = 'resolved'
+    ),
+    'recording the drafts resolved no decision'
+  );
 
   -- 3. A governance user can then approve the awards draft, which closes D01
   -- and D06 together.
-  perform set_config('request.jwt.claim.sub', v_approver::text, true);
-  perform public.approve_policy_version(v_version.id, now(), array['D01', 'D06']);
-
-  if (select count(*) from public.policy_decisions where code in ('D01', 'D06') and status = 'resolved') <> 2 then
-    perform ok(false, 'Test 3 failed: approving the awards draft did not resolve D01 and D06'); return;
+  if v_version.id is not null then
+    perform set_config('request.jwt.claim.sub', v_approver::text, true);
+    perform public.approve_policy_version(v_version.id, now(), array['D01', 'D06']);
   end if;
-  perform ok(true, 'approving the awards draft resolves D01 and D06');
+
+  perform ok(
+    (select count(*) from public.policy_decisions where code in ('D01', 'D06') and status = 'resolved') = 2,
+    'approving the awards draft resolves D01 and D06'
+  );
 end $$;
 
 select * from finish();

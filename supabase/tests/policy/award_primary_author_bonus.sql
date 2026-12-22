@@ -18,7 +18,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'gov1@test.local'),
@@ -169,40 +169,46 @@ do $$
 declare
   v_bonus_one integer;
   v_bonus_two integer;
+  v_granted integer;
 begin
-  if (select total_xp from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001') <> 150 then
-    perform ok(false, 'Test 1 failed: B1 did not pay 150 XP'); return;
-  end if;
-  if (select total_vc from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001') <> 10 then
-    perform ok(false, 'Test 1 failed: B1 did not pay its VC value from the approved policy'); return;
-  end if;
-  perform ok(true, 'a B1 award pays the approved XP and VC values');
+  perform ok(
+    (select total_xp from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001') = 150
+    and (select total_vc from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001') = 10,
+    'a B1 award pays the approved XP and VC values'
+  );
 
   select coalesce(sum(v.amount), 0) into v_bonus_one
   from public.vc_transactions v join public.wallets w on w.id = v.wallet_id
   where w.user_id = '00000000-0000-0000-0000-0000000000b1' and v.kind = 'first_merge_bonus';
-  if v_bonus_one <> 50 then
-    perform ok(false, format('Test 2 failed: the primary author of a coauthored PR received % VC in bonuses',  v_bonus_one)); return;
-  end if;
-  perform ok(true, 'the primary author receives the first-merge bonus on a coauthored pull request');
 
-  if exists (select 1 from public.first_merge_bonuses where user_id = '00000000-0000-0000-0000-0000000000b2'
-             and award_id = (select id from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001')) then
-    perform ok(false, 'Test 3 failed: the coauthor was recorded against the first PR'); return;
-  end if;
+  perform ok(
+    v_bonus_one = 50,
+    format('the primary author receives the first-merge bonus on a coauthored pull request (got %s VC)', v_bonus_one)
+  );
+
+  perform ok(
+    not exists (
+      select 1 from public.first_merge_bonuses
+      where user_id = '00000000-0000-0000-0000-0000000000b2'
+        and award_id = (select id from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000001')
+    ),
+    'the coauthor is not recorded against the first pull request'
+  );
 
   select coalesce(sum(v.amount), 0) into v_bonus_two
   from public.vc_transactions v join public.wallets w on w.id = v.wallet_id
   where w.user_id = '00000000-0000-0000-0000-0000000000b2' and v.kind = 'first_merge_bonus';
-  if v_bonus_two <> 50 then
-    perform ok(false, format('Test 3 failed: the coauthor received % VC on their own first PR as primary author',  v_bonus_two)); return;
-  end if;
-  perform ok(true, 'a coauthor still qualifies for their own later first merge');
 
-  if (select count(*) from public.first_merge_bonuses where user_id = '00000000-0000-0000-0000-0000000000b2' and status = 'granted') <> 1 then
-    perform ok(false, 'Test 4 failed: the coauthor has more than one granted bonus'); return;
-  end if;
-  perform ok(true, 'the bonus is once per member');
+  perform ok(
+    v_bonus_two = 50,
+    format('a coauthor still qualifies for their own later first merge (got %s VC)', v_bonus_two)
+  );
+
+  select count(*) into v_granted
+  from public.first_merge_bonuses
+  where user_id = '00000000-0000-0000-0000-0000000000b2' and status = 'granted';
+
+  perform ok(v_granted = 1, 'the bonus is once per member');
 end $$;
 
 -- A later approval supersedes the awards policy. D01 keeps the version that
@@ -269,13 +275,10 @@ begin
   select total_xp, total_vc into v_xp, v_vc
   from public.contribution_awards where claim_id = '32000000-0000-0000-0000-000000000003';
 
-  if v_xp is null then
-    perform ok(false, 'Test 5 failed: a B1 award did not issue after the awards policy was superseded'); return;
-  end if;
-  if v_xp <> 150 or v_vc <> 10 then
-    perform ok(false, format('Test 5 failed: the superseded policy paid % XP and % VC',  v_xp, v_vc)); return;
-  end if;
-  perform ok(true, 'a B1 award still issues after the awards policy is superseded');
+  perform ok(
+    v_xp = 150 and v_vc = 10,
+    format('a B1 award still issues after the awards policy is superseded (got %s XP, %s VC)', v_xp, v_vc)
+  );
 end $$;
 
 -- A single-author claim whose awards policy leaves the coauthor rule unresolved,
@@ -369,13 +372,17 @@ begin
   where w.user_id = '00000000-0000-0000-0000-0000000000b3' and v.kind = 'first_merge_bonus';
 
   select status into v_status
-  from public.first_merge_bonuses b join public.profiles p on p.id = b.user_id
-  where b.user_id = '00000000-0000-0000-0000-0000000000b3';
+  from public.first_merge_bonuses
+  where user_id = '00000000-0000-0000-0000-0000000000b3';
 
-  if v_status is distinct from 'granted' or v_bonus <> 50 then
-    perform ok(false, format('Test 6 failed: a single-author claim got %% VC with status %s while the coauthor rule was unresolved',  v_bonus, coalesce(v_status::text, 'no row'))); return;
-  end if;
-  perform ok(true, 'a single-author claim still earns the bonus while the coauthor rule is unresolved and D06 is open');
+  perform ok(
+    v_status = 'granted' and v_bonus = 50,
+    format(
+      'a single-author claim still earns the bonus while the coauthor rule is unresolved and D06 is open (got %s VC, status %s)',
+      v_bonus,
+      coalesce(v_status::text, 'no row')
+    )
+  );
 end $$;
 
 select * from finish();
