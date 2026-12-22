@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FilePlus, X, AlertCircle, Loader2, Code, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createPolicyDraft } from "../actions/create-policy-draft";
+import { POLICY_DRAFT_TEMPLATES } from "../utils/policy-draft-templates";
 import type { PolicyItem } from "../types/policies";
 
 interface CreatePolicyDraftDialogProps {
@@ -39,69 +40,12 @@ export function CreatePolicyDraftDialog({
     const selectedPolicy = policies.find((p) => p.id === policyId);
     if (!selectedPolicy) return;
 
-    if (selectedPolicy.key === "contribution_awards") {
-      setConfigText(
-        JSON.stringify(
-          {
-            tiers: {
-              B1: { xp: 100 },
-              B2: { xp: 250 },
-              B3: { xp: 500 },
-              B4: { xp: 1000 },
-            },
-            bonus: {
-              first_merge_bonus_xp: 50,
-            },
-          },
-          null,
-          2,
-        ),
-      );
-      setUnresolvedKeysText("tiers.B1.xp");
-      setPublicSummary(
-        "Contribution award XP tiers (B1-B4) and first-merge bonus rates for verified open-source PRs.",
-      );
-    } else if (selectedPolicy.key === "consent") {
-      setConfigText(
-        JSON.stringify(
-          {
-            data_retention_days: 365,
-            allow_portfolio_showcase: true,
-            evidence_withdrawal_notice_days: 14,
-          },
-          null,
-          2,
-        ),
-      );
-      setUnresolvedKeysText("");
-      setPublicSummary(
-        "Student data retention rules, consent withdrawal guidelines, and portfolio showcase terms.",
-      );
-    } else if (selectedPolicy.key === "issue_claims") {
-      setConfigText(
-        JSON.stringify(
-          {
-            claim_days: 7,
-          },
-          null,
-          2,
-        ),
-      );
-      setUnresolvedKeysText("claim_days");
-      setPublicSummary(
-        "Duration in days (positive integer) that an open-source issue claim remains active before expiring.",
-      );
-    } else {
-      setConfigText(
-        JSON.stringify(
-          {
-            rules: {},
-          },
-          null,
-          2,
-        ),
-      );
-    }
+    const template = Object.hasOwn(POLICY_DRAFT_TEMPLATES, selectedPolicy.key)
+      ? POLICY_DRAFT_TEMPLATES[selectedPolicy.key]
+      : undefined;
+    setConfigText(JSON.stringify(template?.config ?? {}, null, 2));
+    setUnresolvedKeysText(template?.unresolvedKeys.join(", ") ?? "");
+    setPublicSummary("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
