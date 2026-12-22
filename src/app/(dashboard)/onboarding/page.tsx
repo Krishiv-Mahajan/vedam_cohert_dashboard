@@ -2,12 +2,11 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   getStudentOnboarding,
   OnboardingChecklist,
   DiagnosticPracticalCard,
-  getUserAuthorization,
 } from "@/features/identity";
 import { canAccessOnboarding } from "@/features/administration";
 
@@ -19,18 +18,10 @@ export const metadata: Metadata = {
 };
 
 export default async function OnboardingPage() {
-  const supabase = await createClient();
+  const identity = await getDashboardIdentity();
+  if (!identity) redirect("/login");
+  const { user, authResult } = identity;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
-  // Enforce learner onboarding eligibility: active or paused cohort student required
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessOnboarding(authResult)) {
     redirect("/access-denied");
   }

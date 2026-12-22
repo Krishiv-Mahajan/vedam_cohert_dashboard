@@ -2,10 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  getProgrammeOverview,
-  getPublicTracks,
-} from "@/features/public-content/queries";
+import { getProgrammeOverview } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
   PhaseTimeline,
@@ -19,7 +16,7 @@ export const metadata = {
 
 export default async function ProgrammeSyllabusPage() {
   const overview = await getProgrammeOverview();
-  const tracks = await getPublicTracks();
+  const { tracks } = overview;
 
   return (
     <div className="flex flex-col">

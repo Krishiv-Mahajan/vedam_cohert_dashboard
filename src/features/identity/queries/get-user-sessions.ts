@@ -1,3 +1,4 @@
+import { getVerifiedUser } from "./get-dashboard-identity";
 import { createClient } from "@/lib/supabase/server";
 import type { SessionInfo } from "../types/preferences";
 
@@ -23,9 +24,7 @@ export interface SessionsOverviewResponse {
 export async function getUserSessions(): Promise<SessionsOverviewResponse> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedUser();
 
   const {
     data: { session },

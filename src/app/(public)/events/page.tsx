@@ -16,8 +16,10 @@ export const metadata = {
 };
 
 export default async function PublicEventsPage() {
-  const sessions = await getPublicSessions();
-  const overview = await getProgrammeOverview();
+  const [sessions, overview] = await Promise.all([
+    getPublicSessions(),
+    getProgrammeOverview(),
+  ]);
 
   return (
     <div className="flex flex-col">

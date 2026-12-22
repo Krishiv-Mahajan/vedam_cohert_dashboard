@@ -6,7 +6,6 @@ import {
   getProgrammeOverview,
   getPublicSessions,
   getConsentedRecognition,
-  getConsentedShowcaseItems,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -25,14 +24,13 @@ export const metadata = {
 };
 
 export default async function ProgrammeOverviewPage() {
-  const [data, sessions, recognition, showcaseItems] = await Promise.all([
+  const [data, sessions, recognition] = await Promise.all([
     getProgrammeOverview(),
-    getPublicSessions(),
+    getPublicSessions(2),
     getConsentedRecognition(),
-    getConsentedShowcaseItems(),
   ]);
 
-  const upcomingSessions = sessions.slice(0, 2);
+  const { showcaseItems } = recognition;
 
   return (
     <div className="flex flex-col">
@@ -216,7 +214,7 @@ export default async function ProgrammeOverviewPage() {
               </div>
 
               {/* Upcoming & Published Sessions Preview */}
-              {upcomingSessions.length > 0 && (
+              {sessions.length > 0 && (
                 <div>
                   <div className="mb-6 flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -241,7 +239,7 @@ export default async function ProgrammeOverviewPage() {
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {upcomingSessions.map((s) => (
+                    {sessions.map((s) => (
                       <SessionCard
                         key={s.id}
                         session={s}
