@@ -59,13 +59,13 @@ export function OnboardingChecklist() {
   const percent = Math.round((completedCount / totalCount) * 100);
 
   return (
-    <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-8">
-      <div className="flex flex-col gap-2 border-b border-gray-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
+      <div className="flex flex-col gap-2 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-lg font-bold text-gray-900">
+          <h3 className="text-lg font-bold text-foreground">
             Developer Setup Checklist (Days 0–14)
           </h3>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Complete the core developer tooling setup required for cohort
             workshops and missions.
           </p>
@@ -81,7 +81,7 @@ export function OnboardingChecklist() {
       {/* Progress Bar */}
       <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
         <div
-          className="h-full rounded-full bg-[#7C3AED] transition-all duration-300"
+          className="h-full rounded-full bg-primary transition-all duration-300"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -97,7 +97,7 @@ export function OnboardingChecklist() {
               className={`rounded-xl border p-4 transition-all ${
                 isDone
                   ? "border-emerald-200 bg-emerald-50/40"
-                  : "border-gray-200 bg-white hover:border-gray-300"
+                  : "border-border bg-card hover:border-border"
               }`}
             >
               <div className="flex items-start gap-3">
@@ -106,7 +106,7 @@ export function OnboardingChecklist() {
                   type="checkbox"
                   checked={isDone}
                   onChange={() => toggleItem(item.id)}
-                  className="mt-1 h-4 w-4 cursor-pointer rounded-sm border-gray-300 text-purple-600 focus:ring-purple-500"
+                  className="mt-1 h-4 w-4 cursor-pointer rounded-sm border-border text-purple-600 focus:ring-purple-500"
                 />
 
                 <div className="flex-1 space-y-1">
@@ -116,18 +116,18 @@ export function OnboardingChecklist() {
                       className={`cursor-pointer text-sm font-semibold ${
                         isDone
                           ? "text-emerald-900 line-through opacity-80"
-                          : "text-gray-900"
+                          : "text-foreground"
                       }`}
                     >
                       {item.title}
                     </label>
 
-                    <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-gray-400 uppercase">
+                    <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
                       {item.category}
                     </span>
                   </div>
 
-                  <p className="text-xs leading-relaxed text-gray-600">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     {item.description}
                   </p>
 

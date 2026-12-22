@@ -123,9 +123,9 @@ export function GraduateMemberDialog({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs sm:p-4"
     >
-      <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
+      <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
         {/* Header (pinned to top, non-shrinking) */}
-        <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
               <GraduationCap className="h-5 w-5" />
@@ -133,11 +133,11 @@ export function GraduateMemberDialog({
             <div>
               <h2
                 id="graduate-dialog-title"
-                className="text-base font-bold text-gray-900"
+                className="text-base font-bold text-foreground"
               >
                 Graduate Member & Transition to Alumni
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 Sign graduation for {member.displayName || member.fullName} (
                 {cohortCode})
               </p>
@@ -147,7 +147,7 @@ export function GraduateMemberDialog({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" />
@@ -187,21 +187,23 @@ export function GraduateMemberDialog({
             )}
 
             {/* Member Details */}
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 text-xs">
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/70 p-3.5 text-xs">
               <div>
-                <span className="text-gray-500">Student Name:</span>
-                <p className="font-semibold text-gray-900">
+                <span className="text-muted-foreground">Student Name:</span>
+                <p className="font-semibold text-foreground">
                   {member.fullName}{" "}
                   {member.displayName && (
-                    <span className="font-normal text-gray-500">
+                    <span className="font-normal text-muted-foreground">
                       ({member.displayName})
                     </span>
                   )}
                 </p>
               </div>
               <div>
-                <span className="text-gray-500">Academic Year & Status:</span>
-                <p className="font-semibold text-gray-900">
+                <span className="text-muted-foreground">
+                  Academic Year & Status:
+                </span>
+                <p className="font-semibold text-foreground">
                   Year {member.academicYear} ·{" "}
                   <span className="text-purple-700 capitalize">
                     {member.status}
@@ -220,12 +222,12 @@ export function GraduateMemberDialog({
             <div>
               <label
                 htmlFor="learning-outcome-input"
-                className="block text-xs font-semibold text-gray-800"
+                className="block text-xs font-semibold text-foreground"
               >
                 Verified Learning Outcome & Competence Summary{" "}
                 <span className="text-rose-600">*</span>
               </label>
-              <p className="text-2xs mt-0.5 text-gray-500">
+              <p className="text-2xs mt-0.5 text-muted-foreground">
                 Document completion of the 180-day curriculum, capstone
                 milestone, and technical defense (10 to 2000 characters).
               </p>
@@ -236,9 +238,9 @@ export function GraduateMemberDialog({
                 value={learningOutcome}
                 onChange={(e) => setLearningOutcome(e.target.value)}
                 placeholder="e.g. Demonstrated engineering competence in production distributed systems build, capstone defense, and independent code verification."
-                className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
               />
-              <div className="text-2xs mt-1 text-right text-gray-400">
+              <div className="text-2xs mt-1 text-right text-muted-foreground">
                 {learningOutcome.length} / 2000 characters
               </div>
             </div>
@@ -247,17 +249,17 @@ export function GraduateMemberDialog({
             <div>
               <label
                 htmlFor="handover-date-input"
-                className="block text-xs font-semibold text-gray-800"
+                className="block text-xs font-semibold text-foreground"
               >
                 Handover Completion Date{" "}
                 <span className="text-rose-600">*</span>
               </label>
-              <p className="text-2xs mt-0.5 text-gray-500">
+              <p className="text-2xs mt-0.5 text-muted-foreground">
                 Date project handover, documentation, and repository handoff
                 were verified (cannot be in the future).
               </p>
               <div className="relative mt-1.5">
-                <Calendar className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Calendar className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   id="handover-date-input"
                   type="date"
@@ -265,7 +267,7 @@ export function GraduateMemberDialog({
                   max={new Date().toISOString().split("T")[0]}
                   value={handoverDate}
                   onChange={(e) => setHandoverDate(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 py-2.5 pr-3.5 pl-10 text-xs text-gray-900 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                  className="w-full rounded-xl border border-border py-2.5 pr-3.5 pl-10 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
                 />
               </div>
             </div>
@@ -274,10 +276,12 @@ export function GraduateMemberDialog({
             <div>
               <label
                 htmlFor="transcript-summary-input"
-                className="block text-xs font-semibold text-gray-800"
+                className="block text-xs font-semibold text-foreground"
               >
                 Academic Transcript Notes & Commendations{" "}
-                <span className="font-normal text-gray-400">(Optional)</span>
+                <span className="font-normal text-muted-foreground">
+                  (Optional)
+                </span>
               </label>
               <textarea
                 id="transcript-summary-input"
@@ -285,7 +289,7 @@ export function GraduateMemberDialog({
                 value={transcriptSummary}
                 onChange={(e) => setTranscriptSummary(e.target.value)}
                 placeholder="e.g. Completed with honors; commended for upstream open source contribution excellence."
-                className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
               />
             </div>
 
@@ -305,12 +309,12 @@ export function GraduateMemberDialog({
           </div>
 
           {/* Sticky Actions Footer */}
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-100 bg-gray-50/80 px-6 py-4">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border bg-muted/80 px-6 py-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>

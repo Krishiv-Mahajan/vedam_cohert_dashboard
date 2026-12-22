@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AdminSubNav } from "@/components/layout";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -12,7 +11,6 @@ import {
   PoliciesInbox,
   POLICY_VERSION_STATUSES,
   canAccessPoliciesAdmin,
-  getAdminSubNavCapabilities,
   type PolicyVersionStatus,
 } from "@/features/administration";
 
@@ -53,7 +51,6 @@ export default async function SettingsPoliciesPage({
   const isGovernance = authResult.activeRoles.some(
     (r) => r.role === "governance" && r.scope_type === "global",
   );
-  const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Parse query parameters
   const resolvedParams = await searchParams;
@@ -88,45 +85,42 @@ export default async function SettingsPoliciesPage({
     ]);
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <div className="flex flex-col gap-6">
+      {/* Page Header */}
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Settings · Policies
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Policies &amp; Governance
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Maintain explicit, versioned, and effective-dated policy rules,
+          conduct governance reviews, and manage the launch decisions register.
+        </p>
+      </section>
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Policy Versioning &amp; Approvals (F32)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Maintain explicit, versioned, and effective-dated policy rules,
-            conduct governance reviews, and manage the launch decisions
-            register.
-          </p>
+      {/* Governance Authority Notice if not governance */}
+      {!isGovernance && (
+        <div className="rounded-xl border border-[#fef3c7] bg-[#fef3c7] p-4 text-xs font-medium text-[#92400e]">
+          <span className="font-semibold">Notice:</span> You are viewing the
+          policy catalogue under read-only permissions. Creating policy drafts,
+          submitting reviews, approving versions, and recording comments require
+          an active <strong>governance</strong> role grant.
         </div>
+      )}
 
-        {/* Governance Authority Notice if not governance */}
-        {!isGovernance && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
-            <span className="font-semibold">Notice:</span> You are viewing the
-            policy catalogue under read-only permissions. Creating policy
-            drafts, submitting reviews, approving versions, and recording
-            comments require an active <strong>governance</strong> role grant.
-          </div>
-        )}
-
-        {/* Policies Inbox Desk */}
-        <PoliciesInbox
-          policies={policies}
-          activeVersions={activeVersions}
-          versionsResult={versionsResult}
-          decisions={decisions}
-          activeTab={activeTab}
-          selectedStatus={status}
-          selectedPolicyId={policyId}
-          isGovernance={isGovernance}
-        />
-      </main>
+      {/* Policies Inbox Desk */}
+      <PoliciesInbox
+        policies={policies}
+        activeVersions={activeVersions}
+        versionsResult={versionsResult}
+        decisions={decisions}
+        activeTab={activeTab}
+        selectedStatus={status}
+        selectedPolicyId={policyId}
+        isGovernance={isGovernance}
+      />
     </div>
   );
 }

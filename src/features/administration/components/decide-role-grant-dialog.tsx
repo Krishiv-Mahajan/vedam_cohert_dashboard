@@ -81,13 +81,13 @@ export function DecideRoleGrantDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <div>
-            <h3 className="text-base font-semibold text-gray-900">
+            <h3 className="text-base font-semibold text-foreground">
               Decide Role Grant Request
             </h3>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Review and record an independent governance decision.
             </p>
           </div>
@@ -95,7 +95,7 @@ export function DecideRoleGrantDialog({
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -131,14 +131,18 @@ export function DecideRoleGrantDialog({
         )}
 
         {/* Request Summary */}
-        <div className="mt-4 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
+        <div className="mt-4 rounded-lg bg-muted p-3 text-xs text-foreground">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <span className="font-medium text-gray-500">Grantee:</span>{" "}
-              <span className="font-semibold text-gray-900">{granteeName}</span>
+              <span className="font-medium text-muted-foreground">
+                Grantee:
+              </span>{" "}
+              <span className="font-semibold text-foreground">
+                {granteeName}
+              </span>
             </div>
             <div>
-              <span className="font-medium text-gray-500">Role:</span>{" "}
+              <span className="font-medium text-muted-foreground">Role:</span>{" "}
               <span className="font-semibold text-purple-900">
                 {grant.role}
               </span>
@@ -149,22 +153,26 @@ export function DecideRoleGrantDialog({
               )}
             </div>
             <div>
-              <span className="font-medium text-gray-500">Scope:</span>{" "}
+              <span className="font-medium text-muted-foreground">Scope:</span>{" "}
               <span className="capitalize">{grant.scope_type}</span>
               {grant.scope_id && (
-                <span className="ml-1 font-mono text-[10px] text-gray-400">
+                <span className="ml-1 font-mono text-[10px] text-muted-foreground">
                   ({grant.scope_id.slice(0, 8)}...)
                 </span>
               )}
             </div>
             <div>
-              <span className="font-medium text-gray-500">Requested By:</span>{" "}
+              <span className="font-medium text-muted-foreground">
+                Requested By:
+              </span>{" "}
               <span>{grant.requester?.full_name ?? "Governance/Admin"}</span>
             </div>
           </div>
-          <div className="mt-2 border-t border-gray-200 pt-2">
-            <span className="font-medium text-gray-500">Request Reason:</span>
-            <p className="mt-0.5 text-gray-800 italic">
+          <div className="mt-2 border-t border-border pt-2">
+            <span className="font-medium text-muted-foreground">
+              Request Reason:
+            </span>
+            <p className="mt-0.5 text-foreground italic">
               &quot;{grant.reason}&quot;
             </p>
           </div>
@@ -181,7 +189,7 @@ export function DecideRoleGrantDialog({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Approve / Reject Choice */}
           <div>
-            <label className="block text-xs font-medium text-gray-700">
+            <label className="block text-xs font-medium text-foreground">
               Decision Outcome
             </label>
             <div className="mt-1.5 grid grid-cols-2 gap-3">
@@ -192,7 +200,7 @@ export function DecideRoleGrantDialog({
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                   approve
                     ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-border bg-card text-foreground hover:bg-muted"
                 } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -205,7 +213,7 @@ export function DecideRoleGrantDialog({
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                   !approve
                     ? "border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-600/20"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-border bg-card text-foreground hover:bg-muted"
                 } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <XCircle className="h-4 w-4 text-rose-600" />
@@ -218,11 +226,11 @@ export function DecideRoleGrantDialog({
           <div>
             <label
               htmlFor="decide-reason"
-              className="block text-xs font-medium text-gray-700"
+              className="block text-xs font-medium text-foreground"
             >
               Decision Reason <span className="text-red-500">*</span>
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               This reason will be recorded immutably in the role grant audit
               log.
             </p>
@@ -240,15 +248,15 @@ export function DecideRoleGrantDialog({
                     ? "e.g. Approved following review of credentials and cohort needs."
                     : "e.g. Declined due to unmitigated conflict of interest."
               }
-              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-1.5 w-full rounded-lg border border-border p-2.5 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <div className="mt-1 text-right text-[10px] text-gray-400">
+            <div className="mt-1 text-right text-[10px] text-muted-foreground">
               {reason.length}/1,000 characters
             </div>
           </div>
 
           {/* Dialog Actions */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-border pt-3">
             <Button
               type="button"
               variant="outline"

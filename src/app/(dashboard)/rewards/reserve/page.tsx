@@ -76,20 +76,30 @@ export default async function ReservePage({
     ? canReserveRewards(await getUserAuthorization(db, user.id))
     : false;
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <Link
-        className="inline-flex min-h-11 items-center text-primary underline"
-        href="/rewards/catalogue"
-      >
-        Back to catalogue
-      </Link>
-      <h1 className="text-3xl font-semibold">Review and confirm reservation</h1>
-      <p>
-        Confirm one exact option. Stock and available VC are checked together
-        when you submit. A hold is created only after successful confirmation.
-      </p>
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <header className="space-y-4">
+        <Link
+          className="inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+          href="/rewards/catalogue"
+        >
+          Back to catalogue
+        </Link>
+        <div>
+          <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Rewards · Reserve
+          </span>
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Review and confirm reservation
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+            Confirm one exact option. Stock and available VC are checked
+            together when you submit. A hold is created only after successful
+            confirmation.
+          </p>
+        </div>
+      </header>
       {snapshot && (
-        <section className="rounded-xl border border-border p-5">
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-card">
           <h2 className="mb-4 text-xl font-semibold">
             Price and approved terms
           </h2>

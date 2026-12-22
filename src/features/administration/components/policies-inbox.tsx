@@ -151,34 +151,34 @@ export function PoliciesInbox({
       {/* Metric Cards Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* Metric 1: Total Policies */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-xs">
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Policy Catalogue
             </span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
               <Shield className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
             {policies.length}
           </p>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Authoritative rule sets &amp; rubrics
           </p>
         </div>
 
         {/* Metric 2: Active Versions */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-xs">
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Active Versions
             </span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
             {activeVersions.length}
           </p>
           <p className="mt-0.5 text-xs text-emerald-600">
@@ -187,18 +187,18 @@ export function PoliciesInbox({
         </div>
 
         {/* Metric 3: Launch Decisions */}
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-xs">
+        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Launch Decisions
             </span>
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
               <Scale className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground">
             {openDecisionsCount}{" "}
-            <span className="text-xs font-normal text-gray-500">
+            <span className="text-xs font-normal text-muted-foreground">
               / {decisions.length} open
             </span>
           </p>
@@ -209,9 +209,9 @@ export function PoliciesInbox({
       </div>
 
       {/* Main Container */}
-      <div className="rounded-2xl border border-gray-200/80 bg-white shadow-xs">
+      <div className="rounded-2xl border border-border/80 bg-card shadow-xs">
         {/* Navigation Tabs and Action Bar */}
-        <div className="flex flex-col gap-4 border-b border-gray-200/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-4 border-b border-border/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           {/* Tabs */}
           <nav className="flex items-center gap-1 rounded-xl bg-gray-100/80 p-1 text-xs font-medium">
             <button
@@ -219,8 +219,8 @@ export function PoliciesInbox({
               onClick={() => handleTabChange("catalogue")}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
                 activeTab === "catalogue"
-                  ? "bg-white font-semibold text-gray-900 shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
+                  ? "bg-card font-semibold text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Shield className="h-3.5 w-3.5" />
@@ -235,13 +235,13 @@ export function PoliciesInbox({
               onClick={() => handleTabChange("versions")}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
                 activeTab === "versions"
-                  ? "bg-white font-semibold text-gray-900 shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
+                  ? "bg-card font-semibold text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Layers className="h-3.5 w-3.5" />
               <span>All Versions</span>
-              <span className="py-0.2 rounded-full bg-gray-200 px-1.5 text-[10px] text-gray-700">
+              <span className="py-0.2 rounded-full bg-gray-200 px-1.5 text-[10px] text-foreground">
                 {versionsResult.total}
               </span>
             </button>
@@ -251,8 +251,8 @@ export function PoliciesInbox({
               onClick={() => handleTabChange("decisions")}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
                 activeTab === "decisions"
-                  ? "bg-white font-semibold text-gray-900 shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
+                  ? "bg-card font-semibold text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -270,7 +270,7 @@ export function PoliciesInbox({
             <Link
               href="/policies"
               target="_blank"
-              className="hidden items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-purple-700 sm:inline-flex"
+              className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-purple-700 sm:inline-flex"
             >
               <span>Public Policies Surface</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -352,10 +352,10 @@ export function PoliciesInbox({
         {activeTab === "versions" && (
           <div className="space-y-4 p-6">
             {/* Filter Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/60 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/60 p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="flex items-center gap-1 text-xs font-semibold text-gray-600">
-                  <Filter className="h-3.5 w-3.5 text-gray-400" />
+                <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                  <Filter className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>Status:</span>
                 </span>
                 <button
@@ -364,7 +364,7 @@ export function PoliciesInbox({
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                     !selectedStatus || selectedStatus === "all"
                       ? "bg-purple-700 text-white shadow-xs"
-                      : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+                      : "border border-border bg-card text-muted-foreground hover:bg-gray-100"
                   }`}
                 >
                   All
@@ -377,7 +377,7 @@ export function PoliciesInbox({
                     className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                       selectedStatus === st
                         ? "bg-purple-700 text-white shadow-xs"
-                        : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+                        : "border border-border bg-card text-muted-foreground hover:bg-gray-100"
                     }`}
                   >
                     {st.replace(/_/g, " ")}
@@ -390,7 +390,7 @@ export function PoliciesInbox({
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="filter-policy"
-                    className="text-xs font-semibold text-gray-600"
+                    className="text-xs font-semibold text-muted-foreground"
                   >
                     Policy:
                   </label>
@@ -402,7 +402,7 @@ export function PoliciesInbox({
                         e.target.value === "all" ? undefined : e.target.value,
                       )
                     }
-                    className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-700 shadow-xs focus:outline-hidden"
+                    className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-foreground shadow-xs focus:outline-hidden"
                   >
                     <option value="all">All Policies</option>
                     {policies.map((p) => (
@@ -423,9 +423,9 @@ export function PoliciesInbox({
                 description="No policy versions found matching your selected status and policy filters."
               />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-gray-200/80">
+              <div className="overflow-x-auto rounded-xl border border-border/80">
                 <table className="min-w-full divide-y divide-gray-200 text-left text-xs">
-                  <thead className="bg-gray-50/80 font-semibold text-gray-700">
+                  <thead className="bg-muted/80 font-semibold text-foreground">
                     <tr>
                       <th className="px-4 py-3">Version</th>
                       <th className="px-4 py-3">Policy</th>
@@ -436,7 +436,7 @@ export function PoliciesInbox({
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 bg-white">
+                  <tbody className="divide-y divide-gray-100 bg-card">
                     {versionsResult.items.map((ver) => (
                       <tr
                         key={ver.id}
@@ -446,17 +446,17 @@ export function PoliciesInbox({
                           v{ver.version_number}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-gray-900">
+                          <div className="font-semibold text-foreground">
                             {ver.policy_title ?? "Unknown Policy"}
                           </div>
-                          <div className="font-mono text-[11px] text-gray-500">
+                          <div className="font-mono text-[11px] text-muted-foreground">
                             {ver.policy_key}
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <PolicyStatusBadge status={ver.status} />
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {ver.effective_from ? (
                             <span>
                               {new Date(
@@ -464,21 +464,23 @@ export function PoliciesInbox({
                               ).toLocaleDateString()}
                             </span>
                           ) : (
-                            <span className="text-gray-400 italic">
+                            <span className="text-muted-foreground italic">
                               Not effective
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {ver.drafter_name || (
-                            <span className="font-mono text-[11px] text-gray-400">
+                            <span className="font-mono text-[11px] text-muted-foreground">
                               {ver.drafted_by.slice(0, 8)}…
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
+                        <td className="px-4 py-3 text-muted-foreground">
                           {ver.approver_name || (
-                            <span className="text-gray-400 italic">None</span>
+                            <span className="text-muted-foreground italic">
+                              None
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -499,7 +501,7 @@ export function PoliciesInbox({
 
             {/* Pagination Controls */}
             {versionsResult.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-gray-500">
+              <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
                 <span>
                   Showing page {versionsResult.page} of{" "}
                   {versionsResult.totalPages} ({versionsResult.total} total
@@ -555,9 +557,9 @@ export function PoliciesInbox({
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-gray-200/80">
+            <div className="overflow-x-auto rounded-xl border border-border/80">
               <table className="min-w-full divide-y divide-gray-200 text-left text-xs">
-                <thead className="bg-gray-50/80 font-semibold text-gray-700">
+                <thead className="bg-muted/80 font-semibold text-foreground">
                   <tr>
                     <th className="px-4 py-3">Code</th>
                     <th className="px-4 py-3">Title &amp; Scope</th>
@@ -566,20 +568,20 @@ export function PoliciesInbox({
                     <th className="px-4 py-3">Resolved By</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
+                <tbody className="divide-y divide-gray-100 bg-card">
                   {decisions.map((decision) => (
                     <tr
                       key={decision.code}
-                      className="transition-colors hover:bg-gray-50/50"
+                      className="transition-colors hover:bg-muted/50"
                     >
-                      <td className="px-4 py-3 font-mono font-bold text-gray-900">
+                      <td className="px-4 py-3 font-mono font-bold text-foreground">
                         {decision.code}
                       </td>
                       <td className="max-w-xs px-4 py-3">
-                        <div className="font-semibold text-gray-900">
+                        <div className="font-semibold text-foreground">
                           {decision.title}
                         </div>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                           {decision.description}
                         </p>
                       </td>
@@ -592,14 +594,16 @@ export function PoliciesInbox({
                       <td className="px-4 py-3">
                         <PolicyDecisionBadge status={decision.status} />
                       </td>
-                      <td className="px-4 py-3 text-[11px] text-gray-500">
+                      <td className="px-4 py-3 text-[11px] text-muted-foreground">
                         {decision.resolved_by_version_id ? (
                           <span className="font-mono text-purple-700">
                             Version{" "}
                             {decision.resolved_by_version_id.slice(0, 8)}…
                           </span>
                         ) : (
-                          <span className="text-gray-400 italic">Open</span>
+                          <span className="text-muted-foreground italic">
+                            Open
+                          </span>
                         )}
                       </td>
                     </tr>

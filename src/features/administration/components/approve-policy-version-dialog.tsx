@@ -247,7 +247,7 @@ export function ApprovePolicyVersionDialog({
                       className={`flex items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
                         isChecked
                           ? "border-emerald-300 bg-emerald-50/50"
-                          : "border-gray-200 bg-gray-50/40"
+                          : "border-border bg-muted/40"
                       }`}
                     >
                       <input
@@ -260,18 +260,18 @@ export function ApprovePolicyVersionDialog({
                           isSeparationOfDutiesBlocked ||
                           isAlreadyResolved
                         }
-                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                        className="mt-0.5 h-4 w-4 rounded border-border text-emerald-600 focus:ring-emerald-500"
                       />
                       <label
                         htmlFor={`decision-${decision.code}`}
                         className="flex-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-gray-900">
+                          <span className="font-mono font-bold text-foreground">
                             {decision.code}: {decision.title}
                           </span>
                           {isAlreadyResolved ? (
-                            <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] text-gray-700">
+                            <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] text-foreground">
                               Already Resolved
                             </span>
                           ) : (
@@ -280,7 +280,7 @@ export function ApprovePolicyVersionDialog({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] text-gray-600">
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
                           {decision.description}
                         </p>
                       </label>
@@ -319,8 +319,8 @@ export function ApprovePolicyVersionDialog({
           )}
 
           {/* Notice on Immutability */}
-          <div className="flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-[11px] text-gray-600">
-            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-muted p-3 text-[11px] text-muted-foreground">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p>
               Once approved, this policy version becomes immutable. If an
               earlier version of this policy is currently active, its end date

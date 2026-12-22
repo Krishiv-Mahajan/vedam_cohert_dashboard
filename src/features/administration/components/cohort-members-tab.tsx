@@ -56,18 +56,18 @@ export function CohortMembersTab({
     <div className="space-y-6">
       {/* Top Controls & Metrics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <Users className="h-4 w-4 text-purple-600" />
             <span>Total Enrolled</span>
           </div>
-          <p className="mt-2 text-xl font-bold text-gray-900">
+          <p className="mt-2 text-xl font-bold text-foreground">
             {members.length}
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <Clock className="h-4 w-4 text-emerald-600" />
             <span>Active Learners</span>
           </div>
@@ -76,8 +76,8 @@ export function CohortMembersTab({
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <GraduationCap className="h-4 w-4 text-purple-700" />
             <span>Graduated Alumni (F35)</span>
           </div>
@@ -100,13 +100,13 @@ export function CohortMembersTab({
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by student name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-gray-200 bg-white py-2 pr-3.5 pl-9 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+            className="w-full rounded-xl border border-border bg-card py-2 pr-3.5 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
           />
         </div>
 
@@ -119,7 +119,7 @@ export function CohortMembersTab({
               className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                 selectedStatus === st
                   ? "bg-purple-900 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                  : "bg-gray-100 text-muted-foreground hover:bg-gray-200"
               }`}
             >
               {st}
@@ -129,10 +129,10 @@ export function CohortMembersTab({
       </div>
 
       {/* Members Table */}
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="text-2xs border-b border-gray-100 bg-gray-50/70 font-semibold tracking-wider text-gray-500 uppercase">
+            <thead className="text-2xs border-b border-border bg-muted/70 font-semibold tracking-wider text-muted-foreground uppercase">
               <tr>
                 <th className="px-5 py-3">Member Name</th>
                 <th className="px-4 py-3">Academic Year</th>
@@ -145,9 +145,12 @@ export function CohortMembersTab({
             <tbody className="divide-y divide-gray-100">
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-400">
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-muted-foreground"
+                  >
                     <Users className="mx-auto h-8 w-8 text-gray-300" />
-                    <p className="mt-2 text-xs font-medium text-gray-500">
+                    <p className="mt-2 text-xs font-medium text-muted-foreground">
                       No cohort members found matching your filter criteria.
                     </p>
                   </td>
@@ -156,17 +159,17 @@ export function CohortMembersTab({
                 filteredMembers.map((m) => (
                   <tr key={m.id} className="hover:bg-purple-50/20">
                     <td className="px-5 py-3.5">
-                      <div className="font-semibold text-gray-900">
+                      <div className="font-semibold text-foreground">
                         {m.fullName}
                       </div>
                       {m.displayName && (
-                        <div className="text-2xs text-gray-400">
+                        <div className="text-2xs text-muted-foreground">
                           @{m.displayName}
                         </div>
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 text-gray-600">
+                    <td className="px-4 py-3.5 text-muted-foreground">
                       Year {m.academicYear}
                     </td>
 
@@ -179,7 +182,7 @@ export function CohortMembersTab({
                               ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
                               : m.status === "paused"
                                 ? "border border-amber-200 bg-amber-50 text-amber-700"
-                                : "bg-gray-100 text-gray-600"
+                                : "bg-gray-100 text-muted-foreground"
                         }`}
                       >
                         {m.status === "graduated" && (
@@ -192,7 +195,7 @@ export function CohortMembersTab({
                       </span>
                     </td>
 
-                    <td className="px-4 py-3.5 text-gray-500">
+                    <td className="px-4 py-3.5 text-muted-foreground">
                       {new Date(m.joinedAt).toLocaleDateString("en-IN", {
                         year: "numeric",
                         month: "short",
@@ -204,10 +207,10 @@ export function CohortMembersTab({
                     <td className="px-4 py-3.5">
                       {m.graduationRecord ? (
                         <div className="max-w-xs space-y-0.5">
-                          <p className="line-clamp-1 font-medium text-gray-800">
+                          <p className="line-clamp-1 font-medium text-foreground">
                             {m.graduationRecord.learningOutcome}
                           </p>
-                          <p className="text-2xs text-gray-400">
+                          <p className="text-2xs text-muted-foreground">
                             Signed by {m.graduationRecord.signedByName} on{" "}
                             {new Date(
                               m.graduationRecord.signedAt,
@@ -217,7 +220,7 @@ export function CohortMembersTab({
                           </p>
                         </div>
                       ) : (
-                        <span className="text-2xs text-gray-400 italic">
+                        <span className="text-2xs text-muted-foreground italic">
                           Not graduated
                         </span>
                       )}
@@ -233,7 +236,7 @@ export function CohortMembersTab({
                               ? undefined
                               : "cohort-graduation-policy"
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white shadow-card hover:bg-purple-700"
                         >
                           <GraduationCap className="h-3.5 w-3.5" />
                           <span>Graduate</span>
@@ -244,7 +247,7 @@ export function CohortMembersTab({
                         <button
                           type="button"
                           onClick={() => setViewingRecord(m)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
                         >
                           <Award className="h-3 w-3 text-purple-600" />
                           <span>Record</span>
@@ -282,18 +285,18 @@ export function CohortMembersTab({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <GraduationCap className="h-5 w-5 text-purple-700" />
-                <h3 className="font-bold text-gray-900">
+                <h3 className="font-bold text-foreground">
                   Graduation Credential & Transcript
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingRecord(null)}
-                className="text-sm text-gray-400 hover:text-gray-600"
+                className="text-sm text-muted-foreground hover:text-muted-foreground"
               >
                 ✕
               </button>
@@ -301,14 +304,16 @@ export function CohortMembersTab({
 
             <div className="mt-4 space-y-3.5 text-xs">
               <div>
-                <span className="text-gray-400">Graduate Name:</span>
-                <p className="font-semibold text-gray-900">
+                <span className="text-muted-foreground">Graduate Name:</span>
+                <p className="font-semibold text-foreground">
                   {viewingRecord.fullName}
                 </p>
               </div>
 
               <div>
-                <span className="text-gray-400">Signed Learning Outcome:</span>
+                <span className="text-muted-foreground">
+                  Signed Learning Outcome:
+                </span>
                 <p className="mt-0.5 rounded-lg border border-purple-100 bg-purple-50/50 p-3 leading-relaxed font-medium text-purple-950">
                   {viewingRecord.graduationRecord.learningOutcome}
                 </p>
@@ -316,8 +321,10 @@ export function CohortMembersTab({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-gray-400">Handover Completed:</span>
-                  <p className="font-medium text-gray-800">
+                  <span className="text-muted-foreground">
+                    Handover Completed:
+                  </span>
+                  <p className="font-medium text-foreground">
                     {new Date(
                       viewingRecord.graduationRecord.handoverCompletedAt,
                     ).toLocaleDateString("en-IN", {
@@ -326,8 +333,10 @@ export function CohortMembersTab({
                   </p>
                 </div>
                 <div>
-                  <span className="text-gray-400">Authorized Signer:</span>
-                  <p className="font-medium text-gray-800">
+                  <span className="text-muted-foreground">
+                    Authorized Signer:
+                  </span>
+                  <p className="font-medium text-foreground">
                     {viewingRecord.graduationRecord.signedByName}
                   </p>
                 </div>
@@ -335,8 +344,10 @@ export function CohortMembersTab({
 
               {viewingRecord.graduationRecord.transcriptSummary && (
                 <div>
-                  <span className="text-gray-400">Transcript Notes:</span>
-                  <p className="mt-0.5 text-gray-700">
+                  <span className="text-muted-foreground">
+                    Transcript Notes:
+                  </span>
+                  <p className="mt-0.5 text-foreground">
                     {viewingRecord.graduationRecord.transcriptSummary}
                   </p>
                 </div>
@@ -357,7 +368,7 @@ export function CohortMembersTab({
               <button
                 type="button"
                 onClick={() => setViewingRecord(null)}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
               >
                 Close
               </button>

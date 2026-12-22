@@ -67,13 +67,13 @@ export default async function PortfolioPage({
   const noticeText = Array.isArray(notice) ? notice[0] : notice;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Portfolio (S16 · F25)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Portfolio
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Your Portfolio
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">

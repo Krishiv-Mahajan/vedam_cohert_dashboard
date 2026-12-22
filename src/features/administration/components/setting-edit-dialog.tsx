@@ -122,10 +122,10 @@ function SettingEditForm({
   };
 
   return (
-    <div className="w-full max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+    <div className="w-full max-w-2xl rounded-2xl border border-border bg-card p-6 shadow-2xl">
+      <div className="flex items-center justify-between border-b border-border pb-4">
         <div>
-          <h3 className="text-base font-bold text-gray-900">
+          <h3 className="text-base font-bold text-foreground">
             Configure System Setting
           </h3>
           <p className="mt-0.5 font-mono text-xs font-semibold text-purple-700">
@@ -134,7 +134,7 @@ function SettingEditForm({
         </div>
         <button
           onClick={onClose}
-          className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          className="rounded-lg p-1.5 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
         >
           <X className="h-5 w-5" />
         </button>
@@ -153,7 +153,7 @@ function SettingEditForm({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-700">
+          <label className="block text-xs font-semibold text-foreground">
             Description / Notes
           </label>
           <input
@@ -161,13 +161,13 @@ function SettingEditForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Operational description or context for this setting"
-            className="mt-1 w-full rounded-xl border border-gray-300 px-3.5 py-2 text-xs text-gray-900 focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
+            className="mt-1 w-full rounded-xl border border-border px-3.5 py-2 text-xs text-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500"
           />
         </div>
 
         <div>
           <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold text-gray-700">
+            <label className="block text-xs font-semibold text-foreground">
               JSON Configuration Value
             </label>
             <button
@@ -188,7 +188,7 @@ function SettingEditForm({
             rows={8}
             value={jsonText}
             onChange={(e) => setJsonText(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-gray-300 bg-gray-50/50 p-3 font-mono text-xs text-gray-900 focus:border-purple-500 focus:bg-white focus:ring-1 focus:ring-purple-500"
+            className="mt-1 w-full rounded-xl border border-border bg-muted/50 p-3 font-mono text-xs text-foreground focus:border-purple-500 focus:bg-card focus:ring-1 focus:ring-purple-500"
           />
         </div>
 
@@ -213,7 +213,7 @@ function SettingEditForm({
               </span>
               <p className="text-2xs">{testResult.message}</p>
               {testResult.latencyMs !== undefined && (
-                <p className="text-2xs text-gray-500">
+                <p className="text-2xs text-muted-foreground">
                   Round-trip latency: {testResult.latencyMs}ms
                 </p>
               )}
@@ -235,13 +235,13 @@ function SettingEditForm({
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-gray-100 pt-4">
-          <label className="flex items-center gap-2 text-xs text-gray-600">
+        <div className="flex items-center justify-between border-t border-border pt-4">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
               type="checkbox"
               checked={runPreflight}
               onChange={(e) => setRunPreflight(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+              className="h-4 w-4 rounded border-border text-purple-600 focus:ring-purple-500"
             />
             <span>Run configuration diagnostics before saving</span>
           </label>
@@ -251,7 +251,7 @@ function SettingEditForm({
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
             >
               Cancel
             </button>

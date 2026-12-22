@@ -78,14 +78,14 @@ export function ActiveSessionsCard({
   };
 
   return (
-    <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+    <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card">
+      <div className="flex items-center justify-between border-b border-border pb-4">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <Shield className="h-5 w-5 text-purple-600" />
             <span>Active Sessions &amp; Device Access (F36 / X02)</span>
           </h3>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Review your current authenticated session and manage security
             credentials across devices.
           </p>
@@ -111,12 +111,12 @@ export function ActiveSessionsCard({
         <div className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
           <div className="flex items-start justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-200 bg-white text-purple-600 shadow-2xs">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-200 bg-card text-purple-600 shadow-card">
                 <Laptop className="h-5 w-5" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-gray-900">
+                  <span className="text-sm font-semibold text-foreground">
                     Current Device Session
                   </span>
                   <span className="text-2xs inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200">
@@ -124,31 +124,45 @@ export function ActiveSessionsCard({
                     Active Now
                   </span>
                 </div>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-muted-foreground">
                   Authenticated via{" "}
-                  <strong className="text-gray-900 capitalize">
+                  <strong className="text-foreground capitalize">
                     {currentSession.provider}
                   </strong>{" "}
                   ({currentSession.email})
                 </p>
-                <div className="text-2xs flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-500">
+                <div className="text-2xs flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <Clock className="h-3 w-3" />
                     Last active:{" "}
                     {currentSession.lastSignInAt
-                      ? new Date(currentSession.lastSignInAt).toLocaleString()
+                      ? new Date(currentSession.lastSignInAt).toLocaleString(
+                          "en-IN",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: false,
+                            timeZone: "Asia/Kolkata",
+                          },
+                        ) + " IST"
                       : "Recently"}
                   </span>
                   {currentSession.expiresAt && (
                     <span>
                       Token expires:{" "}
                       {new Date(currentSession.expiresAt).toLocaleTimeString(
-                        [],
+                        "en-IN",
                         {
                           hour: "2-digit",
                           minute: "2-digit",
+                          hour12: false,
+                          timeZone: "Asia/Kolkata",
                         },
-                      )}
+                      )}{" "}
+                      IST
                     </span>
                   )}
                 </div>
@@ -157,20 +171,20 @@ export function ActiveSessionsCard({
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-xs text-gray-500">
+        <div className="rounded-xl border border-border bg-muted p-4 text-xs text-muted-foreground">
           No active session detected.
         </div>
       )}
 
       {/* Provider Architecture & Limitation Notice */}
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600">
+      <div className="rounded-xl border border-border bg-muted p-4 text-xs text-muted-foreground">
         <div className="flex items-start gap-2.5">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="space-y-1">
-            <span className="font-semibold text-zinc-900">
+            <span className="font-semibold text-foreground">
               Provider Session Model:
             </span>
-            <p className="text-2xs leading-relaxed text-zinc-600">
+            <p className="text-2xs leading-relaxed text-muted-foreground">
               {providerNotice.notice}
             </p>
           </div>
@@ -178,9 +192,9 @@ export function ActiveSessionsCard({
       </div>
 
       {/* Session Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
         <div>
-          <span className="text-xs font-medium text-gray-500">
+          <span className="text-xs font-medium text-muted-foreground">
             Suspect unauthorized access?
           </span>
         </div>
@@ -190,7 +204,7 @@ export function ActiveSessionsCard({
             type="button"
             disabled={isPending}
             onClick={handleRevokeOthers}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card hover:bg-muted disabled:opacity-50"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -204,7 +218,7 @@ export function ActiveSessionsCard({
             type="button"
             disabled={isPending}
             onClick={handleGlobalSignOut}
-            className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 shadow-card hover:bg-rose-100 disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out Everywhere</span>

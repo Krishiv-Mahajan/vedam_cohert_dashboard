@@ -19,10 +19,10 @@ export function SignOutButton({
 
   const variantStyles =
     variant === "solid"
-      ? "bg-[#7C3AED] text-white hover:bg-[#6D28D9] shadow-xs"
+      ? "bg-primary text-white hover:bg-[#5c0fb0] shadow-xs"
       : variant === "ghost"
-        ? "text-gray-600 hover:text-gray-900 hover:bg-gray-100"
-        : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 shadow-2xs";
+        ? "text-muted-foreground hover:text-foreground hover:bg-gray-100"
+        : "border border-border bg-card text-foreground hover:bg-muted hover:border-gray-400 shadow-card";
 
   return (
     <form action={action}>
