@@ -4937,6 +4937,9 @@ export type Database = {
           id: string;
           last_sync_error: string | null;
           last_synced_at: string | null;
+          linked_issue: Json | null;
+          linked_issue_number: number | null;
+          linked_issue_state: string | null;
           merge_commit_sha: string | null;
           merged_at: string | null;
           number: number;
@@ -4956,6 +4959,9 @@ export type Database = {
           id?: string;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
+          linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number: number;
@@ -4974,6 +4980,9 @@ export type Database = {
           id?: string;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
+          linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number?: number;
@@ -5225,6 +5234,24 @@ export type Database = {
           },
         ];
       };
+      github_ingestion_requests: {
+        Row: {
+          requests: number;
+          user_id: string;
+          window_start: string;
+        };
+        Insert: {
+          requests?: number;
+          user_id: string;
+          window_start: string;
+        };
+        Update: {
+          requests?: number;
+          user_id?: string;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
       repositories: {
         Row: {
           created_at: string;
@@ -5233,6 +5260,7 @@ export type Database = {
           html_url: string;
           id: string;
           is_archived: boolean;
+          is_public: boolean;
           is_deleted: boolean;
           last_sync_error: string | null;
           last_synced_at: string | null;
@@ -5247,6 +5275,7 @@ export type Database = {
           html_url: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
@@ -5260,6 +5289,7 @@ export type Database = {
           html_url?: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
@@ -7097,6 +7127,21 @@ export type Database = {
       get_reservation_stock_suspension: {
         Args: { p_reservation_id: string };
         Returns: boolean;
+      };
+      reserve_github_ingestion_slot: {
+        Args: {
+          p_actor: string;
+          p_limit?: number;
+          p_window_minutes?: number;
+        };
+        Returns: boolean;
+      };
+      record_github_evidence: {
+        Args: { p_pull_request: Json; p_repository: Json };
+        Returns: {
+          pull_request_id: string;
+          repository_id: string;
+        }[];
       };
       reconcile_stock_count: {
         Args: { p_count_id: string; p_notes: string };

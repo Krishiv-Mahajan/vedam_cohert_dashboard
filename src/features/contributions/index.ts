@@ -67,3 +67,36 @@ export { ClassifyRepositoryDialog } from "./components/classify-repository-dialo
 export { CuratedIssueFormDialog } from "./components/curated-issue-form-dialog";
 export { IssueBankWorkspace } from "./components/issue-bank-workspace";
 export { RepositoryGovernanceWorkspace } from "./components/repository-governance-workspace";
+
+// Pull Request Ingestion (F12)
+export {
+  PULL_REQUEST_URL_MAX_LENGTH,
+  GITHUB_FAILURE_MESSAGES,
+  GITHUB_FAILURE_STATUS,
+  GitHubIngestionError,
+  ingestPullRequestInputSchema,
+  type GitHubIngestionFailure,
+  type GitHubPullRequestRef,
+  type IngestPullRequestInput,
+  type PullRequestState,
+  type ResolvedPullRequest,
+} from "./types/pull-requests";
+export { parsePullRequestUrl } from "./integrations/github/parse-pr-url";
+export {
+  mapPullRequestState,
+  toResolvedPullRequest,
+  type GitHubPullRequestPayload,
+} from "./integrations/github/map-pull-request";
+export {
+  buildPullRequestUpsert,
+  buildRepositoryUpsert,
+} from "./integrations/github/build-upsert-payload";
+
+// Access gates (single source of truth for pages and navigation)
+export {
+  canAccessIssueBank,
+  canAccessMyContributions,
+  canClaimIssues,
+  isActivelyEnrolled,
+  isIssueCurator,
+} from "./types/access";
