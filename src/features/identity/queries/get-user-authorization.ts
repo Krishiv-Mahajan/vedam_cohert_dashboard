@@ -61,12 +61,23 @@ export async function getUserAuthorization(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<UserAuthorizationResult> {
-  // 1. Query cohort memberships for the user (active, paused, or graduated students)
-  const { data: memberships, error: memberError } = await supabase
-    .from("cohort_memberships")
-    .select("id, cohort_id, status, academic_year")
-    .eq("user_id", userId)
-    .in("status", ["active", "paused", "graduated"]);
+  const now = new Date().toISOString();
+  const [
+    { data: memberships, error: memberError },
+    { data: roles, error: roleError },
+  ] = await Promise.all([
+    supabase
+      .from("cohort_memberships")
+      .select("id, cohort_id, status, academic_year")
+      .eq("user_id", userId)
+      .in("status", ["active", "paused", "graduated"]),
+    supabase
+      .from("role_grants")
+      .select("id, role, scope_type, scope_id, valid_from, valid_until, status")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .lte("valid_from", now),
+  ]);
 
   if (memberError) {
     logAuthDiagnostic("cohort_memberships", memberError);
@@ -79,15 +90,6 @@ export async function getUserAuthorization(
       error: "Authorization could not be verified.",
     };
   }
-
-  // 2. Query role grants for the user (active staff grants)
-  const now = new Date().toISOString();
-  const { data: roles, error: roleError } = await supabase
-    .from("role_grants")
-    .select("id, role, scope_type, scope_id, valid_from, valid_until, status")
-    .eq("user_id", userId)
-    .eq("status", "active")
-    .lte("valid_from", now);
 
   if (roleError) {
     logAuthDiagnostic("role_grants", roleError);

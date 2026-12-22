@@ -1,7 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   DashboardHeader,
   DashboardRail,
@@ -26,20 +25,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  // 1. Server-side authentication verification
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    redirect("/login");
-  }
-
-  // 2. Server-side authorization verification
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const identity = await getDashboardIdentity();
+  if (!identity) redirect("/login");
+  const { user, authResult } = identity;
 
   if (authResult.error) {
     // Database query failure: redirect safely without exposing internal details
