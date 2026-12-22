@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { resolveActiveNavHref } from "./nav-active";
 import type { ClientNavigationModel, NavItem } from "./resolve-navigation";
 
 function getIconForHref(href: string): LucideIcon {
@@ -46,14 +47,6 @@ function getIconForHref(href: string): LucideIcon {
   if (href.startsWith("/work/")) return ShieldCheck;
   if (href.startsWith("/settings")) return Settings;
   return Home;
-}
-
-function isNavItemActive(pathname: string | null, href: string): boolean {
-  if (!pathname) return false;
-  if (href === "/welcome") return pathname === "/welcome";
-  if (href === "/app") return pathname === "/app";
-  if (href === "/settings/profile") return pathname.startsWith("/settings");
-  return pathname.startsWith(href);
 }
 
 interface DashboardRailProps {
@@ -83,6 +76,8 @@ export function DashboardRail({ navigationModel }: DashboardRailProps) {
       ]
     : primaryItems;
 
+  const activeHref = resolveActiveNavHref(pathname, railItems);
+
   return (
     <aside
       aria-label="Primary navigation rail"
@@ -94,7 +89,7 @@ export function DashboardRail({ navigationModel }: DashboardRailProps) {
       >
         {railItems.map((item) => {
           const Icon = getIconForHref(item.href);
-          const isActive = isNavItemActive(pathname, item.href);
+          const isActive = item.href === activeHref;
 
           return (
             <Link
