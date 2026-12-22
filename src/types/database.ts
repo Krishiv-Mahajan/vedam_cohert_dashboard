@@ -7665,6 +7665,10 @@ export type Database = {
         };
         Returns: string;
       };
+      register_programme_policy_catalogue: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
       release_reservation: {
         Args: {
           p_outcome: Database["public"]["Enums"]["reservation_status"];
