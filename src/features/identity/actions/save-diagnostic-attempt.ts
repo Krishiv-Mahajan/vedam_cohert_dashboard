@@ -198,10 +198,20 @@ export async function saveDiagnosticAttempt(
     // 6. Create new attempt: Determine next attempt number
     const { data: previousAttempts } = await supabase
       .from("diagnostic_attempts")
-      .select("attempt_number")
+      .select("attempt_number, status")
       .eq("membership_id", membership_id)
       .order("attempt_number", { ascending: false })
       .limit(1);
+
+    if (previousAttempts && previousAttempts.length > 0) {
+      if (previousAttempts[0].status === "submitted") {
+        return {
+          success: false,
+          error:
+            "Cannot create a new diagnostic attempt while your previous attempt is under review.",
+        };
+      }
+    }
 
     const nextAttemptNumber =
       previousAttempts && previousAttempts.length > 0

@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { CheckCircle2, XCircle, AlertCircle, Loader2, X } from "lucide-react";
+import {
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  AlertTriangle,
+  Loader2,
+  X,
+  ShieldAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { decideRoleGrant } from "../actions/decide-role-grant";
 import type { RoleGrantItem } from "../types/roles";
@@ -11,6 +19,8 @@ interface DecideRoleGrantDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  currentUserId?: string;
+  isGovernance?: boolean;
 }
 
 export function DecideRoleGrantDialog({
@@ -18,6 +28,8 @@ export function DecideRoleGrantDialog({
   isOpen,
   onClose,
   onSuccess,
+  currentUserId,
+  isGovernance,
 }: DecideRoleGrantDialogProps) {
   const [isPending, startTransition] = useTransition();
   const [approve, setApprove] = useState<boolean>(true);
@@ -26,8 +38,17 @@ export function DecideRoleGrantDialog({
 
   if (!isOpen) return null;
 
+  const isGrantee = Boolean(currentUserId && currentUserId === grant.user_id);
+  const isRequester = Boolean(
+    currentUserId && currentUserId === grant.requested_by,
+  );
+  const isConflicted = isGrantee || isRequester;
+  const isUnauthorized = isGovernance === false;
+  const cannotDecide = isConflicted || isUnauthorized;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (cannotDecide) return;
     setErrorMessage(null);
 
     const trimmed = reason.trim();
@@ -79,6 +100,35 @@ export function DecideRoleGrantDialog({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Separation of Duties & Conflict Notice */}
+        {isConflicted && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-semibold">
+                Separation of Duties Recusal (F31):
+              </span>{" "}
+              You are the {isGrantee ? "grantee" : "requester"} of this role
+              grant request. Under PRD separation-of-duties rules, neither the
+              grantee nor the requester may decide a grant. An independent
+              governance officer must decide this request.
+            </div>
+          </div>
+        )}
+
+        {/* Governance Authority Check */}
+        {!isConflicted && isUnauthorized && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div>
+              <span className="font-semibold">Authority Required:</span> Only
+              members with an active global governance grant can decide role
+              assignments. Platform administrators receive no implicit decision
+              authority.
+            </div>
+          </div>
+        )}
 
         {/* Request Summary */}
         <div className="mt-4 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
@@ -138,12 +188,12 @@ export function DecideRoleGrantDialog({
               <button
                 type="button"
                 onClick={() => setApprove(true)}
-                disabled={isPending}
+                disabled={isPending || cannotDecide}
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                   approve
                     ? "border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-600/20"
                     : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 Approve Grant
@@ -151,12 +201,12 @@ export function DecideRoleGrantDialog({
               <button
                 type="button"
                 onClick={() => setApprove(false)}
-                disabled={isPending}
+                disabled={isPending || cannotDecide}
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                   !approve
                     ? "border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-600/20"
                     : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
+                } disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <XCircle className="h-4 w-4 text-rose-600" />
                 Reject Request
@@ -180,15 +230,17 @@ export function DecideRoleGrantDialog({
               id="decide-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              disabled={isPending}
+              disabled={isPending || cannotDecide}
               maxLength={1000}
               rows={3}
               placeholder={
-                approve
-                  ? "e.g. Approved following review of credentials and cohort needs."
-                  : "e.g. Declined due to unmitigated conflict of interest."
+                cannotDecide
+                  ? "Decision disabled due to recusal or role restrictions."
+                  : approve
+                    ? "e.g. Approved following review of credentials and cohort needs."
+                    : "e.g. Declined due to unmitigated conflict of interest."
               }
-              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:opacity-50"
+              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:cursor-not-allowed disabled:opacity-50"
             />
             <div className="mt-1 text-right text-[10px] text-gray-400">
               {reason.length}/1,000 characters
@@ -209,11 +261,11 @@ export function DecideRoleGrantDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={isPending || !reason.trim()}
+              disabled={isPending || cannotDecide || !reason.trim()}
               className={
                 approve
-                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                  : "bg-rose-600 text-white hover:bg-rose-700"
+                  ? "bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                  : "bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
               }
             >
               {isPending ? (
@@ -221,6 +273,8 @@ export function DecideRoleGrantDialog({
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                   Recording Decision...
                 </>
+              ) : cannotDecide ? (
+                "Recusal Enforced"
               ) : approve ? (
                 "Confirm Approval"
               ) : (

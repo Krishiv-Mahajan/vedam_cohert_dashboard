@@ -145,11 +145,15 @@ export interface UpdateProfileInput {
   display_name?: string | null;
   bio?: string | null;
   avatar_url?: string | null;
+  phone?: string | null;
+  personal_email?: string | null;
+  share_with_pod?: boolean;
 }
 
 export interface UpdateProfileResult {
   success: boolean;
   data?: UserProfile;
+  contactDetails?: ProfileContactDetails | null;
   error?: string;
   fieldErrors?: Record<string, string>;
 }
@@ -160,6 +164,9 @@ export interface UpdateProfileResult {
  * - display_name: between 1 and 80 chars if provided
  * - avatar_url: max 2048 chars if provided
  * - bio: max 2000 chars if provided
+ * - phone: max 32 chars if provided
+ * - personal_email: valid email format, max 320 chars if provided
+ * - share_with_pod: boolean
  */
 export function validateProfileInput(input: unknown): {
   valid: boolean;
@@ -244,6 +251,65 @@ export function validateProfileInput(input: unknown): {
     }
   }
 
+  // 5. Phone validation (max 32 chars if provided)
+  let phone: string | null | undefined = undefined;
+  if (raw.phone !== undefined) {
+    if (raw.phone === null) {
+      phone = null;
+    } else if (typeof raw.phone !== "string") {
+      fieldErrors.phone = "Phone number must be text.";
+    } else {
+      const trimmed = raw.phone.trim();
+      if (trimmed.length > 32) {
+        fieldErrors.phone = "Phone number cannot exceed 32 characters.";
+      } else if (trimmed.length > 0) {
+        const phoneRegex = /^[+]?[\d\s().-]{7,32}$/;
+        if (!phoneRegex.test(trimmed)) {
+          fieldErrors.phone = "Please enter a valid phone number.";
+        } else {
+          phone = trimmed;
+        }
+      } else {
+        phone = null;
+      }
+    }
+  }
+
+  // 6. Personal email validation (max 320 chars, valid email format)
+  let personal_email: string | null | undefined = undefined;
+  if (raw.personal_email !== undefined) {
+    if (raw.personal_email === null) {
+      personal_email = null;
+    } else if (typeof raw.personal_email !== "string") {
+      fieldErrors.personal_email = "Personal email must be text.";
+    } else {
+      const trimmed = raw.personal_email.trim();
+      if (trimmed.length > 320) {
+        fieldErrors.personal_email =
+          "Personal email cannot exceed 320 characters.";
+      } else if (trimmed.length > 0) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(trimmed)) {
+          fieldErrors.personal_email = "Please enter a valid email address.";
+        } else {
+          personal_email = trimmed.toLowerCase();
+        }
+      } else {
+        personal_email = null;
+      }
+    }
+  }
+
+  // 7. Share with pod validation (boolean)
+  let share_with_pod: boolean | undefined = undefined;
+  if (raw.share_with_pod !== undefined && raw.share_with_pod !== null) {
+    if (typeof raw.share_with_pod !== "boolean") {
+      fieldErrors.share_with_pod = "Share with pod setting must be a boolean.";
+    } else {
+      share_with_pod = raw.share_with_pod;
+    }
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     return { valid: false, fieldErrors };
   }
@@ -255,6 +321,9 @@ export function validateProfileInput(input: unknown): {
       display_name,
       bio,
       avatar_url,
+      phone,
+      personal_email,
+      share_with_pod,
     },
   };
 }

@@ -1,8 +1,13 @@
+import { evaluatorRoles } from "@/features/projects/assessments/assessment-fields";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
+import {
+  canAccessIssueBank,
+  canAccessMyContributions,
+} from "@/features/contributions/types/access";
 
 export interface NavItem {
   href: string;
@@ -23,6 +28,14 @@ export interface NavigationModel {
   capabilities: AdditiveCapabilities;
 }
 
+export type ClientNavigationModel = NavigationModel;
+
+/**
+ * Returns serializable NavigationModel across the Server Component -> Client Component boundary.
+ */
+export function toClientNavigation(nav: NavigationModel): NavigationModel {
+  return nav;
+}
 export interface MobileNavigationStructure {
   baselineLinks: NavItem[];
   hasAdministrationSection: boolean;
@@ -76,7 +89,7 @@ function formatFallbackRole(role: string): string {
  * Resolves the structured sections rendered inside the Mobile Navigation Drawer (DashboardHeader).
  *
  * Verifies the mobile UI contract:
- * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Rewards, Alumni, Settings).
+ * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Issue Bank, My Contributions, Rewards, Alumni, Settings).
  * 2. hasAdministrationSection: Boolean flag controlling the presence of the Administration header and divider.
  * 3. administrationLinks: Grouped administrative desk links (Approvals, Cohorts, System, Policies, Imports, Roles, Audit).
  */
@@ -119,7 +132,64 @@ export function resolveNavigation(
     primaryItems.push({ href: "/app/roadmap", label: "Roadmap" });
     primaryItems.push({ href: "/app/missions", label: "Missions" });
     primaryItems.push({ href: "/app/sessions", label: "Sessions" });
-    primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+    primaryItems.push({
+      href: "/onboarding",
+      label: "Onboarding & Diagnostics",
+    });
+  }
+
+  if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/app/projects", label: "Projects" });
+    primaryItems.push({ href: "/app/assessments", label: "Assessments" });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role }) => role === "technical_lead" || role === "verification_lead",
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/projects",
+      label: "Project verification",
+    });
+  }
+
+  if (
+    activeRoles.some(({ role }) =>
+      evaluatorRoles.some((candidate) => candidate === role),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments/review",
+      label: "Assigned assessments",
+    });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role, scope_type }) =>
+        (role === "curriculum_lead" || role === "governance") &&
+        (scope_type === "cohort" || scope_type === "global"),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments",
+      label: "Assessment rubrics",
+    });
+  }
+
+  // The navigation offers exactly what the pages allow: the issue bank to
+  // actively enrolled students and issue curators, my contributions to actively
+  // enrolled students only. Both call the same gate functions the pages call.
+  if (canAccessIssueBank(auth)) {
+    primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
+  }
+
+  if (canAccessMyContributions(auth)) {
+    primaryItems.push({
+      href: "/app/contributions",
+      label: "My Contributions",
+    });
   }
 
   if (caps.canAccessRewards) {

@@ -8,6 +8,7 @@ import {
   Clock,
   Award,
   Search,
+  ShieldAlert,
 } from "lucide-react";
 import type { CohortMemberItem } from "../queries/get-cohort-members";
 import { GraduateMemberDialog } from "./graduate-member-dialog";
@@ -85,6 +86,16 @@ export function CohortMembersTab({
           </p>
         </div>
       </div>
+
+      {canManageGraduation && !isD12Resolved && (
+        <div
+          id="cohort-graduation-policy"
+          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+        >
+          <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <p>Graduation requires an approved graduate terms policy for D12.</p>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -182,10 +193,11 @@ export function CohortMembersTab({
                     </td>
 
                     <td className="px-4 py-3.5 text-gray-500">
-                      {new Date(m.joinedAt).toLocaleDateString("en-US", {
+                      {new Date(m.joinedAt).toLocaleDateString("en-IN", {
                         year: "numeric",
                         month: "short",
                         day: "numeric",
+                        timeZone: "Asia/Kolkata",
                       })}
                     </td>
 
@@ -199,7 +211,9 @@ export function CohortMembersTab({
                             Signed by {m.graduationRecord.signedByName} on{" "}
                             {new Date(
                               m.graduationRecord.signedAt,
-                            ).toLocaleDateString()}
+                            ).toLocaleDateString("en-IN", {
+                              timeZone: "Asia/Kolkata",
+                            })}
                           </p>
                         </div>
                       ) : (
@@ -214,6 +228,11 @@ export function CohortMembersTab({
                         <button
                           type="button"
                           onClick={() => setGraduatingMember(m)}
+                          aria-describedby={
+                            isD12Resolved
+                              ? undefined
+                              : "cohort-graduation-policy"
+                          }
                           className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-purple-700"
                         >
                           <GraduationCap className="h-3.5 w-3.5" />
@@ -301,7 +320,9 @@ export function CohortMembersTab({
                   <p className="font-medium text-gray-800">
                     {new Date(
                       viewingRecord.graduationRecord.handoverCompletedAt,
-                    ).toLocaleDateString()}
+                    ).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
                   </p>
                 </div>
                 <div>

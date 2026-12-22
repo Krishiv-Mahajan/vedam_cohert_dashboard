@@ -84,10 +84,13 @@ export default async function ProfileSettingsPage() {
 
       {/* Section 1: Personal Profile Form (Placed Above) */}
       <div className="w-full">
-        <ProfileForm profile={profile} />
+        <ProfileForm
+          profile={profile}
+          contactDetails={identityProfile?.contactDetails ?? null}
+        />
       </div>
 
-      {/* Section 2: Linked Accounts & Identities (Cards horizontal to each other one after another) */}
+      {/* Section 2: Linked Accounts & Identities */}
       <div className="w-full">
         <IdentityLinkCards
           userEmail={user.email || ""}

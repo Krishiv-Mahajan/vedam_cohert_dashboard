@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { canAccessRolesAdmin } from "../utils/admin-authorization";
 import {
   validateDecideRoleGrantInput,
   type DecideRoleGrantInput,
@@ -52,11 +51,14 @@ export async function decideRoleGrant(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessRolesAdmin(authResult)) {
+    const isGovernance = (authResult.activeRoles || []).some(
+      (r) => r.role === "governance" && r.scope_type === "global",
+    );
+    if (!isGovernance) {
       return {
         success: false,
         error:
-          "Permission denied: Only governance members or platform admins can decide role grants.",
+          "Permission denied: Only governance members can decide role grants. Platform administrators receive no implicit decision authority.",
       };
     }
 
@@ -111,7 +113,6 @@ export async function decideRoleGrant(
 
     // 4. Revalidate cache
     revalidatePath("/settings/roles");
-    revalidatePath("/admin/roles");
 
     return {
       success: true,

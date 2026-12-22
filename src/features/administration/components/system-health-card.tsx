@@ -108,15 +108,17 @@ export function SystemHealthCard({ health }: SystemHealthCardProps) {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-xl font-bold text-gray-900">
-              {governanceStatus.resolvedCount} /{" "}
-              {governanceStatus.totalDecisions}
+              {governanceStatus.resolvedCount ?? "Unknown"} /{" "}
+              {governanceStatus.totalDecisions ?? "Unknown"}
             </span>
             <span className="text-2xs font-semibold text-purple-600">
               Resolved
             </span>
           </div>
           <p className="text-2xs mt-1 text-gray-400">
-            {governanceStatus.openCount} governance holds active
+            {governanceStatus.openCount === null
+              ? "Governance status unavailable"
+              : `${governanceStatus.openCount} governance holds active`}
           </p>
         </div>
       </div>

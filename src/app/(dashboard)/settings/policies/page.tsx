@@ -50,12 +50,9 @@ export default async function SettingsPoliciesPage({
     redirect("/access-denied");
   }
 
-  const isPlatformAdmin = authResult.activeRoles.some(
-    (r) => r.role === "platform_admin",
+  const isGovernance = authResult.activeRoles.some(
+    (r) => r.role === "governance" && r.scope_type === "global",
   );
-  const isGovernance =
-    isPlatformAdmin ||
-    authResult.activeRoles.some((r) => r.role === "governance");
   const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Parse query parameters

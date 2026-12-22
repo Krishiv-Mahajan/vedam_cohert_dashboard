@@ -14,6 +14,7 @@ export {
   determineCallbackRedirect,
   type CallbackDecisionParams,
 } from "./utils/redirect";
+export { getApplicationRosterEntry } from "./queries/get-application-roster-entry";
 export { getActiveCohorts } from "./queries/get-active-cohorts";
 export { getApplicantApplication } from "./queries/get-applicant-application";
 export { saveApplicationDraft } from "./actions/save-application-draft";
@@ -53,10 +54,13 @@ export {
 } from "./types/profile";
 export { getStudentOnboarding } from "./queries/get-student-onboarding";
 export { saveDiagnosticAttempt } from "./actions/save-diagnostic-attempt";
+export { startDiagnosticReattempt } from "./actions/start-diagnostic-reattempt";
 export { OnboardingChecklist } from "./components/onboarding-checklist";
 export { DiagnosticPracticalCard } from "./components/diagnostic-practical-card";
 export {
   validateDiagnosticInput,
+  validateAssessDiagnosticInput,
+  validateStartReattemptInput,
   ONBOARDING_SETUP_ITEMS,
   type DiagnosticAttempt,
   type DiagnosticStatus,
@@ -65,7 +69,22 @@ export {
   type SetupChecklistItem,
   type SaveDiagnosticInput,
   type SaveDiagnosticResult,
+  type StartReattemptInput,
+  type StartReattemptResult,
+  type StaffDiagnosticItem,
+  type CohortDiagnosticsFilter,
+  type CohortDiagnosticsSummary,
+  type CohortDiagnosticsQueryResult,
+  type AssessDiagnosticInput,
+  type AssessDiagnosticResult,
 } from "./types/onboarding";
+export {
+  getCohortDiagnostics,
+  canAccessDiagnosticsReview,
+} from "./queries/get-cohort-diagnostics";
+export { assessDiagnosticAttempt } from "./actions/assess-diagnostic-attempt";
+export { DiagnosticAssessmentDesk } from "./components/diagnostic-assessment-desk";
+export { DiagnosticReviewDialog } from "./components/diagnostic-review-dialog";
 export { getNotificationPreferences } from "./queries/get-notification-preferences";
 export { updateNotificationPreferences } from "./actions/update-notification-preferences";
 export { getUserSessions } from "./queries/get-user-sessions";
@@ -81,3 +100,19 @@ export {
   type UpdateNotificationPreferencesInput,
   type SessionInfo,
 } from "./types/preferences";
+export {
+  getAdmissionsApplications,
+  canAccessAdmissionsReview,
+  type GetAdmissionsApplicationsParams,
+  type GetAdmissionsApplicationsResult,
+} from "./queries/get-admissions-applications";
+export { decideApplication } from "./actions/decide-application";
+export { AdmissionsDesk } from "./components/admissions-desk";
+export { AdmissionsDecisionDialog } from "./components/admissions-decision-dialog";
+export {
+  validateDecideApplicationInput,
+  type AdmissionsApplicationItem,
+  type AdmissionsDecisionStatus,
+  type DecideApplicationInput,
+  type DecideApplicationResult,
+} from "./types/application";

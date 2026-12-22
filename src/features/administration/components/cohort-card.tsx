@@ -136,7 +136,10 @@ export function CohortCard({ cohort }: CohortCardProps) {
       {/* Footer / Manage CTA */}
       <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
         <span className="text-[11px] text-gray-400">
-          Created: {new Date(cohort.createdAt).toLocaleDateString()}
+          Created:{" "}
+          {new Date(cohort.createdAt).toLocaleDateString("en-IN", {
+            timeZone: "Asia/Kolkata",
+          })}
         </span>
 
         <Link

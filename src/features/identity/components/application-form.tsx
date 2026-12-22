@@ -7,24 +7,32 @@ import type {
   SaveDraftInput,
 } from "../types/application";
 import { saveApplicationDraft } from "../actions/save-application-draft";
+import { submitApplication } from "../actions/submit-application";
+import type { Database } from "@/types/database";
 
 interface ApplicationFormProps {
   initialApplication: ApplicationDraft | null;
   cohorts: CohortOption[];
   applicantEmail?: string;
+  submissionConsent:
+    | Database["public"]["Functions"]["get_application_submission_consent"]["Returns"][number]
+    | null;
 }
 
 export function ApplicationForm({
   initialApplication,
   cohorts,
   applicantEmail,
+  submissionConsent,
 }: ApplicationFormProps) {
   // Default to initial application cohort or first published cohort
   const defaultCohortId = initialApplication?.cohort_id || cohorts[0]?.id || "";
 
   const [cohortId, setCohortId] = useState(defaultCohortId);
   const [academicYear, setAcademicYear] = useState<number>(
-    initialApplication?.academic_year || 1,
+    cohorts[0]?.eligible_academic_years[0] ??
+      initialApplication?.academic_year ??
+      1,
   );
   const [institutionName, setInstitutionName] = useState(
     initialApplication?.institution_name || "",
@@ -65,6 +73,14 @@ export function ApplicationForm({
     initialApplication?.updated_at || null,
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [acceptedConsentId, setAcceptedConsentId] = useState<string | null>(
+    null,
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const consentAccepted =
+    submissionConsent !== null &&
+    acceptedConsentId === submissionConsent.policy_version_id;
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const isReadOnly =
@@ -235,10 +251,45 @@ export function ApplicationForm({
     isReadOnly,
   ]);
 
+  async function handleSubmission() {
+    if (
+      !submissionConsent ||
+      !consentAccepted ||
+      !applicationId ||
+      !lastSavedAt
+    )
+      return;
+    if (hasUnsavedChanges.current || saveStatus === "saving") {
+      setSubmissionError("Save your latest changes before submitting.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmissionError(null);
+    try {
+      const result = await submitApplication({
+        applicationId,
+        policyVersionId: submissionConsent.policy_version_id,
+        expectedUpdatedAt: lastSavedAt,
+        consentAccepted,
+      });
+      if (result.error) {
+        setSubmissionError(result.error);
+        return;
+      }
+      setIsLockedByServer(true);
+    } catch {
+      setSubmissionError("We couldn’t submit your application. Try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         if (autosaveTimerRef.current) {
           clearTimeout(autosaveTimerRef.current);
           autosaveTimerRef.current = null;
@@ -312,7 +363,7 @@ export function ApplicationForm({
           {!isReadOnly && (
             <button
               type="submit"
-              disabled={saveStatus === "saving"}
+              disabled={saveStatus === "saving" || isSubmitting}
               className="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 focus:outline-hidden disabled:opacity-50"
             >
               Save Now
@@ -355,7 +406,7 @@ export function ApplicationForm({
             <select
               id="cohort_id"
               value={cohortId}
-              disabled={isReadOnly || !!applicationId}
+              disabled={isReadOnly || isSubmitting || !!applicationId}
               onChange={(e) => handleCohortChange(e.target.value)}
               className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-2xs transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
             >
@@ -407,7 +458,7 @@ export function ApplicationForm({
                 <button
                   key={year}
                   type="button"
-                  disabled={isReadOnly}
+                  disabled={isReadOnly || isSubmitting}
                   onClick={() => setAcademicYear(year)}
                   className={`flex flex-col items-center justify-center rounded-xl border p-3 text-center transition-all ${
                     isSelected
@@ -460,7 +511,7 @@ export function ApplicationForm({
             id="institution_name"
             type="text"
             maxLength={300}
-            disabled={isReadOnly}
+            disabled={isReadOnly || isSubmitting}
             value={institutionName}
             onChange={(e) => setInstitutionName(e.target.value)}
             placeholder="e.g. Indian Institute of Technology or National Engineering College"
@@ -490,7 +541,7 @@ export function ApplicationForm({
             id="programme_of_study"
             type="text"
             maxLength={300}
-            disabled={isReadOnly}
+            disabled={isReadOnly || isSubmitting}
             value={programmeOfStudy}
             onChange={(e) => setProgrammeOfStudy(e.target.value)}
             placeholder="e.g. B.Tech Computer Science & Engineering"
@@ -526,7 +577,7 @@ export function ApplicationForm({
             id="statement"
             rows={8}
             maxLength={10000}
-            disabled={isReadOnly}
+            disabled={isReadOnly || isSubmitting}
             value={statement}
             onChange={(e) => setStatement(e.target.value)}
             placeholder="Share details about:&#10;1. What technologies or tools you have worked with&#10;2. Open-source or coursework projects you are proud of&#10;3. Why you wish to dedicate 180 days to the Vedam cohort..."
@@ -575,39 +626,64 @@ export function ApplicationForm({
           {!isReadOnly && (
             <button
               type="submit"
-              disabled={saveStatus === "saving"}
+              disabled={saveStatus === "saving" || isSubmitting}
               className="inline-flex w-full items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 focus:outline-hidden disabled:opacity-50 sm:w-auto"
             >
               {saveStatus === "saving" ? "Saving..." : "Save Draft"}
             </button>
           )}
 
-          {/* Gated Submit Button */}
-          <div className="flex w-full flex-col items-center sm:w-auto sm:items-end">
-            <button
-              type="button"
-              disabled={true}
-              title="Submission is locked pending D07 consent policy ratification."
-              className="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-300 px-6 py-2.5 text-sm font-semibold text-gray-500 opacity-80 shadow-2xs sm:w-auto"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="h-4 w-4"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Submit Application
-            </button>
-            <span className="mt-1 text-[11px] font-medium text-purple-700">
-              Submission opens upon D07 consent policy approval
-            </span>
-          </div>
+          {!isReadOnly &&
+            (submissionConsent ? (
+              <div className="space-y-3">
+                <p className="text-sm text-foreground">
+                  {submissionConsent.public_summary}
+                </p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={consentAccepted}
+                    onChange={(event) =>
+                      setAcceptedConsentId(
+                        event.target.checked
+                          ? submissionConsent.policy_version_id
+                          : null,
+                      )
+                    }
+                  />
+                  I agree to the terms of consent policy version{" "}
+                  {submissionConsent.version_number}.
+                </label>
+                {submissionError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {submissionError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={
+                    !consentAccepted ||
+                    !applicationId ||
+                    saveStatus === "saving" ||
+                    isSubmitting
+                  }
+                  onClick={handleSubmission}
+                  className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  {isSubmitting ? "Submitting…" : "Submit application"}
+                </button>
+                {!applicationId && (
+                  <p className="text-xs text-muted-foreground">
+                    Save your draft to submit it.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Application submission is currently closed. You can still save
+                your draft.
+              </p>
+            ))}
         </div>
       </div>
     </form>

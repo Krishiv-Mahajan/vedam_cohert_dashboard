@@ -17,6 +17,8 @@ interface RevokeRoleGrantDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  currentUserId?: string;
+  isGovOrAdmin?: boolean;
 }
 
 export function RevokeRoleGrantDialog({
@@ -24,6 +26,8 @@ export function RevokeRoleGrantDialog({
   isOpen,
   onClose,
   onSuccess,
+  currentUserId,
+  isGovOrAdmin,
 }: RevokeRoleGrantDialogProps) {
   const [isPending, startTransition] = useTransition();
   const [reason, setReason] = useState<string>("");
@@ -31,8 +35,13 @@ export function RevokeRoleGrantDialog({
 
   if (!isOpen) return null;
 
+  const isGrantee = Boolean(currentUserId && currentUserId === grant.user_id);
+  const isUnauthorized = isGovOrAdmin === false;
+  const cannotRevoke = isGrantee || isUnauthorized;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (cannotRevoke) return;
     setErrorMessage(null);
 
     const trimmed = reason.trim();
@@ -82,16 +91,33 @@ export function RevokeRoleGrantDialog({
           </button>
         </div>
 
-        {/* Warning Banner */}
-        <div className="text-amber-850 mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <div>
-            <span className="font-semibold">Security Warning:</span> Revoking
-            this grant immediately terminates all permissions associated with
-            this role and scope across both interactive sessions and background
-            tasks.
+        {/* Separation of Duties Warning */}
+        {isGrantee && (
+          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-semibold">
+                Separation of Duties Recusal (F31):
+              </span>{" "}
+              You cannot revoke your own active role grant. Operating rules
+              mandate that self-revocations must be processed by another
+              authorized governance officer or administrator.
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Warning Banner */}
+        {!isGrantee && (
+          <div className="text-amber-850 mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-semibold">Security Warning:</span> Revoking
+              this grant immediately terminates all permissions associated with
+              this role and scope across both interactive sessions and
+              background tasks.
+            </div>
+          </div>
+        )}
 
         {/* Target Grant Details */}
         <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
@@ -153,11 +179,15 @@ export function RevokeRoleGrantDialog({
               id="revoke-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              disabled={isPending}
+              disabled={isPending || cannotRevoke}
               maxLength={1000}
               rows={3}
-              placeholder="e.g. Term ended, staff member rotated off this pod, or separation of duties conflict arose."
-              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 disabled:opacity-50"
+              placeholder={
+                cannotRevoke
+                  ? "Revocation disabled due to self-revocation policy."
+                  : "e.g. Term ended, staff member rotated off this pod, or separation of duties conflict arose."
+              }
+              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
             />
             <div className="mt-1 text-right text-[10px] text-gray-400">
               {reason.length}/1,000 characters
@@ -177,14 +207,16 @@ export function RevokeRoleGrantDialog({
             <Button
               type="submit"
               size="sm"
-              disabled={isPending || !reason.trim()}
-              className="bg-rose-600 text-white hover:bg-rose-700"
+              disabled={isPending || cannotRevoke || !reason.trim()}
+              className="bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
             >
               {isPending ? (
                 <>
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                   Revoking Grant...
                 </>
+              ) : cannotRevoke ? (
+                "Self-Revocation Blocked"
               ) : (
                 "Confirm Immediate Revocation"
               )}

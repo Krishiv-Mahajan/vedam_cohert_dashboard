@@ -24,9 +24,15 @@ interface ImportsInboxProps {
   jobs: ImportJobItem[];
   cohorts: CohortSummary[];
   canCreate: boolean;
+  canImportRoster?: boolean;
 }
 
-export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
+export function ImportsInbox({
+  jobs,
+  cohorts,
+  canCreate,
+  canImportRoster,
+}: ImportsInboxProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCohort, setSelectedCohort] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -112,7 +118,11 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
           </p>
         </div>
 
-        <CreateImportDialog cohorts={cohorts} canCreate={canCreate} />
+        <CreateImportDialog
+          cohorts={cohorts}
+          canCreate={canCreate}
+          canImportRoster={canImportRoster}
+        />
       </div>
 
       {/* Top Metric Cards */}

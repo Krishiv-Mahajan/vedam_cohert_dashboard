@@ -62,6 +62,22 @@ export interface SaveDiagnosticResult {
   fieldErrors?: Record<string, string>;
 }
 
+export interface StartReattemptInput {
+  membership_id: string;
+}
+
+export interface StartReattemptResult {
+  success: boolean;
+  data?: {
+    attempt_id: string;
+    attempt_number: number;
+    status: DiagnosticStatus;
+    is_new: boolean;
+  };
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
 /**
  * Standard developer setup checklist for the 180-day software cohort (Days 0–14).
  * Static, config-driven developer guidance per Feature Book F04 / S06.
@@ -240,5 +256,237 @@ export function validateDiagnosticInput(input: unknown): {
       debugging_evidence,
       submit,
     },
+  };
+}
+
+export interface StaffDiagnosticItem {
+  id: string;
+  membership_id: string;
+  attempt_number: number;
+  status: DiagnosticStatus;
+  git_evidence: string | null;
+  code_evidence: string | null;
+  debugging_evidence: string | null;
+  submitted_at: string | null;
+  recommended_pathway: ReadinessPathway | null;
+  feedback: string | null;
+  reattempt_plan: string | null;
+  assessed_by: string | null;
+  assessed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  member: {
+    id: string;
+    cohort_id: string;
+    user_id: string;
+    status: string;
+    joined_at: string;
+    profile: {
+      id: string;
+      display_name: string | null;
+      primary_email: string;
+      avatar_url: string | null;
+      github_username: string | null;
+    } | null;
+  };
+  current_pathway?: {
+    id: string;
+    pathway: ReadinessPathway;
+    reason: string;
+    started_at: string;
+  } | null;
+}
+
+export interface CohortDiagnosticsFilter {
+  cohortId: string;
+  status?: DiagnosticStatus | "all" | "pending";
+  searchQuery?: string;
+}
+
+export interface CohortDiagnosticsSummary {
+  total: number;
+  pending: number;
+  assessed: number;
+  draft: number;
+  foundationCount: number;
+  acceleratedCount: number;
+}
+
+export interface CohortDiagnosticsQueryResult {
+  diagnostics: StaffDiagnosticItem[];
+  summary: CohortDiagnosticsSummary;
+  cohort: {
+    id: string;
+    name: string;
+  } | null;
+}
+
+export interface AssessDiagnosticInput {
+  attempt_id: string;
+  membership_id?: string;
+  cohort_id?: string;
+  pathway: ReadinessPathway;
+  feedback: string;
+  reattempt_plan?: string | null;
+  reason?: string | null;
+}
+
+export interface AssessDiagnosticResult {
+  success: boolean;
+  data?: {
+    attempt_id: string;
+    membership_id: string;
+    cohort_id: string;
+    pathway: ReadinessPathway;
+    pathway_assignment_id: string;
+    assessed_by: string;
+    assessed_at: string;
+  };
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function validateAssessDiagnosticInput(raw: unknown): {
+  valid: boolean;
+  data?: AssessDiagnosticInput;
+  fieldErrors?: Record<string, string>;
+} {
+  const fieldErrors: Record<string, string> = {};
+
+  if (!raw || typeof raw !== "object") {
+    return { valid: false, fieldErrors: { general: "Invalid input payload." } };
+  }
+
+  const payload = raw as Record<string, unknown>;
+
+  if (
+    typeof payload.attempt_id !== "string" ||
+    !UUID_REGEX.test(payload.attempt_id.trim())
+  ) {
+    fieldErrors.attempt_id = "A valid diagnostic attempt ID is required.";
+  }
+
+  const pathway = payload.pathway;
+  if (pathway !== "foundation" && pathway !== "accelerated") {
+    fieldErrors.pathway =
+      "Pathway must be either 'foundation' or 'accelerated'.";
+  }
+
+  let feedback = "";
+  if (
+    typeof payload.feedback !== "string" ||
+    payload.feedback.trim().length === 0
+  ) {
+    fieldErrors.feedback = "Assessment feedback is required.";
+  } else {
+    feedback = payload.feedback.trim();
+    if (feedback.length < 5) {
+      fieldErrors.feedback =
+        "Assessment feedback must be at least 5 characters.";
+    } else if (feedback.length > 5000) {
+      fieldErrors.feedback =
+        "Assessment feedback cannot exceed 5,000 characters.";
+    }
+  }
+
+  let reattempt_plan: string | null = null;
+  if (
+    payload.reattempt_plan !== undefined &&
+    payload.reattempt_plan !== null &&
+    typeof payload.reattempt_plan === "string"
+  ) {
+    const trimmed = payload.reattempt_plan.trim();
+    if (trimmed.length > 5000) {
+      fieldErrors.reattempt_plan =
+        "Reattempt plan cannot exceed 5,000 characters.";
+    } else if (trimmed.length > 0) {
+      reattempt_plan = trimmed;
+    }
+  }
+
+  let reason: string | null = null;
+  if (
+    payload.reason !== undefined &&
+    payload.reason !== null &&
+    typeof payload.reason === "string"
+  ) {
+    const trimmed = payload.reason.trim();
+    if (trimmed.length > 2000) {
+      fieldErrors.reason = "Reason cannot exceed 2,000 characters.";
+    } else if (trimmed.length > 0) {
+      reason = trimmed;
+    }
+  }
+
+  let membership_id: string | undefined;
+  if (
+    typeof payload.membership_id === "string" &&
+    payload.membership_id.trim()
+  ) {
+    if (UUID_REGEX.test(payload.membership_id.trim())) {
+      membership_id = payload.membership_id.trim();
+    } else {
+      fieldErrors.membership_id = "Invalid membership ID.";
+    }
+  }
+
+  let cohort_id: string | undefined;
+  if (typeof payload.cohort_id === "string" && payload.cohort_id.trim()) {
+    if (UUID_REGEX.test(payload.cohort_id.trim())) {
+      cohort_id = payload.cohort_id.trim();
+    } else {
+      fieldErrors.cohort_id = "Invalid cohort ID.";
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { valid: false, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    data: {
+      attempt_id: (payload.attempt_id as string).trim(),
+      pathway: pathway as ReadinessPathway,
+      feedback,
+      reattempt_plan,
+      reason,
+      membership_id,
+      cohort_id,
+    },
+  };
+}
+
+export function validateStartReattemptInput(raw: unknown): {
+  valid: boolean;
+  data?: StartReattemptInput;
+  fieldErrors?: Record<string, string>;
+} {
+  const fieldErrors: Record<string, string> = {};
+
+  if (!raw || typeof raw !== "object") {
+    return { valid: false, fieldErrors: { general: "Invalid input payload." } };
+  }
+
+  const payload = raw as Record<string, unknown>;
+  const membership_id =
+    typeof payload.membership_id === "string"
+      ? payload.membership_id.trim()
+      : "";
+
+  if (!membership_id || !UUID_REGEX.test(membership_id)) {
+    fieldErrors.membership_id = "A valid cohort membership ID is required.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { valid: false, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    data: { membership_id },
   };
 }

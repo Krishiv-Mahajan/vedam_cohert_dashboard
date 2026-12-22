@@ -415,9 +415,9 @@ select throws_ok(
   $$ insert into public.budget_lines (cohort_id, category, description, currency, proposed_amount, approved_amount, status, approval_request_id, created_by)
      values ('20000000-0000-0000-0000-000000000001', 'operations', 'Unauthorized spend', 'USD', 1000, 1000, 'approved',
              '30000000-0000-0000-0000-000000000018', '00000000-0000-0000-0000-0000000000a4') $$,
-  'P0001',
-  'Budget approval requires an approved budget request',
-  'Test 18c: Downstream budget line insertion rejects the mentor-approved request fail-closed'
+  '42501',
+  'Use procurement commands',
+  'Test 18c: Direct API budget insertion rejects the mentor-approved request'
 );
 
 -- ===========================================================================
@@ -446,11 +446,13 @@ select is(
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a4", "role": "authenticated"}';
-select lives_ok(
+select throws_ok(
   $$ insert into public.budget_lines (cohort_id, category, description, currency, proposed_amount, approved_amount, status, approval_request_id, created_by)
      values ('20000000-0000-0000-0000-000000000001', 'operations', 'Authorized spend', 'USD', 1000, 1000, 'approved',
              '30000000-0000-0000-0000-000000000019', '00000000-0000-0000-0000-0000000000a4') $$,
-  'Test 19c: Downstream budget line insertion succeeds with legitimate finance approval'
+  '42501',
+  'Use procurement commands',
+  'Test 19c: A valid approval does not authorize direct budget writes'
 );
 
 -- ===========================================================================

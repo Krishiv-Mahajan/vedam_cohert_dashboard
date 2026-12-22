@@ -26,9 +26,9 @@ export interface SystemHealthReport {
   isAuthHealthy: boolean;
   storageBucketsStatus: "healthy" | "degraded" | "unavailable";
   governanceStatus: {
-    totalDecisions: number;
-    resolvedCount: number;
-    openCount: number;
+    totalDecisions: number | null;
+    resolvedCount: number | null;
+    openCount: number | null;
   };
   timestamp: string;
 }
@@ -48,10 +48,21 @@ export const SECRET_KEY_PATTERN =
 export const SECRET_VALUE_PATTERN =
   /(service_role|bearer\s+[a-z0-9_-]{20,}|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY)/i;
 
+function containsSecretKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsSecretKey);
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(
+    ([key, child]) =>
+      /(secret|password|token|private.?key|service.?role|api.?key|credential|authorization)/i.test(
+        key,
+      ) || containsSecretKey(child),
+  );
+}
+
 /**
  * Validates system setting key and jsonb value against schema & security constraints.
  */
-export const updateSystemSettingSchema = z.object({
+export const updateSystemSettingSchema = z.strictObject({
   key: z
     .string()
     .min(3)
@@ -67,7 +78,7 @@ export const updateSystemSettingSchema = z.object({
   value: z.record(z.string(), z.unknown()).refine(
     (val) => {
       const jsonStr = JSON.stringify(val);
-      return !SECRET_VALUE_PATTERN.test(jsonStr);
+      return !SECRET_VALUE_PATTERN.test(jsonStr) && !containsSecretKey(val);
     },
     {
       message:

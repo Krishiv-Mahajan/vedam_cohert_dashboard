@@ -2,7 +2,11 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { DashboardSidebarLayout, resolveNavigation } from "@/components/layout";
+import {
+  DashboardSidebarLayout,
+  resolveNavigation,
+  toClientNavigation,
+} from "@/components/layout";
 
 /**
  * Shared Protected Server Layout for all dashboard routes.
@@ -52,7 +56,7 @@ export default async function DashboardLayout({
     "Member";
 
   // Derive granular, scope-aware navigation model from user authorization
-  const navigationModel = resolveNavigation(authResult);
+  const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
   return (
     <DashboardSidebarLayout

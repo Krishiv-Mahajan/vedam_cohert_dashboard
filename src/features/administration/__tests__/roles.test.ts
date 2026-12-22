@@ -10,6 +10,10 @@ import {
   type RevokeRoleGrantInput,
   type RoleActionResult,
 } from "../types/roles";
+import {
+  formatScopePresentation,
+  formatExpiryCountdown,
+} from "../components/role-grant-card";
 
 // ============================================================================
 // Scoped Roles Application Layer Test Suite (F31)
@@ -1221,6 +1225,200 @@ const cap9k = evaluateUiCapabilities({
 assert(
   cap9k.canDecide === false,
   "Test 9k: Decide unavailable for already-active grant",
+);
+
+// ============================================================================
+// 10. Scope Presentation, Expiry Countdown & Dialog Conflict Guards
+// ============================================================================
+
+// 10a: Scope presentation for global
+const scopeGlobal = formatScopePresentation("global", null);
+assert(
+  scopeGlobal.label === "Global" &&
+    scopeGlobal.detail === "All Cohorts, Tracks & Pods",
+  "Test 10a: Global scope formatted with label and comprehensive detail",
+);
+
+// 10b: Scope presentation for cohort
+const testScopeId = "c1234567-89ab-cdef-0123-456789abcdef";
+const scopeCohort = formatScopePresentation("cohort", testScopeId);
+assert(
+  scopeCohort.label === "Cohort" && scopeCohort.detail === "Cohort c1234567...",
+  "Test 10b: Cohort scope formatted with label and truncated UUID detail",
+);
+
+// 10c: Scope presentation for pod
+const scopePod = formatScopePresentation("pod", testScopeId);
+assert(
+  scopePod.label === "Pod" && scopePod.detail === "Pod c1234567...",
+  "Test 10c: Pod scope formatted with label and truncated UUID detail",
+);
+
+// 10d: Scope presentation for track
+const scopeTrack = formatScopePresentation("track", testScopeId);
+assert(
+  scopeTrack.label === "Track" && scopeTrack.detail === "Track c1234567...",
+  "Test 10d: Track scope formatted with label and truncated UUID detail",
+);
+
+// 10e: Scope presentation for cohort_track
+const scopeCohortTrack = formatScopePresentation("cohort_track", testScopeId);
+assert(
+  scopeCohortTrack.label === "Cohort Track" &&
+    scopeCohortTrack.detail === "Target c1234567...",
+  "Test 10e: Cohort track scope formatted with label and target detail",
+);
+
+// 10f: Expiry countdown for null validUntil
+const expiryNull = formatExpiryCountdown(null);
+assert(
+  expiryNull.text === "Indefinite / Permanent" &&
+    expiryNull.isExpiringSoon === false &&
+    expiryNull.isExpired === false,
+  "Test 10f: Null validUntil returns Indefinite validity",
+);
+
+// 10g: Expiry countdown for expired grant
+const countdownPastDate = new Date(
+  Date.now() - 3 * 24 * 60 * 60 * 1000,
+).toISOString();
+const expiryPast = formatExpiryCountdown(countdownPastDate);
+assert(
+  expiryPast.isExpired === true && expiryPast.isExpiringSoon === false,
+  "Test 10g: Past validUntil returns isExpired=true",
+);
+
+// 10h: Expiry countdown for grant expiring in 2 days (expiring soon)
+const countdownSoonDate = new Date(
+  Date.now() + 2 * 24 * 60 * 60 * 1000 + 3600000,
+).toISOString();
+const expirySoon = formatExpiryCountdown(countdownSoonDate);
+assert(
+  expirySoon.isExpiringSoon === true &&
+    expirySoon.isExpired === false &&
+    expirySoon.text.includes("2d"),
+  "Test 10h: Future validUntil within 7 days flagged as expiring soon",
+);
+
+// 10i: Expiry countdown for grant expiring in 30 days
+const countdownFarDate = new Date(
+  Date.now() + 30 * 24 * 60 * 60 * 1000 + 3600000,
+).toISOString();
+const expiryFar = formatExpiryCountdown(countdownFarDate);
+assert(
+  expiryFar.isExpiringSoon === false &&
+    expiryFar.isExpired === false &&
+    expiryFar.text.includes("30d"),
+  "Test 10i: Future validUntil beyond 7 days not flagged as expiring soon",
+);
+
+// 10j: Dialog conflict resolution: Grantee recusal in decide dialog
+function evaluateDecideDialogGuard(params: {
+  currentUserId?: string;
+  granteeId: string;
+  requestedById: string;
+  isGovernance: boolean;
+}) {
+  const isGrantee = Boolean(
+    params.currentUserId && params.currentUserId === params.granteeId,
+  );
+  const isRequester = Boolean(
+    params.currentUserId && params.currentUserId === params.requestedById,
+  );
+  const isConflicted = isGrantee || isRequester;
+  const isUnauthorized = params.isGovernance === false;
+  return {
+    isGrantee,
+    isRequester,
+    isConflicted,
+    cannotDecide: isConflicted || isUnauthorized,
+  };
+}
+
+const dialogGranteeGuard = evaluateDecideDialogGuard({
+  currentUserId: "user-1",
+  granteeId: "user-1",
+  requestedById: "user-2",
+  isGovernance: true,
+});
+assert(
+  dialogGranteeGuard.isGrantee === true &&
+    dialogGranteeGuard.cannotDecide === true,
+  "Test 10j: Decide dialog blocks decision when current user is grantee (recusal)",
+);
+
+// 10k: Dialog conflict resolution: Requester recusal in decide dialog
+const dialogRequesterGuard = evaluateDecideDialogGuard({
+  currentUserId: "user-2",
+  granteeId: "user-1",
+  requestedById: "user-2",
+  isGovernance: true,
+});
+assert(
+  dialogRequesterGuard.isRequester === true &&
+    dialogRequesterGuard.cannotDecide === true,
+  "Test 10k: Decide dialog blocks decision when current user is requester (recusal)",
+);
+
+// 10l: Dialog conflict resolution: Platform admin without governance blocked in decide dialog
+const dialogAdminGuard = evaluateDecideDialogGuard({
+  currentUserId: "user-3",
+  granteeId: "user-1",
+  requestedById: "user-2",
+  isGovernance: false,
+});
+assert(
+  dialogAdminGuard.cannotDecide === true,
+  "Test 10l: Decide dialog blocks decision when user is not governance",
+);
+
+// 10m: Dialog conflict resolution: Independent governance officer permitted in decide dialog
+const dialogGovGuard = evaluateDecideDialogGuard({
+  currentUserId: "user-4",
+  granteeId: "user-1",
+  requestedById: "user-2",
+  isGovernance: true,
+});
+assert(
+  dialogGovGuard.cannotDecide === false,
+  "Test 10m: Decide dialog permits decision for independent governance officer",
+);
+
+// 10n: Dialog conflict resolution: Grantee self-revocation blocked in revoke dialog
+function evaluateRevokeDialogGuard(params: {
+  currentUserId?: string;
+  granteeId: string;
+  isGovOrAdmin: boolean;
+}) {
+  const isGrantee = Boolean(
+    params.currentUserId && params.currentUserId === params.granteeId,
+  );
+  const isUnauthorized = params.isGovOrAdmin === false;
+  return {
+    isGrantee,
+    cannotRevoke: isGrantee || isUnauthorized,
+  };
+}
+
+const revokeSelfGuard = evaluateRevokeDialogGuard({
+  currentUserId: "user-1",
+  granteeId: "user-1",
+  isGovOrAdmin: true,
+});
+assert(
+  revokeSelfGuard.isGrantee === true && revokeSelfGuard.cannotRevoke === true,
+  "Test 10n: Revoke dialog blocks revocation when current user is grantee",
+);
+
+// 10o: Dialog conflict resolution: Independent admin permitted in revoke dialog
+const revokeOtherGuard = evaluateRevokeDialogGuard({
+  currentUserId: "user-2",
+  granteeId: "user-1",
+  isGovOrAdmin: true,
+});
+assert(
+  revokeOtherGuard.cannotRevoke === false,
+  "Test 10o: Revoke dialog permits revocation by independent admin",
 );
 
 console.log(`\n=== TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===\n`);

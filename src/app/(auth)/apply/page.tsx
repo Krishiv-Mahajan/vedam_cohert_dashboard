@@ -9,6 +9,8 @@ import {
   ApplicationForm,
   ApplicationStatusCard,
   ApplicantSignInButton,
+  getApplicationRosterEntry,
+  SignOutButton,
 } from "@/features/identity";
 
 export const metadata: Metadata = {
@@ -19,6 +21,28 @@ export const metadata: Metadata = {
 
 export default async function ApplyPage() {
   const supabase = await createClient();
+
+  const { data: submissionConsent } = await supabase
+    .rpc("get_application_submission_consent")
+    .maybeSingle();
+  if (!submissionConsent) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+        <div className="max-w-md space-y-5 rounded-2xl border bg-card p-8 text-center">
+          <h1 className="text-2xl font-bold">Vedam student pilot</h1>
+          <p className="text-sm text-muted-foreground">
+            Existing Vedam students can sign in with the Google account on their
+            approved roster. No application is required. If your account does
+            not match, contact the programme team to review your cohort
+            assignment.
+          </p>
+          <Link href="/login" className="font-medium text-primary underline">
+            Sign in with Google
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   const {
     data: { user },
@@ -70,18 +94,36 @@ export default async function ApplyPage() {
     );
   }
 
-  // 1. Fetch available cohorts
-  const { cohorts, error: cohortError } = await getActiveCohorts();
-
-  // 2. Fetch existing application draft for this applicant
-  const {
-    application,
-    history,
-    error: appError,
-  } = await getApplicantApplication(user.id);
-
+  const [roster, cohortResult, applicationResult, consentResult] =
+    await Promise.all([
+      getApplicationRosterEntry(supabase, user.email),
+      getActiveCohorts(),
+      getApplicantApplication(user.id),
+      supabase.rpc("get_application_submission_consent").maybeSingle(),
+    ]);
+  const { cohorts, error: cohortError } = cohortResult;
+  const { application, history, error: appError } = applicationResult;
   const selectedCohort =
-    cohorts.find((c) => c.id === application?.cohort_id) || cohorts[0];
+    cohorts.find((cohort) => cohort.id === application?.cohort_id) ||
+    cohorts[0];
+  const { entry } = roster;
+  const allowedCohorts = entry
+    ? cohorts
+        .filter(
+          (cohort) =>
+            (!entry.cohort_id || cohort.id === entry.cohort_id) &&
+            cohort.eligible_academic_years.includes(entry.academic_year),
+        )
+        .map((cohort) => ({
+          ...cohort,
+          eligible_academic_years: [entry.academic_year],
+        }))
+    : [];
+  const mayEdit =
+    !appError &&
+    !!allowedCohorts.length &&
+    (!application ||
+      allowedCohorts.some((cohort) => cohort.id === application.cohort_id));
 
   return (
     <main className="min-h-screen bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
@@ -104,12 +146,7 @@ export default async function ApplyPage() {
 
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span>Signed in as: {user.email}</span>
-            <Link
-              href="/login"
-              className="font-medium text-primary hover:underline"
-            >
-              Sign out
-            </Link>
+            <SignOutButton variant="outline" />
           </div>
         </div>
 
@@ -142,12 +179,20 @@ export default async function ApplyPage() {
           }
         />
 
-        {/* Application Form */}
-        <ApplicationForm
-          initialApplication={application}
-          cohorts={cohorts}
-          applicantEmail={user.email}
-        />
+        {mayEdit ? (
+          <ApplicationForm
+            initialApplication={application}
+            cohorts={allowedCohorts}
+            applicantEmail={user.email}
+            submissionConsent={consentResult.data}
+          />
+        ) : (
+          <p className="rounded-xl border border-border bg-card p-4 text-sm">
+            {roster.error || appError || cohortError
+              ? "We could not check your application eligibility. Please try again."
+              : "Your signed-in account is not eligible to edit an application for an available cohort. Use your registered account or contact admissions."}
+          </p>
+        )}
       </div>
     </main>
   );

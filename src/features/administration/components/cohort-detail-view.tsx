@@ -13,12 +13,17 @@ import {
   Loader2,
   CalendarDays,
   GraduationCap,
+  ClipboardList,
+  BookOpen,
+  ArrowRightLeft,
 } from "lucide-react";
 import type {
   CohortDetail,
   CohortDayItem,
   CohortTrackStatus,
 } from "../types/cohorts";
+import type { CohortPlacementDeskData } from "../types/placements";
+import { TrackPlacementDesk } from "./track-placement-desk";
 import { CohortStatusBadge } from "./cohort-status-badge";
 import { DraftCalendarDialog } from "./draft-calendar-dialog";
 import { AddPauseDialog } from "./add-pause-dialog";
@@ -28,28 +33,64 @@ import { CohortMembersTab } from "./cohort-members-tab";
 import { updateCohortSettings } from "../actions/update-cohort-settings";
 import { updateCohortTrackCapacity } from "../actions/update-cohort-track-capacity";
 import type { CohortMemberItem } from "../queries/get-cohort-members";
+import { AdmissionsDesk } from "@/features/identity/components/admissions-desk";
+import type { AdmissionsApplicationItem } from "@/features/identity/types/application";
+import { DiagnosticAssessmentDesk } from "@/features/identity/components/diagnostic-assessment-desk";
+import type {
+  StaffDiagnosticItem,
+  CohortDiagnosticsSummary,
+} from "@/features/identity/types/onboarding";
 
 interface CohortDetailViewProps {
   cohort: CohortDetail;
   schedule: CohortDayItem[];
   members?: CohortMemberItem[];
+  applications?: AdmissionsApplicationItem[];
+  diagnostics?: StaffDiagnosticItem[];
+  diagnosticsSummary?: CohortDiagnosticsSummary;
+  placementsDeskData?: CohortPlacementDeskData | null;
+  activeTab?:
+    | "overview"
+    | "calendar"
+    | "tracks"
+    | "schedule"
+    | "members"
+    | "admissions"
+    | "diagnostics"
+    | "placements";
   currentUserId?: string | null;
   canManageGraduation?: boolean;
+  canManageAdmissions?: boolean;
+  canManageDiagnostics?: boolean;
+  canManagePlacements?: boolean;
   isD12Resolved?: boolean;
 }
+
+const emptyDiagnosticsSummary: CohortDiagnosticsSummary = {
+  total: 0,
+  pending: 0,
+  assessed: 0,
+  draft: 0,
+  foundationCount: 0,
+  acceleratedCount: 0,
+};
 
 export function CohortDetailView({
   cohort,
   schedule,
   members = [],
+  applications = [],
+  diagnostics = [],
+  diagnosticsSummary = emptyDiagnosticsSummary,
+  placementsDeskData = null,
+  activeTab = "overview",
   currentUserId,
   canManageGraduation = false,
+  canManageAdmissions = true,
+  canManageDiagnostics = true,
+  canManagePlacements = true,
   isD12Resolved = false,
 }: CohortDetailViewProps) {
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "calendar" | "tracks" | "schedule" | "members"
-  >("overview");
-
   // State for Settings Form
   const [name, setName] = useState(cohort.name);
   const [summary, setSummary] = useState(cohort.summary ?? "");
@@ -205,10 +246,15 @@ export function CohortDetailView({
       )}
 
       {/* Tabs Navigation */}
-      <div className="flex border-b border-gray-200">
-        <button
-          onClick={() => setActiveTab("overview")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+      <nav
+        aria-label="Cohort sections"
+        className="flex overflow-x-auto border-b border-gray-200"
+      >
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=overview`}
+          aria-current={activeTab === "overview" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "overview"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -216,11 +262,13 @@ export function CohortDetailView({
         >
           <Settings className="h-4 w-4" />
           <span>Intake &amp; Settings</span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("calendar")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=calendar`}
+          aria-current={activeTab === "calendar" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "calendar"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -231,11 +279,13 @@ export function CohortDetailView({
           {cohort.approvedCalendar && (
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           )}
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("tracks")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=tracks`}
+          aria-current={activeTab === "tracks" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "tracks"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -246,11 +296,13 @@ export function CohortDetailView({
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
             {cohort.tracks.length}
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("schedule")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=schedule`}
+          aria-current={activeTab === "schedule" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "schedule"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -261,11 +313,13 @@ export function CohortDetailView({
           <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
             {cohort.daysCount} / {cohort.plannedDays} Days
           </span>
-        </button>
+        </Link>
 
-        <button
-          onClick={() => setActiveTab("members")}
-          className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=members`}
+          aria-current={activeTab === "members" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "members"
               ? "border-purple-700 text-purple-900"
               : "border-transparent text-gray-500 hover:text-gray-700"
@@ -276,8 +330,84 @@ export function CohortDetailView({
           <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
             {members.length}
           </span>
-        </button>
-      </div>
+        </Link>
+
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=admissions`}
+          aria-current={activeTab === "admissions" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+            activeTab === "admissions"
+              ? "border-purple-700 text-purple-900"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <ClipboardList className="h-4 w-4" />
+          <span>Admissions (A02)</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              applications.filter((a) =>
+                ["submitted", "under_review"].includes(a.status),
+              ).length > 0
+                ? "bg-amber-100 text-amber-800"
+                : "bg-gray-100 text-gray-600"
+            }`}
+          >
+            {applications.length}
+          </span>
+        </Link>
+
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=diagnostics`}
+          aria-current={activeTab === "diagnostics" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+            activeTab === "diagnostics"
+              ? "border-purple-700 text-purple-900"
+              : "border-transparent text-gray-500 hover:text-gray-700"
+          }`}
+        >
+          <BookOpen className="h-4 w-4" />
+          <span>Diagnostics (W13)</span>
+          {diagnosticsSummary && diagnosticsSummary.pending > 0 ? (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+              {diagnosticsSummary.pending}
+            </span>
+          ) : (
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
+              {diagnostics.length}
+            </span>
+          )}
+        </Link>
+
+        {canManagePlacements && (
+          <Link
+            href={`/settings/cohorts/${cohort.id}?tab=placements`}
+            aria-current={activeTab === "placements" ? "page" : undefined}
+            scroll={false}
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+              activeTab === "placements"
+                ? "border-purple-700 text-purple-900"
+                : "border-transparent text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            <ArrowRightLeft className="h-4 w-4" />
+            <span>Track Placements (W02)</span>
+            {placementsDeskData && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  placementsDeskData.summary.awaitingPlacementCount > 0
+                    ? "bg-purple-100 text-purple-800"
+                    : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {placementsDeskData.summary.placedCount} /{" "}
+                {placementsDeskData.summary.totalMembers}
+              </span>
+            )}
+          </Link>
+        )}
+      </nav>
 
       {/* TAB 1: INTAKE & SETTINGS */}
       {activeTab === "overview" && (
@@ -447,7 +577,9 @@ export function CohortDetailView({
                     . Approved at{" "}
                     {new Date(
                       cohort.approvedCalendar.approvedAt!,
-                    ).toLocaleDateString()}
+                    ).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
                     .
                   </p>
                 ) : (
@@ -824,6 +956,52 @@ export function CohortDetailView({
           isD12Resolved={isD12Resolved}
         />
       )}
+
+      {/* TAB 6: ADMISSIONS OPERATOR DESK (F03 / A02) */}
+      {activeTab === "admissions" && (
+        <AdmissionsDesk
+          cohortId={cohort.id}
+          cohortCode={cohort.code}
+          cohortName={cohort.name}
+          eligibleAcademicYears={cohort.eligibleAcademicYears}
+          applications={applications}
+          canDecide={canManageAdmissions}
+          currentUserId={currentUserId}
+        />
+      )}
+
+      {/* TAB 7: ONBOARDING DIAGNOSTIC DESK (F04 / W13) */}
+      {activeTab === "diagnostics" && (
+        <DiagnosticAssessmentDesk
+          cohortId={cohort.id}
+          cohortCode={cohort.code}
+          cohortName={cohort.name}
+          diagnostics={diagnostics}
+          summary={diagnosticsSummary}
+          canAssess={canManageDiagnostics}
+          currentUserId={currentUserId}
+        />
+      )}
+
+      {/* TAB 8: TRACK PLACEMENT & TRANSFER DESK (F08 / W02) */}
+      {activeTab === "placements" &&
+        (placementsDeskData ? (
+          <TrackPlacementDesk
+            deskData={placementsDeskData}
+            canDecide={canManagePlacements}
+            currentUserId={currentUserId}
+          />
+        ) : (
+          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-xs">
+            <h3 className="text-sm font-bold text-gray-900">
+              Track Placement Desk Unavailable
+            </h3>
+            <p className="mt-1 text-xs text-gray-500">
+              Placement records could not be loaded for this cohort. Please
+              ensure you have appropriate track or cohort lead authorization.
+            </p>
+          </div>
+        ))}
     </div>
   );
 }

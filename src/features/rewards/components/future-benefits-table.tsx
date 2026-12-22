@@ -6,6 +6,7 @@ import type {
   BenefitOfferTerms,
   BenefitVariantItem,
 } from "../types/benefits";
+import { CancelBenefitOfferForm } from "./cancel-benefit-offer-form";
 import { ConfirmBenefitDialog } from "./confirm-benefit-dialog";
 import { PublishBenefitDialog } from "./publish-benefit-dialog";
 
@@ -180,7 +181,7 @@ export function FutureBenefitsTable({
                               </button>
                             )}
 
-                            {isConfirmed && !isPublished && (
+                            {isConfirmed && item.status === "confirmed" && (
                               <button
                                 type="button"
                                 onClick={() => setPublishTarget(item)}
@@ -191,11 +192,29 @@ export function FutureBenefitsTable({
                             )}
 
                             {isPublished && (
-                              <span className="text-[11px] font-medium text-emerald-600">
-                                Active Live
-                              </span>
+                              <>
+                                <span className="text-[11px] font-medium text-emerald-600">
+                                  Published
+                                </span>
+                                <button
+                                  type="button"
+                                  className="text-[11px] underline"
+                                  onClick={() => setPublishTarget(item)}
+                                >
+                                  Review terms rollover
+                                </button>
+                              </>
                             )}
                           </div>
+                          {isPublished && (
+                            <div className="mt-2 flex justify-end">
+                              <CancelBenefitOfferForm
+                                itemId={item.id}
+                                itemName={item.name}
+                                onSuccess={() => onRefresh?.()}
+                              />
+                            </div>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -222,7 +241,10 @@ export function FutureBenefitsTable({
       {publishTarget && (
         <PublishBenefitDialog
           item={publishTarget}
-          approvedTerms={approvedTerms}
+          approvedTerms={approvedTerms.filter(
+            (terms) =>
+              !terms.benefitItemId || terms.benefitItemId === publishTarget.id,
+          )}
           isD05Resolved={isD05Resolved}
           onClose={() => setPublishTarget(null)}
           onSuccess={() => {

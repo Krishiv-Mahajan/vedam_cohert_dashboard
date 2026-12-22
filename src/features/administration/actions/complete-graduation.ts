@@ -123,6 +123,14 @@ export async function completeGraduation(
         };
       }
 
+      if (error.code === "P2408") {
+        return {
+          success: false,
+          error:
+            "Publish the final assessments and resolve missing evidence or remediation with signed competent outcomes before signing graduation.",
+        };
+      }
+
       if (error.code === "22023") {
         return {
           success: false,
@@ -143,6 +151,8 @@ export async function completeGraduation(
     }
     revalidatePath("/settings/cohorts");
     revalidatePath("/alumni");
+    revalidatePath("/app/assessments");
+    revalidatePath("/work/assessments");
 
     return {
       success: true,

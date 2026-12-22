@@ -14,14 +14,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
-import type { NavigationModel } from "./resolve-navigation";
+import type { ClientNavigationModel } from "./resolve-navigation";
 
 interface DashboardHeaderProps {
   user?: {
     email?: string;
     displayName?: string;
   };
-  navigationModel?: NavigationModel;
+  navigationModel?: ClientNavigationModel;
   isStaff?: boolean;
   isStudent?: boolean;
   roleDescription?: string;
@@ -36,30 +36,25 @@ export function DashboardHeader({
 }: DashboardHeaderProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
-  const adminMenuRef = useRef<HTMLDivElement>(null);
+  const adminMenuRef = useRef<HTMLDetailsElement>(null);
 
-  // Close admin dropdown when clicking outside
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        adminMenuRef.current &&
-        !adminMenuRef.current.contains(event.target as Node)
-      ) {
-        setAdminMenuOpen(false);
+    function dismissAdministration(event: MouseEvent) {
+      const menu = adminMenuRef.current;
+      if (menu?.open && !menu.contains(event.target as Node)) {
+        menu.open = false;
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("mousedown", dismissAdministration);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("mousedown", dismissAdministration);
     };
   }, []);
 
-  // Close dropdown on route change without cascading effect renders
+  // Close the mobile drawer after a route change.
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    setAdminMenuOpen(false);
     setMobileMenuOpen(false);
   }
 
@@ -68,7 +63,7 @@ export function DashboardHeader({
     ? navigationModel.primaryItems
     : [
         { href: "/welcome", label: "Overview" },
-        { href: "/onboarding", label: "Onboarding" },
+        { href: "/onboarding", label: "Onboarding & Diagnostics" },
         { href: "/rewards", label: "Rewards" },
         { href: "/alumni", label: "Alumni" },
         { href: "/settings/profile", label: "My Settings" },
@@ -138,18 +133,24 @@ export function DashboardHeader({
 
             {/* Additive Administrative Desks Grouped Dropdown */}
             {adminWorkspaceItems.length > 0 && (
-              <div className="relative ml-2" ref={adminMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setAdminMenuOpen(!adminMenuOpen)}
+              <details
+                key={pathname}
+                className="group/admin relative ml-2"
+                ref={adminMenuRef}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && event.currentTarget.open) {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector("summary")?.focus();
+                  }
+                }}
+              >
+                <summary
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-xs font-semibold transition-all duration-150",
+                    "inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-xs font-semibold transition-all duration-150 [&::-webkit-details-marker]:hidden",
                     isAnyAdminActive
                       ? "border-primary/50 bg-primary/10 font-bold text-primary shadow-2xs"
                       : "border-border/80 text-muted-foreground hover:border-primary/40 hover:bg-muted/80 hover:text-foreground",
                   )}
-                  aria-expanded={adminMenuOpen}
-                  aria-haspopup="true"
                   aria-label="Administration Desks"
                 >
                   <ShieldCheck
@@ -158,54 +159,50 @@ export function DashboardHeader({
                   />
                   <span>Administration</span>
                   <ChevronDown
-                    className={cn(
-                      "size-3 text-muted-foreground transition-transform duration-150",
-                      adminMenuOpen && "rotate-180",
-                    )}
+                    className="size-3 text-muted-foreground transition-transform duration-150 group-open/admin:rotate-180"
                     aria-hidden="true"
                   />
-                </button>
+                </summary>
 
-                {adminMenuOpen && (
-                  <div
-                    className="absolute left-0 z-50 mt-2 w-64 animate-in rounded-xl border border-border bg-popover p-1.5 shadow-lg fade-in-0 zoom-in-95"
-                    role="menu"
-                  >
-                    <div className="mb-1 border-b border-border/60 px-3 py-1.5">
-                      <p className="text-2xs font-bold tracking-wider text-muted-foreground uppercase">
-                        Administrative Desks
-                      </p>
-                      <p className="text-2xs text-muted-foreground">
-                        Staff &amp; Governance Workspaces
-                      </p>
-                    </div>
-                    {adminWorkspaceItems.map((item) => {
-                      const isActive = pathname?.startsWith(item.href);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => setAdminMenuOpen(false)}
-                          className={cn(
-                            "flex flex-col gap-0.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
-                            isActive
-                              ? "bg-primary/10 font-bold text-primary"
-                              : "text-foreground hover:bg-muted/80",
-                          )}
-                          role="menuitem"
-                        >
-                          <span className="font-semibold">{item.label}</span>
-                          {item.description && (
-                            <span className="text-2xs text-muted-foreground">
-                              {item.description}
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
+                <div className="absolute left-0 z-50 mt-2 w-64 animate-in rounded-xl border border-border bg-popover p-1.5 shadow-lg fade-in-0 zoom-in-95">
+                  <div className="mb-1 border-b border-border/60 px-3 py-1.5">
+                    <p className="text-2xs font-bold tracking-wider text-muted-foreground uppercase">
+                      Administrative Desks
+                    </p>
+                    <p className="text-2xs text-muted-foreground">
+                      Staff &amp; Governance Workspaces
+                    </p>
                   </div>
-                )}
-              </div>
+                  {adminWorkspaceItems.map((item) => {
+                    const isActive = pathname?.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onNavigate={() => {
+                          if (adminMenuRef.current) {
+                            adminMenuRef.current.open = false;
+                          }
+                        }}
+                        aria-current={isActive ? "page" : undefined}
+                        className={cn(
+                          "flex flex-col gap-0.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
+                          isActive
+                            ? "bg-primary/10 font-bold text-primary"
+                            : "text-foreground hover:bg-muted/80",
+                        )}
+                      >
+                        <span className="font-semibold">{item.label}</span>
+                        {item.description && (
+                          <span className="text-2xs text-muted-foreground">
+                            {item.description}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </details>
             )}
           </nav>
         </div>

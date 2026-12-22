@@ -1034,7 +1034,24 @@ export function aggregateProgrammeHealth(
   let totalResolutionTimeHours = 0;
   let resolvedWithTimestampsCount = 0;
 
-  for (const b of blockers) {
+  const windowCutoff = filter.windowDays
+    ? new Date(referenceNow.getTime() - filter.windowDays * 24 * 60 * 60 * 1000)
+    : null;
+
+  const effectiveBlockers = windowCutoff
+    ? blockers.filter((b) => {
+        const createdDate = new Date(b.created_at);
+        const updatedDate = b.updated_at ? new Date(b.updated_at) : null;
+        const closedDate = b.closed_at ? new Date(b.closed_at) : null;
+        return (
+          createdDate >= windowCutoff ||
+          (updatedDate && updatedDate >= windowCutoff) ||
+          (closedDate && closedDate >= windowCutoff)
+        );
+      })
+    : blockers;
+
+  for (const b of effectiveBlockers) {
     switch (b.status) {
       case "open":
         openBlockers++;
@@ -1276,6 +1293,12 @@ export function aggregateProgrammeHealth(
     suppressedFields.push("blockers.overdueBlockersCount");
   }
 
+  if (filter.windowDays) {
+    knownLimitations.push(
+      `Observation window active: time-sensitive metrics reflect activity within the last ${filter.windowDays} days.`,
+    );
+  }
+
   const metadata: ReportingMetadata = {
     generatedAt: referenceNow.toISOString(),
     cohortId: cohort.id,
@@ -1293,6 +1316,7 @@ export function aggregateProgrammeHealth(
     isDifferencingProtected,
     scopedPopulation,
     suppressedFields,
+    windowDays: filter.windowDays ?? null,
   };
 
   return {

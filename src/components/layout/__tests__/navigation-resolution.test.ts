@@ -68,6 +68,8 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/work/assessments/review",
+    "/work/assessments",
     "/rewards",
     "/settings/profile",
   ]);
@@ -127,6 +129,10 @@ test("Test 2: Enrolled active student receives learner navigation without admini
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -196,6 +202,8 @@ test("Test 4: Graduated alumni receives Alumni portal and rewards without Onboar
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/app/projects",
+    "/app/assessments",
     "/rewards",
     "/alumni",
     "/settings/profile",
@@ -241,7 +249,16 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(
     primaryHrefs,
-    ["/welcome", "/onboarding", "/rewards", "/settings/profile"],
+    [
+      "/welcome",
+      "/onboarding",
+      "/app/projects",
+      "/app/assessments",
+      "/app/issues",
+      "/app/contributions",
+      "/rewards",
+      "/settings/profile",
+    ],
     "Primary navigation must retain complete student baseline",
   );
 
@@ -292,6 +309,11 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -303,7 +325,6 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   // Server-side scoped authorization
   assert.strictEqual(hasMentorScope(auth, "pod-101"), true);
   assert.strictEqual(hasMentorScope(auth, "pod-999"), false);
-
   // Role badge is additive
   assert.strictEqual(nav.roleBadge.label, "Student + Mentor");
 });
@@ -341,6 +362,12 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -398,6 +425,11 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -459,6 +491,12 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/onboarding",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
+    "/app/issues",
+    "/app/contributions",
     "/rewards",
     "/settings/profile",
   ]);
@@ -548,7 +586,11 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.strictEqual(hasMentorScope(auth, "pod-other"), false);
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
-  assert.deepStrictEqual(primaryHrefs, ["/welcome", "/settings/profile"]);
+  assert.deepStrictEqual(primaryHrefs, [
+    "/welcome",
+    "/work/assessments/review",
+    "/settings/profile",
+  ]);
   assert.strictEqual(nav.adminWorkspaceItems.length, 0);
   assert.strictEqual(nav.roleBadge.label, "Staff · Mentor");
 });
@@ -776,6 +818,14 @@ test("Test 14: Mobile Navigation Drawer Structural Parity & Section Isolation", 
   assert(
     studentHrefs.includes("/onboarding"),
     "Student mobile has /onboarding",
+  );
+  assert(
+    studentHrefs.includes("/app/issues"),
+    "Student mobile drawer has /app/issues",
+  );
+  assert(
+    studentHrefs.includes("/app/contributions"),
+    "Student mobile drawer has /app/contributions",
   );
   assert(studentHrefs.includes("/rewards"), "Student mobile has /rewards");
   assert(
@@ -1061,7 +1111,6 @@ test("Test 17: NavigationModel is 100% JSON-serializable across Server->Client b
     "NavigationModel survives JSON round-trip identically",
   );
 });
-
 console.log(
   `\n=== ADDITIVE NAVIGATION TEST RESULTS: ${passed} PASSED, ${failed} FAILED ===`,
 );

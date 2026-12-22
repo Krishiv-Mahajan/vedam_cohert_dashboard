@@ -28,6 +28,8 @@ import { POLICY_VERSION_STATUSES } from "../types/policies";
 import { PolicyCard } from "./policy-card";
 import { PolicyStatusBadge } from "./policy-status-badge";
 import { PolicyDecisionBadge } from "./policy-decision-badge";
+import { registerProgrammePolicyCatalogue } from "../actions/register-programme-policy-catalogue";
+import { POLICY_DRAFT_TEMPLATES } from "../utils/policy-draft-templates";
 import { CreatePolicyDraftDialog } from "./create-policy-draft-dialog";
 
 interface PoliciesInboxProps {
@@ -53,6 +55,30 @@ export function PoliciesInbox({
 }: PoliciesInboxProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [registering, setRegistering] = useState(false);
+  const [registrationError, setRegistrationError] = useState<string | null>(
+    null,
+  );
+  const missingPolicyTypes = Object.keys(POLICY_DRAFT_TEMPLATES).some(
+    (key) => !policies.some((policy) => policy.key === key),
+  );
+
+  async function handleRegisterCatalogue() {
+    setRegistering(true);
+    setRegistrationError(null);
+    try {
+      const result = await registerProgrammePolicyCatalogue();
+      if (!result.success) {
+        setRegistrationError(result.error);
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setRegistrationError("Could not register policy types. Try again.");
+    } finally {
+      setRegistering(false);
+    }
+  }
 
   // Create Draft Dialog state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -250,6 +276,24 @@ export function PoliciesInbox({
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
 
+            {isGovernance && missingPolicyTypes && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={registering}
+                onClick={handleRegisterCatalogue}
+              >
+                {registering
+                  ? "Registering…"
+                  : "Register required policy types"}
+              </Button>
+            )}
+            {registrationError && (
+              <p role="alert" className="text-xs text-destructive">
+                {registrationError}
+              </p>
+            )}
             {isGovernance ? (
               <Button
                 type="button"
@@ -568,12 +612,14 @@ export function PoliciesInbox({
       </div>
 
       {/* Create Draft Modal */}
-      <CreatePolicyDraftDialog
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        policies={policies}
-        defaultPolicyId={draftTargetPolicyId}
-      />
+      {isCreateOpen && (
+        <CreatePolicyDraftDialog
+          isOpen
+          onClose={() => setIsCreateOpen(false)}
+          policies={policies}
+          defaultPolicyId={draftTargetPolicyId}
+        />
+      )}
     </div>
   );
 }

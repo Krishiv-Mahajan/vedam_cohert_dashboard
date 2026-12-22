@@ -62,6 +62,8 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
         return "Practical Missions";
       case "speakers":
         return "Guest Speakers";
+      case "admissions_roster":
+        return "Approved Student Roster";
       case "inventory_plan":
         return "Merchandise / Stock Plan";
       case "budget":
