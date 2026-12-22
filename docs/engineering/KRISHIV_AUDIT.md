@@ -3,6 +3,39 @@
 Baseline: freshly fetched `origin/development` at `f918133` (21 December 2026).
 This is repository evidence, not production acceptance. Pilot override: existing Vedam students use approved roster-based Google matching and direct cohort provisioning; no application required; submission remains disabled.
 
+## Current integration status — 22 December 2026
+
+The latest integrated tree is `origin/development` at `d4212a7`. The audit and remediation entries below describe the earlier baseline and are retained as historical evidence.
+
+- PRs #92, #94–#98 are merged, and their changes reached development through #99 and #100. The pilot provisioning, policy regression harness, configuration validation, import staging, CSV safety and audit search fixes are integrated.
+- PRs #101–#103 are merged and integrated through #104. Council draft recording, issue-claim policy registration and policy-page revalidation are integrated. The draft recording migration is now present in development; the contribution award bonus migration and its tests remain Dev-owned work on the Module 05 branch. PR #105 is open.
+- Issue #10's registration and draft-template engineering requirements are addressed by #102/#104. The issue's remaining live-claim acceptance depends on an independently approved effective policy containing the claim duration.
+- Other open implementation PRs #44 and #49 belong to Arya and Dev respectively.
+
+### Latest verification
+
+The file tree of the tested local checkout matches `d4212a7` exactly. The dedicated local Supabase stack has matching migration and test files.
+
+- `npm run check`: passed with one existing unused-import warning in a contribution test.
+- `npm run build`: passed (50 generated pages).
+- `supabase test db`: passed, 42 files and 1,415 assertions.
+- Recorded council policy draft regression: passed, 37 assertions.
+- Audit/settings export cell safety regression: passed, four tests.
+
+The dedicated stack contains zero allowed-student roster rows and zero policy versions. Synthetic regression coverage does not establish live pilot acceptance.
+
+### Outstanding pilot and integration work
+
+| Area                 | Required input or next acceptance check                                                                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F02/F03 pilot roster | Obtain the approved roster (email, academic year, assigned cohort) and target environment; load entries through the authorized `upsert_allowed_student` RPC and verify approved and unknown Google sign-ins, duplicate matching, and repeat login. |
+| F30/F31              | Obtain approved cohort start/timezone and scoped staff/approver roster; configure through the audited cohort/calendar and role-grant workflows.                                                                                                    |
+| F32                  | Independently review and approve complete effective policy versions through the governance workflow; unresolved fields remain gated. Claim duration is still an operational decision.                                                              |
+| F02/F08/F29/F33      | Coordinate GitHub identity ownership proof with Dev, placement/learning integration and mission/speaker import contracts with Arya, and budget import contract with Anuruddha.                                                                     |
+| Issue #78            | Reproduce the intermittent preview failure with the exact served commit and correlated app/tunnel logs; confirm save persistence.                                                                                                                  |
+
+The live pilot must retain application-free approved-roster admission. Actual roster, cohort, role and policy data must come from authorized programme inputs. The current local checks used the existing isolated development database; no live data was loaded or policy activated.
+
 ## Audit sources
 
 Read AGENTS.md, Feature Book acceptance checks, TEAM_DEVELOPMENT ownership/splits, GIT_WORKFLOW, API conventions, security audit, migrations, and existing identity/administration tests. Reviewed all available PR records through #91, including #6–#12, #23, #83–#89 and policy work #57/#58/#91. Open #44 (Arya notifications) and #49 (Dev GitHub ingestion) remain outside Krishiv implementation ownership. Module identity is an ancestor of development. Module administration has an old extracted F29 commit whose implementation is superseded in development; synchronize carefully before new work.
