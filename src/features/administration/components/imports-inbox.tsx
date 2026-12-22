@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import Link from "next/link";
 import {
   FileSpreadsheet,
   Search,
@@ -24,9 +23,15 @@ interface ImportsInboxProps {
   jobs: ImportJobItem[];
   cohorts: CohortSummary[];
   canCreate: boolean;
+  canImportRoster?: boolean;
 }
 
-export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
+export function ImportsInbox({
+  jobs,
+  cohorts,
+  canCreate,
+  canImportRoster,
+}: ImportsInboxProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCohort, setSelectedCohort] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -60,86 +65,58 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
 
   return (
     <div className="space-y-6">
-      {/* Settings Subnav Tabs */}
-      <div className="flex border-b border-zinc-200">
-        <Link
-          href="/settings/cohorts"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
-        >
-          Cohorts (A01)
-        </Link>
-        <Link
-          href="/settings/policies"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
-        >
-          Policies (A03)
-        </Link>
-        <Link
-          href="/settings/roles"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
-        >
-          Roles &amp; Access (A04)
-        </Link>
-        <Link
-          href="/approvals"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
-        >
-          Decisions &amp; Approvals (A05)
-        </Link>
-        <Link
-          href="/settings/imports"
-          className="border-b-2 border-purple-600 px-4 py-2.5 text-xs font-semibold text-purple-700"
-        >
-          Imports &amp; Reconcile (A06)
-        </Link>
-      </div>
-
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-zinc-900">
+            <h1 className="text-xl font-bold text-foreground">
               Programme &amp; Cohort Imports
             </h1>
             <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
               Desk A06
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-xs text-zinc-500">
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
             Controlled ingestion and dry-run reconciliation for 180-day
             curriculum plans, phases, and sessions. Enforces two-person
             separation of duties prior to live data mutation.
           </p>
         </div>
 
-        <CreateImportDialog cohorts={cohorts} canCreate={canCreate} />
+        <CreateImportDialog
+          cohorts={cohorts}
+          canCreate={canCreate}
+          canImportRoster={canImportRoster}
+        />
       </div>
 
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Jobs */}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
               <FileSpreadsheet className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-zinc-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Total Import Jobs
               </div>
-              <div className="text-xl font-bold text-zinc-900">{totalJobs}</div>
+              <div className="text-xl font-bold text-foreground">
+                {totalJobs}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Pending Approval */}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
               <Clock className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-zinc-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Awaiting 2nd Approval
               </div>
               <div className="text-xl font-bold text-blue-900">
@@ -150,13 +127,13 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
         </div>
 
         {/* Executed & Completed */}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <CheckCircle2 className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-zinc-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Executed &amp; Applied
               </div>
               <div className="text-xl font-bold text-emerald-900">
@@ -167,13 +144,13 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
         </div>
 
         {/* Drafts or Running */}
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-700">
               <Layers className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-zinc-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Drafts &amp; Staging
               </div>
               <div className="text-xl font-bold text-amber-900">
@@ -185,7 +162,7 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div className="relative min-w-[240px] flex-1">
           <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
           <input
@@ -193,7 +170,7 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by source reference, cohort or requester..."
-            className="w-full rounded-lg border border-zinc-300 py-1.5 pr-3 pl-9 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="w-full rounded-lg border border-border py-1.5 pr-3 pl-9 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           />
         </div>
 
@@ -202,7 +179,7 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
           <select
             value={selectedCohort}
             onChange={(e) => setSelectedCohort(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             <option value="all">All Cohorts</option>
             {cohorts.map((c) => (
@@ -216,7 +193,7 @@ export function ImportsInbox({ jobs, cohorts, canCreate }: ImportsInboxProps) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             <option value="all">All Statuses</option>
             <option value="draft">Drafts</option>

@@ -16,7 +16,7 @@ export function BlockerHealthBreakdown({
     return (
       <div
         className={cn(
-          "rounded-2xl border border-border/80 bg-card p-5 shadow-2xs",
+          "rounded-2xl border border-border/80 bg-card p-5 shadow-card",
           className,
         )}
       >
@@ -40,7 +40,7 @@ export function BlockerHealthBreakdown({
     return (
       <div
         className={cn(
-          "rounded-2xl border border-purple-200/80 bg-purple-50/40 p-5 shadow-2xs dark:border-purple-900/50 dark:bg-purple-950/20",
+          "rounded-2xl border border-purple-200/80 bg-purple-50/40 p-5 shadow-card dark:border-purple-900/50 dark:bg-purple-950/20",
           className,
         )}
       >
@@ -78,7 +78,7 @@ export function BlockerHealthBreakdown({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/80 bg-card p-5 shadow-2xs",
+        "rounded-2xl border border-border/80 bg-card p-5 shadow-card",
         className,
       )}
       role="region"

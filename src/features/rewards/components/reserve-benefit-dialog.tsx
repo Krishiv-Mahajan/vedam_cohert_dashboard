@@ -99,22 +99,22 @@ export function ReserveBenefitDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
               Confirm Reservation
             </span>
-            <h2 className="mt-2 text-lg font-bold text-gray-900">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               {benefit.name}
             </h2>
-            <p className="text-xs text-gray-500">{variant.label}</p>
+            <p className="text-xs text-muted-foreground">{variant.label}</p>
           </div>
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             ✕
           </button>
@@ -131,28 +131,28 @@ export function ReserveBenefitDialog({
           </div>
         )}
 
-        <div className="mt-5 space-y-3 rounded-xl border border-gray-100 bg-gray-50 p-4 text-xs">
-          <div className="flex justify-between text-gray-600">
+        <div className="mt-5 space-y-3 rounded-xl border border-border bg-muted p-4 text-xs">
+          <div className="flex justify-between text-muted-foreground">
             <span>Your Available Balance:</span>
-            <span className="font-semibold text-gray-900">
+            <span className="font-semibold text-foreground">
               {memberAvailableVc} VC
             </span>
           </div>
 
-          <div className="flex justify-between text-gray-600">
+          <div className="flex justify-between text-muted-foreground">
             <span>Pass Reservation Cost:</span>
             <span className="font-semibold text-rose-600">
               {vcCost === null ? "Unavailable" : `-${vcCost} VC`}
             </span>
           </div>
 
-          <div className="flex justify-between border-t border-gray-200 pt-2 font-bold">
-            <span className="text-gray-900">Remaining Balance:</span>
+          <div className="flex justify-between border-t border-border pt-2 font-bold">
+            <span className="text-foreground">Remaining Balance:</span>
             <span
               className={
                 remainingVc !== null && remainingVc < 0
                   ? "text-rose-600"
-                  : "text-gray-900"
+                  : "text-foreground"
               }
             >
               {remainingVc === null ? "Unavailable" : `${remainingVc} VC`}
@@ -218,7 +218,7 @@ export function ReserveBenefitDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 disabled:opacity-50"
+            className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted disabled:opacity-50"
           >
             Cancel
           </button>
@@ -235,7 +235,7 @@ export function ReserveBenefitDialog({
               variant.availableQty < 1
             }
             onClick={handleConfirm}
-            className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+            className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
           >
             {submitting ? (
               <>

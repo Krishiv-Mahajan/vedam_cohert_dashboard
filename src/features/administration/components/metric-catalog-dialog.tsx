@@ -49,7 +49,7 @@ export function MetricCatalogDialog({ className }: MetricCatalogDialogProps) {
         type="button"
         onClick={() => setIsOpen(true)}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-2xs transition-colors hover:border-border hover:bg-muted hover:text-foreground",
+          "inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-card transition-colors hover:border-border hover:bg-muted hover:text-foreground",
           className,
         )}
         aria-label="Inspect F29 Metric Catalog"
@@ -108,7 +108,7 @@ export function MetricCatalogDialog({ className }: MetricCatalogDialogProps) {
                   placeholder="Search metrics by ID, label, formula..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-input bg-background pr-3 pl-8 text-xs shadow-2xs focus-visible:outline-2 focus-visible:outline-primary"
+                  className="h-8 w-full rounded-lg border border-input bg-background pr-3 pl-8 text-xs shadow-card focus-visible:outline-2 focus-visible:outline-primary"
                   aria-label="Search metric catalog"
                 />
               </div>
@@ -122,7 +122,7 @@ export function MetricCatalogDialog({ className }: MetricCatalogDialogProps) {
                     className={cn(
                       "rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors",
                       selectedCategory === cat.value
-                        ? "bg-primary text-primary-foreground shadow-2xs"
+                        ? "bg-primary text-primary-foreground shadow-card"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >

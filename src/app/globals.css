@@ -8,9 +8,14 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-heading:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", Arial, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -50,125 +55,139 @@
 }
 
 :root {
-  /* Brand Tokens per docs/ui/DESIGN_TOKENS.md */
+  /* Vedam Cohort Design System (Stitch) */
+  --vedam-violet: #8a18ff;
+  --vedam-plum: #530e99;
+  --vedam-plum-hover: #5c0fb0;
+  --vedam-lavender: #f5ebff;
+  --vedam-border: #d9c7f0;
+
+  /* Legacy aliases preserved for module compatibility */
   --brand-violet: #8a18ff;
-  --brand-violet-deep: #2b135c;
+  --brand-violet-deep: #530e99;
   --brand-orange: #f97d03;
-  --brand-dark2: #0c0931;
-  --brand-dark3: #1d1856;
+  --brand-dark2: #0d1419;
+  --brand-dark3: #1a242c;
   --brand-pink: #e80074;
   --brand-magenta: #c200db;
   --brand-cyan: #00cfe5;
-  --brand-gradient: linear-gradient(135deg, #f97d03, #8a18ff);
+  --brand-gradient: linear-gradient(135deg, #6c00ce, #8a18ff);
   --sidebar-violet: #530e99;
 
-  /* Semantic Tokens per docs/ui/DESIGN_TOKENS.md */
-  --success: #1f7a44;
-  --warning-bg: #fff3cd;
-  --warning-text: #5c4400;
-  --error: #c23a1e;
-  --info: #0b6b7e;
-  --info-bg: #e3f2f7;
-  --pending: #637179;
-  --pending-on-canvas: #57666e;
+  /* Semantic Status Tokens */
+  --success: #166534;
+  --success-container: #e3f6e8;
+  --warning: #92400e;
+  --warning-bg: #fef3c7;
+  --warning-text: #92400e;
+  --danger: #991b1b;
+  --danger-container: #fdece8;
+  --error: #ba1a1a;
+  --info: #530e99;
+  --info-bg: #f5ebff;
+  --pending: #5b676f;
+  --pending-on-canvas: #5b676f;
 
-  /* Surfaces & Neutrals per docs/ui/DESIGN_TOKENS.md */
-  --background: #f3f1f6; /* bg.canvas */
-  --foreground: #0d1b23; /* ink */
-  --card: #ffffff; /* surface */
-  --card-foreground: #0d1b23; /* ink */
+  /* Surfaces & Neutrals */
+  --background: #f3f1f6;
+  --foreground: #0d1b23;
+  --card: #ffffff;
+  --card-foreground: #0d1b23;
   --popover: #ffffff;
   --popover-foreground: #0d1b23;
-  --primary: #8a18ff; /* brand.violet */
+  --primary: #6c00ce;
   --primary-foreground: #ffffff;
-  --secondary: #f3e8ff; /* pastel lavender */
-  --secondary-foreground: #2b135c; /* brand.violet.deep */
-  --muted: #f9f9f9; /* bg.soft */
-  --muted-foreground: #637179; /* grey.600 */
-  --accent: #f3e8ff; /* lavender */
-  --accent-foreground: #2b135c;
-  --destructive: #c23a1e; /* error */
-  --border: #e4e0ee; /* border token */
-  --input: #e4e0ee;
-  --ring: #8a18ff; /* brand.violet focus ring */
+  --secondary: #eddcff;
+  --secondary-foreground: #450086;
+  --muted: #f8f7fa;
+  --muted-foreground: #5b676f;
+  --accent: #f5ebff;
+  --accent-foreground: #530e99;
+  --destructive: #ba1a1a;
+  --border: #e6e2ec;
+  --input: #e6e2ec;
+  --ring: #8a18ff;
 
   /* Pastels & Surfaces */
-  --pastel-peach: #fedbb7;
-  --pastel-lavender: #f3e8ff;
-  --pastel-cream: #ffeac1;
-  --pastel-aqua: #a8f5f8;
+  --pastel-peach: #ffdece;
+  --pastel-lavender: #f5ebff;
+  --pastel-cream: #fef3c7;
+  --pastel-aqua: #e3f6e8;
 
   /* Radius & Shadows */
   --radius: 0.75rem; /* 12px default */
-  --shadow-card:
-    0 4px 20px -2px rgba(43, 19, 92, 0.05),
-    0 2px 6px -1px rgba(43, 19, 92, 0.03);
-  --shadow-card-hover:
-    0 12px 28px -4px rgba(43, 19, 92, 0.08),
-    0 4px 12px -2px rgba(43, 19, 92, 0.04);
-  --shadow-pop: 0 8px 24px rgba(43, 19, 92, 0.16);
+  --shadow-card: 0 4px 20px -2px rgba(13, 27, 35, 0.05);
+  --shadow-card-hover: 0 12px 28px -4px rgba(13, 27, 35, 0.08);
+  --shadow-pop: 0 8px 24px rgba(13, 27, 35, 0.12);
 
   /* Charts */
-  --chart-1: #8a18ff;
-  --chart-2: #f97d03;
-  --chart-3: #1f7a44;
-  --chart-4: #0b6b7e;
-  --chart-5: #2b135c;
+  --chart-1: #6c00ce;
+  --chart-2: #8a18ff;
+  --chart-3: #166534;
+  --chart-4: #92400e;
+  --chart-5: #530e99;
 
-  /* Sidebar */
+  /* Sidebar / Navigation Rail */
   --sidebar: #ffffff;
   --sidebar-foreground: #0d1b23;
   --sidebar-primary: #530e99;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f3e8ff;
-  --sidebar-accent-foreground: #2b135c;
-  --sidebar-border: #e4e0ee;
+  --sidebar-accent: #f8f7fa;
+  --sidebar-accent-foreground: #0d1b23;
+  --sidebar-border: #e6e2ec;
   --sidebar-ring: #8a18ff;
 }
 
 .dark {
-  --background: #0c0931; /* brand.dark2 */
-  --foreground: #f3f1f6;
-  --card: #1d1856; /* brand.dark3 */
-  --card-foreground: #f3f1f6;
-  --popover: #1d1856;
-  --popover-foreground: #f3f1f6;
-  --primary: #8a18ff;
-  --primary-foreground: #ffffff;
-  --secondary: #2b135c;
-  --secondary-foreground: #f3e8ff;
-  --muted: #141040;
-  --muted-foreground: #a7a7a7;
-  --accent: #2b135c;
-  --accent-foreground: #f3e8ff;
-  --destructive: #c23a1e;
-  --border: rgba(228, 224, 238, 0.15);
-  --input: rgba(228, 224, 238, 0.2);
-  --ring: #8a18ff;
-  --chart-1: #8a18ff;
-  --chart-2: #f97d03;
-  --chart-3: #1f7a44;
-  --chart-4: #0b6b7e;
-  --chart-5: #2b135c;
-  --sidebar: #0c0931;
-  --sidebar-foreground: #f3f1f6;
-  --sidebar-primary: #8a18ff;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1d1856;
-  --sidebar-accent-foreground: #f3e8ff;
-  --sidebar-border: rgba(228, 224, 238, 0.15);
-  --sidebar-ring: #8a18ff;
+  --background: #0d1419;
+  --foreground: #e6e9ec;
+  --card: #1a242c;
+  --card-foreground: #e6e9ec;
+  --popover: #1a242c;
+  --popover-foreground: #e6e9ec;
+  --primary: #d8b9ff;
+  --primary-foreground: #450087;
+  --secondary: #5f21a5;
+  --secondary-foreground: #eddcff;
+  --muted: #141d24;
+  --muted-foreground: #b2a7bd;
+  --accent: #530e99;
+  --accent-foreground: #efdfff;
+  --destructive: #ffb4ab;
+  --border: #352d3f;
+  --input: #352d3f;
+  --ring: #d8b9ff;
+  --chart-1: #d8b9ff;
+  --chart-2: #8a18ff;
+  --chart-3: #4ade80;
+  --chart-4: #ffb68c;
+  --chart-5: #530e99;
+  --sidebar: #141d24;
+  --sidebar-foreground: #e6e9ec;
+  --sidebar-primary: #530e99;
+  --sidebar-primary-foreground: #efdfff;
+  --sidebar-accent: #222e37;
+  --sidebar-accent-foreground: #e6e9ec;
+  --sidebar-border: #352d3f;
+  --sidebar-ring: #d8b9ff;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html,
+  body {
+    @apply font-sans;
+  }
   body {
     @apply bg-background text-foreground antialiased selection:bg-[#8A18FF]/20 selection:text-[#2B135C];
   }
-  html {
-    @apply font-sans;
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
   h1,
   h2,

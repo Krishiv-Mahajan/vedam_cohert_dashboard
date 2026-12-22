@@ -65,7 +65,7 @@ export function AuditFilterBar({
   onReset,
 }: AuditFilterBarProps) {
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+    <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
       {/* Row 1: Search & Reset */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative min-w-[240px] flex-1">
@@ -75,13 +75,13 @@ export function AuditFilterBar({
             placeholder="Search audit trail by reason, action, entity key, or code..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full rounded-lg border border-zinc-200 py-2 pr-4 pl-9 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-purple-600 focus:outline-hidden"
+            className="w-full rounded-lg border border-border py-2 pr-4 pl-9 text-xs text-foreground placeholder:text-zinc-400 focus:border-purple-600 focus:outline-hidden"
           />
         </div>
 
         <button
           onClick={onReset}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Reset Filters</span>
@@ -92,13 +92,13 @@ export function AuditFilterBar({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {/* Cohort Filter */}
         <div>
-          <label className="block text-[11px] font-semibold text-zinc-500 uppercase">
+          <label className="block text-[11px] font-semibold text-muted-foreground uppercase">
             Cohort Scope
           </label>
           <select
             value={selectedCohort}
             onChange={(e) => onCohortChange(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             <option value="all">All Accessible Scopes</option>
             {cohorts.map((c) => (
@@ -111,13 +111,13 @@ export function AuditFilterBar({
 
         {/* Entity Table Filter */}
         <div>
-          <label className="block text-[11px] font-semibold text-zinc-500 uppercase">
+          <label className="block text-[11px] font-semibold text-muted-foreground uppercase">
             Entity Type
           </label>
           <select
             value={selectedEntity}
             onChange={(e) => onEntityChange(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             {COMMON_ENTITIES.map((ent) => (
               <option key={ent.value} value={ent.value}>
@@ -129,13 +129,13 @@ export function AuditFilterBar({
 
         {/* Action Category Filter */}
         <div>
-          <label className="block text-[11px] font-semibold text-zinc-500 uppercase">
+          <label className="block text-[11px] font-semibold text-muted-foreground uppercase">
             Action Category
           </label>
           <select
             value={selectedAction}
             onChange={(e) => onActionChange(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+            className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             {COMMON_ACTIONS.map((act) => (
               <option key={act.value} value={act.value}>
@@ -147,7 +147,7 @@ export function AuditFilterBar({
 
         {/* Date Range Start / End */}
         <div>
-          <label className="block text-[11px] font-semibold text-zinc-500 uppercase">
+          <label className="block text-[11px] font-semibold text-muted-foreground uppercase">
             Date Range
           </label>
           <div className="mt-1 flex items-center gap-1.5">
@@ -159,7 +159,7 @@ export function AuditFilterBar({
                   e.target.value ? new Date(e.target.value).toISOString() : "",
                 )
               }
-              className="w-1/2 rounded-lg border border-zinc-200 px-2 py-1 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+              className="w-1/2 rounded-lg border border-border px-2 py-1 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
             />
             <span className="text-zinc-400">to</span>
             <input
@@ -172,7 +172,7 @@ export function AuditFilterBar({
                     : "",
                 )
               }
-              className="w-1/2 rounded-lg border border-zinc-200 px-2 py-1 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+              className="w-1/2 rounded-lg border border-border px-2 py-1 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
             />
           </div>
         </div>

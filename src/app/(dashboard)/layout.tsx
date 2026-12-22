@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
   DashboardHeader,
+  DashboardRail,
   PublicFooter,
   resolveNavigation,
   toClientNavigation,
@@ -60,7 +61,7 @@ export default async function DashboardLayout({
   const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
       <DashboardHeader
         user={{
           email: user.email,
@@ -71,7 +72,10 @@ export default async function DashboardLayout({
         isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
       />
-      <div className="flex-1">{children}</div>
+      <div className="flex flex-1">
+        <DashboardRail navigationModel={navigationModel} />
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
       <PublicFooter />
     </div>
   );

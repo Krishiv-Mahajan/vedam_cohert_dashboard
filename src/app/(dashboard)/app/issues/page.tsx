@@ -9,6 +9,8 @@ import { getUserAuthorization } from "@/features/identity/queries/get-user-autho
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 import {
   IssueBankWorkspace,
+  canAccessIssueBank,
+  canClaimIssues,
   deriveW05Permissions,
   getCuratedIssues,
 } from "@/features/contributions";
@@ -42,12 +44,12 @@ export default async function LearnerIssueBankPage() {
     );
   }
 
-  if (!auth.isAuthorized) {
+  if (!canAccessIssueBank(auth)) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
-          title="Cohort access required"
-          message="The Issue Bank (S08) is available to enrolled cohort members and authorized operating staff."
+          title="Active enrolment required"
+          message="The Issue Bank (S08) is for actively enrolled students, and for authorized issue curators within their assigned scope. Claiming an issue requires active enrolment."
           actionHref="/apply"
           actionLabel="View Application"
         />
@@ -56,9 +58,9 @@ export default async function LearnerIssueBankPage() {
   }
 
   const callerMembershipIds = auth.cohortMemberships.map((m) => m.id);
-  const hasActiveMembership = auth.cohortMemberships.some(
-    (m) => m.status === "active",
-  );
+  // Claiming is a member action, so it needs active enrolment even for a
+  // curator who is only browsing.
+  const hasActiveMembership = canClaimIssues(auth);
   const w05Perms = deriveW05Permissions(auth.activeRoles);
 
   const issueBankData = await getCuratedIssues(
@@ -70,10 +72,10 @@ export default async function LearnerIssueBankPage() {
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Issue Bank (S08 · F11)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Issue Bank
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Find Suitable Issues
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
@@ -90,7 +92,7 @@ export default async function LearnerIssueBankPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-secondary-foreground hover:bg-secondary"
             >
               <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Repository Governance (W05)
+              Repository Governance
             </Link>
           )}
           <Link

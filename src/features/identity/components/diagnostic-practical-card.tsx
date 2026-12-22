@@ -109,22 +109,29 @@ export function DiagnosticPracticalCard({
       submit,
     };
 
-    const res = await saveDiagnosticAttempt(payload);
+    try {
+      const res = await saveDiagnosticAttempt(payload);
 
-    if (res.success && res.data) {
-      setSaveState("saved");
-      setAttemptId(res.data.id);
-      setAttemptNumber(res.data.attempt_number);
-      setStatus(res.data.status);
-      setSubmittedAt(res.data.submitted_at);
-      router.refresh();
-      setTimeout(() => setSaveState("idle"), 3000);
-    } else {
+      if (res.success && res.data) {
+        setSaveState("saved");
+        setAttemptId(res.data.id);
+        setAttemptNumber(res.data.attempt_number);
+        setStatus(res.data.status);
+        setSubmittedAt(res.data.submitted_at);
+        router.refresh();
+        return;
+      }
+
       setSaveState("error");
       setErrorMessage(res.error || "Failed to save diagnostic attempt.");
       if (res.fieldErrors) {
         setFieldErrors(res.fieldErrors);
       }
+    } catch {
+      setSaveState("error");
+      setErrorMessage(
+        "The save could not be confirmed. Your evidence is still in the form. Please try again.",
+      );
     }
   };
 
@@ -155,12 +162,12 @@ export function DiagnosticPracticalCard({
   return (
     <div className="space-y-8">
       {/* Active Practical Card */}
-      <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-8">
+      <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
         {/* Header */}
-        <div className="flex flex-col gap-2 border-b border-gray-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h3 className="text-lg font-bold text-gray-900">
+              <h3 className="text-lg font-bold text-foreground">
                 {attemptNumber > 1
                   ? `Diagnostic Practical Reattempt #${attemptNumber}`
                   : "Initial Diagnostic Practical (F04)"}
@@ -187,14 +194,14 @@ export function DiagnosticPracticalCard({
               </span>
             </div>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Demonstrated readiness practical for Days 1–28 differentiation.
               Low readiness triggers support, never automatic exclusion.
             </p>
           </div>
 
           {submittedAt && (
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muted-foreground">
               Submitted: {formatDate(submittedAt)}
             </span>
           )}
@@ -224,11 +231,11 @@ export function DiagnosticPracticalCard({
             <h4 className="text-xs font-semibold text-emerald-900">
               Supervisor Assessment Feedback (Attempt #{attemptNumber})
             </h4>
-            <p className="text-xs leading-relaxed whitespace-pre-wrap text-gray-700">
+            <p className="text-xs leading-relaxed whitespace-pre-wrap text-foreground">
               {initialAttempt.feedback}
             </p>
             {initialAttempt.reattempt_plan && (
-              <div className="border-t border-emerald-100 pt-2 text-xs text-gray-600">
+              <div className="border-t border-emerald-100 pt-2 text-xs text-muted-foreground">
                 <strong className="font-semibold text-emerald-900">
                   Reattempt & Growth Plan:{" "}
                 </strong>
@@ -254,7 +261,7 @@ export function DiagnosticPracticalCard({
               </strong>
               .
             </p>
-            <div className="rounded-lg border border-amber-200/80 bg-white/80 p-3 text-amber-900">
+            <div className="rounded-lg border border-amber-200/80 bg-card/80 p-3 text-amber-900">
               <strong className="font-semibold text-amber-950">
                 Supported Reattempt Path:{" "}
               </strong>
@@ -352,21 +359,21 @@ export function DiagnosticPracticalCard({
               prepare your new evidence.
             </p>
             {previousAssessedAttempt.reattempt_plan && (
-              <div className="rounded-lg border border-amber-200/80 bg-white/70 p-3 text-xs">
+              <div className="rounded-lg border border-amber-200/80 bg-card/70 p-3 text-xs">
                 <span className="font-semibold text-amber-950">
                   Targeted Reattempt Plan:
                 </span>
-                <p className="mt-1 whitespace-pre-wrap text-gray-700">
+                <p className="mt-1 whitespace-pre-wrap text-foreground">
                   {previousAssessedAttempt.reattempt_plan}
                 </p>
               </div>
             )}
             {previousAssessedAttempt.feedback && (
-              <div className="rounded-lg border border-amber-200/80 bg-white/70 p-3 text-xs">
+              <div className="rounded-lg border border-amber-200/80 bg-card/70 p-3 text-xs">
                 <span className="font-semibold text-amber-950">
                   Prior Feedback:
                 </span>
-                <p className="mt-1 whitespace-pre-wrap text-gray-700">
+                <p className="mt-1 whitespace-pre-wrap text-foreground">
                   {previousAssessedAttempt.feedback}
                 </p>
               </div>
@@ -390,7 +397,10 @@ export function DiagnosticPracticalCard({
 
         {/* Error / Success Feedback */}
         {errorMessage && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+          >
             {errorMessage}
           </div>
         )}
@@ -402,7 +412,10 @@ export function DiagnosticPracticalCard({
         )}
 
         {saveState === "saved" && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+          <div
+            role="status"
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
@@ -415,23 +428,30 @@ export function DiagnosticPracticalCard({
                 clipRule="evenodd"
               />
             </svg>
-            Attempt {attemptNumber} updated successfully!
+            {status === "draft"
+              ? "Diagnostic draft saved."
+              : "Diagnostic evidence submitted."}
           </div>
         )}
 
         {/* Evidence Fields */}
-        <div className="space-y-5">
+        <div
+          className="space-y-5"
+          onChange={() => {
+            if (saveState === "saved") setSaveState("idle");
+          }}
+        >
           {/* 1. Git Evidence */}
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label
                 htmlFor="git_evidence"
-                className="block text-xs font-medium text-gray-700"
+                className="block text-xs font-medium text-foreground"
               >
                 1. Git & Workflow Evidence (Commit History, Branching, PR URL)
               </label>
               {!isFrozen && (
-                <span className="text-[11px] text-gray-400">
+                <span className="text-[11px] text-muted-foreground">
                   {gitEvidence.length} / 2,000
                 </span>
               )}
@@ -440,11 +460,11 @@ export function DiagnosticPracticalCard({
               id="git_evidence"
               rows={3}
               maxLength={2000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={gitEvidence}
               onChange={(e) => setGitEvidence(e.target.value)}
               placeholder="e.g. Repository link, feature branch names, clean rebase or merge commit hashes demonstrating Git proficiency..."
-              className="w-full rounded-lg border border-gray-200 bg-white p-3 font-mono text-xs leading-relaxed text-gray-900 shadow-2xs placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed text-foreground shadow-card placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
             />
             {fieldErrors.git_evidence && (
               <p className="mt-1 text-xs text-rose-600">
@@ -458,13 +478,13 @@ export function DiagnosticPracticalCard({
             <div className="mb-1 flex items-center justify-between">
               <label
                 htmlFor="code_evidence"
-                className="block text-xs font-medium text-gray-700"
+                className="block text-xs font-medium text-foreground"
               >
                 2. Code Implementation Evidence (Build Target, Implementation
                 Summary)
               </label>
               {!isFrozen && (
-                <span className="text-[11px] text-gray-400">
+                <span className="text-[11px] text-muted-foreground">
                   {codeEvidence.length} / 5,000
                 </span>
               )}
@@ -473,11 +493,11 @@ export function DiagnosticPracticalCard({
               id="code_evidence"
               rows={4}
               maxLength={5000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={codeEvidence}
               onChange={(e) => setCodeEvidence(e.target.value)}
               placeholder="e.g. Code structure, architecture decisions, algorithmic logic, or test execution logs..."
-              className="w-full rounded-lg border border-gray-200 bg-white p-3 font-mono text-xs leading-relaxed text-gray-900 shadow-2xs placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed text-foreground shadow-card placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
             />
             {fieldErrors.code_evidence && (
               <p className="mt-1 text-xs text-rose-600">
@@ -491,12 +511,12 @@ export function DiagnosticPracticalCard({
             <div className="mb-1 flex items-center justify-between">
               <label
                 htmlFor="debugging_evidence"
-                className="block text-xs font-medium text-gray-700"
+                className="block text-xs font-medium text-foreground"
               >
                 3. Debugging & Troubleshooting Evidence
               </label>
               {!isFrozen && (
-                <span className="text-[11px] text-gray-400">
+                <span className="text-[11px] text-muted-foreground">
                   {debuggingEvidence.length} / 5,000
                 </span>
               )}
@@ -505,11 +525,11 @@ export function DiagnosticPracticalCard({
               id="debugging_evidence"
               rows={4}
               maxLength={5000}
-              disabled={isFrozen}
+              disabled={isFrozen || saveState === "saving"}
               value={debuggingEvidence}
               onChange={(e) => setDebuggingEvidence(e.target.value)}
               placeholder="e.g. Bug root-cause diagnosis, stack-trace analysis, test failure resolutions, or performance optimizations..."
-              className="w-full rounded-lg border border-gray-200 bg-white p-3 font-mono text-xs leading-relaxed text-gray-900 shadow-2xs placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full rounded-lg border border-border bg-card p-3 font-mono text-xs leading-relaxed text-foreground shadow-card placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
             />
             {fieldErrors.debugging_evidence && (
               <p className="mt-1 text-xs text-rose-600">
@@ -521,12 +541,12 @@ export function DiagnosticPracticalCard({
 
         {/* Action Buttons */}
         {!isFrozen ? (
-          <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-100 pt-2 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-2 sm:flex-row">
             <button
               type="button"
               disabled={saveState === "saving"}
               onClick={() => handleSave(false)}
-              className="inline-flex w-full items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 focus:outline-hidden disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center rounded-xl border border-border bg-card px-5 py-2.5 text-xs font-semibold text-foreground shadow-card hover:bg-muted focus:outline-hidden disabled:opacity-50 sm:w-auto"
             >
               {saveState === "saving" ? "Saving..." : "Save Draft Evidence"}
             </button>
@@ -535,7 +555,7 @@ export function DiagnosticPracticalCard({
               type="button"
               disabled={saveState === "saving"}
               onClick={() => handleSave(true)}
-              className="inline-flex w-full items-center justify-center rounded-xl bg-[#7C3AED] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#6D28D9] focus:outline-hidden disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#5c0fb0] focus:outline-hidden disabled:opacity-50 sm:w-auto"
             >
               {attemptNumber > 1
                 ? `Submit Reattempt #${attemptNumber} for Assessment \u2192`
@@ -560,11 +580,13 @@ export function DiagnosticPracticalCard({
       {historyAttempts.length > 0 && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h4 className="font-heading text-sm font-semibold text-gray-900">
+            <h4 className="font-heading text-sm font-semibold text-foreground">
               Attempt History ({historyAttempts.length} prior{" "}
               {historyAttempts.length === 1 ? "attempt" : "attempts"})
             </h4>
-            <span className="text-[11px] text-gray-500">Immutable Records</span>
+            <span className="text-[11px] text-muted-foreground">
+              Immutable Records
+            </span>
           </div>
 
           <div className="space-y-3">
@@ -573,11 +595,11 @@ export function DiagnosticPracticalCard({
               return (
                 <div
                   key={past.id}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs transition-all sm:p-5"
+                  className="rounded-xl border border-border bg-card p-4 shadow-card transition-all sm:p-5"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-700">
+                      <span className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-bold text-foreground">
                         Attempt #{past.attempt_number}
                       </span>
                       <span
@@ -586,7 +608,7 @@ export function DiagnosticPracticalCard({
                             ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200"
                             : past.status === "submitted"
                               ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
-                              : "bg-gray-100 text-gray-600"
+                              : "bg-gray-100 text-muted-foreground"
                         }`}
                       >
                         {past.status === "assessed"
@@ -602,7 +624,7 @@ export function DiagnosticPracticalCard({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-gray-500">
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       {past.submitted_at && (
                         <span>Submitted: {formatDate(past.submitted_at)}</span>
                       )}
@@ -628,13 +650,13 @@ export function DiagnosticPracticalCard({
 
                   {/* Expanded Historical Details */}
                   {isExpanded && (
-                    <div className="mt-4 space-y-4 border-t border-gray-100 pt-4 text-xs">
+                    <div className="mt-4 space-y-4 border-t border-border pt-4 text-xs">
                       {past.feedback && (
                         <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
                           <span className="font-semibold text-emerald-950">
                             Assessment Feedback:
                           </span>
-                          <p className="mt-1 whitespace-pre-wrap text-gray-700">
+                          <p className="mt-1 whitespace-pre-wrap text-foreground">
                             {past.feedback}
                           </p>
                           {past.reattempt_plan && (
@@ -653,30 +675,30 @@ export function DiagnosticPracticalCard({
                       <div className="space-y-3">
                         {past.git_evidence && (
                           <div>
-                            <span className="font-medium text-gray-700">
+                            <span className="font-medium text-foreground">
                               Git Evidence:
                             </span>
-                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-gray-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-gray-800">
+                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-muted p-2.5 font-mono text-[11px] whitespace-pre-wrap text-foreground">
                               {past.git_evidence}
                             </pre>
                           </div>
                         )}
                         {past.code_evidence && (
                           <div>
-                            <span className="font-medium text-gray-700">
+                            <span className="font-medium text-foreground">
                               Code Evidence:
                             </span>
-                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-gray-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-gray-800">
+                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-muted p-2.5 font-mono text-[11px] whitespace-pre-wrap text-foreground">
                               {past.code_evidence}
                             </pre>
                           </div>
                         )}
                         {past.debugging_evidence && (
                           <div>
-                            <span className="font-medium text-gray-700">
+                            <span className="font-medium text-foreground">
                               Debugging Evidence:
                             </span>
-                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-gray-50 p-2.5 font-mono text-[11px] whitespace-pre-wrap text-gray-800">
+                            <pre className="mt-1 max-h-32 overflow-y-auto rounded-lg bg-muted p-2.5 font-mono text-[11px] whitespace-pre-wrap text-foreground">
                               {past.debugging_evidence}
                             </pre>
                           </div>

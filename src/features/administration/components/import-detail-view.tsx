@@ -46,7 +46,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
       case "sessions":
         return <BookOpen className="h-5 w-5 text-indigo-600" />;
       default:
-        return <FileSpreadsheet className="h-5 w-5 text-zinc-600" />;
+        return <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />;
     }
   };
 
@@ -62,6 +62,8 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
         return "Practical Missions";
       case "speakers":
         return "Guest Speakers";
+      case "admissions_roster":
+        return "Approved Student Roster";
       case "inventory_plan":
         return "Merchandise / Stock Plan";
       case "budget":
@@ -94,7 +96,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/settings/imports"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to All Imports (A06)</span>
@@ -155,12 +157,12 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
       )}
 
       {/* Main Info Card */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               {getImportTypeIcon()}
-              <span className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">
+              <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 {getImportTypeLabel()}
               </span>
               {job.cohortCode && (
@@ -172,7 +174,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
                 </>
               )}
             </div>
-            <h1 className="mt-2 text-xl font-bold text-zinc-900">
+            <h1 className="mt-2 text-xl font-bold text-foreground">
               {job.sourceReference}
             </h1>
           </div>
@@ -185,11 +187,11 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
         {/* Checksum and Provenance */}
         <div className="mt-6 grid grid-cols-1 gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-3">
           <div className="space-y-1">
-            <span className="flex items-center gap-1 text-xs text-zinc-500">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <User className="h-3.5 w-3.5" />
               Requested By
             </span>
-            <div className="text-xs font-medium text-zinc-900">
+            <div className="text-xs font-medium text-foreground">
               {job.requesterName}
             </div>
             <div className="text-[11px] text-zinc-400">
@@ -198,11 +200,11 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
           </div>
 
           <div className="space-y-1">
-            <span className="flex items-center gap-1 text-xs text-zinc-500">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Approved By
             </span>
-            <div className="text-xs font-medium text-zinc-900">
+            <div className="text-xs font-medium text-foreground">
               {job.approverName ?? (
                 <span className="text-zinc-400 italic">Pending approval</span>
               )}
@@ -215,7 +217,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
           </div>
 
           <div className="space-y-1">
-            <span className="flex items-center gap-1 text-xs text-zinc-500">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <Hash className="h-3.5 w-3.5" />
               Content SHA-256
             </span>
@@ -236,9 +238,9 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
         {/* Preview Stat Metrics */}
         {p && (
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-5 sm:grid-cols-5">
-            <div className="rounded-lg border border-zinc-100 bg-zinc-50 p-3">
-              <div className="text-xs text-zinc-500">Total Rows</div>
-              <div className="mt-1 text-lg font-bold text-zinc-900">
+            <div className="rounded-lg border border-zinc-100 bg-muted p-3">
+              <div className="text-xs text-muted-foreground">Total Rows</div>
+              <div className="mt-1 text-lg font-bold text-foreground">
                 {p.totalRows}
               </div>
             </div>
@@ -254,9 +256,9 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
                 ~{p.updates}
               </div>
             </div>
-            <div className="rounded-lg border border-zinc-100 bg-zinc-50 p-3">
-              <div className="text-xs text-zinc-500">Skips</div>
-              <div className="mt-1 text-lg font-bold text-zinc-600">
+            <div className="rounded-lg border border-zinc-100 bg-muted p-3">
+              <div className="text-xs text-muted-foreground">Skips</div>
+              <div className="mt-1 text-lg font-bold text-muted-foreground">
                 {p.skips}
               </div>
             </div>
@@ -271,13 +273,13 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
       </div>
 
       {/* Staged Rows Section */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-xs">
+      <div className="rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4">
           <div>
-            <h2 className="text-base font-semibold text-zinc-900">
+            <h2 className="text-base font-semibold text-foreground">
               Staged Data Rows ({filteredRows.length} of {rows.length})
             </h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               Audit the row-level actions and payload diffs before executing
               live changes.
             </p>
@@ -292,14 +294,14 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search rows or keys..."
-                className="rounded-lg border border-zinc-300 py-1.5 pr-3 pl-8 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                className="rounded-lg border border-border py-1.5 pr-3 pl-8 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
               />
             </div>
 
             <select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+              className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
             >
               <option value="all">All Actions</option>
               <option value="create">Additions Only (+)</option>
@@ -313,7 +315,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-zinc-200 bg-zinc-50/50 font-semibold tracking-wider text-zinc-500 uppercase">
+              <tr className="border-b border-border bg-muted/50 font-semibold tracking-wider text-muted-foreground uppercase">
                 <th className="px-3 py-2.5">#</th>
                 <th className="px-3 py-2.5">Key / ID</th>
                 <th className="px-3 py-2.5">Planned Action</th>
@@ -337,11 +339,11 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
                   const isExpanded = expandedRow === r.rowNumber;
                   return (
                     <React.Fragment key={r.id}>
-                      <tr className="transition-colors hover:bg-zinc-50/60">
+                      <tr className="transition-colors hover:bg-muted/60">
                         <td className="px-3 py-3 font-mono text-zinc-400">
                           {r.rowNumber}
                         </td>
-                        <td className="px-3 py-3 font-mono font-medium text-zinc-900">
+                        <td className="px-3 py-3 font-mono font-medium text-foreground">
                           {r.sourceKey ?? "—"}
                         </td>
                         <td className="px-3 py-3">
@@ -350,7 +352,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
                         <td className="px-3 py-3">
                           <ImportRowStatusBadge status={r.status} />
                         </td>
-                        <td className="px-3 py-3 font-mono text-zinc-600">
+                        <td className="px-3 py-3 font-mono text-muted-foreground">
                           {r.targetTable ?? "—"}
                         </td>
                         <td className="px-3 py-3 text-right">
@@ -368,7 +370,7 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
 
                       {/* Expanded JSON & error */}
                       {isExpanded && (
-                        <tr className="bg-zinc-50/80">
+                        <tr className="bg-muted/80">
                           <td colSpan={6} className="p-4">
                             {r.error && (
                               <div className="mb-2 font-medium text-rose-700">

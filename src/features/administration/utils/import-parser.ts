@@ -1,6 +1,6 @@
-import { createHash } from "crypto";
 import {
   cohortDaysRowSchema,
+  rosterRowSchema,
   phasesRowSchema,
   sessionsRowSchema,
   inventoryPlanRowSchema,
@@ -29,58 +29,69 @@ export interface ParseImportResult {
  * Standard CSV line parser supporting quoted fields with commas and escaped quotes.
  */
 export function parseCSV(rawText: string): Array<Record<string, string>> {
-  const lines = rawText
-    .split(/\r\n|\n|\r/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-
-  if (lines.length < 2) {
-    return [];
-  }
-
-  const parseLine = (line: string): string[] => {
-    const fields: string[] = [];
-    let current = "";
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === "," && !inQuotes) {
-        fields.push(current.trim());
-        current = "";
-      } else {
-        current += char;
-      }
-    }
-    fields.push(current.trim());
-    return fields;
+  const records: string[][] = [];
+  let fields: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  let closedQuote = false;
+  const finishField = () => {
+    fields.push(field.trim());
+    field = "";
+    closedQuote = false;
   };
-
-  const rawHeaders = parseLine(lines[0]);
-  const headers = rawHeaders.map((h) =>
+  const finishRecord = () => {
+    finishField();
+    if (fields.some((value) => value.length > 0)) records.push(fields);
+    fields = [];
+  };
+  for (let i = 0; i < rawText.length; i++) {
+    const char = rawText[i];
+    if (inQuotes) {
+      if (char === '"' && rawText[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+        closedQuote = true;
+      } else field += char;
+    } else if (char === ",") finishField();
+    else if (char === "\n" || char === "\r") {
+      finishRecord();
+      if (char === "\r" && rawText[i + 1] === "\n") i++;
+    } else if (char === '"') {
+      if (field.trim() || closedQuote)
+        throw new Error("Unexpected quote in CSV field");
+      field = "";
+      inQuotes = true;
+    } else {
+      if (closedQuote && char.trim())
+        throw new Error("Unexpected text after quoted CSV field");
+      field += char;
+    }
+  }
+  if (inQuotes) throw new Error("Unclosed quoted CSV field");
+  if (field.length || fields.length || closedQuote) finishRecord();
+  if (records.length === 0) return [];
+  const headers = records[0].map((h) =>
     h
       .toLowerCase()
       .replace(/[\s-]+/g, "_")
       .replace(/[^a-z0-9_]/g, ""),
   );
-
-  const results: Array<Record<string, string>> = [];
-  for (let idx = 1; idx < lines.length; idx++) {
-    const values = parseLine(lines[idx]);
-    const rowObj: Record<string, string> = {};
-    for (let hIdx = 0; hIdx < headers.length; hIdx++) {
-      rowObj[headers[hIdx]] = values[hIdx] ?? "";
-    }
-    results.push(rowObj);
+  if (headers.some((h) => !h) || new Set(headers).size !== headers.length) {
+    throw new Error(
+      "CSV headers must be non-empty and unique after normalization",
+    );
   }
-
-  return results;
+  return records.slice(1).map((values, index) => {
+    if (values.length !== headers.length)
+      throw new Error(`CSV row ${index + 2} has the wrong number of fields`);
+    const row: Record<string, string> = Object.create(null);
+    headers.forEach((header, index) => {
+      row[header] = values[index];
+    });
+    return row;
+  });
 }
 
 /**
@@ -88,17 +99,13 @@ export function parseCSV(rawText: string): Array<Record<string, string>> {
  */
 export function parseJSON(rawText: string): Array<Record<string, unknown>> {
   const parsed = JSON.parse(rawText);
-  if (!Array.isArray(parsed)) {
+  if (
+    !Array.isArray(parsed) ||
+    parsed.some((row) => !row || typeof row !== "object" || Array.isArray(row))
+  ) {
     throw new Error("JSON import must be an array of objects");
   }
   return parsed as Array<Record<string, unknown>>;
-}
-
-/**
- * Calculates SHA-256 checksum of raw content for audit and verification.
- */
-export function computeChecksum(content: string): string {
-  return createHash("sha256").update(content, "utf8").digest("hex");
 }
 
 /**
@@ -113,6 +120,21 @@ export function validateAndPreviewImport(params: {
 }): ParseImportResult {
   const { importType, rawRows, existingKeys, contentChecksum } = params;
 
+  if (rawRows.length > 1000) {
+    return {
+      success: false,
+      rows: [],
+      preview: {
+        totalRows: rawRows.length,
+        additions: 0,
+        updates: 0,
+        skips: 0,
+        conflicts: rawRows.length,
+      },
+      checksum: contentChecksum,
+      errors: ["Import exceeds the 1000-row limit"],
+    };
+  }
   const rows: ParsedImportRow[] = [];
   const seenKeysInBatch = new Set<string>();
   const errors: string[] = [];
@@ -123,14 +145,24 @@ export function validateAndPreviewImport(params: {
   let conflicts = 0;
 
   for (let i = 0; i < rawRows.length; i++) {
-    const raw = rawRows[i];
+    const original = rawRows[i];
+    const raw = Object.fromEntries(
+      Object.entries(original).map(([key, value]) => [
+        key,
+        value === "" ? undefined : value,
+      ]),
+    );
     const rowNumber = i + 1;
     let sourceKey = `row_${rowNumber}`;
     let validatedPayload: Record<string, unknown> = {};
     let rowError: string | undefined;
 
     try {
-      if (importType === "cohort_days") {
+      if (importType === "admissions_roster") {
+        const parsed = rosterRowSchema.parse(raw);
+        sourceKey = parsed.email;
+        validatedPayload = parsed;
+      } else if (importType === "cohort_days") {
         const parsed = cohortDaysRowSchema.parse(raw);
         sourceKey = String(parsed.day_number);
         validatedPayload = parsed as unknown as Record<string, unknown>;
@@ -149,9 +181,9 @@ export function validateAndPreviewImport(params: {
           (parsed.variant_id ? String(parsed.variant_id) : `row_${rowNumber}`);
         validatedPayload = parsed as unknown as Record<string, unknown>;
       } else {
-        // Fallback for generic import types (missions, speakers, etc.)
-        sourceKey = String(raw.code || raw.id || raw.key || `row_${rowNumber}`);
-        validatedPayload = raw;
+        throw new Error(
+          "This import type is not available until its planning contract is approved",
+        );
       }
     } catch (err: unknown) {
       if (err instanceof Error) {

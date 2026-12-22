@@ -226,14 +226,14 @@ export function TrackPlacementDesk({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-gray-900">
+                <h3 className="text-base font-bold text-foreground">
                   Track Selection &amp; Pod Placement Desk (F08 / W02)
                 </h3>
                 <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
                   {deskData.cohortCode}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-gray-600">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Authoritative track assignment, capacity enforcement, and Day 49
                 supported transfer workflow.
               </p>
@@ -242,16 +242,16 @@ export function TrackPlacementDesk({
 
           {/* Operational Day & Window Status Badges */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 shadow-2xs">
-              <span className="text-gray-500">Programme Cadence: </span>
-              <strong className="font-mono text-gray-900">
+            <div className="rounded-xl border border-border bg-card px-3 py-1.5 shadow-card">
+              <span className="text-muted-foreground">Programme Cadence: </span>
+              <strong className="font-mono text-foreground">
                 {programmeDay !== null ? `Day ${programmeDay}` : "Pre-Launch"}
               </strong>
-              <span className="text-gray-400"> / 180</span>
+              <span className="text-muted-foreground"> / 180</span>
             </div>
 
             <div
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 shadow-2xs ${
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 shadow-card ${
                 isPastDay49
                   ? isCallerGovernance
                     ? "border-amber-300 bg-amber-50 text-amber-900"
@@ -276,9 +276,9 @@ export function TrackPlacementDesk({
         </div>
 
         {/* Target Milestone Progress */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-purple-100/80 pt-3 text-xs text-gray-600">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-purple-100/80 pt-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-gray-800">
+            <span className="font-semibold text-foreground">
               Day 35 Milestone Target:
             </span>
             <span>Confirm primary track and pod formation.</span>
@@ -298,14 +298,16 @@ export function TrackPlacementDesk({
 
       {/* 2. Key Metrics Scorecards */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
-          <span className="text-[11px] font-medium tracking-wider text-gray-500 uppercase">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
+          <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
             Total Members
           </span>
-          <div className="mt-1 text-2xl font-bold text-gray-900">
+          <div className="mt-1 text-2xl font-bold text-foreground">
             {summary.totalMembers}
           </div>
-          <p className="mt-0.5 text-[11px] text-gray-400">Enrolled cohort</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Enrolled cohort
+          </p>
         </div>
 
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-xs">
@@ -354,25 +356,27 @@ export function TrackPlacementDesk({
           </p>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 shadow-xs">
-          <span className="text-[11px] font-medium tracking-wider text-gray-500 uppercase">
+        <div className="rounded-xl border border-border bg-muted p-4 shadow-xs">
+          <span className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
             Inactive / Ineligible
           </span>
-          <div className="mt-1 text-2xl font-bold text-gray-700">
+          <div className="mt-1 text-2xl font-bold text-foreground">
             {summary.ineligibleCount}
           </div>
-          <p className="mt-0.5 text-[11px] text-gray-500">Paused or exited</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Paused or exited
+          </p>
         </div>
       </div>
 
       {/* 3. Track Offerings & Capacity Cards */}
-      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+      <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
-            <h4 className="text-sm font-bold text-gray-900">
+            <h4 className="text-sm font-bold text-foreground">
               Track Capacity &amp; Allocation Integrity (4 Tracks)
             </h4>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               Live enrollment counts vs authoritative capacity caps.
             </p>
           </div>
@@ -395,15 +399,15 @@ export function TrackPlacementDesk({
                 className={`rounded-xl border p-4 transition-all ${
                   isFull
                     ? "border-rose-200 bg-rose-50/30"
-                    : "border-gray-200 bg-white"
+                    : "border-border bg-card"
                 }`}
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <h5 className="text-xs font-bold text-gray-900 sm:text-sm">
+                    <h5 className="text-xs font-bold text-foreground sm:text-sm">
                       {track.name}
                     </h5>
-                    <span className="font-mono text-[11px] text-gray-400">
+                    <span className="font-mono text-[11px] text-muted-foreground">
                       {track.code}
                     </span>
                   </div>
@@ -413,7 +417,7 @@ export function TrackPlacementDesk({
                         ? "bg-rose-100 text-rose-800"
                         : track.status === "open"
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-gray-100 text-gray-700"
+                          : "bg-gray-100 text-foreground"
                     }`}
                   >
                     {isFull ? "Full" : track.status}
@@ -421,10 +425,10 @@ export function TrackPlacementDesk({
                 </div>
 
                 <div className="mt-3 flex items-baseline justify-between text-xs">
-                  <span className="text-gray-500">Enrolled:</span>
-                  <span className="text-sm font-bold text-gray-900">
+                  <span className="text-muted-foreground">Enrolled:</span>
+                  <span className="text-sm font-bold text-foreground">
                     {track.placedCount}{" "}
-                    <span className="text-xs font-normal text-gray-400">
+                    <span className="text-xs font-normal text-muted-foreground">
                       {track.capacity !== null
                         ? `/ ${track.capacity} seats`
                         : "(unlimited)"}
@@ -446,7 +450,7 @@ export function TrackPlacementDesk({
                         style={{ width: `${fillPercent}%` }}
                       />
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-gray-400">
+                    <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
                       <span>{fillPercent}% filled</span>
                       <span>
                         {track.remainingSeats !== null
@@ -463,26 +467,26 @@ export function TrackPlacementDesk({
       </div>
 
       {/* 4. Filter Bar & Candidate Search */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="absolute top-2.5 left-3 h-4 w-4 text-gray-400" />
+          <Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search candidates by name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 bg-white py-2 pr-4 pl-9 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
+            className="w-full rounded-xl border border-border bg-card py-2 pr-4 pl-9 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 text-xs text-gray-600">
-            <Filter className="h-3.5 w-3.5 text-gray-400" />
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="rounded-xl border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+              className="rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
             >
               <option value="all">All Placement Statuses</option>
               <option value="eligible">Eligible (Awaiting Placement)</option>
@@ -500,7 +504,7 @@ export function TrackPlacementDesk({
           <select
             value={selectedTrack}
             onChange={(e) => setSelectedTrack(e.target.value)}
-            className="rounded-xl border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+            className="rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             <option value="all">All Tracks</option>
             <option value="unassigned">Unassigned Only</option>
@@ -515,7 +519,7 @@ export function TrackPlacementDesk({
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className="rounded-xl border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+            className="rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
           >
             <option value="all">All Years</option>
             <option value="1">Year 1</option>
@@ -528,11 +532,11 @@ export function TrackPlacementDesk({
       </div>
 
       {/* 5. Placement Candidate Roster */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
         {filteredCandidates.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-gray-200 bg-gray-50/80 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+              <thead className="border-b border-border bg-muted/80 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                 <tr>
                   <th className="px-4 py-3">Student Name</th>
                   <th className="px-3 py-3">Diagnostic (F04)</th>
@@ -551,15 +555,15 @@ export function TrackPlacementDesk({
 
                   return (
                     <React.Fragment key={candidate.membershipId}>
-                      <tr className="transition-colors hover:bg-gray-50/70">
+                      <tr className="transition-colors hover:bg-muted/70">
                         {/* Student Name */}
-                        <td className="px-4 py-3 font-medium text-gray-900">
+                        <td className="px-4 py-3 font-medium text-foreground">
                           <div className="flex items-center gap-2">
                             <div>
-                              <div className="font-semibold text-gray-900">
+                              <div className="font-semibold text-foreground">
                                 {candidate.fullName}
                               </div>
-                              <div className="text-[11px] text-gray-400">
+                              <div className="text-[11px] text-muted-foreground">
                                 Year {candidate.academicYear} • Joined{" "}
                                 {new Date(
                                   candidate.joinedAt,
@@ -587,13 +591,13 @@ export function TrackPlacementDesk({
                                 {candidate.diagnostic.recommendedPathway ??
                                   "Standard"}
                               </span>
-                              <div className="font-mono text-[10px] text-gray-500 uppercase">
+                              <div className="font-mono text-[10px] text-muted-foreground uppercase">
                                 Status:{" "}
                                 <strong>{candidate.diagnostic.status}</strong>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-gray-400 italic">
+                            <span className="text-[11px] text-muted-foreground italic">
                               Not assessed
                             </span>
                           )}
@@ -602,7 +606,7 @@ export function TrackPlacementDesk({
                         {/* Station Trials & Preferences */}
                         <td className="px-3 py-3">
                           <div className="space-y-0.5">
-                            <div className="text-gray-700">
+                            <div className="text-foreground">
                               Trials: <strong>{candidate.trials.length}</strong>
                               /2
                             </div>
@@ -611,7 +615,7 @@ export function TrackPlacementDesk({
                                 #1: {candidate.preferences[0].trackName}
                               </div>
                             ) : (
-                              <span className="text-[11px] text-gray-400 italic">
+                              <span className="text-[11px] text-muted-foreground italic">
                                 No preferences
                               </span>
                             )}
@@ -625,7 +629,7 @@ export function TrackPlacementDesk({
                               <span className="inline-flex items-center gap-1 rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-900">
                                 {candidate.currentPlacement?.trackName}
                               </span>
-                              <div className="mt-0.5 text-[10px] text-gray-400">
+                              <div className="mt-0.5 text-[10px] text-muted-foreground">
                                 Started:{" "}
                                 {new Date(
                                   candidate.currentPlacement!.startedAt,
@@ -635,7 +639,7 @@ export function TrackPlacementDesk({
                               </div>
                             </div>
                           ) : (
-                            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
+                            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-muted-foreground">
                               Unplaced
                             </span>
                           )}
@@ -658,7 +662,7 @@ export function TrackPlacementDesk({
                                       : candidate.statusCategory ===
                                           "awaiting_review"
                                         ? "bg-blue-100 text-blue-800"
-                                        : "bg-gray-100 text-gray-600"
+                                        : "bg-gray-100 text-muted-foreground"
                             }`}
                           >
                             {candidate.statusCategory === "placed" && (
@@ -685,7 +689,7 @@ export function TrackPlacementDesk({
                                 onClick={() =>
                                   toggleHistory(candidate.membershipId)
                                 }
-                                className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50"
+                                className="flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted"
                               >
                                 <History className="h-3 w-3" />
                                 <span>
@@ -716,7 +720,7 @@ export function TrackPlacementDesk({
                                   !canDecide ||
                                   candidate.membershipStatus !== "active" ||
                                   (isPastDay49 && !isCallerGovernance)
-                                    ? "cursor-not-allowed bg-gray-100 text-gray-400"
+                                    ? "cursor-not-allowed bg-gray-100 text-muted-foreground"
                                     : "bg-amber-100 text-amber-800 hover:bg-amber-200"
                                 }`}
                               >
@@ -739,7 +743,7 @@ export function TrackPlacementDesk({
                                   !canDecide ||
                                   candidate.membershipStatus !== "active"
                                     ? "cursor-not-allowed bg-gray-300"
-                                    : "bg-purple-700 shadow-2xs hover:bg-purple-800"
+                                    : "bg-purple-700 shadow-card hover:bg-purple-800"
                                 }`}
                               >
                                 <Users className="h-3 w-3" />
@@ -752,13 +756,13 @@ export function TrackPlacementDesk({
 
                       {/* Expandable Placement History */}
                       {isExpanded && (
-                        <tr className="bg-gray-50/50">
+                        <tr className="bg-muted/50">
                           <td
                             colSpan={6}
-                            className="border-t border-gray-100 px-6 py-3"
+                            className="border-t border-border px-6 py-3"
                           >
-                            <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-3">
-                              <span className="text-[11px] font-bold tracking-wider text-gray-700 uppercase">
+                            <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+                              <span className="text-[11px] font-bold tracking-wider text-foreground uppercase">
                                 Placement &amp; Transfer Audit History
                               </span>
                               <div className="divide-y divide-gray-100 text-xs">
@@ -769,18 +773,18 @@ export function TrackPlacementDesk({
                                   >
                                     <div>
                                       <div className="flex items-center gap-2">
-                                        <span className="font-semibold text-gray-800">
+                                        <span className="font-semibold text-foreground">
                                           {h.trackName} ({h.trackCode})
                                         </span>
-                                        <span className="py-0.2 rounded bg-gray-100 px-1.5 font-mono text-[9px] text-gray-500 uppercase">
+                                        <span className="py-0.2 rounded bg-gray-100 px-1.5 font-mono text-[9px] text-muted-foreground uppercase">
                                           Ended
                                         </span>
                                       </div>
-                                      <p className="mt-0.5 text-[11px] text-gray-600">
+                                      <p className="mt-0.5 text-[11px] text-muted-foreground">
                                         Reason: {h.endReason}
                                       </p>
                                     </div>
-                                    <div className="text-right text-[11px] text-gray-400">
+                                    <div className="text-right text-[11px] text-muted-foreground">
                                       <div>
                                         Ended:{" "}
                                         {new Date(h.endedAt).toLocaleDateString(

@@ -67,17 +67,17 @@ export function ApproveImportDialog({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+          <div className="relative max-h-[90vh] w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                <h3 className="text-base font-semibold text-zinc-900">
+                <h3 className="text-base font-semibold text-foreground">
                   Approve Import Job
                 </h3>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -90,12 +90,12 @@ export function ApproveImportDialog({
               </div>
             )}
 
-            <div className="mt-4 space-y-2 text-xs text-zinc-600">
+            <div className="mt-4 space-y-2 text-xs text-muted-foreground">
               <p>You are approving the staged import plan from source:</p>
-              <p className="rounded-md border border-zinc-200 bg-zinc-50 p-2 font-mono font-medium text-zinc-800">
+              <p className="rounded-md border border-border bg-muted p-2 font-mono font-medium text-zinc-800">
                 {sourceReference}
               </p>
-              <p className="text-zinc-500">
+              <p className="text-muted-foreground">
                 In accordance with governance controls (separation of duties),
                 this verifies that a second qualified authority has audited the
                 row diffs before execution.
@@ -107,7 +107,7 @@ export function ApproveImportDialog({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 disabled={isSubmitting}
-                className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
               >
                 Cancel
               </button>

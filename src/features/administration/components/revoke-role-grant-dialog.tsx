@@ -73,11 +73,11 @@ export function RevokeRoleGrantDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2 text-rose-700">
             <ShieldOff className="h-5 w-5" />
-            <h3 className="text-base font-semibold text-gray-900">
+            <h3 className="text-base font-semibold text-foreground">
               Revoke Role Grant
             </h3>
           </div>
@@ -85,7 +85,7 @@ export function RevokeRoleGrantDialog({
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -120,14 +120,18 @@ export function RevokeRoleGrantDialog({
         )}
 
         {/* Target Grant Details */}
-        <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
+        <div className="mt-3 rounded-lg bg-muted p-3 text-xs text-foreground">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <span className="font-medium text-gray-500">Grantee:</span>{" "}
-              <span className="font-semibold text-gray-900">{granteeName}</span>
+              <span className="font-medium text-muted-foreground">
+                Grantee:
+              </span>{" "}
+              <span className="font-semibold text-foreground">
+                {granteeName}
+              </span>
             </div>
             <div>
-              <span className="font-medium text-gray-500">Role:</span>{" "}
+              <span className="font-medium text-muted-foreground">Role:</span>{" "}
               <span className="font-semibold text-purple-900">
                 {grant.role}
               </span>
@@ -138,17 +142,19 @@ export function RevokeRoleGrantDialog({
               )}
             </div>
             <div>
-              <span className="font-medium text-gray-500">Scope:</span>{" "}
+              <span className="font-medium text-muted-foreground">Scope:</span>{" "}
               <span className="capitalize">{grant.scope_type}</span>
               {grant.scope_id && (
-                <span className="ml-1 font-mono text-[10px] text-gray-400">
+                <span className="ml-1 font-mono text-[10px] text-muted-foreground">
                   ({grant.scope_id.slice(0, 8)}...)
                 </span>
               )}
             </div>
             <div>
-              <span className="font-medium text-gray-500">Grant ID:</span>{" "}
-              <span className="font-mono text-[10px] text-gray-500">
+              <span className="font-medium text-muted-foreground">
+                Grant ID:
+              </span>{" "}
+              <span className="font-mono text-[10px] text-muted-foreground">
                 {grant.id.slice(0, 8)}...
               </span>
             </div>
@@ -167,11 +173,11 @@ export function RevokeRoleGrantDialog({
           <div>
             <label
               htmlFor="revoke-reason"
-              className="block text-xs font-medium text-gray-700"
+              className="block text-xs font-medium text-foreground"
             >
               Revocation Reason <span className="text-red-500">*</span>
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Please document why this role grant is being revoked. This is
               recorded in the permanent audit trail.
             </p>
@@ -187,14 +193,14 @@ export function RevokeRoleGrantDialog({
                   ? "Revocation disabled due to self-revocation policy."
                   : "e.g. Term ended, staff member rotated off this pod, or separation of duties conflict arose."
               }
-              className="mt-1.5 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-1.5 w-full rounded-lg border border-border p-2.5 text-xs text-foreground placeholder-gray-400 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <div className="mt-1 text-right text-[10px] text-gray-400">
+            <div className="mt-1 text-right text-[10px] text-muted-foreground">
               {reason.length}/1,000 characters
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-border pt-3">
             <Button
               type="button"
               variant="outline"

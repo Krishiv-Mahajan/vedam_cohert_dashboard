@@ -30,7 +30,7 @@ export function MemberReservationsList({
 
   if (reservations.length === 0) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-xs text-gray-500 shadow-2xs">
+      <div className="rounded-2xl border border-border bg-card p-8 text-center text-xs text-muted-foreground shadow-card">
         No benefit reservations found. Browse available passes above to reserve.
       </div>
     );
@@ -38,10 +38,10 @@ export function MemberReservationsList({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-gray-200 bg-gray-50/75 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+            <thead className="border-b border-border bg-muted/75 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
               <tr>
                 <th className="px-5 py-3.5">Benefit Pass</th>
                 {canManage && <th className="px-4 py-3.5">Member</th>}
@@ -68,10 +68,10 @@ export function MemberReservationsList({
                 return (
                   <tr
                     key={r.id}
-                    className="transition-colors hover:bg-gray-50/50"
+                    className="transition-colors hover:bg-muted/50"
                   >
                     <td className="px-5 py-4">
-                      <div className="font-bold text-gray-900">
+                      <div className="font-bold text-foreground">
                         {canManage && !canFulfill ? (
                           r.itemName
                         ) : (
@@ -87,13 +87,13 @@ export function MemberReservationsList({
                           </Link>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-gray-500">
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
                         <BenefitReservationReference reservation={r} />
                       </div>
                     </td>
 
                     {canManage && (
-                      <td className="px-4 py-4 font-medium text-gray-900">
+                      <td className="px-4 py-4 font-medium text-foreground">
                         {r.userName || "Cohort Student"}
                       </td>
                     )}
@@ -118,7 +118,7 @@ export function MemberReservationsList({
                         </span>
                       )}
                       {r.status === "cancelled" && (
-                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                           Cancelled
                         </span>
                       )}
@@ -137,17 +137,17 @@ export function MemberReservationsList({
                       )}
                     </td>
 
-                    <td className="px-4 py-4 text-right font-semibold text-gray-900">
+                    <td className="px-4 py-4 text-right font-semibold text-foreground">
                       {r.vcPrice} VC
                     </td>
 
-                    <td className="px-4 py-4 text-gray-500">
+                    <td className="px-4 py-4 text-muted-foreground">
                       {new Date(r.createdAt).toLocaleDateString()}
                     </td>
 
-                    <td className="max-w-xs truncate px-4 py-4 text-gray-600">
+                    <td className="max-w-xs truncate px-4 py-4 text-muted-foreground">
                       {r.closeReason || (
-                        <span className="text-gray-400">--</span>
+                        <span className="text-muted-foreground">--</span>
                       )}
                     </td>
 

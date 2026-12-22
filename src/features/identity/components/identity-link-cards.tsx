@@ -18,10 +18,10 @@ export function IdentityLinkCards({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-bold text-gray-900">
+        <h3 className="text-lg font-bold text-foreground">
           Linked Accounts &amp; Identities
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           Manage your verified external identities. Feature F02 connects your
           institutional affiliation and open-source contributions to your cohort
           record.
@@ -30,17 +30,17 @@ export function IdentityLinkCards({
 
       <div className="grid grid-cols-1 gap-5">
         {/* Card 1: Google Authentication (Primary) */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 font-bold text-purple-600">
                 G
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   Google Account
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Primary Authentication Provider
                 </p>
               </div>
@@ -52,24 +52,26 @@ export function IdentityLinkCards({
             </span>
           </div>
 
-          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
-            <span className="font-medium text-gray-500">Logged in as: </span>
-            <strong className="text-gray-900">{userEmail}</strong>
+          <div className="rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
+            <span className="font-medium text-muted-foreground">
+              Logged in as:{" "}
+            </span>
+            <strong className="text-foreground">{userEmail}</strong>
           </div>
         </div>
 
         {/* Card 2: Institutional Affiliation */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-bold text-blue-600">
                 🏛️
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   Institutional Identity
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   College or University Single Sign-On
                 </p>
               </div>
@@ -108,22 +110,26 @@ export function IdentityLinkCards({
           </div>
 
           {instStatus === "verified" && institutionalIdentity && (
-            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1 rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
               <div>
-                <span className="font-medium text-gray-500">Institution: </span>
-                <strong className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Institution:{" "}
+                </span>
+                <strong className="text-foreground">
                   {institutionalIdentity.institution_name ||
                     "Verified University"}
                 </strong>
               </div>
               <div>
-                <span className="font-medium text-gray-500">Email: </span>
-                <span className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Email:{" "}
+                </span>
+                <span className="text-foreground">
                   {institutionalIdentity.email}
                 </span>
               </div>
               {institutionalIdentity.verified_at && (
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[11px] text-muted-foreground">
                   Verified on{" "}
                   {new Date(
                     institutionalIdentity.verified_at,
@@ -192,7 +198,7 @@ export function IdentityLinkCards({
               type="button"
               disabled
               title="Verification disabled pending Decision D08 ratification."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
+              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-border bg-gray-100 px-4 py-2 text-xs font-semibold text-muted-foreground"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -212,7 +218,7 @@ export function IdentityLinkCards({
         </div>
 
         {/* Card 3: GitHub Account Linking */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-900 font-bold text-white">
@@ -229,10 +235,10 @@ export function IdentityLinkCards({
                 </svg>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   GitHub Profile
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Open Source Contribution Identity
                 </p>
               </div>
@@ -251,7 +257,7 @@ export function IdentityLinkCards({
               </span>
             )}
             {ghStatus === "unlinked" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-muted-foreground ring-1 ring-gray-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
                 Unlinked
               </span>
@@ -265,23 +271,25 @@ export function IdentityLinkCards({
           </div>
 
           {ghStatus === "active" && githubAccount && (
-            <div className="space-y-1.5 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1.5 rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
               <div>
-                <span className="font-medium text-gray-500">Username: </span>
-                <strong className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Username:{" "}
+                </span>
+                <strong className="text-foreground">
                   @{githubAccount.login}
                 </strong>
               </div>
               <div>
-                <span className="font-medium text-gray-500">
+                <span className="font-medium text-muted-foreground">
                   Immutable User ID:{" "}
                 </span>
-                <span className="font-mono text-gray-700">
+                <span className="font-mono text-foreground">
                   {githubAccount.github_user_id}
                 </span>
               </div>
               {githubAccount.linked_at && (
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[11px] text-muted-foreground">
                   Linked on{" "}
                   {new Date(githubAccount.linked_at).toLocaleDateString()}
                 </div>
@@ -290,8 +298,8 @@ export function IdentityLinkCards({
               {/* Observed handle rename history */}
               {githubAccount.login_history &&
                 githubAccount.login_history.length > 1 && (
-                  <div className="mt-2 border-t border-gray-200 pt-2 text-[11px] text-gray-500">
-                    <span className="font-medium text-gray-600">
+                  <div className="mt-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                    <span className="font-medium text-muted-foreground">
                       Observed handle history:{" "}
                     </span>
                     {githubAccount.login_history
@@ -319,9 +327,9 @@ export function IdentityLinkCards({
           )}
 
           {ghStatus === "unlinked" && githubAccount && (
-            <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
-              <p className="font-semibold text-gray-800">Account Unlinked</p>
-              <p className="text-[11px] text-gray-500">
+            <div className="space-y-1 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
+              <p className="font-semibold text-foreground">Account Unlinked</p>
+              <p className="text-[11px] text-muted-foreground">
                 Reason: {githubAccount.unlink_reason || "User requested unlink"}
               </p>
             </div>
@@ -347,7 +355,7 @@ export function IdentityLinkCards({
               type="button"
               disabled
               title="GitHub linking disabled pending Decision D08 ratification."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
+              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-border bg-gray-100 px-4 py-2 text-xs font-semibold text-muted-foreground"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"

@@ -92,27 +92,27 @@ export default async function ApprovalsPage({
   }
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Operational Approvals Desk (F38)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Review and resolve operational approvals, financial commitments, and
-            policy exceptions with separation of duties.
-          </p>
-        </div>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      {/* Page Header */}
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Operations · Approvals
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Operational Approvals
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Review and resolve operational approvals, financial commitments, and
+          policy exceptions with separation of duties.
+        </p>
+      </section>
 
-        <ApprovalsInbox
-          activeTab={activeTab}
-          result={result}
-          selectedKind={kind}
-          selectedStatus={status}
-        />
-      </main>
+      <ApprovalsInbox
+        activeTab={activeTab}
+        result={result}
+        selectedKind={kind}
+        selectedStatus={status}
+      />
     </div>
   );
 }

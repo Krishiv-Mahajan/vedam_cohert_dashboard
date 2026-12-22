@@ -59,24 +59,24 @@ export function SystemExportDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2">
             <Download className="h-5 w-5 text-purple-600" />
-            <h3 className="text-base font-bold text-gray-900">
+            <h3 className="text-base font-bold text-foreground">
               Export System Settings
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="mt-4 space-y-4">
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-muted-foreground">
             Generate an authorized audit export of all technical configuration
             settings.
           </p>
@@ -87,7 +87,7 @@ export function SystemExportDialog({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700">
+            <label className="block text-xs font-semibold text-foreground">
               Export Format
             </label>
             <div className="mt-2 grid grid-cols-2 gap-3">
@@ -95,7 +95,7 @@ export function SystemExportDialog({
                 className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border p-3 text-xs font-semibold ${
                   format === "json"
                     ? "border-purple-600 bg-purple-50 text-purple-900"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-border bg-card text-foreground hover:bg-muted"
                 }`}
               >
                 <input
@@ -114,7 +114,7 @@ export function SystemExportDialog({
                 className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border p-3 text-xs font-semibold ${
                   format === "csv"
                     ? "border-purple-600 bg-purple-50 text-purple-900"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    : "border-border bg-card text-foreground hover:bg-muted"
                 }`}
               >
                 <input
@@ -145,12 +145,12 @@ export function SystemExportDialog({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={isPending}
-              className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
             >
               Close
             </button>
