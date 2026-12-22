@@ -248,6 +248,7 @@ export interface RoleGrantItem {
   updated_at: string;
   // Computed helpers for UI
   isExpired?: boolean;
+  scopeLabel?: string | null;
   grantee?: RoleGrantProfileSummary | null;
   requester?: RoleGrantProfileSummary | null;
   decider?: RoleGrantProfileSummary | null;

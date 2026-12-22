@@ -28,6 +28,7 @@ interface RoleGrantCardProps {
 export function formatScopePresentation(
   scopeType: string,
   scopeId?: string | null,
+  scopeLabel?: string | null,
 ) {
   switch (scopeType) {
     case "global":
@@ -39,13 +40,17 @@ export function formatScopePresentation(
     case "cohort":
       return {
         label: "Cohort",
-        detail: scopeId ? `Cohort ${scopeId.slice(0, 8)}...` : "Cohort Scoped",
+        detail:
+          scopeLabel ||
+          (scopeId ? `Cohort ${scopeId.slice(0, 8)}...` : "Cohort Scoped"),
         className: "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20",
       };
     case "track":
       return {
         label: "Track",
-        detail: scopeId ? `Track ${scopeId.slice(0, 8)}...` : "Track Scoped",
+        detail:
+          scopeLabel ||
+          (scopeId ? `Track ${scopeId.slice(0, 8)}...` : "Track Scoped"),
         className: "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-600/20",
       };
     case "cohort_track":
@@ -161,7 +166,11 @@ export function RoleGrantCard({
   const granteeName =
     grant.grantee?.full_name || grant.grantee?.display_name || "Unknown Member";
 
-  const scopeInfo = formatScopePresentation(grant.scope_type, grant.scope_id);
+  const scopeInfo = formatScopePresentation(
+    grant.scope_type,
+    grant.scope_id,
+    grant.scopeLabel,
+  );
   const expiryInfo = formatExpiryCountdown(grant.valid_until);
 
   const formatDate = (isoString?: string | null) => {

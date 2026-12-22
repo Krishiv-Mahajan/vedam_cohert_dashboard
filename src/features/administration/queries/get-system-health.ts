@@ -82,7 +82,7 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
     if (storageError) {
       storageBucketsStatus = "degraded";
     } else if (buckets && buckets.length > 0) {
-      storageBucketsStatus = "unavailable";
+      storageBucketsStatus = "healthy";
     }
   } catch {
     storageBucketsStatus = "unavailable";

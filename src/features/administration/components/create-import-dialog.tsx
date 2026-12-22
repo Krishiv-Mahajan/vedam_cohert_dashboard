@@ -447,6 +447,21 @@ export function CreateImportDialog({
                 )}
               </div>
 
+              {previewResult &&
+                !previewResult.success &&
+                previewResult.errors.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                    <p className="mb-1.5 font-semibold text-rose-900">
+                      Validation Conflicts:
+                    </p>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {previewResult.errors.map((errMsg, idx) => (
+                        <li key={idx}>{errMsg}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               {/* Form Footer */}
               <div className="flex items-center justify-end gap-3 border-t border-zinc-100 pt-4">
                 <button

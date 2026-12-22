@@ -38,7 +38,7 @@ export default async function ProgrammeHealthPage({
   } = await supabase.auth.getUser();
 
   if (userError || !user) {
-    redirect("/login");
+    redirect("/login?returnTo=/reporting");
   }
 
   // 2. Server-Side Authorization Verification (Capability-based + Scope)
