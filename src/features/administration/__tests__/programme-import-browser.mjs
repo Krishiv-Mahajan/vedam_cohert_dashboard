@@ -135,6 +135,7 @@ try {
     .locator("option")
     .evaluateAll((options) => options.map((x) => x.value));
   assert.deepEqual(choices, [
+    "admissions_roster",
     "cohort_days",
     "phases",
     "sessions",
@@ -174,6 +175,40 @@ try {
     .eq("job_id", jobs.data[0].id);
   assert.equal(rows.error, null);
   assert.equal(rows.data[0].payload.notes, "line one\nline two");
+  await page.goto("http://localhost:6041/settings/imports");
+  await page.getByRole("button", { name: "New Import (A06)" }).click();
+  await dialog.getByLabel("Import Type").selectOption("admissions_roster");
+  await dialog
+    .getByLabel("Target Cohort")
+    .selectOption({ label: `${cohortCode} — Browser synthetic cohort` });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: `roster-${tag}.csv`,
+    mimeType: "text/csv",
+    buffer: Buffer.from("email,academic_year\nTEST@example.test,1"),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("textarea")?.value.includes("TEST@example.test"),
+  );
+  await dialog.getByRole("button", { name: /preview/i }).click();
+  assert.ok((await dialog.innerText()).includes("1 valid rows"));
+  await dialog.getByRole("button", { name: "Stage & Validate Draft" }).click();
+  await page.waitForURL(/settings\/imports\//);
+  const rosterJobs = await client
+    .from("import_jobs")
+    .select("id,status")
+    .eq("source_reference", `roster-${tag}.csv`);
+  assert.equal(rosterJobs.error, null);
+  assert.equal(rosterJobs.data.length, 1);
+  assert.equal(rosterJobs.data[0].status, "validated");
+  const rosterRows = await client
+    .from("import_job_rows")
+    .select("payload")
+    .eq("job_id", rosterJobs.data[0].id);
+  assert.equal(rosterRows.error, null);
+  assert.deepEqual(rosterRows.data[0].payload, {
+    email: "test@example.test",
+    academic_year: 1,
+  });
   assert.deepEqual(errors, []);
   console.log(
     "PASS: authenticated Chromium import preview and atomic server action staging; no browser errors.",

@@ -10,6 +10,7 @@ import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import type { Json } from "@/types/database";
 import {
   createImportJobSchema,
+  rosterRowSchema,
   type CreateImportJobInput,
   type ImportActionResult,
 } from "../types/imports";
@@ -53,6 +54,18 @@ export async function createImportJob(
       };
     }
 
+    if (
+      importType === "admissions_roster" &&
+      !authResult.activeRoles.some(
+        (grant) => grant.role === "governance" && grant.scope_type === "global",
+      )
+    ) {
+      return {
+        success: false,
+        error: "Global governance is required to import student rosters.",
+      };
+    }
+
     // 1. Parse raw content
     let rawRows: Array<Record<string, unknown>> = [];
     try {
@@ -81,7 +94,32 @@ export async function createImportJob(
     // 2. Fetch existing keys from target tables for duplicate/update determination
     const existingKeys = new Set<string>();
 
-    if (importType === "cohort_days") {
+    if (importType === "admissions_roster") {
+      if (rawRows.length > 1000) {
+        return { success: false, error: "Import exceeds the 1000-row limit." };
+      }
+      const emails: string[] = [];
+      for (const [index, row] of rawRows.entries()) {
+        const parsed = rosterRowSchema.safeParse(row);
+        if (!parsed.success) {
+          return { success: false, error: `Invalid roster row ${index + 1}.` };
+        }
+        emails.push(parsed.data.email);
+      }
+      // Read only matching keys and keep REST query lengths bounded.
+      for (let i = 0; i < emails.length; i += 25) {
+        const { data, error } = await supabase
+          .from("allowed_students")
+          .select("email")
+          .in("email", emails.slice(i, i + 25));
+        if (error)
+          return {
+            success: false,
+            error: "Roster preview could not be verified.",
+          };
+        for (const row of data ?? []) existingKeys.add(row.email.toLowerCase());
+      }
+    } else if (importType === "cohort_days") {
       const { data: daysData, error: lookupError } = await supabase
         .from("cohort_days")
         .select("day_number")
