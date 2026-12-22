@@ -1,6 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   getCanonicalIdentityProfile,
   getLinkedIdentities,
@@ -20,35 +20,21 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfileSettingsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return null;
-  }
-
-  // 1. Fetch canonical identity profile & personal details
-  const { data: identityProfile, error: profileError } =
-    await getCanonicalIdentityProfile(user.id);
+  const identity = await getDashboardIdentity();
+  if (!identity || !identity.authResult.isAuthorized) return null;
+  const { user } = identity;
+  const [
+    { data: identityProfile, error: profileError },
+    { institutionalIdentity, githubAccount, error: identityError },
+    { preferences, isD09Resolved },
+    { currentSession, providerNotice },
+  ] = await Promise.all([
+    getCanonicalIdentityProfile(user.id),
+    getLinkedIdentities(user.id),
+    getNotificationPreferences(user.id),
+    getUserSessions(),
+  ]);
   const profile = identityProfile?.profile ?? null;
-
-  // 2. Fetch linked institutional and GitHub identities
-  const {
-    institutionalIdentity,
-    githubAccount,
-    error: identityError,
-  } = await getLinkedIdentities(user.id);
-
-  // 3. Fetch notification preferences & Decision D09 status
-  const { preferences, isD09Resolved } = await getNotificationPreferences(
-    user.id,
-  );
-
-  // 4. Fetch session metadata & provider capabilities
-  const { currentSession, providerNotice } = await getUserSessions();
 
   return (
     <div className="flex flex-col gap-6">

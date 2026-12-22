@@ -91,14 +91,28 @@ export async function getStudentOnboarding(
       status: memberRow.status,
     };
 
-    // 2. Fetch diagnostic attempts for this membership
-    const { data: attempts, error: attemptsError } = await supabase
-      .from("diagnostic_attempts")
-      .select(
-        "id, membership_id, attempt_number, status, git_evidence, code_evidence, debugging_evidence, submitted_at, recommended_pathway, feedback, reattempt_plan, assessed_by, assessed_at, created_at, updated_at",
-      )
-      .eq("membership_id", membership.id)
-      .order("attempt_number", { ascending: false });
+    // Both reads depend only on the selected membership.
+    const [
+      { data: attempts, error: attemptsError },
+      { data: pathways, error: pathwayError },
+    ] = await Promise.all([
+      supabase
+        .from("diagnostic_attempts")
+        .select(
+          "id, membership_id, attempt_number, status, git_evidence, code_evidence, debugging_evidence, submitted_at, recommended_pathway, feedback, reattempt_plan, assessed_by, assessed_at, created_at, updated_at",
+        )
+        .eq("membership_id", membership.id)
+        .order("attempt_number", { ascending: false }),
+      supabase
+        .from("pathway_assignments")
+        .select(
+          "id, membership_id, pathway, reason, diagnostic_attempt_id, assigned_by, started_at, ended_at",
+        )
+        .eq("membership_id", membership.id)
+        .is("ended_at", null)
+        .order("started_at", { ascending: false })
+        .limit(1),
+    ]);
 
     if (attemptsError) {
       console.error("[GET_DIAGNOSTIC_ATTEMPTS_ERROR]", attemptsError.message);
@@ -106,17 +120,6 @@ export async function getStudentOnboarding(
 
     const diagnosticAttempts = (attempts || []) as DiagnosticAttempt[];
     const currentAttempt = diagnosticAttempts[0] || null;
-
-    // 3. Fetch active pathway assignment
-    const { data: pathways, error: pathwayError } = await supabase
-      .from("pathway_assignments")
-      .select(
-        "id, membership_id, pathway, reason, diagnostic_attempt_id, assigned_by, started_at, ended_at",
-      )
-      .eq("membership_id", membership.id)
-      .is("ended_at", null)
-      .order("started_at", { ascending: false })
-      .limit(1);
 
     if (pathwayError) {
       console.error("[GET_PATHWAY_ASSIGNMENT_ERROR]", pathwayError.message);

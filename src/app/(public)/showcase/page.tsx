@@ -1,9 +1,6 @@
 import React from "react";
 import { Trophy } from "lucide-react";
-import {
-  getConsentedRecognition,
-  getConsentedShowcaseItems,
-} from "@/features/public-content/queries";
+import { getConsentedRecognition } from "@/features/public-content/queries";
 import { ShowcaseGrid } from "@/features/public-content/components";
 
 export const metadata = {
@@ -14,7 +11,7 @@ export const metadata = {
 
 export default async function ShowcasePage() {
   const recognition = await getConsentedRecognition();
-  const showcaseItems = await getConsentedShowcaseItems();
+  const { showcaseItems } = recognition;
 
   return (
     <div className="flex flex-col">

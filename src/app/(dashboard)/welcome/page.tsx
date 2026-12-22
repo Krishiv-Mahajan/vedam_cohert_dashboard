@@ -20,11 +20,8 @@ import {
   Briefcase,
   Award,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import {
-  getUserAuthorization,
-  getStudentOnboarding,
-} from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getStudentOnboarding } from "@/features/identity";
 import { resolveNavigation } from "@/components/layout";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
@@ -59,18 +56,9 @@ function getWorkspaceIcon(href: string) {
 }
 
 export default async function HomePage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    redirect("/login");
-  }
-
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const identity = await getDashboardIdentity();
+  if (!identity) redirect("/login");
+  const { user, authResult, supabase } = identity;
 
   if (authResult.error) {
     redirect("/login?error=not_registered");
