@@ -11,6 +11,7 @@ export const IMPORT_TYPES = [
   "phases",
   "sessions",
   "inventory_plan",
+  "admissions_roster",
 ] as const satisfies readonly ImportType[];
 export type SupportedImportType = (typeof IMPORT_TYPES)[number];
 
@@ -109,6 +110,19 @@ export interface ImportActionResult {
 // -----------------------------------------------------------------------------
 // Row Level Zod Schemas for Curriculum & Programme Datasets
 // -----------------------------------------------------------------------------
+
+export const rosterRowSchema = z.strictObject({
+  email: z.string().trim().toLowerCase().email().max(320),
+  academic_year: z
+    .union([
+      z.number(),
+      z
+        .string()
+        .regex(/^[1-4]$/)
+        .transform(Number),
+    ])
+    .pipe(z.number().int().min(1).max(4)),
+});
 
 export const cohortDaysRowSchema = z.strictObject({
   day_number: z.coerce
@@ -241,7 +255,7 @@ export type InventoryPlanRowInput = z.infer<typeof inventoryPlanRowSchema>;
 // Generic schema for creating an import job
 export const createImportJobSchema = z.strictObject({
   cohortId: z.string().uuid("Cohort ID must be a valid UUID"),
-  importType: z.enum(["cohort_days", "phases", "sessions", "inventory_plan"]),
+  importType: z.enum(IMPORT_TYPES),
   sourceReference: z
     .string()
     .trim()

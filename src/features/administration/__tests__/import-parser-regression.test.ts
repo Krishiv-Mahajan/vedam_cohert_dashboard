@@ -76,3 +76,42 @@ describe("Programme import validation regressions", () => {
     assert.equal(result.rows[0].payload.phase_sequence, undefined);
   });
 });
+
+describe("Admissions roster imports", () => {
+  const preview = (rawRows: Array<Record<string, unknown>>) =>
+    validateAndPreviewImport({
+      importType: "admissions_roster",
+      rawRows,
+      existingKeys: new Set(),
+      contentChecksum: "x",
+    });
+  it("normalizes sheet CSV emails and rejects duplicates regardless of case", () => {
+    const result = preview(
+      parseCSV(
+        "email,academic_year\nPILOT@example.test,1\npilot@example.test,1",
+      ),
+    );
+    assert.equal(result.rows[0].sourceKey, "pilot@example.test");
+    assert.equal(result.success, false);
+    assert.equal(result.preview.conflicts, 1);
+  });
+  it("rejects unexpected permissions and invalid academic years", () => {
+    for (const row of [
+      { email: "pilot@example.test", academic_year: 1, role: "governance" },
+      { email: "pilot@example.test", academic_year: true },
+      { email: "pilot@example.test", academic_year: 5 },
+      { email: "no-address", academic_year: 1 },
+    ])
+      assert.equal(preview([row]).success, false);
+  });
+  it("accepts spreadsheet values and normalizes the row payload", () => {
+    const result = preview(
+      parseCSV("email,academic_year\nPilot@example.test,1"),
+    );
+    assert.equal(result.success, true);
+    assert.deepEqual(result.rows[0].payload, {
+      email: "pilot@example.test",
+      academic_year: 1,
+    });
+  });
+});
