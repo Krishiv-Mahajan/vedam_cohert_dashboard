@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, ExternalLink, ShieldCheck, Search, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { resolveActiveNavHref } from "./nav-active";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
 import type { ClientNavigationModel } from "./resolve-navigation";
 
@@ -226,28 +227,31 @@ export function DashboardHeader({
               </div>
             )}
 
-            {primaryItems.map((item) => {
-              const isActive =
-                item.href === "/welcome"
-                  ? pathname === "/welcome"
-                  : pathname?.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    "rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-[#530e99] font-semibold text-white"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                  aria-current={isActive ? "page" : undefined}
-                >
-                  {item.label}
-                </Link>
+            {(() => {
+              const activePrimaryHref = resolveActiveNavHref(
+                pathname,
+                primaryItems,
               );
-            })}
+              return primaryItems.map((item) => {
+                const isActive = item.href === activePrimaryHref;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      "rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-[#530e99] font-semibold text-white"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              });
+            })()}
 
             {adminWorkspaceItems.length > 0 && (
               <div className="mt-2 border-t border-border pt-3">
@@ -255,25 +259,31 @@ export function DashboardHeader({
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   <span>Administration</span>
                 </div>
-                {adminWorkspaceItems.map((item) => {
-                  const isActive = pathname?.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                        isActive
-                          ? "bg-[#530e99] font-semibold text-white"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                      aria-current={isActive ? "page" : undefined}
-                    >
-                      <span>{item.label}</span>
-                    </Link>
+                {(() => {
+                  const activeAdminHref = resolveActiveNavHref(
+                    pathname,
+                    adminWorkspaceItems,
                   );
-                })}
+                  return adminWorkspaceItems.map((item) => {
+                    const isActive = item.href === activeAdminHref;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={cn(
+                          "flex items-center justify-between rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-[#530e99] font-semibold text-white"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                        aria-current={isActive ? "page" : undefined}
+                      >
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  });
+                })()}
               </div>
             )}
 
