@@ -299,12 +299,12 @@ export function ApplicationForm({
       className="space-y-8"
     >
       {/* Top Save Status Indicator */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="text-sm">
           {applicantEmail && (
-            <span className="text-gray-500">
+            <span className="text-muted-foreground">
               Applying as:{" "}
-              <strong className="font-medium text-gray-900">
+              <strong className="font-medium text-foreground">
                 {applicantEmail}
               </strong>
             </span>
@@ -364,7 +364,7 @@ export function ApplicationForm({
             <button
               type="submit"
               disabled={saveStatus === "saving" || isSubmitting}
-              className="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 focus:outline-hidden disabled:opacity-50"
+              className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted focus:outline-hidden disabled:opacity-50"
             >
               Save Now
             </button>
@@ -381,12 +381,12 @@ export function ApplicationForm({
       )}
 
       {/* Section 1: Cohort Selection */}
-      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">
+          <h3 className="text-base font-semibold text-foreground">
             1. Cohort Enrolment
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Select the cohort you are applying to join.
           </p>
         </div>
@@ -399,7 +399,7 @@ export function ApplicationForm({
           <div>
             <label
               htmlFor="cohort_id"
-              className="mb-1 block text-xs font-medium text-gray-700"
+              className="mb-1 block text-xs font-medium text-foreground"
             >
               Cohort
             </label>
@@ -408,7 +408,7 @@ export function ApplicationForm({
               value={cohortId}
               disabled={isReadOnly || isSubmitting || !!applicationId}
               onChange={(e) => handleCohortChange(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 shadow-2xs transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground shadow-card transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
             >
               {cohorts.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -426,19 +426,19 @@ export function ApplicationForm({
         )}
 
         {selectedCohort?.summary && (
-          <p className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-600">
+          <p className="rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
             {selectedCohort.summary}
           </p>
         )}
       </div>
 
       {/* Section 2: Academic Details */}
-      <div className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+      <div className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">
+          <h3 className="text-base font-semibold text-foreground">
             2. Academic Details
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Provide your current college academic year and institutional
             affiliation.
           </p>
@@ -446,7 +446,7 @@ export function ApplicationForm({
 
         {/* Academic Year Selection */}
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-gray-700">
+          <label className="mb-1.5 block text-xs font-medium text-foreground">
             Current Academic Year
           </label>
           <div className="grid grid-cols-5 gap-2 sm:gap-3">
@@ -463,7 +463,7 @@ export function ApplicationForm({
                   className={`flex flex-col items-center justify-center rounded-xl border p-3 text-center transition-all ${
                     isSelected
                       ? "border-purple-600 bg-purple-50/70 text-purple-900 ring-2 ring-purple-600"
-                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                      : "border-border bg-card text-foreground hover:border-border hover:bg-muted"
                   } ${!eligible ? "opacity-60" : ""} disabled:opacity-50`}
                 >
                   <span className="text-sm font-bold">Year {year}</span>
@@ -499,11 +499,11 @@ export function ApplicationForm({
           <div className="mb-1 flex items-center justify-between">
             <label
               htmlFor="institution_name"
-              className="block text-xs font-medium text-gray-700"
+              className="block text-xs font-medium text-foreground"
             >
               Institution / College Name
             </label>
-            <span className="text-[11px] text-gray-400">
+            <span className="text-[11px] text-muted-foreground">
               {institutionName.length}/300
             </span>
           </div>
@@ -515,7 +515,7 @@ export function ApplicationForm({
             value={institutionName}
             onChange={(e) => setInstitutionName(e.target.value)}
             placeholder="e.g. Indian Institute of Technology or National Engineering College"
-            className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+            className="w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
           />
           {fieldErrors.institution_name && (
             <p className="mt-1 text-xs text-rose-600">
@@ -529,11 +529,11 @@ export function ApplicationForm({
           <div className="mb-1 flex items-center justify-between">
             <label
               htmlFor="programme_of_study"
-              className="block text-xs font-medium text-gray-700"
+              className="block text-xs font-medium text-foreground"
             >
               Programme of Study / Major
             </label>
-            <span className="text-[11px] text-gray-400">
+            <span className="text-[11px] text-muted-foreground">
               {programmeOfStudy.length}/300
             </span>
           </div>
@@ -545,7 +545,7 @@ export function ApplicationForm({
             value={programmeOfStudy}
             onChange={(e) => setProgrammeOfStudy(e.target.value)}
             placeholder="e.g. B.Tech Computer Science & Engineering"
-            className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+            className="w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
           />
           {fieldErrors.programme_of_study && (
             <p className="mt-1 text-xs text-rose-600">
@@ -556,17 +556,17 @@ export function ApplicationForm({
       </div>
 
       {/* Section 3: Statement of Purpose */}
-      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
         <div>
           <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-gray-900">
+            <h3 className="text-base font-semibold text-foreground">
               3. Statement of Purpose
             </h3>
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muted-foreground">
               {statement.length}/10,000 characters
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Tell us about your coding journey, previous projects, and what you
             aim to build during the cohort.
           </p>
@@ -581,7 +581,7 @@ export function ApplicationForm({
             value={statement}
             onChange={(e) => setStatement(e.target.value)}
             placeholder="Share details about:&#10;1. What technologies or tools you have worked with&#10;2. Open-source or coursework projects you are proud of&#10;3. Why you wish to dedicate 180 days to the Vedam cohort..."
-            className="w-full rounded-lg border border-gray-200 bg-white p-3.5 font-sans text-sm leading-relaxed text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+            className="w-full rounded-lg border border-border bg-card p-3.5 font-sans text-sm leading-relaxed text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
           />
           {fieldErrors.statement && (
             <p className="mt-1 text-xs text-rose-600">
@@ -592,20 +592,20 @@ export function ApplicationForm({
       </div>
 
       {/* Section 4: Submission & Policy Notice */}
-      <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-card sm:p-6">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">
+          <h3 className="text-base font-semibold text-foreground">
             4. Review & Submission
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Your draft is automatically saved as you type.
           </p>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <div className="flex items-center justify-between text-xs text-gray-600">
+        <div className="space-y-3 rounded-lg border border-border bg-muted p-4">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Draft Status:</span>
-            <span className="font-semibold text-gray-900">
+            <span className="font-semibold text-foreground">
               {saveStatus === "saved"
                 ? "All changes saved"
                 : saveStatus === "saving"
@@ -614,7 +614,7 @@ export function ApplicationForm({
             </span>
           </div>
           {lastSavedAt && (
-            <div className="flex items-center justify-between text-xs text-gray-500">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Last saved at:</span>
               <span>{new Date(lastSavedAt).toLocaleString()}</span>
             </div>
@@ -627,7 +627,7 @@ export function ApplicationForm({
             <button
               type="submit"
               disabled={saveStatus === "saving" || isSubmitting}
-              className="inline-flex w-full items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 focus:outline-hidden disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-full items-center justify-center rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-card transition-colors hover:bg-muted focus:outline-hidden disabled:opacity-50 sm:w-auto"
             >
               {saveStatus === "saving" ? "Saving..." : "Save Draft"}
             </button>

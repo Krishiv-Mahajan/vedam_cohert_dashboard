@@ -63,24 +63,25 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:p-8"
+      className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7"
     >
-      <div>
-        <h3 className="text-lg font-bold text-gray-900">Personal Profile</h3>
-        <p className="mt-1 text-xs text-gray-500">
-          Update your public member profile details. These details are visible
-          to your pod and cohort members.
+      <div className="border-b border-border pb-4">
+        <h2 className="font-heading text-lg font-semibold text-foreground">
+          Personal Profile
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Update your member profile details visible to your pod and cohort.
         </p>
       </div>
 
       {errorMessage && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+        <div className="rounded-xl border border-[#fdece8] bg-[#fdece8] p-3.5 text-xs font-medium text-[#991b1b]">
           {errorMessage}
         </div>
       )}
 
       {status === "saved" && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+        <div className="flex items-center gap-2 rounded-xl border border-[#e3f6e8] bg-[#e3f6e8] p-3.5 text-xs font-medium text-[#166534]">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 20 20"
@@ -99,30 +100,30 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
 
       {/* Account Email (Read-Only) */}
       <div>
-        <label className="mb-1 block text-xs font-medium text-gray-700">
+        <label className="mb-1.5 block text-xs font-semibold text-foreground">
           Account Email
         </label>
         <input
           type="email"
           disabled
           value={profile?.email || ""}
-          className="w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2 text-sm text-gray-500 shadow-2xs"
+          className="h-11 w-full cursor-not-allowed rounded-xl border border-border bg-muted px-3.5 font-mono text-xs text-muted-foreground"
         />
-        <p className="mt-1 text-[11px] text-gray-400">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           Managed by your Google OAuth identity provider.
         </p>
       </div>
 
       {/* Full Name */}
       <div>
-        <div className="mb-1 flex items-center justify-between">
+        <div className="mb-1.5 flex items-center justify-between">
           <label
             htmlFor="full_name"
-            className="block text-xs font-medium text-gray-700"
+            className="block text-xs font-semibold text-foreground"
           >
             Full Name
           </label>
-          <span className="text-[11px] text-gray-400">
+          <span className="text-[11px] text-muted-foreground tabular-nums">
             {fullName.length}/200
           </span>
         </div>
@@ -133,23 +134,23 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="e.g. Aditi Sharma"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus:border-[#8a18ff] focus:ring-1 focus:ring-[#8a18ff] focus:outline-hidden"
         />
         {fieldErrors.full_name && (
-          <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>
+          <p className="mt-1 text-xs text-[#991b1b]">{fieldErrors.full_name}</p>
         )}
       </div>
 
       {/* Display Name */}
       <div>
-        <div className="mb-1 flex items-center justify-between">
+        <div className="mb-1.5 flex items-center justify-between">
           <label
             htmlFor="display_name"
-            className="block text-xs font-medium text-gray-700"
+            className="block text-xs font-semibold text-foreground"
           >
             Preferred Display Name / Nickname
           </label>
-          <span className="text-[11px] text-gray-400">
+          <span className="text-[11px] text-muted-foreground tabular-nums">
             {displayName.length}/80
           </span>
         </div>
@@ -160,7 +161,7 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           placeholder="e.g. Adi"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          className="h-11 w-full rounded-xl border border-border bg-card px-3.5 text-sm text-foreground transition-colors placeholder:text-muted-foreground focus:border-[#8a18ff] focus:ring-1 focus:ring-[#8a18ff] focus:outline-hidden"
         />
         {fieldErrors.display_name && (
           <p className="mt-1 text-xs text-rose-600">
@@ -174,11 +175,13 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
         <div className="mb-1 flex items-center justify-between">
           <label
             htmlFor="bio"
-            className="block text-xs font-medium text-gray-700"
+            className="block text-xs font-medium text-foreground"
           >
             Bio / About You
           </label>
-          <span className="text-[11px] text-gray-400">{bio.length}/2,000</span>
+          <span className="text-[11px] text-muted-foreground">
+            {bio.length}/2,000
+          </span>
         </div>
         <textarea
           id="bio"
@@ -187,7 +190,7 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           value={bio}
           onChange={(e) => setBio(e.target.value)}
           placeholder="Brief intro about your technical interests, favorite stacks, or what you are excited to build in the cohort..."
-          className="w-full rounded-lg border border-gray-200 bg-white p-3.5 text-sm leading-relaxed text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          className="w-full rounded-lg border border-border bg-card p-3.5 text-sm leading-relaxed text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
         />
         {fieldErrors.bio && (
           <p className="mt-1 text-xs text-rose-600">{fieldErrors.bio}</p>
@@ -195,11 +198,11 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
       </div>
 
       {/* Section Divider: Contact & Pod Privacy */}
-      <div className="border-t border-gray-100 pt-5">
-        <h4 className="text-sm font-semibold text-gray-900">
+      <div className="border-t border-border pt-5">
+        <h4 className="text-sm font-semibold text-foreground">
           Contact Details &amp; Pod Privacy
         </h4>
-        <p className="mt-0.5 text-xs text-gray-500">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           Optional secondary contact details for standups and pod collaboration.
         </p>
       </div>
@@ -209,11 +212,13 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
         <div className="mb-1 flex items-center justify-between">
           <label
             htmlFor="phone"
-            className="block text-xs font-medium text-gray-700"
+            className="block text-xs font-medium text-foreground"
           >
             Phone Number (Optional)
           </label>
-          <span className="text-[11px] text-gray-400">{phone.length}/32</span>
+          <span className="text-[11px] text-muted-foreground">
+            {phone.length}/32
+          </span>
         </div>
         <input
           id="phone"
@@ -222,7 +227,7 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="e.g. +91 98765 43210"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          className="w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
         />
         {fieldErrors.phone && (
           <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone}</p>
@@ -233,7 +238,7 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
       <div>
         <label
           htmlFor="personal_email"
-          className="mb-1 block text-xs font-medium text-gray-700"
+          className="mb-1 block text-xs font-medium text-foreground"
         >
           Secondary Personal Email (Optional)
         </label>
@@ -244,7 +249,7 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           value={personalEmail}
           onChange={(e) => setPersonalEmail(e.target.value)}
           placeholder="e.g. yourname.personal@gmail.com"
-          className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-2xs transition-colors placeholder:text-gray-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
+          className="w-full rounded-lg border border-border bg-card px-3.5 py-2 text-sm text-foreground shadow-card transition-colors placeholder:text-muted-foreground focus:border-purple-500 focus:ring-1 focus:ring-purple-500 focus:outline-hidden"
         />
         {fieldErrors.personal_email && (
           <p className="mt-1 text-xs text-rose-600">
@@ -254,19 +259,19 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
       </div>
 
       {/* Pod Sharing Privacy Toggle */}
-      <div className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
+      <div className="rounded-xl border border-[#d9c7f0] bg-[#f5ebff] p-4">
         <label className="flex cursor-pointer items-start gap-3">
           <input
             type="checkbox"
             checked={shareWithPod}
             onChange={(e) => setShareWithPod(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+            className="mt-0.5 h-4 w-4 rounded border-[#d9c7f0] text-primary focus:ring-[#8a18ff]"
           />
           <div>
-            <span className="text-xs font-semibold text-gray-900">
+            <span className="text-xs font-semibold text-[#530e99]">
               Share contact details with assigned pod peers and mentors
             </span>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-gray-600">
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[#530e99]/80">
               Per Feature Book privacy rules, enabling this setting allows only
               your direct pod members and mentors to view your phone number and
               secondary email for daily standups and mission coordination. Other
@@ -275,18 +280,18 @@ export function ProfileForm({ profile, contactDetails }: ProfileFormProps) {
           </div>
         </label>
         {fieldErrors.share_with_pod && (
-          <p className="mt-1 text-xs text-rose-600">
+          <p className="mt-1 text-xs text-[#991b1b]">
             {fieldErrors.share_with_pod}
           </p>
         )}
       </div>
 
       {/* Actions */}
-      <div className="flex justify-end pt-2">
+      <div className="flex justify-end border-t border-border pt-4">
         <button
           type="submit"
           disabled={status === "saving"}
-          className="inline-flex items-center justify-center rounded-xl bg-[#7C3AED] px-5 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#6D28D9] focus:outline-hidden disabled:opacity-50"
+          className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors duration-120 hover:bg-[#5c0fb0] active:bg-[#530e99] disabled:opacity-50"
         >
           {status === "saving" ? "Saving..." : "Save Profile"}
         </button>

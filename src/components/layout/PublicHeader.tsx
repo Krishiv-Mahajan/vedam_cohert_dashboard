@@ -23,8 +23,8 @@ export function PublicHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/90 backdrop-blur-md supports-backdrop-filter:bg-background/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full border-b border-border bg-card">
+      <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-6 lg:px-8">
         <div className="flex items-center gap-8">
           <Link
             href="/"
@@ -34,9 +34,9 @@ export function PublicHeader() {
             <Image
               src="/brand/vedam-logo.png"
               alt="Vedam School of Technology"
-              width={140}
-              height={36}
-              className="h-8 w-auto object-contain sm:h-9"
+              width={150}
+              height={40}
+              className="h-9 w-auto object-contain sm:h-10"
               priority
             />
           </Link>
@@ -55,10 +55,10 @@ export function PublicHeader() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-150",
+                    "rounded-full px-3.5 py-2 text-sm font-medium transition-colors duration-120",
                     isActive
-                      ? "bg-primary/10 font-bold text-primary"
-                      : "text-muted-foreground hover:bg-muted/80 hover:text-foreground",
+                      ? "bg-[#f5ebff] font-semibold text-[#530e99]"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                   aria-current={isActive ? "page" : undefined}
                 >
@@ -70,15 +70,11 @@ export function PublicHeader() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Button
-            asChild
-            size="sm"
-            className="hidden gap-1.5 font-bold shadow-xs hover:shadow-sm sm:inline-flex"
-          >
+          <Button asChild size="sm" className="hidden sm:inline-flex">
             <Link href={actionHref}>
               {isHome ? "Login" : "Apply"}
               <ArrowRight
-                className="size-3.5 transition group-hover:translate-x-0.5"
+                className="size-3.5 transition group-hover/button:translate-x-0.5"
                 aria-hidden="true"
               />
             </Link>
@@ -87,7 +83,7 @@ export function PublicHeader() {
           {/* Mobile menu toggle */}
           <button
             type="button"
-            className="inline-flex size-9 items-center justify-center rounded-md border border-border p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground md:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-full border border-border p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-expanded={mobileMenuOpen}
             aria-label="Toggle navigation menu"

@@ -63,8 +63,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     label: "Archived",
     icon: Archive,
     badgeClasses:
-      "bg-gray-100 text-gray-700 ring-gray-600/20 ring-1 ring-inset",
-    iconClasses: "text-gray-500",
+      "bg-gray-100 text-foreground ring-gray-600/20 ring-1 ring-inset",
+    iconClasses: "text-muted-foreground",
   },
 };
 
@@ -75,8 +75,9 @@ export function CohortStatusBadge({
   const config = STATUS_CONFIGS[status] ?? {
     label: status,
     icon: FileEdit,
-    badgeClasses: "bg-gray-50 text-gray-600 ring-gray-500/20 ring-1 ring-inset",
-    iconClasses: "text-gray-500",
+    badgeClasses:
+      "bg-muted text-muted-foreground ring-gray-500/20 ring-1 ring-inset",
+    iconClasses: "text-muted-foreground",
   };
 
   const Icon = config.icon;

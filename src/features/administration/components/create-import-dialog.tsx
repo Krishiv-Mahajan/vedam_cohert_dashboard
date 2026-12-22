@@ -212,18 +212,18 @@ export function CreateImportDialog({
             role="dialog"
             aria-modal="true"
             aria-labelledby={`${fieldId}-title`}
-            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl"
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
               <div>
                 <h2
                   id={`${fieldId}-title`}
-                  className="text-lg font-semibold text-zinc-900"
+                  className="text-lg font-semibold text-foreground"
                 >
                   New Programme & Cohort Import
                 </h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted-foreground">
                   Desk A06: Staged imports create drafts and preview diffs
                   before two-person approval.
                 </p>
@@ -231,7 +231,7 @@ export function CreateImportDialog({
               <button
                 aria-label="Close import dialog"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -261,7 +261,7 @@ export function CreateImportDialog({
                     id={`${fieldId}-cohort`}
                     value={cohortId}
                     onChange={(e) => setCohortId(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   >
                     {cohorts.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -285,7 +285,7 @@ export function CreateImportDialog({
                       setImportType(e.target.value as ImportType);
                       setPreviewResult(null);
                     }}
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   >
                     {canImportRoster && (
                       <option value="admissions_roster">
@@ -319,7 +319,7 @@ export function CreateImportDialog({
                     value={sourceReference}
                     onChange={(e) => setSourceReference(e.target.value)}
                     placeholder="e.g., C01_Curriculum_Master_v2.csv"
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                 </div>
 
@@ -327,14 +327,14 @@ export function CreateImportDialog({
                   <label className="block text-xs font-semibold text-zinc-700 uppercase">
                     Format *
                   </label>
-                  <div className="mt-1 flex rounded-lg border border-zinc-300 p-0.5">
+                  <div className="mt-1 flex rounded-lg border border-border p-0.5">
                     <button
                       type="button"
                       onClick={() => setFormat("csv")}
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "csv"
                           ? "bg-purple-700 text-white"
-                          : "text-zinc-600 hover:text-zinc-900"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       CSV
@@ -345,7 +345,7 @@ export function CreateImportDialog({
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "json"
                           ? "bg-purple-700 text-white"
-                          : "text-zinc-600 hover:text-zinc-900"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       JSON
@@ -372,7 +372,7 @@ export function CreateImportDialog({
                     <span>Insert sample template</span>
                   </button>
                 </div>
-                <label className="mb-2 block text-xs text-zinc-600">
+                <label className="mb-2 block text-xs text-muted-foreground">
                   Upload a CSV exported from Google Sheets or Excel
                   <input
                     type="file"
@@ -414,7 +414,7 @@ export function CreateImportDialog({
                       ? "day_number,title,planned_minutes,notes\n1,Orientation,120,Welcome"
                       : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]'
                   }
-                  className="block w-full rounded-lg border border-zinc-300 p-3 font-mono text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                  className="block w-full rounded-lg border border-border p-3 font-mono text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
               </div>
 
@@ -423,7 +423,7 @@ export function CreateImportDialog({
                 <button
                   type="button"
                   onClick={handleDryRunPreview}
-                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted"
                 >
                   Run Dry-Run Preview
                 </button>
@@ -468,7 +468,7 @@ export function CreateImportDialog({
                   type="button"
                   onClick={() => setIsOpen(false)}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
                 >
                   Cancel
                 </button>

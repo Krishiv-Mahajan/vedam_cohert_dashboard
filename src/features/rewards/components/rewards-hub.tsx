@@ -78,19 +78,19 @@ export function RewardsHub({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Future Benefits & Rewards
             </h1>
             <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
               F37 • S12 / W09
             </span>
             {userRoleLabels.length > 0 && (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                 {userRoleLabels.join(", ")}
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Activate future passes and sponsored benefits only after real
             rights, quantities, and terms are confirmed.
           </p>
@@ -101,7 +101,7 @@ export function RewardsHub({
             <button
               type="button"
               onClick={() => setProposeModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800"
+              className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-gray-800"
             >
               + Propose Future Benefit
             </button>
@@ -124,59 +124,59 @@ export function RewardsHub({
       )}
       {/* Wallet Balance Cards (Feature F17 / F18 / F37) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-gray-500">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Available Balance</span>
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-gray-900">
+          <div className="mt-2 text-2xl font-extrabold text-foreground">
             {availableVc}{" "}
-            <span className="text-xs font-bold text-gray-500">VC</span>
+            <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
-          <p className="mt-1 text-[11px] text-gray-500">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             Available for passes and reward reservations
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-gray-500">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Active Holds</span>
             <span className="h-2 w-2 rounded-full bg-amber-500" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-gray-900">
+          <div className="mt-2 text-2xl font-extrabold text-foreground">
             {wallet?.vcHeld ?? 0}{" "}
-            <span className="text-xs font-bold text-gray-500">VC</span>
+            <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
-          <p className="mt-1 text-[11px] text-gray-500">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             Held pending digital pass delivery
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-medium text-gray-500">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Lifetime Posted VC</span>
             <span className="h-2 w-2 rounded-full bg-blue-500" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-gray-900">
+          <div className="mt-2 text-2xl font-extrabold text-foreground">
             {wallet?.vcPosted ?? 0}{" "}
-            <span className="text-xs font-bold text-gray-500">VC</span>
+            <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
-          <p className="mt-1 text-[11px] text-gray-500">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             Authoritative append-only contribution earnings
           </p>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-gray-200">
+      <div className="border-b border-border">
         <nav className="flex gap-4">
           <button
             type="button"
             onClick={() => setActiveTab("catalogue")}
             className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${
               activeTab === "catalogue"
-                ? "border-gray-900 text-gray-900"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+                ? "border-gray-900 text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             Confirmed Passes (S12)
@@ -187,8 +187,8 @@ export function RewardsHub({
             onClick={() => setActiveTab("reservations")}
             className={`border-b-2 pb-3 text-xs font-semibold transition-colors ${
               activeTab === "reservations"
-                ? "border-gray-900 text-gray-900"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+                ? "border-gray-900 text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             My Reservations ({memberReservations.length})
@@ -200,8 +200,8 @@ export function RewardsHub({
               onClick={() => setActiveTab("management")}
               className={`flex items-center gap-1.5 border-b-2 pb-3 text-xs font-semibold transition-colors ${
                 activeTab === "management"
-                  ? "border-gray-900 text-gray-900"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  ? "border-gray-900 text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
@@ -221,17 +221,17 @@ export function RewardsHub({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search confirmed passes and benefits..."
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-gray-900 focus:outline-hidden"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-gray-900 focus:outline-hidden"
               />
             </div>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               Showing {filteredPublished.length} confirmed offer
               {filteredPublished.length === 1 ? "" : "s"}
             </span>
           </div>
 
           {filteredPublished.length === 0 ? (
-            <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center text-xs text-gray-500 shadow-2xs">
+            <div className="rounded-2xl border border-border bg-card p-12 text-center text-xs text-muted-foreground shadow-card">
               {searchQuery
                 ? "No confirmed offers matched your search."
                 : "No confirmed passes are currently published. Check back soon as organizer agreements are confirmed."}
@@ -256,10 +256,10 @@ export function RewardsHub({
       {activeTab === "reservations" && (
         <div className="space-y-4">
           <div>
-            <h2 className="text-sm font-bold text-gray-900">
+            <h2 className="text-sm font-bold text-foreground">
               Your Pass & Benefit Reservations
             </h2>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Active holds remain open until confirmed fulfillment. In the event
               of event cancellation or provider failure, your VC is restored in
               full.
@@ -278,7 +278,7 @@ export function RewardsHub({
         <div className="space-y-8">
           {/* Governance Notice Banner */}
           {!isD05Resolved ? (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-2xs">
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-card">
               <div className="flex items-center gap-2 text-sm font-bold text-amber-950">
                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500" />
                 Governance Gate: Decision D05 is Open
@@ -292,7 +292,7 @@ export function RewardsHub({
               </p>
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 shadow-2xs">
+            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 shadow-card">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>
                 <strong>Decision D05 Resolved:</strong> Publication of confirmed
@@ -305,15 +305,15 @@ export function RewardsHub({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-gray-900">
+                <h2 className="text-sm font-bold text-foreground">
                   Future Benefits Lifecycle (W09)
                 </h2>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Manage proposed passes, confirm provider capacity, and link
                   approved offer terms.
                 </p>
               </div>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-muted-foreground">
                 {allBenefits.length} total benefit record
                 {allBenefits.length === 1 ? "" : "s"}
               </span>
@@ -343,12 +343,12 @@ export function RewardsHub({
           </div>
 
           {/* All Reservations & Traceable Failure Reconcile */}
-          <div className="space-y-3 border-t border-gray-200 pt-4">
+          <div className="space-y-3 border-t border-border pt-4">
             <div>
-              <h2 className="text-sm font-bold text-gray-900">
+              <h2 className="text-sm font-bold text-foreground">
                 All Benefit Reservations & Provider Reconcile
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 Inspect reservations across all members. Authorize traceable
                 refunds and hold releases on organizer or provider failure.
               </p>

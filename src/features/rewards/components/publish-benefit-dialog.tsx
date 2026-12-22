@@ -86,24 +86,24 @@ export function PublishBenefitDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
               Feature F37 • Step 3 & 4
             </span>
-            <h2 className="mt-2 text-lg font-bold text-gray-900">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               {rollover
                 ? "Apply approved benefit terms"
                 : "Publish Confirmed Benefit Offer"}
             </h2>
-            <p className="text-xs text-gray-500">{item.name}</p>
+            <p className="text-xs text-muted-foreground">{item.name}</p>
           </div>
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             ✕
           </button>
@@ -140,7 +140,7 @@ export function PublishBenefitDialog({
 
         <form onSubmit={handlePublish} className="mt-5 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-700">
+            <label className="text-xs font-semibold text-foreground">
               Select Approved Offer Terms *
             </label>
             {termsChoices.length === 0 ? (
@@ -155,7 +155,7 @@ export function PublishBenefitDialog({
                 disabled={submitting}
                 value={selectedTermsId}
                 onChange={(e) => setSelectedTermsId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+                className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
               >
                 <option value="" disabled>
                   Select approved terms
@@ -171,27 +171,27 @@ export function PublishBenefitDialog({
           </div>
 
           {selectedTerms && (
-            <div className="space-y-1.5 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+            <div className="space-y-1.5 rounded-xl border border-border bg-muted p-3 text-xs text-muted-foreground">
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Hold Duration:
                 </span>{" "}
                 {selectedTerms.holdDuration}
               </div>
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Collection Window:
                 </span>{" "}
                 {selectedTerms.collectionWindow}
               </div>
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Cancellation Policy:
                 </span>{" "}
                 {selectedTerms.cancellationTerms}
               </div>
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Exchange rules:
                 </span>{" "}
                 {selectedTerms.exchangeRules}
@@ -218,7 +218,7 @@ export function PublishBenefitDialog({
               ))}
             </ul>
           )}
-          <div className="rounded-xl bg-gray-100 p-3 text-[11px] text-gray-600">
+          <div className="rounded-xl bg-gray-100 p-3 text-[11px] text-muted-foreground">
             <span className="font-semibold">Publication Result:</span>
             <p className="mt-0.5">
               {rollover
@@ -232,14 +232,14 @@ export function PublishBenefitDialog({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !canPublish}
-              className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-gray-800 disabled:opacity-50"
             >
               {submitting ? (
                 <>

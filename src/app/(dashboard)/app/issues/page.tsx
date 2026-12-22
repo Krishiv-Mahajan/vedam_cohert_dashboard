@@ -72,10 +72,10 @@ export default async function LearnerIssueBankPage() {
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Issue Bank (S08 · F11)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Issue Bank
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Find Suitable Issues
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
@@ -92,7 +92,7 @@ export default async function LearnerIssueBankPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary/70 px-3 py-1.5 text-xs font-semibold text-secondary-foreground hover:bg-secondary"
             >
               <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Repository Governance (W05)
+              Repository Governance
             </Link>
           )}
           <Link

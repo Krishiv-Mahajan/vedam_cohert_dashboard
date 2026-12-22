@@ -1,7 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { AdminSubNav } from "@/components/layout";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -12,7 +11,6 @@ import {
   APP_ROLES,
   GRANT_SCOPE_TYPES,
   canAccessRolesAdmin,
-  getAdminSubNavCapabilities,
   type AppRole,
   type GrantScopeType,
 } from "@/features/administration";
@@ -59,7 +57,6 @@ export default async function SettingsRolesPage({
     (r) => r.role === "platform_admin",
   );
   const isGovOrAdmin = isGovernance || isPlatformAdmin;
-  const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Parse query parameters
   const resolvedParams = await searchParams;
@@ -108,44 +105,42 @@ export default async function SettingsRolesPage({
   }
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <div className="flex flex-col gap-6">
+      {/* Page Header */}
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Settings · Roles
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Roles &amp; Grants
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Audit staff permissions, review two-person role requests, and manage
+          access revocations.
+        </p>
+      </section>
 
-        {/* Header Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Scoped Roles & Access Control
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Audit staff permissions, review two-person role requests, and manage
-            access revocations.
-          </p>
+      {/* Non-Admin Notice if applicable */}
+      {!isGovOrAdmin && (
+        <div className="rounded-xl border border-[#fef3c7] bg-[#fef3c7] p-4 text-xs font-medium text-[#92400e]">
+          <span className="font-semibold">Notice:</span> You are viewing your
+          own personal role grants under row-level security. Administrative
+          access and decision workflows require an active governance or platform
+          administrator grant.
         </div>
+      )}
 
-        {/* Non-Admin Notice if applicable */}
-        {!isGovOrAdmin && (
-          <div className="text-amber-850 mb-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs">
-            <span className="font-semibold">Notice:</span> You are viewing your
-            own personal role grants under row-level security. Administrative
-            access and decision workflows require an active governance or
-            platform administrator grant.
-          </div>
-        )}
-
-        {/* Role Grants Management Desk */}
-        <RoleGrantsInbox
-          activeTab={activeTab}
-          result={result}
-          selectedRole={role}
-          selectedScopeType={scopeType}
-          selectedStatus={status}
-          currentUserId={user.id}
-          isGovernance={isGovernance}
-          isPlatformAdmin={isPlatformAdmin}
-        />
-      </main>
+      {/* Role Grants Management Desk */}
+      <RoleGrantsInbox
+        activeTab={activeTab}
+        result={result}
+        selectedRole={role}
+        selectedScopeType={scopeType}
+        selectedStatus={status}
+        currentUserId={user.id}
+        isGovernance={isGovernance}
+        isPlatformAdmin={isPlatformAdmin}
+      />
     </div>
   );
 }

@@ -62,16 +62,16 @@ export function CohortsInbox({
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Cohorts */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
               <GraduationCap className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-gray-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Total Cohorts
               </div>
-              <div className="text-xl font-bold text-gray-900">
+              <div className="text-xl font-bold text-foreground">
                 {totalCohorts}
               </div>
             </div>
@@ -79,16 +79,16 @@ export function CohortsInbox({
         </div>
 
         {/* Active & Scheduled */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <PlayCircle className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-gray-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Active &amp; Scheduled
               </div>
-              <div className="text-xl font-bold text-gray-900">
+              <div className="text-xl font-bold text-foreground">
                 {activeOrScheduled}
               </div>
             </div>
@@ -96,16 +96,16 @@ export function CohortsInbox({
         </div>
 
         {/* Total Track Capacity */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
               <Users className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-gray-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 Track Seat Allocations
               </div>
-              <div className="text-xl font-bold text-gray-900">
+              <div className="text-xl font-bold text-foreground">
                 {totalCapacity} Seats
               </div>
             </div>
@@ -113,7 +113,7 @@ export function CohortsInbox({
         </div>
 
         {/* Launch Gate D03 Indicator */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center gap-3">
             <div
               className={`flex h-10 w-10 items-center justify-center rounded-lg ${
@@ -129,7 +129,7 @@ export function CohortsInbox({
               )}
             </div>
             <div>
-              <div className="text-xs font-medium text-gray-500">
+              <div className="text-xs font-medium text-muted-foreground">
                 D03 Timezone Gate
               </div>
               <div
@@ -167,23 +167,23 @@ export function CohortsInbox({
         <div className="flex flex-1 flex-wrap items-center gap-3">
           {/* Search Input */}
           <div className="relative max-w-xs min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search code, name, summary..."
-              className="w-full rounded-lg border border-gray-300 bg-white py-1.5 pr-3 pl-9 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:outline-hidden"
+              className="w-full rounded-lg border border-border bg-card py-1.5 pr-3 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:outline-hidden"
             />
           </div>
 
           {/* Status Dropdown */}
           <div className="flex items-center gap-1.5">
-            <Filter className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <Filter className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-700 focus:border-purple-600 focus:outline-hidden"
+              className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
             >
               <option value="all">All Statuses</option>
               <option value="draft">Draft</option>

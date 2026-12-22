@@ -68,15 +68,15 @@ export function NotificationPreferencesForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs"
+      className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card"
     >
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="flex items-center justify-between border-b border-border pb-4">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <Bell className="h-5 w-5 text-purple-600" />
             <span>Notification Channels &amp; Preferences (F27 / F36)</span>
           </h3>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Customize which events deliver in-app feed alerts and email
             notifications.
           </p>
@@ -122,25 +122,25 @@ export function NotificationPreferencesForm({
               className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="max-w-md">
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   {meta?.label || pref.category}
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   {meta?.description || "Notifications for this category."}
                 </p>
               </div>
 
               <div className="flex items-center gap-6">
                 {/* In-App Toggle */}
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
                   <input
                     type="checkbox"
                     checked={pref.inAppEnabled}
                     onChange={() => handleToggle(pref.category, "inAppEnabled")}
-                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                    className="h-4 w-4 rounded border-border text-purple-600 focus:ring-purple-500"
                   />
                   <span className="flex items-center gap-1">
-                    <Bell className="h-3.5 w-3.5 text-gray-400" />
+                    <Bell className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>In-App</span>
                   </span>
                 </label>
@@ -149,8 +149,8 @@ export function NotificationPreferencesForm({
                 <label
                   className={`flex items-center gap-2 text-xs font-medium ${
                     !isD09Resolved
-                      ? "cursor-not-allowed text-gray-400"
-                      : "cursor-pointer text-gray-700"
+                      ? "cursor-not-allowed text-muted-foreground"
+                      : "cursor-pointer text-foreground"
                   }`}
                   title={
                     !isD09Resolved
@@ -163,10 +163,10 @@ export function NotificationPreferencesForm({
                     checked={pref.emailEnabled}
                     disabled={!isD09Resolved}
                     onChange={() => handleToggle(pref.category, "emailEnabled")}
-                    className="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500 disabled:opacity-50"
+                    className="h-4 w-4 rounded border-border text-purple-600 focus:ring-purple-500 disabled:opacity-50"
                   />
                   <span className="flex items-center gap-1">
-                    <Mail className="h-3.5 w-3.5 text-gray-400" />
+                    <Mail className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>Email</span>
                     {!isD09Resolved && (
                       <span className="text-2xs rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-700">
@@ -181,7 +181,7 @@ export function NotificationPreferencesForm({
         })}
       </div>
 
-      <div className="flex items-center justify-end border-t border-gray-100 pt-4">
+      <div className="flex items-center justify-end border-t border-border pt-4">
         <button
           type="submit"
           disabled={isPending}

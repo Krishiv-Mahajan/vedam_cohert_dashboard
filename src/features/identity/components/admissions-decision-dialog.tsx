@@ -127,9 +127,9 @@ export function AdmissionsDecisionDialog({
       aria-labelledby="admissions-dialog-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-gray-200 bg-white shadow-xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-border bg-card shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
               <GraduationCap className="h-5 w-5" />
@@ -137,13 +137,13 @@ export function AdmissionsDecisionDialog({
             <div>
               <h2
                 id="admissions-dialog-title"
-                className="text-base font-bold text-gray-900"
+                className="text-base font-bold text-foreground"
               >
                 {isActionable
                   ? "Admissions Review & Decision (A02)"
                   : "Application Record (A02)"}
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 {application.cohort_code} · {application.cohort_name}
               </p>
             </div>
@@ -151,7 +151,7 @@ export function AdmissionsDecisionDialog({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" />
@@ -217,7 +217,7 @@ export function AdmissionsDecisionDialog({
                   ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                   : application.status === "declined"
                     ? "border-rose-200 bg-rose-50 text-rose-900"
-                    : "border-gray-200 bg-gray-50 text-gray-800"
+                    : "border-border bg-muted text-foreground"
               }`}
             >
               {application.status === "accepted" ? (
@@ -225,7 +225,7 @@ export function AdmissionsDecisionDialog({
               ) : application.status === "declined" ? (
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
               ) : (
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               )}
               <div>
                 <strong className="font-semibold capitalize">
@@ -255,7 +255,7 @@ export function AdmissionsDecisionDialog({
             )}
 
           {/* Applicant Summary Card */}
-          <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+          <div className="rounded-xl border border-border bg-muted/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-purple-100 font-bold text-purple-700">
@@ -272,16 +272,16 @@ export function AdmissionsDecisionDialog({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-900">
+                    <span className="font-bold text-foreground">
                       {application.applicant_name}
                     </span>
                     {application.applicant_display_name && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-muted-foreground">
                         (@{application.applicant_display_name})
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Building className="h-3 w-3" />
                     <span>
                       {application.institution_name ||
@@ -292,7 +292,7 @@ export function AdmissionsDecisionDialog({
                         <CheckCircle2 className="h-2.5 w-2.5" /> Verified
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                         Unverified Affiliation
                       </span>
                     )}
@@ -322,30 +322,34 @@ export function AdmissionsDecisionDialog({
             </div>
 
             {/* Academic details */}
-            <div className="mt-4 grid grid-cols-1 gap-3 border-t border-gray-200/60 pt-3 text-xs sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border/60 pt-3 text-xs sm:grid-cols-2">
               <div>
-                <span className="text-gray-500">Programme of Study:</span>{" "}
-                <strong className="text-gray-900">
+                <span className="text-muted-foreground">
+                  Programme of Study:
+                </span>{" "}
+                <strong className="text-foreground">
                   {application.programme_of_study || "Not provided"}
                 </strong>
               </div>
               <div>
-                <span className="text-gray-500">Institutional Email:</span>{" "}
-                <span className="font-mono text-gray-900">
+                <span className="text-muted-foreground">
+                  Institutional Email:
+                </span>{" "}
+                <span className="font-mono text-foreground">
                   {application.institutional_email || "None on file"}
                 </span>
               </div>
               <div>
-                <span className="text-gray-500">Submitted At:</span>{" "}
-                <span className="text-gray-900">
+                <span className="text-muted-foreground">Submitted At:</span>{" "}
+                <span className="text-foreground">
                   {application.submitted_at
                     ? new Date(application.submitted_at).toLocaleString()
                     : "Not submitted"}
                 </span>
               </div>
               <div>
-                <span className="text-gray-500">Consent Policy:</span>{" "}
-                <span className="text-gray-900">
+                <span className="text-muted-foreground">Consent Policy:</span>{" "}
+                <span className="text-foreground">
                   {application.consent_given_at
                     ? `Consented on ${new Date(application.consent_given_at).toLocaleDateString()}`
                     : "Consent pending (Decision D07)"}
@@ -356,11 +360,11 @@ export function AdmissionsDecisionDialog({
 
           {/* Statement of Purpose */}
           <div className="space-y-1.5">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-              <FileText className="h-3.5 w-3.5 text-gray-500" />
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <FileText className="h-3.5 w-3.5 text-muted-foreground" />
               Applicant Statement of Purpose
             </h3>
-            <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-xs leading-relaxed whitespace-pre-wrap text-gray-800">
+            <div className="rounded-xl border border-border bg-muted p-4 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
               {application.statement || "No written statement provided."}
             </div>
           </div>
@@ -369,15 +373,15 @@ export function AdmissionsDecisionDialog({
           {application.decision_history &&
             application.decision_history.length > 0 && (
               <div className="space-y-2">
-                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-                  <History className="h-3.5 w-3.5 text-gray-500" />
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <History className="h-3.5 w-3.5 text-muted-foreground" />
                   Decision & Audit History
                 </h3>
-                <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 bg-white">
+                <div className="divide-y divide-gray-100 rounded-xl border border-border bg-card">
                   {application.decision_history.map((ev) => (
                     <div key={ev.id} className="p-3 text-xs">
-                      <div className="flex items-center justify-between text-gray-500">
-                        <span className="font-medium text-gray-800">
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span className="font-medium text-foreground">
                           {ev.from_status ? `${ev.from_status} → ` : ""}
                           <strong className="text-purple-700 capitalize">
                             {ev.to_status.replace("_", " ")}
@@ -386,7 +390,7 @@ export function AdmissionsDecisionDialog({
                         <span>{new Date(ev.created_at).toLocaleString()}</span>
                       </div>
                       {ev.reason && (
-                        <p className="mt-1 text-gray-700 italic">
+                        <p className="mt-1 text-foreground italic">
                           &quot;{ev.reason}&quot;
                         </p>
                       )}
@@ -413,9 +417,9 @@ export function AdmissionsDecisionDialog({
           {isActionable ? (
             <form
               onSubmit={handleInitiateDecision}
-              className="space-y-4 border-t border-gray-100 pt-4"
+              className="space-y-4 border-t border-border pt-4"
             >
-              <h3 className="text-xs font-bold tracking-wider text-gray-500 uppercase">
+              <h3 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
                 Admissions Decision Desk
               </h3>
 
@@ -427,7 +431,7 @@ export function AdmissionsDecisionDialog({
                   className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-xs font-medium transition-all ${
                     selectedStatus === "under_review"
                       ? "border-blue-500 bg-blue-50 font-bold text-blue-700"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                      : "border-border bg-card text-foreground hover:bg-muted"
                   }`}
                 >
                   <Clock className="h-4 w-4" />
@@ -440,7 +444,7 @@ export function AdmissionsDecisionDialog({
                   className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-xs font-medium transition-all ${
                     selectedStatus === "needs_information"
                       ? "border-amber-500 bg-amber-50 font-bold text-amber-700"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                      : "border-border bg-card text-foreground hover:bg-muted"
                   }`}
                 >
                   <HelpCircle className="h-4 w-4" />
@@ -458,10 +462,10 @@ export function AdmissionsDecisionDialog({
                   }
                   className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-xs font-medium transition-all ${
                     !application.is_academic_year_eligible
-                      ? "cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400"
+                      ? "cursor-not-allowed border-border bg-muted text-muted-foreground"
                       : selectedStatus === "accepted"
                         ? "border-emerald-500 bg-emerald-50 font-bold text-emerald-700"
-                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                        : "border-border bg-card text-foreground hover:bg-muted"
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -474,7 +478,7 @@ export function AdmissionsDecisionDialog({
                   className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-center text-xs font-medium transition-all ${
                     selectedStatus === "declined"
                       ? "border-rose-500 bg-rose-50 font-bold text-rose-700"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                      : "border-border bg-card text-foreground hover:bg-muted"
                   }`}
                 >
                   <XCircle className="h-4 w-4" />
@@ -496,13 +500,13 @@ export function AdmissionsDecisionDialog({
               <div className="space-y-1">
                 <label
                   htmlFor="decision-reason"
-                  className="block text-xs font-semibold text-gray-700"
+                  className="block text-xs font-semibold text-foreground"
                 >
                   Decision Note / Reason{" "}
                   {isReasonRequired ? (
                     <span className="text-rose-600">* (Required)</span>
                   ) : (
-                    <span className="font-normal text-gray-400">
+                    <span className="font-normal text-muted-foreground">
                       (Optional)
                     </span>
                   )}
@@ -519,7 +523,7 @@ export function AdmissionsDecisionDialog({
                         ? "Specify what evidence or clarification the applicant must provide..."
                         : "Optional internal note or admission rationale..."
                   }
-                  className="w-full rounded-xl border border-gray-200 p-2.5 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-500 focus:outline-hidden"
+                  className="w-full rounded-xl border border-border p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-500 focus:outline-hidden"
                 />
               </div>
 
@@ -556,7 +560,7 @@ export function AdmissionsDecisionDialog({
                       type="button"
                       disabled={isSubmitting}
                       onClick={() => setShowConfirmation(false)}
-                      className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                      className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-muted"
                     >
                       Back
                     </button>
@@ -567,14 +571,14 @@ export function AdmissionsDecisionDialog({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={!canExecuteDecision || isSubmitting}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-muted-foreground"
                   >
                     {isSubmitting && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -585,11 +589,11 @@ export function AdmissionsDecisionDialog({
               )}
             </form>
           ) : (
-            <div className="flex justify-end border-t border-gray-100 pt-4">
+            <div className="flex justify-end border-t border-border pt-4">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
               >
                 Close Record
               </button>

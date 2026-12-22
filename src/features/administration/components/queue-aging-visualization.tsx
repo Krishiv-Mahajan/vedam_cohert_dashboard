@@ -30,7 +30,7 @@ function AgingQueueCard({
 }: AgingBarProps) {
   if (status === "unavailable" || status === "error") {
     return (
-      <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
+      <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-card">
         <div>
           <h4 className="text-sm font-bold text-foreground">{title}</h4>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
@@ -50,7 +50,7 @@ function AgingQueueCard({
 
   if (isSuppressed) {
     return (
-      <div className="flex flex-col justify-between rounded-2xl border border-purple-200/80 bg-purple-50/40 p-5 shadow-2xs dark:border-purple-900/50 dark:bg-purple-950/20">
+      <div className="flex flex-col justify-between rounded-2xl border border-purple-200/80 bg-purple-50/40 p-5 shadow-card dark:border-purple-900/50 dark:bg-purple-950/20">
         <div>
           <h4 className="text-sm font-bold text-foreground">{title}</h4>
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
@@ -75,7 +75,7 @@ function AgingQueueCard({
   const count = totalPending ?? 0;
   if (count === 0 || !aging) {
     return (
-      <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
+      <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-card">
         <div>
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-foreground">{title}</h4>
@@ -108,7 +108,7 @@ function AgingQueueCard({
   const o72Pct = count > 0 ? (aging.over72h / count) * 100 : 0;
 
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-2xs">
+    <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-card">
       <div>
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-bold text-foreground">{title}</h4>
