@@ -1,5 +1,6 @@
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
+  canDispatchNotifications,
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
@@ -132,6 +133,13 @@ export function resolveNavigation(
     primaryItems.push({ href: "/alumni", label: "Alumni" });
   }
 
+  if (auth.isAuthorized) {
+    primaryItems.push({
+      href: "/notifications",
+      label: "Notifications",
+    });
+  }
+
   primaryItems.push({
     href: "/settings/profile",
     label: "My Settings",
@@ -139,6 +147,15 @@ export function resolveNavigation(
 
   // 2. Grouped Administration Desks
   const adminWorkspaceItems: NavItem[] = [];
+
+  if (canDispatchNotifications(auth)) {
+    adminWorkspaceItems.push({
+      href: "/admin/notifications",
+      label: "Announcements",
+      description:
+        "Compose and dispatch in-app notifications to cohort, track, pod, or staff audiences",
+    });
+  }
 
   if (caps.hasApprovalsAccess) {
     adminWorkspaceItems.push({

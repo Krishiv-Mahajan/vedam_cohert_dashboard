@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AdminSubNav } from "@/components/layout";
+import { AccessDeniedState } from "@/components/shared";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import {
@@ -33,7 +34,12 @@ export default async function SettingsSystemPage() {
   // 1. Evaluate user authorization & roles
   const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessSystemAdmin(authResult)) {
-    redirect("/access-denied");
+    return (
+      <AccessDeniedState
+        title="System Operations Restricted"
+        message="Only global Platform Admins (SYS) or Governance (GOV) can access System Settings & Health (A08)."
+      />
+    );
   }
 
   const navCapabilities = getAdminSubNavCapabilities(authResult);

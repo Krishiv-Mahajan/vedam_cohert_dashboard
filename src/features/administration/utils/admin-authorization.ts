@@ -141,6 +141,19 @@ export function canAccessSystemAdmin(auth: UserAuthorizationResult): boolean {
 }
 
 /**
+ * Validates whether user is authorized to dispatch notifications & announcements (F27 / A05).
+ * Restricted to community_publisher, governance, or platform_admin with active grants.
+ */
+export function canDispatchNotifications(
+  auth: UserAuthorizationResult,
+): boolean {
+  const activeRoles = auth.activeRoles || [];
+  return activeRoles.some((r) =>
+    ["community_publisher", "governance", "platform_admin"].includes(r.role),
+  );
+}
+
+/**
  * Validates whether user is authorized to access Programme Health Reporting (F29).
  * Primary users per Feature Book: Programme Director (governance), Curriculum Lead, Track Lead (scoped).
  *
