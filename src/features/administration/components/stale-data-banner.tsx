@@ -42,7 +42,12 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Generated:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.generatedAt).toLocaleString()}
+                {new Date(metadata.generatedAt).toLocaleString("en-IN", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Kolkata",
+                })}{" "}
+                IST
               </strong>
             </span>
           </div>
@@ -55,7 +60,16 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Freshness:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString()}
+                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString(
+                  "en-IN",
+                  {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    timeZone: "Asia/Kolkata",
+                  },
+                )}{" "}
+                IST
               </strong>
             </span>
           </div>
