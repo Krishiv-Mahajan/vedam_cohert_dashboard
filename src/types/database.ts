@@ -5234,6 +5234,24 @@ export type Database = {
           },
         ];
       };
+      github_import_requests: {
+        Row: {
+          cohort_id: string;
+          requests: number;
+          window_start: string;
+        };
+        Insert: {
+          cohort_id: string;
+          requests?: number;
+          window_start: string;
+        };
+        Update: {
+          cohort_id?: string;
+          requests?: number;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
       github_ingestion_requests: {
         Row: {
           requests: number;
@@ -7128,6 +7146,18 @@ export type Database = {
         Args: { p_reservation_id: string };
         Returns: boolean;
       };
+      reserve_github_import_slot: {
+        Args: {
+          p_cohort_id: string;
+          p_limit?: number;
+          p_window_minutes?: number;
+        };
+        Returns: boolean;
+      };
+      execute_github_repository_import: {
+        Args: { p_job_id: string };
+        Returns: Json;
+      };
       reserve_github_ingestion_slot: {
         Args: {
           p_actor: string;
@@ -7903,7 +7933,8 @@ export type Database = {
         | "missions"
         | "inventory_plan"
         | "speakers"
-        | "budget";
+        | "budget"
+        | "github_repositories";
       issue_claim_status: "active" | "released" | "expired" | "completed";
       learning_review_decision: "accepted" | "changes_requested";
       learning_submission_status:
