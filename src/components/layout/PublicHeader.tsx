@@ -16,10 +16,15 @@ const navItems = [
   { href: "/policies", label: "Policies" },
 ];
 
-export function PublicHeader() {
+interface PublicHeaderProps {
+  applicationsOpen?: boolean;
+}
+
+export function PublicHeader({ applicationsOpen = false }: PublicHeaderProps) {
   const pathname = usePathname();
-  const isHome = pathname === "/";
-  const actionHref = isHome ? "/login" : "/apply";
+  const actionHref = applicationsOpen ? "/apply" : "/login";
+  const actionLabel = applicationsOpen ? "Apply" : "Login";
+  const mobileActionLabel = applicationsOpen ? "Apply to Cohort" : "Login";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -72,7 +77,7 @@ export function PublicHeader() {
         <div className="flex items-center gap-3">
           <Button asChild size="sm" className="hidden sm:inline-flex">
             <Link href={actionHref}>
-              {isHome ? "Login" : "Apply"}
+              {actionLabel}
               <ArrowRight
                 className="size-3.5 transition group-hover/button:translate-x-0.5"
                 aria-hidden="true"
@@ -129,7 +134,7 @@ export function PublicHeader() {
                   href={actionHref}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  {isHome ? "Login" : "Apply to Cohort"}
+                  {mobileActionLabel}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
