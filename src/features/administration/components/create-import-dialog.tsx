@@ -13,7 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { createImportJob } from "../actions/create-import-job";
-import type { ImportType } from "../types/imports";
+import type { CreateImportJobInput } from "../types/imports";
 import {
   parseCSV,
   parseJSON,
@@ -85,7 +85,8 @@ export function CreateImportDialog({
   const [error, setError] = useState<string | null>(null);
 
   const [cohortId, setCohortId] = useState(cohorts[0]?.id ?? "");
-  const [importType, setImportType] = useState<ImportType>("cohort_days");
+  const [importType, setImportType] =
+    useState<CreateImportJobInput["importType"]>("cohort_days");
   const [sourceReference, setSourceReference] = useState("");
   const [format, setFormat] = useState<"csv" | "json">("csv");
   const [rawContent, setRawContent] = useState("");
@@ -257,7 +258,9 @@ export function CreateImportDialog({
                   <select
                     value={importType}
                     onChange={(e) => {
-                      setImportType(e.target.value as ImportType);
+                      setImportType(
+                        e.target.value as CreateImportJobInput["importType"],
+                      );
                       setPreviewResult(null);
                     }}
                     className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
