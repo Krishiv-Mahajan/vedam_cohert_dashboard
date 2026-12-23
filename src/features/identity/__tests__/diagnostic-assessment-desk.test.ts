@@ -56,9 +56,7 @@ const MOCK_DIAGNOSTICS: StaffDiagnosticItem[] = [
       profile: {
         id: "user-alice",
         display_name: "Alice Sharma",
-        primary_email: "alice@vedam.org",
         avatar_url: null,
-        github_username: "alice-dev",
       },
     },
     current_pathway: null,
@@ -89,9 +87,7 @@ const MOCK_DIAGNOSTICS: StaffDiagnosticItem[] = [
       profile: {
         id: "user-bob",
         display_name: "Bob Patel",
-        primary_email: "bob@vedam.org",
         avatar_url: null,
-        github_username: "bob-codes",
       },
     },
     current_pathway: {
@@ -126,9 +122,7 @@ const MOCK_DIAGNOSTICS: StaffDiagnosticItem[] = [
       profile: {
         id: "user-charlie",
         display_name: "Charlie Verma",
-        primary_email: "charlie@vedam.org",
         avatar_url: null,
-        github_username: "charlie-v",
       },
     },
     current_pathway: null,
@@ -160,9 +154,7 @@ const MOCK_DIAGNOSTICS: StaffDiagnosticItem[] = [
       profile: {
         id: "user-dina",
         display_name: "Dina Rao",
-        primary_email: "dina@vedam.org",
         avatar_url: null,
-        github_username: "dina-r",
       },
     },
     current_pathway: {
@@ -273,22 +265,13 @@ test("Test 2.6: Search query matches student name case-insensitively", () => {
   assert.strictEqual(matches[0].id, "00000000-0000-0000-0000-000000000001");
 });
 
-test("Test 2.7: Search query matches email address", () => {
-  const query = "bob@vedam.org";
+test("Test 2.7: Search query matches partial display name", () => {
+  const query = "patel";
   const matches = MOCK_DIAGNOSTICS.filter((d) =>
-    (d.member.profile?.primary_email || "").toLowerCase().includes(query),
+    (d.member.profile?.display_name || "").toLowerCase().includes(query),
   );
   assert.strictEqual(matches.length, 1);
   assert.strictEqual(matches[0].member.profile?.display_name, "Bob Patel");
-});
-
-test("Test 2.8: Search query matches GitHub username handle", () => {
-  const query = "dina-r";
-  const matches = MOCK_DIAGNOSTICS.filter((d) =>
-    (d.member.profile?.github_username || "").toLowerCase().includes(query),
-  );
-  assert.strictEqual(matches.length, 1);
-  assert.strictEqual(matches[0].member.profile?.display_name, "Dina Rao");
 });
 
 test("Test 2.9: Non-matching search query yields empty result", () => {
