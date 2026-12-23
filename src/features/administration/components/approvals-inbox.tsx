@@ -165,13 +165,13 @@ export function ApprovalsInbox({
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-6xl min-w-0 space-y-6">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Operational Approvals
-          </h1>
+          </h2>
           <p className="text-sm text-muted-foreground">
             Operational review desk for governance, financial, and policy
             exceptions under F38.
@@ -212,7 +212,7 @@ export function ApprovalsInbox({
       {/* Tabs and Filters Bar */}
       <div className="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-center">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-2">
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (

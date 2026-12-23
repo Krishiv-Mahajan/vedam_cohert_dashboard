@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState, EmptyState } from "@/components/shared";
-import {
-  StudentMissionsWorkspace,
-  getStudentMissionsIndex,
-} from "@/features/learning";
+import { StudentMissionsWorkspace } from "@/features/learning/components/student-missions-workspace";
+import { getStudentMissionsIndex } from "@/features/learning/queries/get-student-missions-index";
 
 export const metadata: Metadata = {
   title: "Curriculum Missions (F05 / F07) | Vedam School of Technology",
@@ -25,16 +22,11 @@ export default async function MissionsIndexPage({
   const resolvedParams = searchParams ? await searchParams : {};
   const includeDrafts = resolvedParams.preview === "draft";
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/missions");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (

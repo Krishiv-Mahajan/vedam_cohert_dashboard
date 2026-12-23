@@ -3,17 +3,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-// Direct query import keeps the dependency surface minimal across module boundaries.
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { IssueBankWorkspace } from "@/features/contributions/components/issue-bank-workspace";
 import {
-  IssueBankWorkspace,
   canAccessIssueBank,
   canClaimIssues,
-  deriveW05Permissions,
-  getCuratedIssues,
-} from "@/features/contributions";
+} from "@/features/contributions/types/access";
+import { deriveW05Permissions } from "@/features/contributions/types/issues";
+import { getCuratedIssues } from "@/features/contributions/queries/get-curated-issues";
 
 export const metadata: Metadata = {
   title: "Issue Bank (S08 / F11) | Vedam Cohort Dashboard",
@@ -22,16 +20,11 @@ export const metadata: Metadata = {
 };
 
 export default async function LearnerIssueBankPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/issues");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

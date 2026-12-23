@@ -3,11 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GitBranch } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-// Direct query import keeps the dependency surface minimal across module boundaries.
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { ErrorState } from "@/components/shared";
-import { RepositoryGovernanceWorkspace } from "@/features/contributions";
+import { RepositoryGovernanceWorkspace } from "@/features/contributions/components/repository-governance-workspace";
 import { resolveStaffGovernanceAccess } from "@/features/contributions/queries/resolve-governance-access";
 
 export const metadata: Metadata = {
@@ -28,16 +26,11 @@ export const metadata: Metadata = {
  * Module 07 (Anuruddha) and is intentionally excluded here.
  */
 export default async function StaffRepositoryGovernancePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/repositories");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (

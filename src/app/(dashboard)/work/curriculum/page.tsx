@@ -1,8 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState } from "@/components/shared";
 import { getCurriculumEditorData } from "@/features/learning/queries/get-curriculum-editor-data";
 import { CurriculumEditorWorkspace } from "@/features/learning/components/curriculum-editor-workspace";
@@ -14,18 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default async function CurriculumEditorPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/curriculum");
   }
-
-  // 1. RBAC authorization check (CUR, TRL, GOV, SYS)
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { authResult } = identity;
   const activeRoles = authResult.activeRoles || [];
   const isGlobalAdmin = activeRoles.some(
     (r) =>

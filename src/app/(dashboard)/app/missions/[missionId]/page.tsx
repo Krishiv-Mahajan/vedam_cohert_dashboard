@@ -1,11 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import {
-  getStudentMissionDetail,
-  MissionDetailWorkspace,
-} from "@/features/learning";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getStudentMissionDetail } from "@/features/learning/queries/get-student-mission-detail";
+import { MissionDetailWorkspace } from "@/features/learning/components/mission-detail-workspace";
 import { EmptyState } from "@/components/shared";
 
 interface MissionPageProps {
@@ -23,15 +21,11 @@ export const metadata: Metadata = {
 
 export default async function MissionPage({ params }: MissionPageProps) {
   const { missionId } = await params;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect(`/login?returnTo=/app/missions/${missionId}`);
   }
+  const { user, supabase } = identity;
 
   const { data, error } = await getStudentMissionDetail(
     supabase,

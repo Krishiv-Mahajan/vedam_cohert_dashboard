@@ -3,12 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import {
-  getStudentOnboarding,
-  OnboardingChecklist,
-  DiagnosticPracticalCard,
-} from "@/features/identity";
-import { canAccessOnboarding } from "@/features/administration";
+import { getStudentOnboarding } from "@/features/identity/queries/get-student-onboarding";
+import { OnboardingChecklist } from "@/features/identity/components/onboarding-checklist";
+import { DiagnosticPracticalCard } from "@/features/identity/components/diagnostic-practical-card";
+import { canAccessOnboarding } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title:

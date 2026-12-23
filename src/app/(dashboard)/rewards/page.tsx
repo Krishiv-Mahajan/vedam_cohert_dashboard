@@ -4,17 +4,14 @@ import { procurementScope } from "@/features/rewards/procurement/access";
 import { canOperateFulfillment } from "@/features/rewards/utils/fulfillment";
 import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  RewardsHub,
-  getPublishedBenefits,
-  getFutureBenefitsAdmin,
-  getBenefitTerms,
-  getMemberBenefitReservations,
-  getMemberWallet,
-} from "@/features/rewards";
-import { canAccessRewards } from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { RewardsHub } from "@/features/rewards/components/rewards-hub";
+import { getPublishedBenefits } from "@/features/rewards/queries/get-published-benefits";
+import { getFutureBenefitsAdmin } from "@/features/rewards/queries/get-future-benefits-admin";
+import { getBenefitTerms } from "@/features/rewards/queries/get-benefit-terms";
+import { getMemberBenefitReservations } from "@/features/rewards/queries/get-member-benefit-reservations";
+import { getMemberWallet } from "@/features/rewards/queries/get-member-wallet";
+import { canAccessRewards } from "@/features/administration/utils/admin-authorization";
 
 export const metadata = {
   title: "Future Benefits & Rewards | Vedam Cohort",
@@ -23,18 +20,12 @@ export const metadata = {
 };
 
 export default async function RewardsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { user, authResult: auth } = identity;
 
-  // Check user authorization and staff roles
-  const auth = await getUserAuthorization(supabase, user.id);
   if (!canAccessRewards(auth)) {
     redirect("/access-denied");
   }

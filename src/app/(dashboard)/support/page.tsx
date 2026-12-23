@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  getStudentSupportCases,
-  StudentSupportPortal,
-} from "@/features/mentorship";
+import { getStudentSupportCases } from "@/features/mentorship/queries/get-student-support-cases";
+import { StudentSupportPortal } from "@/features/mentorship/components/student-support-portal";
 
 export const metadata: Metadata = {
   title: "Confidential Support (X03 / F10) | Vedam Cohort Dashboard",
@@ -16,16 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentSupportPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/support");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

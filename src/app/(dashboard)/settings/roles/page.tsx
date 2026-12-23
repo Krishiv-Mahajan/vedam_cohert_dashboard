@@ -1,19 +1,18 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getActiveRoleGrants } from "@/features/administration/queries/get-active-role-grants";
+import { getPendingRoleGrants } from "@/features/administration/queries/get-pending-role-grants";
+import { getRoleGrantHistory } from "@/features/administration/queries/get-role-grant-history";
+import { RoleGrantsInbox } from "@/features/administration/components/role-grants-inbox";
 import {
-  getActiveRoleGrants,
-  getPendingRoleGrants,
-  getRoleGrantHistory,
-  RoleGrantsInbox,
   APP_ROLES,
   GRANT_SCOPE_TYPES,
-  canAccessRolesAdmin,
   type AppRole,
   type GrantScopeType,
-} from "@/features/administration";
+} from "@/features/administration/types/roles";
+import { canAccessRolesAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title: "Role & Access Management (F31) | Vedam School of Technology",
@@ -34,18 +33,12 @@ interface RolesPageProps {
 export default async function SettingsRolesPage({
   searchParams,
 }: RolesPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { user, authResult } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessRolesAdmin(authResult)) {
     redirect("/access-denied");
   }

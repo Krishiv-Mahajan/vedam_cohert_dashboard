@@ -1,12 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  canAccessProgrammeHealth,
-  getProgrammeHealth,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { canAccessProgrammeHealth } from "@/features/administration/utils/admin-authorization";
+import { getProgrammeHealth } from "@/features/administration/queries/get-programme-health";
 import { getAuthorizedReportingFilterOptions } from "@/features/administration/queries/get-reporting-filter-options";
 import { ProgrammeHealthView } from "@/features/administration/components/programme-health-view";
 import { ErrorState, EmptyState } from "@/components/shared";
@@ -29,20 +26,12 @@ interface ReportingPageProps {
 export default async function ProgrammeHealthPage({
   searchParams,
 }: ReportingPageProps) {
-  const supabase = await createClient();
-
-  // 1. Server-Side Authentication Verification
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/reporting");
   }
+  const { authResult } = identity;
 
-  // 2. Server-Side Authorization Verification (Capability-based + Scope)
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessProgrammeHealth(authResult)) {
     redirect("/access-denied");
   }

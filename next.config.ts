@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    optimizePackageImports: [
+      "@supabase/supabase-js",
+      "@supabase/ssr",
+      "radix-ui",
+      "zod",
+      "@vercel/speed-insights",
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

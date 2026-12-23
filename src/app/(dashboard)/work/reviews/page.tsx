@@ -1,16 +1,13 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   canAccessMentor,
   canAccessCohortLead,
-} from "@/features/administration";
-import {
-  getMentorReviewQueue,
-  MentorReviewWorkspace,
-} from "@/features/learning";
+} from "@/features/administration/utils/admin-authorization";
+import { getMentorReviewQueue } from "@/features/learning/queries/get-mentor-review-queue";
+import { MentorReviewWorkspace } from "@/features/learning/components/mentor-review-workspace";
 import { AccessDeniedState } from "@/components/shared";
 
 export const metadata: Metadata = {
@@ -20,18 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default async function MentorReviewsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/reviews");
   }
-
-  // Enforce server-side authorization check (MEN, TRL, CUR, GOV, SYS)
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { authResult, supabase } = identity;
   const isAuthorized =
     authResult.isAuthorized &&
     authResult.isStaff &&

@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getUserAuthorization,
-  determineCallbackRedirect,
-} from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { determineCallbackRedirect } from "@/features/identity/utils/redirect";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);

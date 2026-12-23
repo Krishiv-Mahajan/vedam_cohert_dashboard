@@ -5,13 +5,10 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { createClient } from "@/lib/supabase/server";
-import {
-  getApprovalRequestDetail,
-  ApprovalRequestDetailView,
-  isAuthorizedForApprovals,
-} from "@/features/administration";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getApprovalRequestDetail } from "@/features/administration/queries/get-approval-request-detail";
+import { ApprovalRequestDetailView } from "@/features/administration/components/approval-request-detail";
+import { isAuthorizedForApprovals } from "@/features/administration/utils/approvals-authorization";
 
 interface ApprovalDetailPageProps {
   params: Promise<{
@@ -41,17 +38,12 @@ export async function generateMetadata({
 export default async function ApprovalDetailPage({
   params,
 }: ApprovalDetailPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!isAuthorizedForApprovals(authResult)) {
     redirect("/access-denied");
   }
