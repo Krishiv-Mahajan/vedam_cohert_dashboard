@@ -8,9 +8,11 @@ import { getUserAuthorization } from "@/features/identity/queries/get-user-autho
 import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
 import {
   ContributionList,
+  RecordedPullRequestList,
   canAccessMyContributions,
   getMyClaims,
 } from "@/features/contributions";
+import { getMyRecordedPullRequests } from "@/features/contributions/queries/get-my-recorded-pull-requests";
 import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-claim-decisions";
 import { AppealDecisionCard } from "@/features/contributions/components/appeal-decision-card";
 
@@ -54,7 +56,11 @@ export default async function MyContributionsPage() {
     );
   }
 
-  const { claims, error } = await getMyClaims(user.id);
+  const [{ claims, error }, { pullRequests, error: pullRequestsError }] =
+    await Promise.all([
+      getMyClaims(user.id),
+      getMyRecordedPullRequests(user.id),
+    ]);
   const { decisions } = await getMyClaimDecisions();
 
   return (
@@ -87,12 +93,44 @@ export default async function MyContributionsPage() {
       ) : claims.length === 0 ? (
         <EmptyState
           icon={GitPullRequest}
-          title="No contributions recorded yet"
-          description="When you record a merged pull request against a curated issue, it appears here with its verification status."
+          title="No claims filed yet"
+          description={
+            pullRequests.length > 0
+              ? "Your recorded pull requests are listed below. Filing a claim on one starts verification."
+              : "When you record a pull request, it appears here and below with its verification status."
+          }
         />
       ) : (
         <ContributionList claims={claims} />
       )}
+
+      <section className="mt-10">
+        <h2 className="font-heading text-lg font-semibold text-foreground">
+          Recorded pull requests
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+          Every pull request recorded against your linked GitHub account,
+          whether or not you have filed a claim for it. A claim is what starts
+          verification.
+        </p>
+
+        <div className="mt-4">
+          {pullRequestsError ? (
+            <ErrorState
+              title="Unable to load your recorded pull requests"
+              message={pullRequestsError}
+            />
+          ) : pullRequests.length === 0 ? (
+            <EmptyState
+              icon={GitPullRequest}
+              title="No pull requests recorded yet"
+              description="Record a merged pull request from the issue bank, and it appears here even before you file a claim."
+            />
+          ) : (
+            <RecordedPullRequestList pullRequests={pullRequests} />
+          )}
+        </div>
+      </section>
 
       <p className="mt-8 text-sm text-muted-foreground">
         Awards for these claims, with your share and any correction history, are
