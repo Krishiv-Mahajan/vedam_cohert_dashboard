@@ -3,13 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getAuditEvents,
-  AuditInbox,
-  canAccessAuditAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAuditEvents } from "@/features/administration/queries/get-audit-events";
+import { AuditInbox } from "@/features/administration/components/audit-inbox";
+import { canAccessAuditAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title: "Audit Trail & Provenance (F34 / A07) | Vedam School of Technology",
@@ -34,18 +31,12 @@ export default async function SettingsAuditPage({
   searchParams,
 }: SettingsAuditPageProps) {
   const resolvedParams = await searchParams;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult, supabase } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessAuditAdmin(authResult)) {
     redirect("/access-denied");
   }

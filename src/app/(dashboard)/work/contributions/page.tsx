@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 import { getVerificationQueue } from "@/features/contributions/queries/get-verification-queue";
 import {
@@ -35,16 +34,11 @@ const BUCKET_ORDER: QueueBucket[] = [
  * use, and every read below runs under row level security.
  */
 export default async function VerificationQueuePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/contributions");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

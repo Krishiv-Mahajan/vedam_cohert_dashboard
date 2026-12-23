@@ -1,14 +1,11 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canManagePlacements } from "@/features/administration/utils/admin-authorization";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  WorkPlacementsWorkspace,
-  getWorkPlacementsDesk,
-} from "@/features/mentorship";
+import { WorkPlacementsWorkspace } from "@/features/mentorship/components/work-placements-workspace";
+import { getWorkPlacementsDesk } from "@/features/mentorship/queries/get-work-placements-desk";
 
 export const metadata: Metadata = {
   title: "Track & Pod Placement Manager (W02 / F08) | Vedam Cohort Dashboard",
@@ -33,20 +30,14 @@ export default async function PlacementsManagerPage({
   searchParams,
 }: PlacementsPageProps) {
   const { cohortId } = await searchParams;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     const returnTo = cohortId
       ? `/work/placements?cohortId=${encodeURIComponent(cohortId)}`
       : "/work/placements";
     redirect(`/login?returnTo=${encodeURIComponent(returnTo)}`);
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

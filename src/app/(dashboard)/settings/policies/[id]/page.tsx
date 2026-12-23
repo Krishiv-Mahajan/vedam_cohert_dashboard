@@ -4,19 +4,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getPolicies,
-  getPolicyVersions,
-  getPolicyVersionDetail,
-  getPolicyDecisions,
-  PolicyDetailView,
-  canAccessPoliciesAdmin,
-  type PolicyItem,
-  type PolicyVersionItem,
-  type PolicyVersionDetail,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getPolicies } from "@/features/administration/queries/get-policies";
+import { getPolicyVersions } from "@/features/administration/queries/get-policy-versions";
+import { getPolicyVersionDetail } from "@/features/administration/queries/get-policy-version-detail";
+import { getPolicyDecisions } from "@/features/administration/queries/get-policy-decisions";
+import { PolicyDetailView } from "@/features/administration/components/policy-detail-view";
+import { canAccessPoliciesAdmin } from "@/features/administration/utils/admin-authorization";
+import type {
+  PolicyItem,
+  PolicyVersionItem,
+  PolicyVersionDetail,
+} from "@/features/administration/types/policies";
 
 interface PolicyDetailPageProps {
   params: Promise<{
@@ -50,22 +49,16 @@ export default async function PolicyDetailPage({
   params,
   searchParams,
 }: PolicyDetailPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { user, authResult } = identity;
 
   const { id } = await params;
   const resolvedSearchParams = await searchParams;
   const requestedVersionId = resolvedSearchParams.version;
 
-  // 1. Evaluate user authorization
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessPoliciesAdmin(authResult)) {
     redirect("/access-denied");
   }

@@ -4,10 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import { canAccessMyContributions } from "@/features/contributions";
+import { canAccessMyContributions } from "@/features/contributions/types/access";
 import { RecordPullRequestForm } from "@/features/contributions/components/record-pull-request-form";
 
 export const metadata: Metadata = {
@@ -17,16 +16,11 @@ export const metadata: Metadata = {
 };
 
 export default async function RecordPullRequestPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/contributions/pull-requests");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

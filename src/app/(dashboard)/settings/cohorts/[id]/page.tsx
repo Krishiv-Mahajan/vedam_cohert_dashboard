@@ -1,23 +1,22 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
-  getUserAuthorization,
   getAdmissionsApplications,
   canAccessAdmissionsReview,
+} from "@/features/identity/queries/get-admissions-applications";
+import {
   getCohortDiagnostics,
   canAccessDiagnosticsReview,
-} from "@/features/identity";
-import {
-  getCohortDetail,
-  getCohortSchedule,
-  getCohortMembers,
-  getTrackPlacementsDesk,
-  canAccessPlacementDesk,
-  CohortDetailView,
-  canAccessCohortAdmin,
-} from "@/features/administration";
+} from "@/features/identity/queries/get-cohort-diagnostics";
+import { getCohortDetail } from "@/features/administration/queries/get-cohort-detail";
+import { getCohortSchedule } from "@/features/administration/queries/get-cohort-schedule";
+import { getCohortMembers } from "@/features/administration/queries/get-cohort-members";
+import { getTrackPlacementsDesk } from "@/features/administration/queries/get-track-placements-desk";
+import { canAccessPlacementDesk } from "@/features/administration/types/placements";
+import { CohortDetailView } from "@/features/administration/components/cohort-detail-view";
+import { canAccessCohortAdmin } from "@/features/administration/utils/admin-authorization";
 
 interface CohortPageProps {
   params: Promise<{
@@ -50,21 +49,15 @@ export default async function SettingsCohortDetailPage({
   params,
   searchParams,
 }: CohortPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { user, authResult, supabase } = identity;
 
   const { id } = await params;
   const queryParams = searchParams ? await searchParams : {};
 
-  // 1. Enforce server-side cohort admin role & scope boundaries
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessCohortAdmin(authResult, id)) {
     redirect("/access-denied");
   }

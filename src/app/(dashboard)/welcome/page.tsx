@@ -21,7 +21,7 @@ import {
   Award,
 } from "lucide-react";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import { getStudentOnboarding } from "@/features/identity";
+import { getStudentOnboarding } from "@/features/identity/queries/get-student-onboarding";
 import { resolveNavigation } from "@/components/layout";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";

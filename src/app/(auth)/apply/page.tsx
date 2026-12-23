@@ -3,15 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getActiveCohorts,
-  getApplicantApplication,
-  ApplicationForm,
-  ApplicationStatusCard,
-  ApplicantSignInButton,
-  getApplicationRosterEntry,
-  SignOutButton,
-} from "@/features/identity";
+import { getActiveCohorts } from "@/features/identity/queries/get-active-cohorts";
+import { getApplicantApplication } from "@/features/identity/queries/get-applicant-application";
+import { ApplicationForm } from "@/features/identity/components/application-form";
+import { ApplicationStatusCard } from "@/features/identity/components/application-status-card";
+import { ApplicantSignInButton } from "@/features/identity/components/applicant-sign-in-button";
+import { getApplicationRosterEntry } from "@/features/identity/queries/get-application-roster-entry";
+import { SignOutButton } from "@/features/identity/components/sign-out-button";
 
 export const metadata: Metadata = {
   title: "Apply to Vedam Cohort | Vedam School of Technology",

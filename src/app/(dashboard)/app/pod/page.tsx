@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  getStudentPodWorkspace,
-  StudentPodWorkspace,
-} from "@/features/mentorship";
+import { getStudentPodWorkspace } from "@/features/mentorship/queries/get-student-pod-workspace";
+import { StudentPodWorkspace } from "@/features/mentorship/components/student-pod-workspace";
 
 export const metadata: Metadata = {
   title: "My Pod & Blocker Tracker (S07 / F09) | Vedam Cohort Dashboard",
@@ -16,16 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentPodPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/pod");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

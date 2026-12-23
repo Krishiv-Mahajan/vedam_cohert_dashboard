@@ -1,17 +1,17 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getPendingApprovals } from "@/features/administration/queries/get-pending-approvals";
+import { getMySubmittedRequests } from "@/features/administration/queries/get-my-submitted-requests";
+import { getApprovalHistory } from "@/features/administration/queries/get-approval-history";
+import { ApprovalsInbox } from "@/features/administration/components/approvals-inbox";
 import {
-  getPendingApprovals,
-  getMySubmittedRequests,
-  getApprovalHistory,
-  ApprovalsInbox,
   VALID_STATUSES,
-  isAuthorizedForApprovals,
-} from "@/features/administration";
-import type { ApprovalKind, ApprovalStatus } from "@/features/administration";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+  type ApprovalKind,
+  type ApprovalStatus,
+} from "@/features/administration/types/approvals";
+import { isAuthorizedForApprovals } from "@/features/administration/utils/approvals-authorization";
 
 export const metadata: Metadata = {
   title: "Operational Approvals (F38) | Vedam School of Technology",
@@ -41,17 +41,12 @@ interface ApprovalsPageProps {
 export default async function ApprovalsPage({
   searchParams,
 }: ApprovalsPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!isAuthorizedForApprovals(authResult)) {
     redirect("/access-denied");
   }

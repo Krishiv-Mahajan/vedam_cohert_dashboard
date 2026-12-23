@@ -1,8 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canAccessContentPublishing } from "@/features/administration/utils/admin-authorization";
 import { AccessDeniedState } from "@/components/shared";
 import { getContentPublishingData } from "@/features/public-content/content-publishing-queries";
@@ -15,19 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function ContentPublishingPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/admin/content");
   }
-
-  // 1. Strict Server-Side Authorization Check (IA02 / F28)
-  // Accessible to Community Publisher (community_publisher), Governance, or Platform Admin
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { authResult } = identity;
   const isAuthorized =
     authResult.isAuthorized && canAccessContentPublishing(authResult);
 

@@ -1,18 +1,17 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getPolicies } from "@/features/administration/queries/get-policies";
+import { getActivePolicyVersions } from "@/features/administration/queries/get-active-policy-versions";
+import { getPolicyVersions } from "@/features/administration/queries/get-policy-versions";
+import { getPolicyDecisions } from "@/features/administration/queries/get-policy-decisions";
+import { PoliciesInbox } from "@/features/administration/components/policies-inbox";
 import {
-  getPolicies,
-  getActivePolicyVersions,
-  getPolicyVersions,
-  getPolicyDecisions,
-  PoliciesInbox,
   POLICY_VERSION_STATUSES,
-  canAccessPoliciesAdmin,
   type PolicyVersionStatus,
-} from "@/features/administration";
+} from "@/features/administration/types/policies";
+import { canAccessPoliciesAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title: "Policy Management (F32) | Vedam School of Technology",
@@ -32,18 +31,12 @@ interface PoliciesPageProps {
 export default async function SettingsPoliciesPage({
   searchParams,
 }: PoliciesPageProps) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  // 1. Evaluate user authorization & governance role
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessPoliciesAdmin(authResult)) {
     redirect("/access-denied");
   }
