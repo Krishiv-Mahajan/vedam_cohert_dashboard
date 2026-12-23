@@ -65,8 +65,8 @@ async function callerOrNull() {
 }
 
 function refreshClaim(claimId: string) {
-  revalidatePath("/work/verification");
-  revalidatePath(`/work/verification/${claimId}`);
+  revalidatePath("/work/contributions");
+  revalidatePath(`/work/contributions/${claimId}`);
 }
 
 /**

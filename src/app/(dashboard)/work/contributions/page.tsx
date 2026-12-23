@@ -13,7 +13,7 @@ import {
 } from "@/features/contributions/types/verification";
 
 export const metadata: Metadata = {
-  title: "Contribution Verification (W05 / F13) | Vedam Cohort Dashboard",
+  title: "Verification queue (W06 / F13) | Vedam Cohort Dashboard",
   description:
     "Verify contribution claims: evidence checks, reviewer assignment and the review queue.",
 };
@@ -28,7 +28,7 @@ const BUCKET_ORDER: QueueBucket[] = [
 ];
 
 /**
- * Staff contribution verification queue (F13 / W05).
+ * Staff contribution verification queue (F13 / W06).
  *
  * Security: the /work/* prefix grants nothing. The page requires an active
  * verification_lead or governance grant, the same pair the claim row policies
@@ -41,7 +41,7 @@ export default async function VerificationQueuePage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?returnTo=/work/verification");
+    redirect("/login?returnTo=/work/contributions");
   }
 
   const auth = await getUserAuthorization(supabase, user.id);
@@ -86,7 +86,7 @@ export default async function VerificationQueuePage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Verification (W05 · F13)
+            Verification queue (W06 · F13)
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Contribution verification
@@ -131,7 +131,7 @@ export default async function VerificationQueuePage() {
                 {group.items.map((item) => (
                   <li key={item.claimId} className="px-4 py-3">
                     <Link
-                      href={`/work/verification/${item.claimId}`}
+                      href={`/work/contributions/${item.claimId}`}
                       className="flex flex-wrap items-baseline justify-between gap-2 hover:underline"
                     >
                       <span className="text-sm font-medium text-foreground">

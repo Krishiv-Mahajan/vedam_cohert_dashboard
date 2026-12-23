@@ -9,13 +9,17 @@ import { ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
 import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
+import { getClaimAward } from "@/features/contributions/queries/get-claim-award";
+import { IssueAwardForm } from "@/features/contributions/components/issue-award-form";
+import { CorrectAwardForm } from "@/features/contributions/components/correct-award-form";
 
 export const metadata: Metadata = {
-  title: "Claim verification (W05 / F13) | Vedam Cohort Dashboard",
+  title:
+    "Scoring and award case (W07 / F13 · F14 · F15) | Vedam Cohort Dashboard",
 };
 
 /**
- * One claim under verification (F13 / W05).
+ * One claim under verification and its award (F13 / F14 / F15, page W07).
  *
  * Security: verification_lead or governance for the claim's cohort, decided by
  * the row policies; a claim outside that scope reads as missing.
@@ -32,7 +36,7 @@ export default async function VerificationClaimPage({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/login?returnTo=/work/verification/${claimId}`);
+    redirect(`/login?returnTo=/work/contributions/${claimId}`);
   }
 
   const auth = await getUserAuthorization(supabase, user.id);
@@ -59,6 +63,8 @@ export default async function VerificationClaimPage({
 
   const result = await getVerificationClaim(claimId);
 
+  const { award } = result.ok ? await getClaimAward(claimId) : { award: null };
+
   if (!result.ok) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -81,7 +87,7 @@ export default async function VerificationClaimPage({
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <Link
-        href="/work/verification"
+        href="/work/contributions"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -181,6 +187,51 @@ export default async function VerificationClaimPage({
           </ul>
         </section>
       )}
+
+      <section className="mt-4 rounded-xl border border-border p-4">
+        <h2 className="text-sm font-semibold text-foreground">
+          {award ? "Correct the award" : "Finalise the award"}
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {award
+            ? "A correction appends a linked reversal and re-credits at the tier you choose. Nothing already posted is edited."
+            : "Approving issues one award for this pull request and splits it across the verified authors; declining records a decision the member can appeal."}
+        </p>
+
+        {award ? (
+          <div className="mt-4 space-y-4">
+            <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
+              <p className="font-semibold text-foreground">
+                Award · {award.tier}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                {award.totalXp} XP and {award.totalVc} VC across{" "}
+                {award.shares.length}{" "}
+                {award.shares.length === 1 ? "author" : "authors"} · issued{" "}
+                {new Date(award.issuedAt).toLocaleDateString()}
+              </p>
+              {award.corrections.length > 0 && (
+                <ul className="mt-2 space-y-1 text-muted-foreground">
+                  {award.corrections.map((correction) => (
+                    <li key={correction.id}>
+                      {correction.reason} ·{" "}
+                      {new Date(correction.createdAt).toLocaleDateString()}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <CorrectAwardForm
+              awardId={award.awardId}
+              currentTier={award.tier}
+            />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <IssueAwardForm claimId={claimId} />
+          </div>
+        )}
+      </section>
     </main>
   );
 }
