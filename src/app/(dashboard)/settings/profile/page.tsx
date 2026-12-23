@@ -22,7 +22,68 @@ export const metadata: Metadata = {
     "Manage your member profile, notification preferences, linked identities, and active sessions.",
 };
 
-export default async function ProfileSettingsPage() {
+const GITHUB_NOTICES: Record<
+  string,
+  { tone: "success" | "warning" | "error"; message: string }
+> = {
+  connected: {
+    tone: "success",
+    message:
+      "GitHub connected. Your pull requests can now be attributed to you.",
+  },
+  already_linked: {
+    tone: "warning",
+    message: "A GitHub account is already linked to your profile.",
+  },
+  pending_approval: {
+    tone: "warning",
+    message:
+      "GitHub sign-in worked, but account linking is still waiting on governance approval (decision D08). Nothing was saved; try again once it is approved.",
+  },
+  duplicate: {
+    tone: "error",
+    message:
+      "That GitHub account is already linked to another member record. Contact the programme team if that is wrong.",
+  },
+  denied: {
+    tone: "warning",
+    message: "GitHub sign-in was cancelled, so nothing was linked.",
+  },
+  state_mismatch: {
+    tone: "error",
+    message:
+      "That sign-in attempt did not come from this browser session. Start again from this page.",
+  },
+  not_configured: {
+    tone: "warning",
+    message:
+      "GitHub sign-in is not configured on this deployment yet. Nothing was linked.",
+  },
+  exchange_failed: {
+    tone: "error",
+    message:
+      "GitHub did not accept the sign-in just now. Try again in a moment.",
+  },
+  identity_failed: {
+    tone: "error",
+    message:
+      "GitHub did not tell us which account signed in. Try again in a moment.",
+  },
+  failed: {
+    tone: "error",
+    message: "Could not link your GitHub account. Try again in a moment.",
+  },
+};
+
+interface ProfileSettingsPageProps {
+  searchParams: Promise<{ github?: string }>;
+}
+
+export default async function ProfileSettingsPage({
+  searchParams,
+}: ProfileSettingsPageProps) {
+  const { github } = await searchParams;
+  const githubNotice = github ? GITHUB_NOTICES[github] : undefined;
   const supabase = await createClient();
 
   const {
@@ -73,6 +134,21 @@ export default async function ProfileSettingsPage() {
             technical infrastructure.
           </p>
         </div>
+
+        {githubNotice && (
+          <div
+            role="status"
+            className={
+              githubNotice.tone === "success"
+                ? "mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800"
+                : githubNotice.tone === "warning"
+                  ? "mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800"
+                  : "mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800"
+            }
+          >
+            {githubNotice.message}
+          </div>
+        )}
 
         {/* Global query errors if any */}
         {(profileError || identityError) && (

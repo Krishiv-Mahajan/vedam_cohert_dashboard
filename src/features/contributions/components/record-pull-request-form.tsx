@@ -1,0 +1,130 @@
+"use client";
+
+import React, { useState } from "react";
+
+interface IngestResponse {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  htmlUrl?: string;
+  number?: number;
+  title?: string;
+  state?: string;
+  linkedIssue?: { number: number; title: string } | null;
+}
+
+/**
+ * Records one pull request against the signed-in member's contributions.
+ *
+ * The form only carries a URL: everything that decides whether the PR counts is
+ * the server's job, and every failure comes back as a sentence to show as it is.
+ */
+export function RecordPullRequestForm() {
+  const [url, setUrl] = useState("");
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<IngestResponse | null>(null);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setResult(null);
+
+    try {
+      const response = await fetch("/api/integrations/github/pull-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+
+      const payload = (await response
+        .json()
+        .catch(() => null)) as IngestResponse | null;
+
+      setResult(
+        payload ?? {
+          ok: false,
+          message: "Could not record that pull request. Try again in a moment.",
+        },
+      );
+    } catch {
+      setResult({
+        ok: false,
+        message: "Could not reach the server. Try again in a moment.",
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <h2 className="font-heading text-base font-semibold text-foreground">
+        Record a pull request
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Paste the URL of a merged pull request you authored. It is checked
+        against GitHub, then tracked here until a reviewer verifies it.
+      </p>
+
+      <form
+        onSubmit={handleSubmit}
+        className="mt-4 flex flex-col gap-3 sm:flex-row"
+      >
+        <label htmlFor="pull-request-url" className="sr-only">
+          GitHub pull request URL
+        </label>
+        <input
+          id="pull-request-url"
+          name="url"
+          type="url"
+          required
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          placeholder="https://github.com/owner/repo/pull/123"
+          className="min-w-0 flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={pending || url.trim().length === 0}
+          className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pending ? "Recording..." : "Record pull request"}
+        </button>
+      </form>
+
+      {result && (
+        <div
+          role="status"
+          className={
+            result.ok
+              ? "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
+              : "mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+          }
+        >
+          {result.ok ? (
+            <p>
+              Recorded pull request #{result.number}
+              {result.title ? `: ${result.title}` : ""}
+              {result.state ? ` (${result.state})` : ""}.
+              {result.linkedIssue
+                ? ` Linked to issue #${result.linkedIssue.number}.`
+                : ""}{" "}
+              {result.htmlUrl && (
+                <a
+                  href={result.htmlUrl}
+                  className="font-semibold underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open on GitHub
+                </a>
+              )}
+            </p>
+          ) : (
+            <p>{result.message ?? "Could not record that pull request."}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
