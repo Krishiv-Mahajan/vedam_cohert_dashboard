@@ -230,9 +230,14 @@ export async function getAlumniStatus(
         effective_to: string | null;
       }>) || [];
 
-    const activeVersion = versions
-      .filter((v) => v.status === "approved" || v.status === "superseded")
-      .sort((a, b) => b.version_number - a.version_number)[0];
+    const nowIso = new Date().toISOString();
+    const activeVersion =
+      versions
+        .filter((v) => v.status === "approved" && v.effective_from <= nowIso)
+        .sort((a, b) => b.version_number - a.version_number)[0] ??
+      versions
+        .filter((v) => v.status === "superseded" && v.effective_from <= nowIso)
+        .sort((a, b) => b.version_number - a.version_number)[0];
 
     if (activeVersion) {
       const cfg = activeVersion.config || {};
@@ -318,16 +323,19 @@ export async function getAlumniStatus(
     };
   }
 
-  // 6. Check if user holds a pod_mentor role
+  // 6. Check if user holds a currently valid, active pod mentor role grant
+  const grantNow = new Date().toISOString();
   const { data: mentorGrants } = await supabase
     .from("role_grants")
-    .select("id")
+    .select("id, valid_from, valid_until")
     .eq("user_id", userId)
     .eq("role", "mentor")
     .eq("status", "active")
-    .limit(1);
+    .lte("valid_from", grantNow);
 
-  const hasMentorRole = (mentorGrants?.length ?? 0) > 0;
+  const hasMentorRole = (mentorGrants || []).some(
+    (grant) => !grant.valid_until || grant.valid_until > grantNow,
+  );
 
   return {
     isGraduated,

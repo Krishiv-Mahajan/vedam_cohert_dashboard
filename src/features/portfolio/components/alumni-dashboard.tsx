@@ -220,13 +220,25 @@ export function AlumniDashboard({
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-foreground">
-              {publishedTerms?.redemptionWindowDays ?? 90}
-            </span>
-            <span className="text-xs font-semibold text-amber-600">Days</span>
+            {publishedTerms ? (
+              <>
+                <span className="text-2xl font-black text-foreground">
+                  {publishedTerms.redemptionWindowDays}
+                </span>
+                <span className="text-xs font-semibold text-amber-600">
+                  Days
+                </span>
+              </>
+            ) : (
+              <span className="text-sm font-bold text-amber-800">
+                Pending D12
+              </span>
+            )}
           </div>
           <p className="text-2xs mt-1 text-muted-foreground">
-            Published term under approved graduate policy
+            {publishedTerms
+              ? "Published term under approved graduate policy"
+              : "Awaiting approved graduate_terms policy version"}
           </p>
         </div>
       </div>
@@ -344,25 +356,27 @@ export function AlumniDashboard({
             <h3 className="text-xs font-bold text-foreground">
               Continuing Community Privileges
             </h3>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {(
-                publishedTerms?.benefits || [
-                  "community_access",
-                  "alumni_directory",
-                  "library_archive",
-                ]
-              ).map((benefit) => (
-                <div
-                  key={benefit}
-                  className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/70 p-3 text-xs"
-                >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <span className="font-semibold text-foreground capitalize">
-                    {benefit.replace(/_/g, " ")}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {publishedTerms ? (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {publishedTerms.benefits.map((benefit) => (
+                  <div
+                    key={benefit}
+                    className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/70 p-3 text-xs"
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span className="font-semibold text-foreground capitalize">
+                      {benefit.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900">
+                Graduate and early-exit benefit terms are awaiting an approved{" "}
+                <code className="font-mono">graduate_terms</code> policy version
+                (D12). Unconfirmed sponsored benefits remain disabled.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -475,8 +489,83 @@ export function AlumniDashboard({
         </div>
       </div>
 
-      {/* Section 5: Historic Portfolio & Ledger Links */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Section 5: Cross-Module Records, Portfolio & Ledger Links */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href="/app/portfolio"
+          className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
+        >
+          <div>
+            <h4 className="text-xs font-bold text-foreground group-hover:text-purple-900">
+              Historic Portfolio &amp; Consent
+            </h4>
+            <p className="text-2xs mt-0.5 text-muted-foreground">
+              Manage preserved evidence and item-level publication consent.
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+        </Link>
+
+        <Link
+          href="/app/assessments"
+          className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
+        >
+          <div>
+            <h4 className="text-xs font-bold text-foreground group-hover:text-purple-900">
+              Assessments &amp; Graduation Record
+            </h4>
+            <p className="text-2xs mt-0.5 text-muted-foreground">
+              Review milestone history and signed graduation outcomes.
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+        </Link>
+
+        <Link
+          href="/rewards/wallet"
+          className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
+        >
+          <div>
+            <h4 className="text-xs font-bold text-foreground group-hover:text-purple-900">
+              Wallet, Lifetime XP &amp; VC Holds
+            </h4>
+            <p className="text-2xs mt-0.5 text-muted-foreground">
+              Inspect your append-only XP/VC ledger and active holds.
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+        </Link>
+
+        <Link
+          href="/rewards/reservations"
+          className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
+        >
+          <div>
+            <h4 className="text-xs font-bold text-foreground group-hover:text-purple-900">
+              Redemption &amp; Fulfillment History
+            </h4>
+            <p className="text-2xs mt-0.5 text-muted-foreground">
+              Track preserved reward reservations and benefit redemptions.
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+        </Link>
+
+        <Link
+          href="/rewards/catalogue"
+          className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
+        >
+          <div>
+            <h4 className="text-xs font-bold text-foreground group-hover:text-purple-900">
+              Confirmed Rewards &amp; Benefits
+            </h4>
+            <p className="text-2xs mt-0.5 text-muted-foreground">
+              Browse confirmed catalogue items and approved benefits.
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+        </Link>
+
         <Link
           href="/settings/profile"
           className="group flex items-center justify-between rounded-2xl border border-border bg-card p-5 shadow-card transition-all hover:border-purple-300 hover:shadow-xs"
@@ -490,7 +579,7 @@ export function AlumniDashboard({
               affiliation.
             </p>
           </div>
-          <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
         </Link>
 
         <Link
@@ -506,7 +595,7 @@ export function AlumniDashboard({
               boards.
             </p>
           </div>
-          <ExternalLink className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
+          <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-purple-600" />
         </Link>
       </div>
     </div>
