@@ -29,7 +29,7 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${request.title} | Operational Approvals (F38)`,
+    title: `${request.title} | Operational Approvals`,
     description:
       request.summary ?? "Review operational approval request details.",
   };

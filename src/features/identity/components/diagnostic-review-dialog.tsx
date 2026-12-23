@@ -555,7 +555,7 @@ export function DiagnosticReviewDialog({
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold tracking-wider text-purple-900 uppercase">
-                    Staff Diagnostic Assessment (W13)
+                    Staff Diagnostic Assessment
                   </h3>
                   <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700">
                     Cohort {cohortCode}

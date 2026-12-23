@@ -143,7 +143,7 @@ export default async function ApplyPage() {
             />
             <span className="text-border">|</span>
             <span className="text-xs font-semibold tracking-wide text-primary uppercase">
-              Admissions (P06)
+              Admissions
             </span>
           </div>
 

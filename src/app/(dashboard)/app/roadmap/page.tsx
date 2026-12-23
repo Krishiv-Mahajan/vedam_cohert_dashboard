@@ -8,7 +8,7 @@ import { getStudentRoadmap } from "@/features/learning/queries/get-student-roadm
 import { getLearningDiagnostics } from "@/features/learning/queries/get-learning-diagnostics";
 
 export const metadata: Metadata = {
-  title: "180-Day Curriculum Roadmap (S02 / F05) | Vedam Cohort",
+  title: "180-Day Curriculum Roadmap | Vedam Cohort",
   description:
     "Explore the complete 180-day software cohort timeline, 4 curriculum phases, scheduled workshop sessions, and primary track missions.",
 };

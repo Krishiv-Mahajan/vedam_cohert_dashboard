@@ -124,9 +124,7 @@ export function RoadmapWorkspace({
       <div className="space-y-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/60 p-5 shadow-2xs sm:p-6">
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900 sm:text-base">
           <ShieldCheck className="h-5 w-5 shrink-0 text-indigo-600" />
-          <span>
-            Curriculum Standards &amp; Learning Boundaries (F05 / SOP R05)
-          </span>
+          <span>Curriculum Standards &amp; Learning Boundaries</span>
         </div>
         <div className="space-y-2 text-sm leading-relaxed text-slate-700">
           <p>

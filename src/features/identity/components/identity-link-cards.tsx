@@ -24,9 +24,8 @@ export function IdentityLinkCards({
           Linked Accounts &amp; Identities
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Manage your verified external identities. Feature F02 connects your
-          institutional affiliation and open-source contributions to your cohort
-          record.
+          Manage your verified external identities to connect your institutional
+          affiliation and open-source contributions to your cohort record.
         </p>
       </div>
 

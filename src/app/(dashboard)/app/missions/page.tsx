@@ -7,7 +7,7 @@ import { StudentMissionsWorkspace } from "@/features/learning/components/student
 import { getStudentMissionsIndex } from "@/features/learning/queries/get-student-missions-index";
 
 export const metadata: Metadata = {
-  title: "Curriculum Missions (F05 / F07) | Vedam School of Technology",
+  title: "Curriculum Missions | Vedam School of Technology",
   description:
     "Follow daily learning missions, submit solution evidence, and track mentor evaluations.",
 };

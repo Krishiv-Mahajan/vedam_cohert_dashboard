@@ -140,8 +140,8 @@ export function AdmissionsDecisionDialog({
                 className="text-base font-bold text-foreground"
               >
                 {isActionable
-                  ? "Admissions Review & Decision (A02)"
-                  : "Application Record (A02)"}
+                  ? "Admissions Review & Decision"
+                  : "Application Record"}
               </h2>
               <p className="text-xs text-muted-foreground">
                 {application.cohort_code} · {application.cohort_name}

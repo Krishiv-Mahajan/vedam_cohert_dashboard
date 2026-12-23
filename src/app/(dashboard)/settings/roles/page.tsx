@@ -15,7 +15,7 @@ import {
 import { canAccessRolesAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Role & Access Management (F31) | Vedam School of Technology",
+  title: "Role & Access Management | Vedam School of Technology",
   description:
     "Review scoped staff role assignments, manage governance approvals, and revoke active grants.",
 };

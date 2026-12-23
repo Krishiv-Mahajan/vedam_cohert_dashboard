@@ -126,7 +126,7 @@ export function NotificationDispatchDesk({
           </div>
           <div>
             <h1 className="font-heading text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              Notification &amp; Announcement Dispatch (A05)
+              Notification &amp; Announcement Dispatch
             </h1>
             <p className="text-xs text-slate-500">
               Send targeted in-app announcements to enrolled learners, tracks,

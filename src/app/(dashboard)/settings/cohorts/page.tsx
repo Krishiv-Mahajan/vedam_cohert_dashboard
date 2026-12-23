@@ -7,7 +7,7 @@ import { CohortsInbox } from "@/features/administration/components/cohorts-inbox
 import { canAccessCohortAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Cohort Administration (F30 / A01) | Vedam School of Technology",
+  title: "Cohort Administration | Vedam School of Technology",
   description:
     "Configure cohort metadata, academic year intake eligibility, calendar schedules, and track capacity allocations.",
 };

@@ -13,8 +13,7 @@ interface MissionPageProps {
 }
 
 export const metadata: Metadata = {
-  title:
-    "Mission Brief & Evidence Submission (S03) | Vedam School of Technology",
+  title: "Mission Brief & Evidence Submission | Vedam School of Technology",
   description:
     "Follow daily mission instructions, submit learning artifacts, and view mentor feedback.",
 };

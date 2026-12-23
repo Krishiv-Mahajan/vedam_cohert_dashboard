@@ -10,7 +10,7 @@ import { getMyPanelAppeals } from "@/features/contributions/queries/get-my-panel
 import { AppealPanelCard } from "@/features/contributions/components/appeal-panel-card";
 
 export const metadata: Metadata = {
-  title: "Appeal Panel (F16) | Vedam Cohort Dashboard",
+  title: "Appeal Panel | Vedam Cohort Dashboard",
   description:
     "Appeals assigned to you as an appeals panelist, with their grounds and the decision.",
 };
@@ -55,7 +55,7 @@ export default async function AppealPanelPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Appeal panel (F16)
+            Appeal panel
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Assigned appeals

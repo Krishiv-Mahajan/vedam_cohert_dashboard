@@ -40,7 +40,7 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${cohort.code} - ${cohort.name} (F30) | Vedam School of Technology`,
+    title: `${cohort.code} - ${cohort.name} | Vedam School of Technology`,
     description: `Administrative configuration and calendar schedule for ${cohort.name}.`,
   };
 }

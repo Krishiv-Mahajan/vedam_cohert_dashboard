@@ -12,7 +12,7 @@ import { NotificationPreferencesForm } from "@/features/identity/components/noti
 import { ActiveSessionsCard } from "@/features/identity/components/active-sessions-card";
 
 export const metadata: Metadata = {
-  title: "Account Settings & Preferences (X02) | Vedam School of Technology",
+  title: "Account Settings & Preferences | Vedam School of Technology",
   description:
     "Manage your member profile, notification preferences, linked identities, and active sessions.",
 };

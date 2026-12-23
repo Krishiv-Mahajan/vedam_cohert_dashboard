@@ -61,7 +61,7 @@ export function ConfirmBenefitDialog({
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-              Feature F37 • Step 2
+              Step 2
             </span>
             <h2 className="mt-2 text-lg font-bold text-foreground">
               Confirm Provider Rights & Capacity

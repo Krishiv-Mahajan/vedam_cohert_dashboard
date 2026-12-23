@@ -143,16 +143,11 @@ export function SupportDeskWorkspace({ data }: SupportDeskWorkspaceProps) {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Confidential Support &amp; Welfare Desk
-          </h1>
-          <span className="rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">
-            W14
-          </span>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          Confidential Support &amp; Welfare Desk
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Review confidential welfare requests, record W14-restricted internal
+          Review confidential welfare requests, record staff-restricted internal
           notes, and grant clean deadline accommodations without exposing
           confidential text to learning pages.
         </p>
@@ -360,7 +355,7 @@ export function SupportDeskWorkspace({ data }: SupportDeskWorkspaceProps) {
                                   }`}
                                 >
                                   {n.visibility === "internal"
-                                    ? "Internal W14 Only"
+                                    ? "Internal Staff Only"
                                     : "Shared with Learner"}
                                 </span>
                               </div>
@@ -384,7 +379,7 @@ export function SupportDeskWorkspace({ data }: SupportDeskWorkspaceProps) {
                           }
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:outline-hidden"
                         >
-                          <option value="internal">Internal W14 Note</option>
+                          <option value="internal">Internal Staff Note</option>
                           <option value="requester_visible">
                             Safe Learner Update
                           </option>

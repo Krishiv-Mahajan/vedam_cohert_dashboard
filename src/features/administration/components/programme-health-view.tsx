@@ -73,7 +73,7 @@ export function ProgrammeHealthView({
               </h1>
               <p className="text-xs text-muted-foreground">
                 Operational dashboard for cohort progress, queue aging, mentor
-                load, and blocker friction (F29 / W01 / A03).
+                load, and blocker friction.
               </p>
             </div>
           </div>
