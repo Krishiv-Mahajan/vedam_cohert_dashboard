@@ -43,11 +43,13 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
               Generated:{" "}
               <strong className="font-semibold text-foreground">
                 {new Date(metadata.generatedAt).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
                   timeZone: "Asia/Kolkata",
-                })}{" "}
-                IST
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </strong>
             </span>
           </div>
@@ -63,13 +65,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                 {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString(
                   "en-IN",
                   {
+                    timeZone: "Asia/Kolkata",
                     hour: "2-digit",
                     minute: "2-digit",
-                    second: "2-digit",
-                    timeZone: "Asia/Kolkata",
                   },
-                )}{" "}
-                IST
+                )}
               </strong>
             </span>
           </div>

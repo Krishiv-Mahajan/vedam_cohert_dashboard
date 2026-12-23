@@ -1,17 +1,15 @@
 import React from "react";
 import type { Metadata } from "next";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import {
-  getCanonicalIdentityProfile,
-  getLinkedIdentities,
-  getNotificationPreferences,
-  getUserSessions,
-  IdentitySummaryCard,
-  ProfileForm,
-  IdentityLinkCards,
-  NotificationPreferencesForm,
-  ActiveSessionsCard,
-} from "@/features/identity";
+import { getCanonicalIdentityProfile } from "@/features/identity/queries/get-user-profile";
+import { getLinkedIdentities } from "@/features/identity/queries/get-linked-identities";
+import { getNotificationPreferences } from "@/features/identity/queries/get-notification-preferences";
+import { getUserSessions } from "@/features/identity/queries/get-user-sessions";
+import { IdentitySummaryCard } from "@/features/identity/components/identity-summary-card";
+import { ProfileForm } from "@/features/identity/components/profile-form";
+import { IdentityLinkCards } from "@/features/identity/components/identity-link-cards";
+import { NotificationPreferencesForm } from "@/features/identity/components/notification-preferences-form";
+import { ActiveSessionsCard } from "@/features/identity/components/active-sessions-card";
 
 export const metadata: Metadata = {
   title: "Account Settings & Preferences (X02) | Vedam School of Technology",
@@ -89,13 +87,17 @@ export default async function ProfileSettingsPage({
   searchParams,
 }: ProfileSettingsPageProps) {
   const { github } = await searchParams;
-  const githubNotice = github ? GITHUB_NOTICES[github] : undefined;
   const identity = await getDashboardIdentity();
   if (!identity || !identity.authResult.isAuthorized) return null;
   const { user } = identity;
   const [
     { data: identityProfile, error: profileError },
-    { institutionalIdentity, githubAccount, error: identityError },
+    {
+      institutionalIdentity,
+      githubAccount,
+      isD08Resolved,
+      error: identityError,
+    },
     { preferences, isD09Resolved },
     { currentSession, providerNotice },
   ] = await Promise.all([
@@ -104,6 +106,17 @@ export default async function ProfileSettingsPage({
     getNotificationPreferences(user.id),
     getUserSessions(),
   ]);
+  const isGitHubActive = githubAccount?.status === "active";
+  const rawNotice = github ? GITHUB_NOTICES[github] : undefined;
+  const githubNotice =
+    rawNotice &&
+    !(
+      (github === "connected" || github === "already_linked") &&
+      !isGitHubActive
+    ) &&
+    !((github === "unlinked" || github === "not_linked") && isGitHubActive)
+      ? rawNotice
+      : undefined;
   const profile = identityProfile?.profile ?? null;
 
   return (
@@ -161,6 +174,7 @@ export default async function ProfileSettingsPage({
             userEmail={user.email || ""}
             institutionalIdentity={institutionalIdentity}
             githubAccount={githubAccount}
+            isD08Resolved={isD08Resolved}
           />
         </div>
       </div>

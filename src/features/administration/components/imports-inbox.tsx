@@ -69,9 +69,9 @@ export function ImportsInbox({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-foreground">
+            <h2 className="text-xl font-bold text-foreground">
               Programme &amp; Cohort Imports
-            </h1>
+            </h2>
             <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
               Desk A06
             </span>
@@ -163,7 +163,7 @@ export function ImportsInbox({
 
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
-        <div className="relative min-w-[240px] flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-[240px]">
           <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
           <input
             type="text"
@@ -174,12 +174,12 @@ export function ImportsInbox({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {/* Cohort Filter */}
           <select
             value={selectedCohort}
             onChange={(e) => setSelectedCohort(e.target.value)}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
+            className="w-full max-w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden sm:w-auto"
           >
             <option value="all">All Cohorts</option>
             {cohorts.map((c) => (
