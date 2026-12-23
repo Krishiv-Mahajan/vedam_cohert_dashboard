@@ -5,12 +5,14 @@ interface IdentityLinkCardsProps {
   userEmail: string;
   institutionalIdentity: InstitutionalIdentity | null;
   githubAccount: GitHubAccount | null;
+  isD08Resolved?: boolean;
 }
 
 export function IdentityLinkCards({
   userEmail,
   institutionalIdentity,
   githubAccount,
+  isD08Resolved = false,
 }: IdentityLinkCardsProps) {
   const instStatus = institutionalIdentity?.status;
   const ghStatus = githubAccount?.status;
@@ -177,7 +179,7 @@ export function IdentityLinkCards({
             </div>
           )}
 
-          {!instStatus && (
+          {!instStatus && !isD08Resolved && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Governance Ratification (Decision D08):</strong>{" "}
@@ -339,7 +341,7 @@ export function IdentityLinkCards({
             </div>
           )}
 
-          {!ghStatus && (
+          {!ghStatus && !isD08Resolved && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Scope Approval (Decision D08):</strong> GitHub
@@ -351,6 +353,13 @@ export function IdentityLinkCards({
                 immutable GitHub User IDs. Account linking will open once
                 approved OAuth scopes are published.
               </p>
+            </div>
+          )}
+
+          {!ghStatus && isD08Resolved && (
+            <div className="rounded-lg border border-border bg-muted/50 p-3.5 text-xs text-muted-foreground">
+              Not linked yet. Connect your GitHub account once so your immutable
+              GitHub User ID can attribute pull requests and contributions.
             </div>
           )}
 
