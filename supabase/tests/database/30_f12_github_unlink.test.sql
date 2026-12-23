@@ -73,5 +73,4 @@ select throws_ok(
   '23514', null, 'an unlink must say when and why'
 );
 
-select * from pgtap.finish();
 rollback;

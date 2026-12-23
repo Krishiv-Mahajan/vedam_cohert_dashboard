@@ -6,6 +6,7 @@ import {
   type ResolvedPullRequest,
 } from "../../types/pull-requests";
 import { fetchGitHubJson } from "./client";
+import { resolveCoauthorIds } from "./coauthors";
 import {
   toResolvedPullRequest,
   type GitHubPullRequestPayload,
@@ -24,6 +25,12 @@ import {
 export interface ResolvedEvidence {
   pullRequest: ResolvedPullRequest;
   linkedIssue: LinkedIssueEvidence;
+  /**
+   * The co-author ids the commits name, or null when the commit read failed.
+   * Null is not "none": it means nothing was learned, so the stored rows are
+   * left alone rather than cleared.
+   */
+  coauthors: number[] | null;
 }
 
 export async function resolvePullRequest(
@@ -41,13 +48,15 @@ export async function resolvePullRequest(
       "Only public repositories can be recorded as evidence.",
     );
   }
+  const coauthors = await readCoauthors(ref, pullRequest.authorGithubUserId);
+
   const issueNumber = parseLinkedIssueNumber(
     typeof payload.body === "string" ? payload.body : null,
   );
 
   if (issueNumber === null) {
     // The pull request itself names no issue. That is an answer, not a gap.
-    return { pullRequest, linkedIssue: { status: "absent" } };
+    return { pullRequest, linkedIssue: { status: "absent" }, coauthors };
   }
 
   try {
@@ -58,6 +67,7 @@ export async function resolvePullRequest(
     return {
       pullRequest,
       linkedIssue: issue ? { status: "present", issue } : { status: "absent" },
+      coauthors,
     };
   } catch {
     // The read failed, so nothing was learned about the issue. Ingestion still
@@ -66,6 +76,24 @@ export async function resolvePullRequest(
     return {
       pullRequest,
       linkedIssue: { status: "unknown", number: issueNumber },
+      coauthors,
     };
+  }
+}
+
+/**
+ * Co-authors are evidence about the pull request, so a failure to read them
+ * must not fail the ingestion: the pull request itself is the evidence. A
+ * failed read reports null, which the writer treats as "say nothing" rather
+ * than "there are none".
+ */
+async function readCoauthors(
+  ref: GitHubPullRequestRef,
+  authorGithubUserId: number,
+): Promise<number[] | null> {
+  try {
+    return await resolveCoauthorIds(ref, authorGithubUserId);
+  } catch {
+    return null;
   }
 }

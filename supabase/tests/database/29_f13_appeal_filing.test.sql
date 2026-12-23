@@ -175,5 +175,4 @@ select throws_ok(
   '22023', null, 'blank grounds are refused'
 );
 
-select * from pgtap.finish();
 rollback;
