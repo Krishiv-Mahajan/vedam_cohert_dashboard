@@ -122,34 +122,34 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
   return (
     <div className="space-y-6">
       {/* Settings Subnav Tabs */}
-      <div className="flex border-b border-zinc-200">
+      <div className="flex border-b border-border">
         <Link
           href="/settings/cohorts"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
+          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
         >
           Cohorts (A01)
         </Link>
         <Link
           href="/settings/policies"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
+          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
         >
           Policies (A03)
         </Link>
         <Link
           href="/settings/roles"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
+          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
         >
           Roles &amp; Access (A04)
         </Link>
         <Link
           href="/approvals"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
+          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
         >
           Decisions &amp; Approvals (A05)
         </Link>
         <Link
           href="/settings/imports"
-          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-300 hover:text-zinc-700"
+          className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
         >
           Imports &amp; Reconcile (A06)
         </Link>
@@ -165,14 +165,14 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-zinc-900">
+            <h1 className="text-xl font-bold text-foreground">
               Audit Trail &amp; Provenance Inspection
             </h1>
             <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
               Desk A07
             </span>
           </div>
-          <p className="mt-1 max-w-2xl text-xs text-zinc-500">
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
             Immutable, append-only log of who changed a decision, balance, stock
             record, or permission and why. Enforces scope boundaries and redacts
             credentials.
@@ -187,14 +187,14 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
 
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Total Audited Events
             </span>
             <History className="h-4 w-4 text-purple-600" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-900">
+          <div className="mt-2 text-2xl font-bold text-foreground">
             {totalEvents}
           </div>
           <div className="mt-1 text-[11px] text-zinc-400">
@@ -202,14 +202,14 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Decisions &amp; Approvals
             </span>
             <Scale className="h-4 w-4 text-emerald-600" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-900">
+          <div className="mt-2 text-2xl font-bold text-foreground">
             {decisionEvents}
           </div>
           <div className="mt-1 text-[11px] text-zinc-400">
@@ -217,14 +217,14 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Role Grants &amp; Permissions
             </span>
             <Users className="h-4 w-4 text-blue-600" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-900">
+          <div className="mt-2 text-2xl font-bold text-foreground">
             {permissionEvents}
           </div>
           <div className="mt-1 text-[11px] text-zinc-400">
@@ -232,14 +232,14 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-500">
+            <span className="text-xs font-medium text-muted-foreground">
               Financial &amp; Stock Ledgers
             </span>
             <Lock className="h-4 w-4 text-amber-600" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-zinc-900">
+          <div className="mt-2 text-2xl font-bold text-foreground">
             {financialEvents}
           </div>
           <div className="mt-1 text-[11px] text-zinc-400">

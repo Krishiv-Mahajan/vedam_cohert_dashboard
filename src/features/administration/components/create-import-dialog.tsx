@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import {
   Upload,
@@ -17,7 +17,6 @@ import type { CreateImportJobInput } from "../types/imports";
 import {
   parseCSV,
   parseJSON,
-  computeChecksum,
   validateAndPreviewImport,
   type ParseImportResult,
 } from "../utils/import-parser";
@@ -31,9 +30,14 @@ interface CohortOption {
 interface CreateImportDialogProps {
   cohorts: CohortOption[];
   canCreate: boolean;
+  canImportRoster?: boolean;
 }
 
 const TEMPLATES: Record<string, { csv: string; json: string }> = {
+  admissions_roster: {
+    csv: "email,academic_year\nstudent01@example.test,1\nstudent02@example.test,1",
+    json: '[{"email":"student01@example.test","academic_year":1}]',
+  },
   cohort_days: {
     csv: `day_number,title,planned_minutes,notes
 1,"Day 1: Programme Orientation & Cohort Kickoff",120,"Welcome ceremony and pod assignment"
@@ -56,12 +60,12 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   },
   sessions: {
     csv: `code,sequence,day_number,title,audience,status,objectives
-"S01",1,1,"Opening Cohort Keynote","cohort","scheduled","Align on 180-day expectations and graduation criteria"
-"S02",2,2,"Git Rebase and Branching Patterns","track","scheduled","Master collaborative branch workflows"
-"S03",3,3,"PostgreSQL RLS & Zero-Trust Security","cohort","scheduled","Enforce row-level security and command RPCs"`,
+"S01",1,1,"Opening Cohort Keynote","cohort","draft","Align on 180-day expectations and graduation criteria"
+"S02",2,2,"Git Rebase and Branching Patterns","cohort","draft","Master collaborative branch workflows"
+"S03",3,3,"PostgreSQL RLS & Zero-Trust Security","cohort","draft","Enforce row-level security and command RPCs"`,
     json: `[
-  { "code": "S01", "sequence": 1, "day_number": 1, "title": "Opening Keynote", "audience": "cohort", "status": "scheduled" },
-  { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "track", "status": "scheduled" }
+  { "code": "S01", "sequence": 1, "day_number": 1, "title": "Opening Keynote", "audience": "cohort", "status": "draft" },
+  { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "cohort", "status": "draft" }
 ]`,
   },
   inventory_plan: {
@@ -78,8 +82,10 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
 export function CreateImportDialog({
   cohorts,
   canCreate,
+  canImportRoster = false,
 }: CreateImportDialogProps) {
   const router = useRouter();
+  const fieldId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -127,12 +133,11 @@ export function CreateImportDialog({
         return;
       }
 
-      const checksum = computeChecksum(rawContent);
       const res = validateAndPreviewImport({
         importType,
         rawRows: rows,
         existingKeys: new Set(), // Client-side quick preview
-        contentChecksum: checksum,
+        contentChecksum: "", // Authoritative checksum is computed on the server.
       });
 
       setPreviewResult(res);
@@ -204,28 +209,40 @@ export function CreateImportDialog({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-zinc-200 bg-white p-6 shadow-xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${fieldId}-title`}
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl"
+          >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-zinc-900">
+                <h2
+                  id={`${fieldId}-title`}
+                  className="text-lg font-semibold text-foreground"
+                >
                   New Programme & Cohort Import
                 </h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted-foreground">
                   Desk A06: Staged imports create drafts and preview diffs
                   before two-person approval.
                 </p>
               </div>
               <button
+                aria-label="Close import dialog"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+              >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -235,13 +252,17 @@ export function CreateImportDialog({
               {/* Target Cohort & Import Type */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-cohort`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Target Cohort *
                   </label>
                   <select
+                    id={`${fieldId}-cohort`}
                     value={cohortId}
                     onChange={(e) => setCohortId(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   >
                     {cohorts.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -252,10 +273,14 @@ export function CreateImportDialog({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-type`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Import Type *
                   </label>
                   <select
+                    id={`${fieldId}-type`}
                     value={importType}
                     onChange={(e) => {
                       setImportType(
@@ -263,8 +288,13 @@ export function CreateImportDialog({
                       );
                       setPreviewResult(null);
                     }}
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   >
+                    {canImportRoster && (
+                      <option value="admissions_roster">
+                        Approved Student Roster
+                      </option>
+                    )}
                     <option value="cohort_days">Cohort 180-Day Plan</option>
                     <option value="phases">Curriculum Phases</option>
                     <option value="sessions">
@@ -273,8 +303,6 @@ export function CreateImportDialog({
                     <option value="inventory_plan">
                       Gift & Merchandise Proposals (inventory_plan)
                     </option>
-                    <option value="missions">Practical Missions</option>
-                    <option value="speakers">Guest Speakers</option>
                   </select>
                 </div>
               </div>
@@ -282,15 +310,19 @@ export function CreateImportDialog({
               {/* Source Reference & Format */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-source`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Source Reference (Filename / Google Sheet URL) *
                   </label>
                   <input
+                    id={`${fieldId}-source`}
                     type="text"
                     value={sourceReference}
                     onChange={(e) => setSourceReference(e.target.value)}
                     placeholder="e.g., C01_Curriculum_Master_v2.csv"
-                    className="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                 </div>
 
@@ -298,14 +330,14 @@ export function CreateImportDialog({
                   <label className="block text-xs font-semibold text-zinc-700 uppercase">
                     Format *
                   </label>
-                  <div className="mt-1 flex rounded-lg border border-zinc-300 p-0.5">
+                  <div className="mt-1 flex rounded-lg border border-border p-0.5">
                     <button
                       type="button"
                       onClick={() => setFormat("csv")}
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "csv"
                           ? "bg-purple-700 text-white"
-                          : "text-zinc-600 hover:text-zinc-900"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       CSV
@@ -316,7 +348,7 @@ export function CreateImportDialog({
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "json"
                           ? "bg-purple-700 text-white"
-                          : "text-zinc-600 hover:text-zinc-900"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       JSON
@@ -328,7 +360,10 @@ export function CreateImportDialog({
               {/* Raw Data Input & Template Action */}
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-zinc-700 uppercase">
+                  <label
+                    htmlFor={`${fieldId}-content`}
+                    className="block text-xs font-semibold text-zinc-700 uppercase"
+                  >
                     Content ({format.toUpperCase()}) *
                   </label>
                   <button
@@ -340,7 +375,37 @@ export function CreateImportDialog({
                     <span>Insert sample template</span>
                   </button>
                 </div>
+                <label className="mb-2 block text-xs text-muted-foreground">
+                  Upload a CSV exported from Google Sheets or Excel
+                  <input
+                    type="file"
+                    accept=".csv,.json,text/csv,application/json"
+                    className="mt-1 block w-full text-xs"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 2_000_000) {
+                        setError("Import exceeds the file size limit");
+                        return;
+                      }
+                      try {
+                        setRawContent(await file.text());
+                        setSourceReference(file.name);
+                        setFormat(
+                          file.name.toLowerCase().endsWith(".json")
+                            ? "json"
+                            : "csv",
+                        );
+                        setPreviewResult(null);
+                        setError(null);
+                      } catch {
+                        setError("Unable to read file.");
+                      }
+                    }}
+                  />
+                </label>
                 <textarea
+                  id={`${fieldId}-content`}
                   rows={8}
                   value={rawContent}
                   onChange={(e) => {
@@ -352,7 +417,7 @@ export function CreateImportDialog({
                       ? "day_number,title,planned_minutes,notes\n1,Orientation,120,Welcome"
                       : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]'
                   }
-                  className="block w-full rounded-lg border border-zinc-300 p-3 font-mono text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                  className="block w-full rounded-lg border border-border p-3 font-mono text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
               </div>
 
@@ -361,7 +426,7 @@ export function CreateImportDialog({
                 <button
                   type="button"
                   onClick={handleDryRunPreview}
-                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted"
                 >
                   Run Dry-Run Preview
                 </button>
@@ -385,13 +450,28 @@ export function CreateImportDialog({
                 )}
               </div>
 
+              {previewResult &&
+                !previewResult.success &&
+                previewResult.errors.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                    <p className="mb-1.5 font-semibold text-rose-900">
+                      Validation Conflicts:
+                    </p>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {previewResult.errors.map((errMsg, idx) => (
+                        <li key={idx}>{errMsg}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               {/* Form Footer */}
               <div className="flex items-center justify-end gap-3 border-t border-zinc-100 pt-4">
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
                 >
                   Cancel
                 </button>

@@ -244,7 +244,7 @@ export function ProgrammeHealthKpiScorecards({
         return (
           <div
             key={card.id}
-            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-2xs transition-all duration-150 hover:border-border hover:shadow-xs"
+            className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-card transition-all duration-150 hover:border-border hover:shadow-xs"
           >
             <div>
               {/* Top Row: Icon + Title + Status Badge */}

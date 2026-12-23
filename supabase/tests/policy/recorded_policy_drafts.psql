@@ -1,0 +1,88 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(37);
+
+insert into auth.users(id,email) values
+ ('37000000-0000-0000-0000-000000000001','policy-drafter@example.test'),
+ ('37000000-0000-0000-0000-000000000002','policy-approver@example.test'),
+ ('37000000-0000-0000-0000-000000000003','policy-fixture-operator@example.test');
+insert into public.role_grants(user_id,role,scope_type,reason,requested_by,status,decided_by,decided_at) values
+ ('37000000-0000-0000-0000-000000000001','governance','global','Synthetic draft test','37000000-0000-0000-0000-000000000003','active','37000000-0000-0000-0000-000000000002',now()),
+ ('37000000-0000-0000-0000-000000000002','governance','global','Synthetic draft test','37000000-0000-0000-0000-000000000003','active','37000000-0000-0000-0000-000000000001',now());
+update public.policies set key=key||'_recording_fixture_'||substr(id::text,1,8)
+where key in ('contribution_awards','consent','graduate_terms','inventory_planning','reservation_terms','github_access','repository_eligibility','d03_cohort_start_timezone','d04_approver_roster','d09_notification_channels','d10_pilot_scale');
+update public.policy_decisions set status='open', resolved_by=null, resolved_by_version_id=null, resolved_at=null;
+-- Synthetic historical tier values exercise carry-forward; they are not live policy.
+insert into public.policies(id,key,title,created_by) values
+ ('37100000-0000-0000-0000-000000000001','contribution_awards','Synthetic prior awards','37000000-0000-0000-0000-000000000001');
+insert into public.policy_versions(id,policy_id,version_number,status,config,drafted_by,approved_by,approved_at,effective_from) values
+ ('37200000-0000-0000-0000-000000000001','37100000-0000-0000-0000-000000000001',1,'approved',
+ '{"tiers":{"B1":{"xp":100,"vc":10},"B2":{"xp":200,"vc":20},"B3":{"xp":300,"vc":30},"B4":{"xp":400,"vc":40}}}',
+ '37000000-0000-0000-0000-000000000001','37000000-0000-0000-0000-000000000002',now(),now()-interval '1 day');
+create temp table ledger_before as select
+ (select count(*) from public.contribution_awards) awards,
+ (select count(*) from public.vc_transactions) vc,
+ (select count(*) from public.first_merge_bonuses) bonuses;
+
+select set_config('vedam.decisions_drafted_by','',true);
+\ir ../../migrations/20261214190000_record_programme_decisions.sql
+select is((select count(*) from public.policy_versions where drafted_by='37000000-0000-0000-0000-000000000001' and status='draft'),0::bigint,'no drafter means no unowned policy drafts');
+select set_config('vedam.decisions_drafted_by','37000000-0000-0000-0000-000000000099',true);
+\ir ../../migrations/20261214190000_record_programme_decisions.sql
+select is((select count(*) from public.policy_versions where status='draft' and drafted_by='37000000-0000-0000-0000-000000000099'),0::bigint,'unknown drafter is skipped without inventing a profile');
+select set_config('vedam.decisions_drafted_by','37000000-0000-0000-0000-000000000001',true);
+\ir ../../migrations/20261214190000_record_programme_decisions.sql
+select is((select count(*) from public.policy_versions where drafted_by='37000000-0000-0000-0000-000000000001' and status='draft'),11::bigint,'eleven attributed draft versions record twelve decisions');
+select is((select count(*) from public.policy_decisions where status='resolved'),0::bigint,'recording drafts resolves no decision');
+select set_config('test.awards_draft',(select id::text from public.policy_versions where policy_id='37100000-0000-0000-0000-000000000001' and status='draft'),true);
+select is((select config#>>'{tiers,B1,xp}' from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'150','recorded B1 proposal matches the supplied decision');
+select is((select config#>>'{tiers,B1,vc}' from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'10','B1 VC is carried from the existing tier table');
+select is((select config#>>'{tiers,B2,xp}' from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'200','unmodified tiers are carried forward');
+select is((select config#>>'{first_merge_bonus,vc}' from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'50','bonus remains a recorded proposal');
+select is((select config#>>'{first_merge_bonus,coauthors_eligible}' from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'false','coauthor rule remains explicit');
+select is((select v.config->>'benefit_eligibility_months' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='graduate_terms' and v.status='draft'),'12','graduate terms are recorded as a draft');
+select is((select count(*) from public.policies where key in ('inventory_planning','reservation_terms','github_access','repository_eligibility','d03_cohort_start_timezone','d04_approver_roster','d09_notification_channels','d10_pilot_scale')),8::bigint,'settled and deferred policy keys retain the source split');
+select is((select config#>>'{tiers,B1,xp}' from public.policy_versions where id='37200000-0000-0000-0000-000000000001'),'100','historical approved configuration is not rewritten');
+select results_eq($$select (select count(*) from public.contribution_awards),(select count(*) from public.vc_transactions),(select count(*) from public.first_merge_bonuses)$$,$$select awards,vc,bonuses from ledger_before$$,'recording policy drafts posts no award, VC or bonus');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"37000000-0000-0000-0000-000000000001","role":"authenticated"}';
+select throws_ok($$select public.approve_policy_version(current_setting('test.awards_draft')::uuid,now(),array['D01','D06'],'Synthetic review')$$,'42501',null,'drafter cannot approve their own recorded version');
+set local request.jwt.claims = '{"sub":"37000000-0000-0000-0000-000000000002","role":"authenticated"}';
+select lives_ok($$select public.approve_policy_version(current_setting('test.awards_draft')::uuid,now(),array['D01','D06'],'Synthetic independent review')$$,'an independent authorized approver uses the existing audited command');
+reset role;
+select is((select count(*) from public.policy_decisions where code in ('D01','D06') and status='resolved' and resolved_by_version_id=current_setting('test.awards_draft')::uuid),2::bigint,'only explicit independent approval resolves the linked decisions');
+select is((select approved_by from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'37000000-0000-0000-0000-000000000002'::uuid,'approval attribution belongs to the actual approver');
+select is((select status::text from public.policy_decisions where code='D07'),'open','consent remains unresolved without its own approval');
+select is((select value->>'enabled' from public.system_settings where key='features.application_submission'),'false','recorded drafts do not enable application submissions');
+select is((select status::text from public.policy_versions where id=current_setting('test.awards_draft')::uuid),'approved','approved state requires the separate governance transition');
+select is((select v.config#>>'{planning_stock,redeemable_after_qc}' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='inventory_planning' and v.status='draft'),'true','recorded inventory proposal supplies its approved structured field');
+select is((select v.config->>'collection_window_days' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='reservation_terms' and v.status='draft'),'7','recorded collection proposal supplies its approved structured field');
+select is((select v.config->>'connect_mode' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='github_access' and v.status='draft'),'oauth_once','recorded GitHub proposal supplies one-time connection mode');
+select is((select v.config->>'token_handling' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='github_access' and v.status='draft'),'discard_after_ownership','recorded GitHub proposal supplies token-discard handling');
+select is((select v.config->>'eligibility_judged_at' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='repository_eligibility' and v.status='draft'),'merge_date','recorded eligibility proposal supplies merge-date handling');
+set local role authenticated;
+select lives_ok($$select public.approve_policy_version((select v.id from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='inventory_planning' and v.status='draft'),now(),array['D02'],'Synthetic independent review')$$,'independent approval accepts the structured inventory draft');
+select lives_ok($$select public.approve_policy_version((select v.id from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='reservation_terms' and v.status='draft'),now(),array['D05'],'Synthetic independent review')$$,'independent approval accepts the structured collection draft');
+select lives_ok($$select public.approve_policy_version((select v.id from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='github_access' and v.status='draft'),now(),array['D08'],'Synthetic independent review')$$,'independent approval accepts the structured GitHub draft');
+select lives_ok($$select public.approve_policy_version((select v.id from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='repository_eligibility' and v.status='draft'),now(),array['D11'],'Synthetic independent review')$$,'independent approval accepts the structured eligibility draft');
+reset role;
+select is((select count(*) from public.policy_decisions where code in ('D03','D04','D09','D10') and status='open'),4::bigint,'deferred decisions remain unresolved');
+insert into public.policy_versions(policy_id,version_number,status,config,drafted_by)
+select policy_id,90,'draft',config||'{"collection_window_days":null}'::jsonb,'37000000-0000-0000-0000-000000000001'
+from public.policy_versions where policy_id=(select id from public.policies where key='reservation_terms') and status='approved';
+select is((select v.config->'collection_window_days' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='reservation_terms' and v.version_number=90),'null'::jsonb,'explicit unresolved null is never filled by the translation');
+insert into public.policy_versions(policy_id,version_number,status,config,drafted_by)
+select policy_id,91,'draft',config||'{"collection_window_days":14}'::jsonb,'37000000-0000-0000-0000-000000000001'
+from public.policy_versions where policy_id=(select id from public.policies where key='reservation_terms') and status='approved';
+select is((select v.config->>'collection_window_days' from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='reservation_terms' and v.version_number=91),'14','explicit draft edits are not overwritten');
+insert into public.policy_versions(policy_id,version_number,status,config,drafted_by)
+select policy_id,92,'draft',(config-'collection_window_days')||'{"decision_text":"Unrelated proposal"}'::jsonb,'37000000-0000-0000-0000-000000000001'
+from public.policy_versions where policy_id=(select id from public.policies where key='reservation_terms') and status='approved';
+select ok((select not(v.config?'collection_window_days') from public.policy_versions v join public.policies p on p.id=v.policy_id where p.key='reservation_terms' and v.version_number=92),'unmatched source text receives no policy defaults');
+select throws_like($$update public.policy_versions set config=config-'collection_window_days' where policy_id=(select id from public.policies where key='reservation_terms') and status='approved'$$,'%cannot be changed%','approved policy history stays immutable');
+select ok(not has_function_privilege('authenticated','private.structure_recorded_policy_draft()','execute'),'authenticated cannot invoke the private translation helper');
+select ok(not has_function_privilege('anon','private.structure_recorded_policy_draft()','execute'),'anonymous cannot invoke the private translation helper');
+select ok(not has_function_privilege('service_role','private.structure_recorded_policy_draft()','execute'),'integration workers cannot invoke the private translation helper');
+select * from finish();
+rollback;

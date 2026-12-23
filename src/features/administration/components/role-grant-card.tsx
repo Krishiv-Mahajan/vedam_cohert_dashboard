@@ -28,6 +28,7 @@ interface RoleGrantCardProps {
 export function formatScopePresentation(
   scopeType: string,
   scopeId?: string | null,
+  scopeLabel?: string | null,
 ) {
   switch (scopeType) {
     case "global":
@@ -39,13 +40,17 @@ export function formatScopePresentation(
     case "cohort":
       return {
         label: "Cohort",
-        detail: scopeId ? `Cohort ${scopeId.slice(0, 8)}...` : "Cohort Scoped",
+        detail:
+          scopeLabel ||
+          (scopeId ? `Cohort ${scopeId.slice(0, 8)}...` : "Cohort Scoped"),
         className: "bg-purple-50 text-purple-700 ring-1 ring-purple-600/20",
       };
     case "track":
       return {
         label: "Track",
-        detail: scopeId ? `Track ${scopeId.slice(0, 8)}...` : "Track Scoped",
+        detail:
+          scopeLabel ||
+          (scopeId ? `Track ${scopeId.slice(0, 8)}...` : "Track Scoped"),
         className: "bg-cyan-50 text-cyan-700 ring-1 ring-cyan-600/20",
       };
     case "cohort_track":
@@ -80,7 +85,7 @@ export function formatScopePresentation(
       return {
         label: scopeType,
         detail: scopeId ? `ID ${scopeId.slice(0, 8)}...` : "",
-        className: "bg-gray-50 text-gray-700 ring-1 ring-gray-600/20",
+        className: "bg-muted text-foreground ring-1 ring-gray-600/20",
       };
   }
 }
@@ -161,7 +166,11 @@ export function RoleGrantCard({
   const granteeName =
     grant.grantee?.full_name || grant.grantee?.display_name || "Unknown Member";
 
-  const scopeInfo = formatScopePresentation(grant.scope_type, grant.scope_id);
+  const scopeInfo = formatScopePresentation(
+    grant.scope_type,
+    grant.scope_id,
+    grant.scopeLabel,
+  );
   const expiryInfo = formatExpiryCountdown(grant.valid_until);
 
   const formatDate = (isoString?: string | null) => {
@@ -180,7 +189,7 @@ export function RoleGrantCard({
   };
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-2xs transition-all hover:border-gray-300">
+    <div className="rounded-xl border border-border bg-card p-4 shadow-card transition-all hover:border-border">
       {/* Top summary row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
@@ -189,7 +198,9 @@ export function RoleGrantCard({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-gray-900">{granteeName}</span>
+              <span className="font-semibold text-foreground">
+                {granteeName}
+              </span>
               <span className="text-gray-300">•</span>
               <span className="rounded bg-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-purple-900">
                 {grant.role}
@@ -218,17 +229,19 @@ export function RoleGrantCard({
                 </span>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <span className="font-medium text-gray-600">Scope Target:</span>{" "}
+                <span className="font-medium text-muted-foreground">
+                  Scope Target:
+                </span>{" "}
                 <span>{scopeInfo.detail}</span>
               </span>
               <span className="flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>
                   Expires: {formatDate(grant.valid_until)}
                   {grant.valid_until && !expiryInfo.isExpired && (
-                    <span className="ml-1 text-gray-400">
+                    <span className="ml-1 text-muted-foreground">
                       ({expiryInfo.text})
                     </span>
                   )}
@@ -251,7 +264,7 @@ export function RoleGrantCard({
                   Decide Request
                 </Button>
               ) : (
-                <span className="text-[11px] text-gray-400 italic">
+                <span className="text-[11px] text-muted-foreground italic">
                   {isGrantee
                     ? "Grantee recusal"
                     : isRequester
@@ -276,7 +289,7 @@ export function RoleGrantCard({
                     Revoke
                   </Button>
                 ) : (
-                  <span className="text-[11px] text-gray-400 italic">
+                  <span className="text-[11px] text-muted-foreground italic">
                     {isGrantee ? "Self-revocation forbidden" : "Gov/Admin only"}
                   </span>
                 )}
@@ -286,7 +299,7 @@ export function RoleGrantCard({
           <button
             type="button"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label={isExpanded ? "Collapse details" : "Expand details"}
           >
             {isExpanded ? (
@@ -300,54 +313,64 @@ export function RoleGrantCard({
 
       {/* Expanded Details Panel */}
       {isExpanded && (
-        <div className="mt-4 border-t border-gray-100 pt-4 text-xs">
+        <div className="mt-4 border-t border-border pt-4 text-xs">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* Metadata Section */}
             <div className="space-y-2">
-              <h4 className="font-semibold text-gray-700">Grant Identifiers</h4>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Grant ID:</span>{" "}
-                <span className="font-mono text-[11px] text-gray-800">
+              <h4 className="font-semibold text-foreground">
+                Grant Identifiers
+              </h4>
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Grant ID:
+                </span>{" "}
+                <span className="font-mono text-[11px] text-foreground">
                   {grant.id}
                 </span>
               </div>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
                   Grantee User ID:
                 </span>{" "}
-                <span className="font-mono text-[11px] text-gray-800">
+                <span className="font-mono text-[11px] text-foreground">
                   {grant.user_id}
                 </span>
               </div>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Scope Type:</span>{" "}
-                <span className="font-semibold text-gray-800 capitalize">
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Scope Type:
+                </span>{" "}
+                <span className="font-semibold text-foreground capitalize">
                   {grant.scope_type}
                 </span>
               </div>
               {grant.scope_id && (
-                <div className="text-gray-600">
-                  <span className="font-medium text-gray-500">
+                <div className="text-muted-foreground">
+                  <span className="font-medium text-muted-foreground">
                     Scope Target ID:
                   </span>{" "}
-                  <span className="font-mono text-[11px] text-gray-800">
+                  <span className="font-mono text-[11px] text-foreground">
                     {grant.scope_id}
                   </span>
                 </div>
               )}
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Created:</span>{" "}
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Created:
+                </span>{" "}
                 <span>{formatDate(grant.created_at)}</span>
               </div>
             </div>
 
             {/* Request Details */}
             <div className="space-y-2">
-              <h4 className="font-semibold text-gray-700">
+              <h4 className="font-semibold text-foreground">
                 Request Information
               </h4>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Requested By:</span>{" "}
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Requested By:
+                </span>{" "}
                 <span>
                   {grant.requester?.full_name ?? (
                     <span className="font-mono">
@@ -356,26 +379,30 @@ export function RoleGrantCard({
                   )}
                 </span>
               </div>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Active From:</span>{" "}
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Active From:
+                </span>{" "}
                 <span>{formatDate(grant.valid_from)}</span>
               </div>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">Validity:</span>{" "}
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
+                  Validity:
+                </span>{" "}
                 <span>
                   {formatDate(grant.valid_until)}{" "}
                   {grant.valid_until && (
-                    <span className="font-medium text-gray-700">
+                    <span className="font-medium text-foreground">
                       ({expiryInfo.text})
                     </span>
                   )}
                 </span>
               </div>
-              <div className="text-gray-600">
-                <span className="font-medium text-gray-500">
+              <div className="text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
                   Request Reason:
                 </span>
-                <p className="mt-0.5 rounded bg-gray-50 p-2 text-gray-800 italic">
+                <p className="mt-0.5 rounded bg-muted p-2 text-foreground italic">
                   &quot;{grant.reason}&quot;
                 </p>
               </div>
@@ -383,12 +410,12 @@ export function RoleGrantCard({
 
             {/* Decision / Revocation Trail */}
             <div className="space-y-2">
-              <h4 className="font-semibold text-gray-700">
+              <h4 className="font-semibold text-foreground">
                 Audit & Decision Trail
               </h4>
               {grant.decided_at ? (
-                <div className="rounded border border-gray-100 bg-gray-50 p-2 text-gray-700">
-                  <div className="flex items-center gap-1 font-medium text-gray-900">
+                <div className="rounded border border-border bg-muted p-2 text-foreground">
+                  <div className="flex items-center gap-1 font-medium text-foreground">
                     {grant.status === "active" || grant.status === "revoked" ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                     ) : (
@@ -398,17 +425,17 @@ export function RoleGrantCard({
                       Decided by: {grant.decider?.full_name ?? "Governance"}
                     </span>
                   </div>
-                  <div className="mt-1 text-[11px] text-gray-500">
+                  <div className="mt-1 text-[11px] text-muted-foreground">
                     {formatDate(grant.decided_at)}
                   </div>
                   {grant.decision_reason && (
-                    <p className="mt-1 text-[11px] text-gray-800 italic">
+                    <p className="mt-1 text-[11px] text-foreground italic">
                       &quot;{grant.decision_reason}&quot;
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="text-gray-500 italic">
+                <div className="text-muted-foreground italic">
                   Awaiting governance decision
                 </div>
               )}

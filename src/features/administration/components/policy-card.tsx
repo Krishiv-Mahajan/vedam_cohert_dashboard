@@ -32,7 +32,7 @@ export function PolicyCard({
   const associatedDecisions = AUTHORIZED_DECISION_RESOLUTIONS[policy.key] ?? [];
 
   return (
-    <div className="group flex flex-col justify-between rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs transition-all duration-200 hover:border-purple-200 hover:shadow-sm">
+    <div className="group flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-6 shadow-xs transition-all duration-200 hover:border-purple-200 hover:shadow-sm">
       <div>
         {/* Top Header: Icon & Badges */}
         <div className="flex items-start justify-between gap-3">
@@ -44,7 +44,7 @@ export function PolicyCard({
               <span className="rounded-md border border-purple-100 bg-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-purple-700">
                 {policy.key}
               </span>
-              <h3 className="mt-1 text-base font-bold text-gray-900 group-hover:text-purple-950">
+              <h3 className="mt-1 text-base font-bold text-foreground group-hover:text-purple-950">
                 {policy.title}
               </h3>
             </div>
@@ -63,15 +63,15 @@ export function PolicyCard({
         </div>
 
         {/* Description */}
-        <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-gray-600">
+        <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
           {policy.description ||
             "Governance policy rules, thresholds, and parameters."}
         </p>
 
         {/* Metadata Details */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
-            <Layers className="h-3.5 w-3.5 text-gray-400" />
+            <Layers className="h-3.5 w-3.5 text-muted-foreground" />
             <span>
               {versionsCount} {versionsCount === 1 ? "version" : "versions"}
             </span>
@@ -89,7 +89,7 @@ export function PolicyCard({
           {associatedDecisions.length > 0 && (
             <>
               <span className="text-gray-300">•</span>
-              <span className="font-mono text-[11px] text-gray-500">
+              <span className="font-mono text-[11px] text-muted-foreground">
                 Resolves: {associatedDecisions.join(", ")}
               </span>
             </>
@@ -98,7 +98,7 @@ export function PolicyCard({
       </div>
 
       {/* Footer Actions */}
-      <div className="mt-5 flex items-center justify-between gap-2 border-t border-gray-100 pt-4">
+      <div className="mt-5 flex items-center justify-between gap-2 border-t border-border pt-4">
         {isGovernance && onDraftClick ? (
           <Button
             type="button"

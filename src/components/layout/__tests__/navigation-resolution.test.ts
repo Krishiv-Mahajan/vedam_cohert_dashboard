@@ -68,6 +68,8 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/work/assessments/review",
+    "/work/assessments",
     "/rewards",
     "/settings/profile",
   ]);
@@ -77,6 +79,9 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
+    "/work/pod-blockers",
+    "/work/support",
     "/settings/roles",
   ]);
 
@@ -125,11 +130,18 @@ test("Test 2: Enrolled active student receives learner navigation without admini
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
+    "/app/pod",
+    "/app/projects",
+    "/app/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
+    "/support",
     "/settings/profile",
   ]);
 
@@ -198,6 +210,8 @@ test("Test 4: Graduated alumni receives Alumni portal and rewards without Onboar
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
+    "/app/projects",
+    "/app/assessments",
     "/rewards",
     "/alumni",
     "/settings/profile",
@@ -244,11 +258,18 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   assert.deepStrictEqual(
     primaryHrefs,
     [
-      "/welcome",
+      "/app",
+      "/app/roadmap",
+      "/app/missions",
+      "/app/sessions",
       "/onboarding",
+      "/app/pod",
+      "/app/projects",
+      "/app/assessments",
       "/app/issues",
       "/app/contributions",
       "/rewards",
+      "/support",
       "/settings/profile",
     ],
     "Primary navigation must retain complete student baseline",
@@ -258,7 +279,14 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
   assert.deepStrictEqual(
     adminHrefs,
-    ["/approvals", "/settings/cohorts", "/settings/roles"],
+    [
+      "/approvals",
+      "/settings/cohorts",
+      "/work/placements",
+      "/work/pod-blockers",
+      "/work/support",
+      "/settings/roles",
+    ],
     "Admin desks must be grouped distinctly without displacing student links",
   );
 
@@ -299,11 +327,19 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   // Student baseline intact
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
+    "/app/pod",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
     "/rewards",
+    "/support",
     "/settings/profile",
   ]);
 
@@ -349,17 +385,31 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
   // Primary navigation: Student baseline
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
+    "/app/pod",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
+    "/support",
     "/settings/profile",
   ]);
 
-  // Admin desks grouped: has Approvals and Cohorts, but NOT global Admin Desks
+  // Admin desks grouped: has Approvals, Cohorts, Placements, and Pod Blockers, but NOT global Admin Desks
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
-  assert.deepStrictEqual(adminHrefs, ["/approvals", "/settings/cohorts"]);
+  assert.deepStrictEqual(adminHrefs, [
+    "/approvals",
+    "/settings/cohorts",
+    "/work/placements",
+    "/work/pod-blockers",
+  ]);
   assert(!adminHrefs.includes("/settings/roles"));
 
   // Scope enforcement
@@ -408,11 +458,19 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   // Primary navigation remains student baseline
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
+    "/app/pod",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
     "/rewards",
+    "/support",
     "/settings/profile",
   ]);
 
@@ -421,6 +479,9 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
+    "/work/pod-blockers",
+    "/work/support",
     "/settings/roles",
   ]);
 
@@ -471,11 +532,20 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   // Student baseline never displaced
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
+    "/app/pod",
+    "/app/projects",
+    "/app/assessments",
+    "/work/assessments/review",
+    "/work/assessments",
     "/app/issues",
     "/app/contributions",
     "/rewards",
+    "/support",
     "/settings/profile",
   ]);
 
@@ -484,6 +554,9 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   assert.deepStrictEqual(adminHrefs, [
     "/approvals",
     "/settings/cohorts",
+    "/work/placements",
+    "/work/pod-blockers",
+    "/work/support",
     "/settings/roles",
   ]);
 
@@ -564,8 +637,13 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.strictEqual(hasMentorScope(auth, "pod-other"), false);
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
-  assert.deepStrictEqual(primaryHrefs, ["/welcome", "/settings/profile"]);
-  assert.strictEqual(nav.adminWorkspaceItems.length, 0);
+  assert.deepStrictEqual(primaryHrefs, [
+    "/welcome",
+    "/work/assessments/review",
+    "/settings/profile",
+  ]);
+  const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
+  assert.deepStrictEqual(adminHrefs, ["/work/pod-blockers"]);
   assert.strictEqual(nav.roleBadge.label, "Staff · Mentor");
 });
 
@@ -788,7 +866,7 @@ test("Test 14: Mobile Navigation Drawer Structural Parity & Section Isolation", 
     "Pure student mobile drawer has 0 administration links",
   );
   const studentHrefs = studentMobile.baselineLinks.map((i) => i.href);
-  assert(studentHrefs.includes("/welcome"), "Student mobile has /welcome");
+  assert(studentHrefs.includes("/app"), "Student mobile has /app");
   assert(
     studentHrefs.includes("/onboarding"),
     "Student mobile has /onboarding",
@@ -835,8 +913,8 @@ test("Test 14: Mobile Navigation Drawer Structural Parity & Section Isolation", 
   // Student links retained in baseline section
   const saBaselineHrefs = studentAdminMobile.baselineLinks.map((i) => i.href);
   assert(
-    saBaselineHrefs.includes("/welcome"),
-    "Student+Admin retains /welcome in baseline",
+    saBaselineHrefs.includes("/app"),
+    "Student+Admin retains /app in baseline",
   );
   assert(
     saBaselineHrefs.includes("/onboarding"),

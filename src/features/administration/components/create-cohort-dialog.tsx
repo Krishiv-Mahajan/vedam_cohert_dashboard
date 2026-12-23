@@ -96,23 +96,23 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-xl"
             role="dialog"
             aria-modal="true"
           >
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  Create New Cohort (A01)
+                <h3 className="text-base font-bold text-foreground">
+                  Create New Cohort
                 </h3>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Initializes a draft cohort with 4 track offerings and intake
                   eligibility.
                 </p>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -129,7 +129,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
               <div className="grid grid-cols-2 gap-3">
                 {/* Code */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700">
+                  <label className="block text-xs font-semibold text-foreground">
                     Cohort Code <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -138,7 +138,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     placeholder="e.g. C02"
                     required
-                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                   {fieldErrors.code && (
                     <p className="mt-1 text-[11px] text-rose-600">
@@ -149,7 +149,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
 
                 {/* Intake Number */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700">
+                  <label className="block text-xs font-semibold text-foreground">
                     Intake Number <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -160,7 +160,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                       handleIntakeChange(parseInt(e.target.value, 10) || 1)
                     }
                     required
-                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                   {fieldErrors.intakeNumber && (
                     <p className="mt-1 text-[11px] text-rose-600">
@@ -172,7 +172,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
 
               {/* Name */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Cohort Name <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -181,7 +181,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Vedam Cohort 02 (Autumn 2027)"
                   required
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
                 {fieldErrors.name && (
                   <p className="mt-1 text-[11px] text-rose-600">
@@ -192,7 +192,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
 
               {/* Intake Academic Years */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Eligible Academic Years
                 </label>
                 <div className="mt-1.5 flex flex-wrap gap-2">
@@ -210,7 +210,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                             ? "bg-purple-700 text-white"
                             : isLocked
                               ? "cursor-not-allowed bg-gray-100 text-gray-300"
-                              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                              : "bg-gray-100 text-foreground hover:bg-gray-200"
                         }`}
                       >
                         Year {yr}
@@ -218,7 +218,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                     );
                   })}
                 </div>
-                <p className="mt-1 text-[11px] text-gray-500">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   {intakeNumber === 1
                     ? "Cohort 01 permits a mixed Year 1 / Year 2 intake."
                     : "Intake > 1 enforces first-year student eligibility only per database constraint."}
@@ -228,7 +228,7 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
               {/* Planned Days & Sessions */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700">
+                  <label className="block text-xs font-semibold text-foreground">
                     Planned Days
                   </label>
                   <input
@@ -238,11 +238,11 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                     onChange={(e) =>
                       setPlannedDays(parseInt(e.target.value, 10) || 180)
                     }
-                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700">
+                  <label className="block text-xs font-semibold text-foreground">
                     Planned Sessions
                   </label>
                   <input
@@ -252,14 +252,14 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                     onChange={(e) =>
                       setPlannedSessions(parseInt(e.target.value, 10) || 26)
                     }
-                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                    className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                 </div>
               </div>
 
               {/* Summary */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Cohort Summary / Objective
                 </label>
                 <textarea
@@ -267,16 +267,16 @@ export function CreateCohortDialog({ canCreate }: CreateCohortDialogProps) {
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   placeholder="Optional background notes or cohort objectives..."
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                 >
                   Cancel
                 </button>

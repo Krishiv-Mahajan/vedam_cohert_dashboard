@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type {
   PublicTrackSummary,
@@ -90,37 +91,39 @@ const DEFAULT_PHASES: PublicPhaseSummary[] = [
 /**
  * Fetch public tracks from public.tracks table using anon RLS client.
  */
-export async function getPublicTracks(): Promise<PublicTrackSummary[]> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("tracks")
-      .select("id, code, name, summary, sort_order")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true });
+export const getPublicTracks = cache(
+  async (): Promise<PublicTrackSummary[]> => {
+    try {
+      const supabase = await createClient();
+      const { data, error } = await supabase
+        .from("tracks")
+        .select("id, code, name, summary, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
 
-    if (error || !data || data.length === 0) {
+      if (error || !data || data.length === 0) {
+        return DEFAULT_TRACKS;
+      }
+
+      return data.map((t) => ({
+        id: t.id,
+        code: t.code,
+        name: t.name,
+        summary: t.summary,
+        sortOrder: t.sort_order,
+      }));
+    } catch {
       return DEFAULT_TRACKS;
     }
-
-    return data.map((t) => ({
-      id: t.id,
-      code: t.code,
-      name: t.name,
-      summary: t.summary,
-      sortOrder: t.sort_order,
-    }));
-  } catch {
-    return DEFAULT_TRACKS;
-  }
-}
+  },
+);
 
 /**
  * Fetch public programme overview data (P01).
  * Strictly complies with Zero Private Joins (IA03) and D03 Launch Date Gate.
  */
 export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
-  const tracks = await getPublicTracks();
+  const tracks = getPublicTracks();
 
   try {
     const supabase = await createClient();
@@ -146,24 +149,23 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
         hasApprovedCalendar: false,
         calendarStartDate: null,
         phases: DEFAULT_PHASES,
-        tracks,
+        tracks: await tracks,
       };
     }
 
-    // Check for approved calendar version (D03 Launch Date Gate)
-    const { data: calendarData } = await supabase
-      .from("cohort_calendar_versions")
-      .select("id, status, start_date")
-      .eq("cohort_id", cohortData.id)
-      .eq("status", "approved")
-      .maybeSingle();
-
-    // Query public phases for this cohort
-    const { data: phasesData } = await supabase
-      .from("cohort_phases")
-      .select("id, sequence, name, summary, start_day, end_day")
-      .eq("cohort_id", cohortData.id)
-      .order("sequence", { ascending: true });
+    const [{ data: calendarData }, { data: phasesData }] = await Promise.all([
+      supabase
+        .from("cohort_calendar_versions")
+        .select("id, status, start_date")
+        .eq("cohort_id", cohortData.id)
+        .eq("status", "approved")
+        .maybeSingle(),
+      supabase
+        .from("cohort_phases")
+        .select("id, sequence, name, summary, start_day, end_day")
+        .eq("cohort_id", cohortData.id)
+        .order("sequence", { ascending: true }),
+    ]);
 
     const phases: PublicPhaseSummary[] =
       phasesData && phasesData.length > 0
@@ -186,7 +188,7 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
       hasApprovedCalendar: !!calendarData,
       calendarStartDate: calendarData?.start_date ?? null,
       phases,
-      tracks,
+      tracks: await tracks,
     };
   } catch {
     return {
@@ -198,7 +200,7 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
       hasApprovedCalendar: false,
       calendarStartDate: null,
       phases: DEFAULT_PHASES,
-      tracks,
+      tracks: await tracks,
     };
   }
 }
@@ -212,12 +214,14 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
  * - Cancelled events shown with public Cancelled status badge without leaking internal notes
  * - Zero Private Joins (never joins logistics or attendance)
  */
-export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
+export async function getPublicSessions(
+  limit?: number,
+): Promise<PublicSessionSummary[]> {
   try {
     const supabase = await createClient();
 
     // Public sessions query under anon RLS
-    const { data: sessions, error: sessionsError } = await supabase
+    const query = supabase
       .from("sessions")
       .select(
         "id, code, sequence, day_number, title, objectives, audience, status, scheduled_start, scheduled_end, location_label, track_id",
@@ -226,27 +230,32 @@ export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
       .neq("status", "draft")
       .order("sequence", { ascending: true });
 
+    const { data: sessions, error: sessionsError } = await (limit === undefined
+      ? query
+      : query.limit(limit));
+
     if (sessionsError || !sessions || sessions.length === 0) {
       return [];
     }
 
     const sessionIds = sessions.map((s) => s.id);
 
-    // Fetch speakers for visible public sessions
-    const { data: speakersData } = await supabase
-      .from("session_speakers")
-      .select("id, session_id, display_name, kind, status, public_bio")
-      .in("session_id", sessionIds);
-
-    // Fetch public resources
-    const { data: resourcesData } = await supabase
-      .from("session_resources")
-      .select(
-        "id, session_id, title, url, is_recording, audience, published_at",
-      )
-      .in("session_id", sessionIds)
-      .eq("audience", "public")
-      .not("published_at", "is", null);
+    const [{ data: speakersData }, { data: resourcesData }] = await Promise.all(
+      [
+        supabase
+          .from("session_speakers")
+          .select("id, session_id, display_name, kind, status, public_bio")
+          .in("session_id", sessionIds),
+        supabase
+          .from("session_resources")
+          .select(
+            "id, session_id, title, url, is_recording, audience, published_at",
+          )
+          .in("session_id", sessionIds)
+          .eq("audience", "public")
+          .not("published_at", "is", null),
+      ],
+    );
 
     const speakersBySession = new Map<
       string,
@@ -373,8 +382,16 @@ export async function getConsentedShowcaseItems(): Promise<
  * Identities appear only if public_identity_consent is true.
  */
 export async function getConsentedRecognition(): Promise<ConsentedRecognitionData> {
-  const showcaseItems = await getConsentedShowcaseItems();
+  const [leaderboard, showcaseItems] = await Promise.all([
+    getPublishedLeaderboard(),
+    getConsentedShowcaseItems(),
+  ]);
+  return { ...leaderboard, showcaseItems };
+}
 
+async function getPublishedLeaderboard(): Promise<
+  Omit<ConsentedRecognitionData, "showcaseItems">
+> {
   try {
     const supabase = await createClient();
 
@@ -391,7 +408,6 @@ export async function getConsentedRecognition(): Promise<ConsentedRecognitionDat
       return {
         periodName: null,
         entries: [],
-        showcaseItems,
       };
     }
 
@@ -407,7 +423,6 @@ export async function getConsentedRecognition(): Promise<ConsentedRecognitionDat
       return {
         periodName: activePeriod.name,
         entries: [],
-        showcaseItems,
       };
     }
 
@@ -420,13 +435,34 @@ export async function getConsentedRecognition(): Promise<ConsentedRecognitionDat
     return {
       periodName: activePeriod.name,
       entries,
-      showcaseItems,
     };
   } catch {
     return {
       periodName: null,
       entries: [],
-      showcaseItems,
     };
+  }
+}
+
+/**
+ * Check whether application submissions are currently enabled (F03).
+ * Uses the authenticated-only `get_application_submission_consent` RPC,
+ * returning false for unauthenticated visitors and during the student pilot.
+ */
+export async function isPublicApplicationSubmissionOpen(): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { data: consent, error } = await supabase
+      .rpc("get_application_submission_consent")
+      .maybeSingle();
+
+    return !error && Boolean(consent);
+  } catch {
+    return false;
   }
 }

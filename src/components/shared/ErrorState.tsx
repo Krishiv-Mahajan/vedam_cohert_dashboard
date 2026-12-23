@@ -20,14 +20,14 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center shadow-xs",
+        "flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-[#fdece8] bg-card p-8 text-center shadow-card",
         className,
       )}
     >
-      <div className="mb-3.5 flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[#fdece8] text-[#991b1b]">
         <AlertCircle className="size-6" aria-hidden="true" />
       </div>
-      <h3 className="font-heading text-base font-bold tracking-tight text-foreground">
+      <h3 className="font-heading text-lg font-semibold tracking-tight text-foreground">
         {title}
       </h3>
       {message && (
@@ -37,12 +37,7 @@ export function ErrorState({
       )}
       {onRetry && (
         <div className="mt-5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRetry}
-            className="font-semibold shadow-xs"
-          >
+          <Button variant="outline" size="sm" onClick={onRetry}>
             Try again
           </Button>
         </div>

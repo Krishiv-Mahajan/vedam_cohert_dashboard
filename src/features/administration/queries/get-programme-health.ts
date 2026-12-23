@@ -63,6 +63,14 @@ export interface RawProgrammeHealthDataset {
     membership_id: string;
     track_id: string;
   }>;
+  cohortOverviewAggregate?: {
+    total_learners: number;
+    active_learners: number;
+    paused_learners: number;
+    graduated_learners: number;
+    withdrawn_learners: number;
+    exited_learners: number;
+  };
   programmeDay?: number | null;
   calendarStatusOverride?: "active" | "unstarted" | "no_calendar";
   contributionClaims?: Array<{
@@ -188,6 +196,7 @@ export function aggregateProgrammeHealth(
     missions,
     submissions,
     trackPlacements = [],
+    cohortOverviewAggregate,
     programmeDay = null,
     calendarStatusOverride,
     contributionClaims = [],
@@ -239,7 +248,18 @@ export function aggregateProgrammeHealth(
     }
   }
 
-  const rawTotalLearners = memberships.length;
+  if (memberships.length === 0 && cohortOverviewAggregate) {
+    activeLearnersCount = cohortOverviewAggregate.active_learners ?? 0;
+    pausedLearnersCount = cohortOverviewAggregate.paused_learners ?? 0;
+    graduatedLearnersCount = cohortOverviewAggregate.graduated_learners ?? 0;
+    withdrawnLearnersCount = cohortOverviewAggregate.withdrawn_learners ?? 0;
+    exitedLearnersCount = cohortOverviewAggregate.exited_learners ?? 0;
+  }
+
+  const rawTotalLearners =
+    memberships.length === 0 && cohortOverviewAggregate
+      ? (cohortOverviewAggregate.total_learners ?? 0)
+      : memberships.length;
   const retentionRate =
     isCohortUnavailable || rawTotalLearners === 0
       ? isCohortUnavailable
@@ -1354,6 +1374,14 @@ export interface ProgrammeHealthRpcResult {
     is_privacy_suppressed: boolean;
   };
   scoped_population: number;
+  cohort_overview?: {
+    total_learners: number;
+    active_learners: number;
+    paused_learners: number;
+    graduated_learners: number;
+    withdrawn_learners: number;
+    exited_learners: number;
+  };
   is_small_group_suppressed: boolean;
   is_differencing_protected?: boolean;
 }
@@ -1636,6 +1664,7 @@ export async function getProgrammeHealth(
       missions: formattedMissions,
       submissions,
       trackPlacements: rpcData.track_placements,
+      cohortOverviewAggregate: rpcData.cohort_overview,
       programmeDay: rpcData.programme_day,
       contributionQueueAggregate: rpcData.contribution_queue,
       mentorLoadAggregate: rpcData.mentor_load,

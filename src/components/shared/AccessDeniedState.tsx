@@ -23,14 +23,14 @@ export function AccessDeniedState({
     <div
       role="alert"
       className={cn(
-        "flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-border bg-card p-8 text-center shadow-card",
+        "flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-border bg-card p-8 text-center shadow-card",
         className,
       )}
     >
-      <div className="mb-3.5 flex size-12 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+      <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-[#fef3c7] text-[#92400e]">
         <ShieldAlert className="size-6" aria-hidden="true" />
       </div>
-      <h3 className="font-heading text-base font-bold tracking-tight text-foreground">
+      <h3 className="font-heading text-lg font-semibold tracking-tight text-foreground">
         {title}
       </h3>
       <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
@@ -38,7 +38,7 @@ export function AccessDeniedState({
       </p>
       {actionHref && (
         <div className="mt-5">
-          <Button asChild size="sm" className="font-bold shadow-xs">
+          <Button asChild size="sm">
             <Link href={actionHref}>{actionLabel}</Link>
           </Button>
         </div>

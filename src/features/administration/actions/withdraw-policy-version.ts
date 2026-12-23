@@ -120,7 +120,7 @@ export async function withdrawPolicyVersion(
       });
     }
 
-    revalidatePath("/admin/policies");
+    revalidatePath("/settings/policies", "layout");
     revalidatePath("/policies");
 
     return {

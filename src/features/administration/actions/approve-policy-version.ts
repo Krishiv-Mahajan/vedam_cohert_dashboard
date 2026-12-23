@@ -205,7 +205,7 @@ export async function approvePolicyVersion(
       };
     }
 
-    revalidatePath("/admin/policies");
+    revalidatePath("/settings/policies", "layout");
     revalidatePath("/policies");
 
     return {

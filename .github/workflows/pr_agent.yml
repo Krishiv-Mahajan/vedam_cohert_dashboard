@@ -3,8 +3,6 @@ name: PR Agent
 on:
   pull_request:
     types: [opened, reopened, ready_for_review]
-  issue_comment:
-    types: [created, edited]
 
 jobs:
   pr_agent_job:
@@ -12,7 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
       pull-requests: write
     steps:
       - name: PR Agent action step
@@ -30,20 +27,11 @@ jobs:
           # its retries on a model that cannot serve and the check failed repo-wide.
           CONFIG__FALLBACK_MODELS: "[]"
 
-          # Auto-run walkthrough, review, and inline code suggestions on PRs
+          # Generate the PR description automatically.
           GITHUB_ACTION_CONFIG__AUTO_DESCRIBE: "true"
-          GITHUB_ACTION_CONFIG__AUTO_REVIEW: "true"
-          GITHUB_ACTION_CONFIG__AUTO_IMPROVE: "true"
+          GITHUB_ACTION_CONFIG__AUTO_REVIEW: "false"
+          GITHUB_ACTION_CONFIG__AUTO_IMPROVE: "false"
 
           # Keep user-authored PR titles intact while generating the PR walkthrough
           PR_DESCRIPTION__GENERATE_AI_TITLE: "false"
-
-          # CodeRabbit / Qodo-style inline findings, security/test checks, and project rules
-          PR_REVIEWER__INLINE_KEY_ISSUES: "true"
-          PR_REVIEWER__REQUIRE_SECURITY_REVIEW: "true"
-          PR_REVIEWER__REQUIRE_TESTS_REVIEW: "true"
-          PR_REVIEWER__EXTRA_INSTRUCTIONS: "Review like a senior engineer for Next.js 16 App Router, React 19, TypeScript, and Supabase PostgreSQL/RLS. Flag auth/authorization gaps, RLS bypasses, service-role leaks in client code, unvalidated server inputs, and append-only ledger/audit invariants."
-
-          # Committable 1-click inline code suggestions
-          PR_CODE_SUGGESTIONS__COMMITTABLE_CODE_SUGGESTIONS: "true"
-          PR_CODE_SUGGESTIONS__NUM_CODE_SUGGESTIONS_PER_CHUNK: "4"
+          PR_DESCRIPTION__PUBLISH_LABELS: "false"
