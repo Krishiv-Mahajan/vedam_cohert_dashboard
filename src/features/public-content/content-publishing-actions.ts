@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessContentPublishing } from "@/features/administration/utils/admin-authorization";
@@ -156,6 +156,7 @@ export async function draftContentAction(
       };
     }
 
+    revalidateTag("public-content", { expire: 0 });
     revalidatePath("/admin/content");
     revalidatePath("/policies");
     revalidatePath("/");
@@ -206,6 +207,7 @@ export async function publishContentVersionAction(
       return { success: false, error: rpcErr.message };
     }
 
+    revalidateTag("public-content", { expire: 0 });
     revalidatePath("/admin/content");
     revalidatePath("/policies");
     revalidatePath("/events");
@@ -265,6 +267,7 @@ export async function withdrawContentAction(
       return { success: false, error: rpcErr.message };
     }
 
+    revalidateTag("public-content", { expire: 0 });
     revalidatePath("/admin/content");
     revalidatePath("/policies");
     revalidatePath("/");

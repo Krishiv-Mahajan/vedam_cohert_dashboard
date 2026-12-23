@@ -4,8 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 import { getGitHubImportJobs } from "@/features/administration/queries/get-github-import-jobs";
 import { GitHubImportForm } from "@/features/administration/components/github-import-form";
@@ -19,16 +18,11 @@ export const metadata: Metadata = {
 };
 
 export default async function GitHubImportPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/settings/imports/github");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth } = identity;
   const isVerificationLead = auth.activeRoles.some(
     (grant) => grant.role === "verification_lead",
   );

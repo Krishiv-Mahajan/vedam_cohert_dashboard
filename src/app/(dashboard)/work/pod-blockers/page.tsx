@@ -1,17 +1,14 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   canAccessMentor,
   canManagePlacements,
 } from "@/features/administration/utils/admin-authorization";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  getMentorPodBlockers,
-  MentorBlockersWorkspace,
-} from "@/features/mentorship";
+import { getMentorPodBlockers } from "@/features/mentorship/queries/get-mentor-pod-blockers";
+import { MentorBlockersWorkspace } from "@/features/mentorship/components/mentor-blockers-workspace";
 
 export const metadata: Metadata = {
   title: "Pod Blocker Triage (F09) | Vedam Cohort Dashboard",
@@ -20,16 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default async function MentorPodBlockersPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/pod-blockers");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

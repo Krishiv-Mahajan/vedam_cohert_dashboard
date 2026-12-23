@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getAdminCohorts,
-  CohortsInbox,
-  canAccessCohortAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAdminCohorts } from "@/features/administration/queries/get-admin-cohorts";
+import { CohortsInbox } from "@/features/administration/components/cohorts-inbox";
+import { canAccessCohortAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title: "Cohort Administration (F30 / A01) | Vedam School of Technology",
@@ -16,18 +13,12 @@ export const metadata: Metadata = {
 };
 
 export default async function SettingsCohortsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessCohortAdmin(authResult)) {
     redirect("/access-denied");
   }

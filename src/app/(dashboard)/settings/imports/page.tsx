@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getAdminImportJobs,
-  ImportsInbox,
-  canAccessImportsAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAdminImportJobs } from "@/features/administration/queries/get-admin-import-jobs";
+import { ImportsInbox } from "@/features/administration/components/imports-inbox";
+import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
   title: "Programme & Cohort Imports (F33 / A06) | Vedam School of Technology",
@@ -16,18 +13,12 @@ export const metadata: Metadata = {
 };
 
 export default async function SettingsImportsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult, supabase } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessImportsAdmin(authResult)) {
     redirect("/access-denied");
   }

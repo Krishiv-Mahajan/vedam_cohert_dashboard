@@ -1,8 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canAccessSessionsOps } from "@/features/administration/utils/admin-authorization";
 import { AccessDeniedState } from "@/components/shared";
 import { getSessionsOpsData } from "@/features/learning/queries/get-sessions-ops-data";
@@ -15,19 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function SessionsOpsPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/sessions");
   }
-
-  // 1. Strict Server-Side RBAC Check (IA02)
-  // Accessible ONLY to OPS (event_operations), GOV (governance), SYS (platform_admin), or curriculum_lead
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { authResult } = identity;
   const isAuthorized =
     authResult.isAuthorized && canAccessSessionsOps(authResult);
 

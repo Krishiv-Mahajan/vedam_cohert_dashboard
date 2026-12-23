@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
@@ -30,16 +29,11 @@ export default async function VerificationClaimPage({
   params: Promise<{ claimId: string }>;
 }) {
   const { claimId } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect(`/login?returnTo=/work/contributions/${claimId}`);
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth } = identity;
 
   if (auth.error) {
     return (

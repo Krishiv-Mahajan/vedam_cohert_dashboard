@@ -4,8 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Scale } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
 import { getMyPanelAppeals } from "@/features/contributions/queries/get-my-panel-appeals";
 import { AppealPanelCard } from "@/features/contributions/components/appeal-panel-card";
@@ -17,16 +16,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AppealPanelPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/appeals");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

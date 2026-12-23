@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  StudentDashboardWorkspace,
-  getStudentLearningOverview,
-} from "@/features/learning";
+import { StudentDashboardWorkspace } from "@/features/learning/components/student-dashboard-workspace";
+import { getStudentLearningOverview } from "@/features/learning/queries/get-student-learning-overview";
 
 export const metadata: Metadata = {
   title: "Student Learning Dashboard (S01 / F05) | Vedam Cohort",
@@ -16,16 +13,11 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentDashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (

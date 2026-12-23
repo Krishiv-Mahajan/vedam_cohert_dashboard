@@ -1,14 +1,11 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canDispatchNotifications } from "@/features/administration/utils/admin-authorization";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  getNotificationDispatchDesk,
-  NotificationDispatchDesk,
-} from "@/features/notifications";
+import { getNotificationDispatchDesk } from "@/features/notifications/queries/get-notification-dispatch-desk";
+import { NotificationDispatchDesk } from "@/features/notifications/components/notification-dispatch-desk";
 
 export const metadata: Metadata = {
   title: "Announcements & Dispatch (A05) | Vedam School of Technology",
@@ -17,17 +14,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminNotificationsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/admin/notifications");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth, supabase } = identity;
   if (!canDispatchNotifications(auth)) {
     return (
       <AccessDeniedState

@@ -3,14 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  PortfolioEditor,
-  getMyPortfolio,
-  getPortfolioCandidates,
-} from "@/features/portfolio";
+import { PortfolioEditor } from "@/features/portfolio/components/portfolio-editor";
+import { getMyPortfolio } from "@/features/portfolio/queries/get-my-portfolio";
+import { getPortfolioCandidates } from "@/features/portfolio/queries/get-portfolio-candidates";
 
 export const metadata: Metadata = {
   title: "Portfolio (S16 / F25) | Vedam Cohort Dashboard",
@@ -23,16 +20,11 @@ export default async function PortfolioPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/portfolio");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (

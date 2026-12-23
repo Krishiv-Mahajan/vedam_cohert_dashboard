@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowLeft,
   Calendar,
@@ -23,23 +24,44 @@ import type {
   CohortTrackStatus,
 } from "../types/cohorts";
 import type { CohortPlacementDeskData } from "../types/placements";
-import { TrackPlacementDesk } from "./track-placement-desk";
 import { CohortStatusBadge } from "./cohort-status-badge";
-import { DraftCalendarDialog } from "./draft-calendar-dialog";
-import { AddPauseDialog } from "./add-pause-dialog";
-import { ApproveCalendarDialog } from "./approve-calendar-dialog";
-import { PauseCohortDialog } from "./pause-cohort-dialog";
-import { CohortMembersTab } from "./cohort-members-tab";
 import { updateCohortSettings } from "../actions/update-cohort-settings";
 import { updateCohortTrackCapacity } from "../actions/update-cohort-track-capacity";
 import type { CohortMemberItem } from "../queries/get-cohort-members";
-import { AdmissionsDesk } from "@/features/identity/components/admissions-desk";
 import type { AdmissionsApplicationItem } from "@/features/identity/types/application";
-import { DiagnosticAssessmentDesk } from "@/features/identity/components/diagnostic-assessment-desk";
 import type {
   StaffDiagnosticItem,
   CohortDiagnosticsSummary,
 } from "@/features/identity/types/onboarding";
+
+const TrackPlacementDesk = dynamic(() =>
+  import("./track-placement-desk").then((m) => m.TrackPlacementDesk),
+);
+const DraftCalendarDialog = dynamic(() =>
+  import("./draft-calendar-dialog").then((m) => m.DraftCalendarDialog),
+);
+const AddPauseDialog = dynamic(() =>
+  import("./add-pause-dialog").then((m) => m.AddPauseDialog),
+);
+const ApproveCalendarDialog = dynamic(() =>
+  import("./approve-calendar-dialog").then((m) => m.ApproveCalendarDialog),
+);
+const PauseCohortDialog = dynamic(() =>
+  import("./pause-cohort-dialog").then((m) => m.PauseCohortDialog),
+);
+const CohortMembersTab = dynamic(() =>
+  import("./cohort-members-tab").then((m) => m.CohortMembersTab),
+);
+const AdmissionsDesk = dynamic(() =>
+  import("@/features/identity/components/admissions-desk").then(
+    (m) => m.AdmissionsDesk,
+  ),
+);
+const DiagnosticAssessmentDesk = dynamic(() =>
+  import("@/features/identity/components/diagnostic-assessment-desk").then(
+    (m) => m.DiagnosticAssessmentDesk,
+  ),
+);
 
 interface CohortDetailViewProps {
   cohort: CohortDetail;
