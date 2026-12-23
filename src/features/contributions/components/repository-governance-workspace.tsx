@@ -20,6 +20,10 @@ import { EmptyState, ErrorState } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { getRepositoryClassificationHistoryAction } from "../actions/get-repository-classification-history";
 import {
+  createHistoryRequestGuard,
+  type HistoryRequestGuard,
+} from "../utils/history-request-guard";
+import {
   GOVERNANCE_ISSUE_LIMIT,
   GOVERNANCE_REPOSITORY_LIMIT,
   REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
@@ -120,7 +124,9 @@ export function RepositoryGovernanceWorkspace({
   // Monotonic per-repository request tokens: only the latest history request
   // for a repository may write state, so a slow stale response can never
   // overwrite newer state (Issue #19).
-  const historyRequestTokenRef = useRef<Record<string, number>>({});
+  const historyRequestGuardRef = useRef<HistoryRequestGuard>(
+    createHistoryRequestGuard(),
+  );
 
   const { permissions } = initialData;
 
@@ -167,9 +173,7 @@ export function RepositoryGovernanceWorkspace({
     append: boolean,
     beforeEffectivePeriod: string | null = null,
   ) => {
-    const requestToken =
-      (historyRequestTokenRef.current[repositoryId] ?? 0) + 1;
-    historyRequestTokenRef.current[repositoryId] = requestToken;
+    const requestToken = historyRequestGuardRef.current.begin(repositoryId);
 
     setHistoryByRepo((prev) => {
       const existing = prev[repositoryId];
@@ -200,7 +204,7 @@ export function RepositoryGovernanceWorkspace({
 
     // Drop stale responses: a newer request for this repository now owns the
     // state, so this response must not overwrite it (Issue #19).
-    if (historyRequestTokenRef.current[repositoryId] !== requestToken) {
+    if (!historyRequestGuardRef.current.isCurrent(repositoryId, requestToken)) {
       return;
     }
 
@@ -847,8 +851,7 @@ export function RepositoryGovernanceWorkspace({
             } else {
               // Invalidate any in-flight history request so its pre-update
               // response cannot repopulate the cache we are clearing here.
-              historyRequestTokenRef.current[updatedRepoId] =
-                (historyRequestTokenRef.current[updatedRepoId] ?? 0) + 1;
+              historyRequestGuardRef.current.begin(updatedRepoId);
               setHistoryByRepo((prev) => {
                 const next = { ...prev };
                 delete next[updatedRepoId];
