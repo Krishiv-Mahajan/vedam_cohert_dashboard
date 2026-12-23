@@ -203,8 +203,72 @@ async function run() {
   assert.equal(mentorStatus.hasMentorRole, true);
   console.log("PASS: valid active mentor grant sets hasMentorRole = true");
 
-  // 3. AlumniDashboard does NOT fabricate 90-day defaults when D12/graduate_terms is absent,
-  // and exposes cross-module handoff links
+  // 3. Approved policy with empty config does NOT fabricate 90 days, benefits, or retention text
+  mockTables.policies = [
+    {
+      id: "p1",
+      key: "graduate_terms",
+      policy_versions: [
+        {
+          id: "v-empty",
+          version_number: 3,
+          status: "approved",
+          config: {},
+          public_summary: null,
+          effective_from: past,
+          effective_to: null,
+        },
+      ],
+    },
+  ];
+  const emptyTermsStatus = await getAlumniStatus("grad-1");
+  assert.equal(emptyTermsStatus.publishedTerms?.redemptionWindowDays, null);
+  assert.deepEqual(emptyTermsStatus.publishedTerms?.benefits, []);
+  assert.equal(emptyTermsStatus.publishedTerms?.vcRetention, null);
+  const emptyHtml = renderToStaticMarkup(
+    createElement(AlumniDashboard, {
+      initialData: emptyTermsStatus,
+      userEmail: "grad@example.test",
+    }),
+  );
+  const stripTags = (markup: string) =>
+    markup
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const emptyText = stripTags(emptyHtml);
+  assert.ok(emptyText.includes("Not published"));
+  assert.ok(!/\b90\b/.test(emptyText));
+  assert.ok(!/community_access|community access/i.test(emptyText));
+  assert.ok(!/library_archive|library archive/i.test(emptyText));
+  console.log(
+    "PASS: approved graduate_terms with empty config does not fabricate defaults",
+  );
+
+  // 4. Superseded-only policy is NOT returned as publishedTerms
+  mockTables.policies = [
+    {
+      id: "p1",
+      key: "graduate_terms",
+      policy_versions: [
+        {
+          id: "v-superseded-only",
+          version_number: 2,
+          status: "superseded",
+          config: { redemption_window_days: 120, benefits: ["legacy_perk"] },
+          public_summary: "Superseded only",
+          effective_from: past,
+          effective_to: null,
+        },
+      ],
+    },
+  ];
+  const supersededStatus = await getAlumniStatus("grad-1");
+  assert.equal(supersededStatus.publishedTerms, null);
+  console.log("PASS: superseded-only policy is not exposed as publishedTerms");
+
+  // 5. AlumniDashboard renders Terms pending when no approved version exists,
+  // and every cross-module link resolves to a real page.tsx on disk
   const unresolvedData: AlumniStatusResponse = {
     ...status,
     publishedTerms: null,
@@ -215,26 +279,40 @@ async function run() {
       userEmail: "grad@example.test",
     }),
   );
-  assert.ok(html.includes("Pending D12"));
-  assert.ok(!html.includes("90</span><span"));
-  assert.ok(html.includes("Unconfirmed sponsored benefits remain disabled"));
-  for (const href of [
-    "/app/portfolio",
-    "/app/assessments",
-    "/rewards/wallet",
-    "/rewards/reservations",
-    "/rewards/catalogue",
-    "/settings/profile",
-    "/showcase",
-  ]) {
+  const htmlText = stripTags(html);
+  assert.ok(htmlText.includes("Terms pending"));
+  assert.ok(!/\b90\b/.test(htmlText));
+  assert.ok(!/community_access|community access/i.test(htmlText));
+  assert.ok(!/library_archive|library archive/i.test(htmlText));
+  assert.ok(
+    htmlText.includes("Unconfirmed sponsored benefits remain disabled"),
+  );
+
+  const linkedRoutes: Array<[string, string]> = [
+    ["/app/portfolio", "src/app/(dashboard)/app/portfolio/page.tsx"],
+    ["/app/assessments", "src/app/(dashboard)/app/assessments/page.tsx"],
+    ["/rewards/wallet", "src/app/(dashboard)/rewards/wallet/page.tsx"],
+    [
+      "/rewards/reservations",
+      "src/app/(dashboard)/rewards/reservations/page.tsx",
+    ],
+    ["/rewards/catalogue", "src/app/(dashboard)/rewards/catalogue/page.tsx"],
+    ["/settings/profile", "src/app/(dashboard)/settings/profile/page.tsx"],
+    ["/showcase", "src/app/(public)/showcase/page.tsx"],
+  ];
+  for (const [href, file] of linkedRoutes) {
     assert.ok(html.includes(`href="${href}"`), `missing link to ${href}`);
+    assert.ok(
+      fs.existsSync(path.join(repoRoot, file)),
+      `missing route file ${file} for ${href}`,
+    );
   }
   console.log(
-    "PASS: unresolved D12 shows Pending D12 and all cross-module handoff links render",
+    "PASS: missing approved version shows Terms pending and all 7 linked routes exist on disk",
   );
 
   assert.ok(fs.existsSync(path.join(repoRoot, "src/app/(dashboard)/alumni")));
-  console.log("\n3 passed, 0 failed");
+  console.log("\n5 passed, 0 failed");
 }
 
 run().catch((err) => {

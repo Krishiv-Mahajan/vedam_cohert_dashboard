@@ -27,9 +27,9 @@ export interface AlumniMembershipDetail {
   directoryOptIn: boolean;
   joinedAt: string;
   endedAt: string | null;
-  redemptionWindowDays: number;
+  redemptionWindowDays: number | null;
   benefits: string[];
-  vcRetention: string;
+  vcRetention: string | null;
 }
 
 export interface GraduateBalances {
@@ -47,9 +47,9 @@ export interface PublishedAlumniTerms {
   versionNumber: number;
   status: string;
   effectiveFrom: string;
-  redemptionWindowDays: number;
+  redemptionWindowDays: number | null;
   benefits: string[];
-  vcRetention: string;
+  vcRetention: string | null;
   publicSummary: string | null;
   isD12Resolved: boolean;
 }

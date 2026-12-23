@@ -220,7 +220,8 @@ export function AlumniDashboard({
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            {publishedTerms ? (
+            {publishedTerms?.redemptionWindowDays !== null &&
+            publishedTerms?.redemptionWindowDays !== undefined ? (
               <>
                 <span className="text-2xl font-black text-foreground">
                   {publishedTerms.redemptionWindowDays}
@@ -231,14 +232,17 @@ export function AlumniDashboard({
               </>
             ) : (
               <span className="text-sm font-bold text-amber-800">
-                Pending D12
+                {publishedTerms ? "Not published" : "Terms pending"}
               </span>
             )}
           </div>
           <p className="text-2xs mt-1 text-muted-foreground">
-            {publishedTerms
+            {publishedTerms?.redemptionWindowDays !== null &&
+            publishedTerms?.redemptionWindowDays !== undefined
               ? "Published term under approved graduate policy"
-              : "Awaiting approved graduate_terms policy version"}
+              : publishedTerms
+                ? "Redemption window not specified in active graduate_terms version"
+                : "Awaiting approved graduate_terms policy version"}
           </p>
         </div>
       </div>
@@ -346,8 +350,8 @@ export function AlumniDashboard({
               Balance Protection &amp; Catalogue Redemption Terms
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-indigo-900">
-              {publishedTerms?.vcRetention ||
-                "Graduation does not delete earned balances. Earned Vedam Credits remain in your wallet and can be redeemed for confirmed reward catalogue items within the published redemption window. Balances are never silently confiscated."}
+              {publishedTerms?.vcRetention ??
+                "Balance retention terms are not specified in an active approved graduate_terms policy version."}
             </p>
           </div>
 
@@ -356,7 +360,7 @@ export function AlumniDashboard({
             <h3 className="text-xs font-bold text-foreground">
               Continuing Community Privileges
             </h3>
-            {publishedTerms ? (
+            {publishedTerms && publishedTerms.benefits.length > 0 ? (
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {publishedTerms.benefits.map((benefit) => (
                   <div
@@ -372,9 +376,9 @@ export function AlumniDashboard({
               </div>
             ) : (
               <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900">
-                Graduate and early-exit benefit terms are awaiting an approved{" "}
-                <code className="font-mono">graduate_terms</code> policy version
-                (D12). Unconfirmed sponsored benefits remain disabled.
+                {publishedTerms
+                  ? "No continuing community benefits are listed in the active graduate_terms policy version. Unconfirmed sponsored benefits remain disabled."
+                  : "Graduate and early-exit benefit terms are awaiting an approved graduate_terms policy version (D12). Unconfirmed sponsored benefits remain disabled."}
               </p>
             )}
           </div>

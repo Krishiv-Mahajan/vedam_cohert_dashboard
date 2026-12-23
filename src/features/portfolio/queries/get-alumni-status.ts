@@ -175,14 +175,14 @@ export async function getAlumniStatus(
         redemptionWindowDays:
           typeof config.redemption_window_days === "number"
             ? config.redemption_window_days
-            : 90,
+            : null,
         benefits: Array.isArray(config.benefits)
-          ? (config.benefits as string[])
-          : ["community_access", "alumni_directory"],
+          ? config.benefits.filter((b): b is string => typeof b === "string")
+          : [],
         vcRetention:
-          typeof config.vc_retention === "string"
+          typeof config.vc_retention === "string" && config.vc_retention.trim()
             ? config.vc_retention
-            : "Earned balances are preserved; VC remains in wallet for published redemption window.",
+            : null,
       };
     }
   }
@@ -231,13 +231,14 @@ export async function getAlumniStatus(
       }>) || [];
 
     const nowIso = new Date().toISOString();
-    const activeVersion =
-      versions
-        .filter((v) => v.status === "approved" && v.effective_from <= nowIso)
-        .sort((a, b) => b.version_number - a.version_number)[0] ??
-      versions
-        .filter((v) => v.status === "superseded" && v.effective_from <= nowIso)
-        .sort((a, b) => b.version_number - a.version_number)[0];
+    const activeVersion = versions
+      .filter(
+        (v) =>
+          v.status === "approved" &&
+          v.effective_from <= nowIso &&
+          (!v.effective_to || v.effective_to > nowIso),
+      )
+      .sort((a, b) => b.version_number - a.version_number)[0];
 
     if (activeVersion) {
       const cfg = activeVersion.config || {};
@@ -251,14 +252,14 @@ export async function getAlumniStatus(
         redemptionWindowDays:
           typeof cfg.redemption_window_days === "number"
             ? cfg.redemption_window_days
-            : 90,
+            : null,
         benefits: Array.isArray(cfg.benefits)
-          ? (cfg.benefits as string[])
-          : ["community_access", "alumni_directory"],
+          ? cfg.benefits.filter((b): b is string => typeof b === "string")
+          : [],
         vcRetention:
-          typeof cfg.vc_retention === "string"
+          typeof cfg.vc_retention === "string" && cfg.vc_retention.trim()
             ? cfg.vc_retention
-            : "Earned balances are preserved; VC remains in wallet for published redemption window.",
+            : null,
         publicSummary: activeVersion.public_summary,
         isD12Resolved,
       };
