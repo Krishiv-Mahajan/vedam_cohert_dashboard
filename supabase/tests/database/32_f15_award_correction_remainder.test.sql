@@ -169,5 +169,4 @@ select is(
   'a correction does not re-apply the first-merge bonus'
 );
 
-select * from pgtap.finish();
 rollback;

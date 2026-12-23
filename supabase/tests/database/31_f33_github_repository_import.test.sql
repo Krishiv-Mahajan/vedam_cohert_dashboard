@@ -144,5 +144,4 @@ select lives_ok(
 );
 reset role;
 
-select * from pgtap.finish();
 rollback;
