@@ -11,6 +11,8 @@ import {
   canAccessMyContributions,
   getMyClaims,
 } from "@/features/contributions";
+import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-claim-decisions";
+import { AppealDecisionCard } from "@/features/contributions/components/appeal-decision-card";
 
 export const metadata: Metadata = {
   title: "My Contributions (S09 / F12) | Vedam Cohort Dashboard",
@@ -53,6 +55,7 @@ export default async function MyContributionsPage() {
   }
 
   const { claims, error } = await getMyClaims(user.id);
+  const { decisions } = await getMyClaimDecisions();
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -89,6 +92,27 @@ export default async function MyContributionsPage() {
         />
       ) : (
         <ContributionList claims={claims} />
+      )}
+
+      {decisions.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-heading text-lg font-semibold text-foreground">
+            Decisions you can appeal
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+            A decision can be appealed once, inside the window the programme
+            sets. A filed appeal goes to the panel, and its outcome appears
+            here.
+          </p>
+          <div className="mt-4 space-y-4">
+            {decisions.map((decision) => (
+              <AppealDecisionCard
+                key={decision.decisionId}
+                decision={decision}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </main>
   );

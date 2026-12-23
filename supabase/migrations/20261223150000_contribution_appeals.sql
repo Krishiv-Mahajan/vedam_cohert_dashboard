@@ -2,9 +2,11 @@
 -- sets.
 --
 -- The appeals tables, the panel assignment and the decision command already
--- exist, but nothing creates an appeal: there was no path from a member's own
--- decision to a filed case. This adds that path and the read the member needs
--- to see which of their decisions they may appeal.
+-- exist, and a member can already insert their own appeal row. What was missing
+-- was the window: nothing stopped an appeal years after the decision, because the
+-- filing deadline was never written down anywhere. This adds the deadline as a
+-- policy value, enforces it on every insert rather than only on the command, and
+-- adds the read the member needs to see which decisions they may still appeal.
 --
 -- The filing window is a policy value, not a constant. The council's answer on
 -- 23 December was fourteen days from the decision, recorded here as a draft so
@@ -48,6 +50,44 @@ begin
   );
 end;
 $$;
+
+-- The window applies to the table, not just to the command: a member who inserts
+-- an appeal row directly is refused on the same terms.
+create function private.guard_appeal_filing_window()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_decided_at timestamptz;
+  v_window integer;
+begin
+  select created_at into v_decided_at from public.claim_decisions where id = new.claim_decision_id;
+
+  if v_decided_at is null then
+    raise exception 'Unknown decision' using errcode = '22023';
+  end if;
+
+  v_window := private.appeal_filing_window();
+
+  if now() > v_decided_at + make_interval(days => v_window) then
+    raise exception 'The % day filing window closed on %',
+      v_window,
+      to_char(v_decided_at + make_interval(days => v_window), 'YYYY-MM-DD')
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+comment on function private.guard_appeal_filing_window() is
+  'Refuses an appeal filed after the window the contribution_appeals policy sets, whichever path writes the row.';
+
+create trigger appeals_filing_window_guard
+before insert on public.appeals
+for each row execute function private.guard_appeal_filing_window();
 
 comment on table public.appeals is
   'A member''s challenge to a contribution decision. Filed through submit_contribution_appeal, which enforces the filing window from the contribution_appeals policy.';

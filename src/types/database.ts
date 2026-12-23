@@ -7143,6 +7143,29 @@ export type Database = {
           repository_id: string;
         }[];
       };
+      my_claim_decisions: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          decision_id: string;
+          claim_id: string;
+          decision: Database["public"]["Enums"]["claim_decision"];
+          tier: Database["public"]["Enums"]["contribution_tier"] | null;
+          safe_explanation: string;
+          decided_at: string;
+          filing_deadline: string | null;
+          appeal_id: string | null;
+          appeal_status: Database["public"]["Enums"]["appeal_status"] | null;
+          can_appeal: boolean;
+        }[];
+      };
+      submit_contribution_appeal: {
+        Args: {
+          p_claim_decision_id: string;
+          p_grounds: string;
+          p_additional_evidence?: string;
+        };
+        Returns: string;
+      };
       reconcile_stock_count: {
         Args: { p_count_id: string; p_notes: string };
         Returns: undefined;

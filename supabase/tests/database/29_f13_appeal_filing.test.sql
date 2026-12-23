@@ -1,7 +1,7 @@
 -- F13 appeal filing. Fixtures exist only within this rollback transaction.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 -- FIXTURE ONLY. Rollback transaction or disposable database; never a seed.
 insert into auth.users (id, email) values
@@ -146,6 +146,14 @@ select throws_ok(
 select throws_ok(
   $$select public.submit_contribution_appeal('33000000-0000-0000-0000-000000000003', 'Late.')$$,
   'P0001', null, 'an appeal outside the filing window is refused'
+);
+
+-- The window holds for a direct insert too, not only through the command.
+select throws_ok(
+  $$insert into public.appeals (claim_id, claim_decision_id, appellant_id, grounds, status)
+    values ('32000000-0000-0000-0000-000000000003', '33000000-0000-0000-0000-000000000003',
+            '00000000-0000-0000-0000-0000000000b1', 'Direct late write.', 'submitted')$$,
+  'P0001', null, 'a direct insert outside the window is refused'
 );
 
 -- Another member cannot appeal someone else's decision.
