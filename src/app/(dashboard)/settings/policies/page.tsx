@@ -14,7 +14,7 @@ import {
 import { canAccessPoliciesAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Policy Management (F32) | Vedam School of Technology",
+  title: "Policy Management | Vedam School of Technology",
   description:
     "Authoritative governance policy catalogue, version approvals, and launch decision register.",
 };

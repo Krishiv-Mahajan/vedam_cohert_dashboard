@@ -43,7 +43,7 @@ const CANONICAL_FAQS: PublicFaqItem[] = [
     question:
       "What is the difference between Contribution XP and Vedam Credits (VC)?",
     answer:
-      "Per core PRD invariant IA04, XP is persistent, immutable, and non-spendable; it reflects academic contribution volume. VC is an internal catalogue redemption reference used to claim hardware and learning perks. Spending VC never reduces your XP.",
+      "XP is persistent, immutable, and non-spendable; it reflects academic contribution volume. VC is an internal catalogue redemption reference used to claim hardware and learning perks. Spending VC never reduces your XP.",
   },
   {
     category: "hardware",
@@ -119,7 +119,7 @@ export function PublicPoliciesWorkspace({
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <span className="text-xs font-semibold tracking-wider text-primary uppercase">
-              P05 Governance &amp; Provenance
+              Governance &amp; Provenance
             </span>
             <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               Cohort Policies &amp; Governance
@@ -360,7 +360,7 @@ export function PublicPoliciesWorkspace({
             <div className="space-y-1">
               <h3 className="flex items-center gap-2 font-heading text-sm font-bold text-foreground">
                 <Lock className="size-4 text-primary" />
-                Student Privacy &amp; Public Boundary (F28)
+                Student Privacy &amp; Public Boundary
               </h3>
               <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
                 Public policy documents never expose individual student records,

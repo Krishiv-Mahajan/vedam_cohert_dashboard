@@ -7,7 +7,7 @@ import { getStudentPodWorkspace } from "@/features/mentorship/queries/get-studen
 import { StudentPodWorkspace } from "@/features/mentorship/components/student-pod-workspace";
 
 export const metadata: Metadata = {
-  title: "My Pod & Blocker Tracker (S07 / F09) | Vedam Cohort Dashboard",
+  title: "My Pod & Blocker Tracker | Vedam Cohort Dashboard",
   description:
     "View your assigned pod, peer roster, pod mentor, and track technical blockers.",
 };
@@ -39,7 +39,7 @@ export default async function StudentPodPage() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         <AccessDeniedState
           title="Student Pod Access Required"
-          message="My Pod (S07) is available only to enrolled cohort students."
+          message="My Pod is available only to enrolled cohort students."
         />
       </main>
     );

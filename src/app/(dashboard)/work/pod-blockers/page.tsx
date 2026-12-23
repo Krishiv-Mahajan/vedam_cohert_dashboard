@@ -11,7 +11,7 @@ import { getMentorPodBlockers } from "@/features/mentorship/queries/get-mentor-p
 import { MentorBlockersWorkspace } from "@/features/mentorship/components/mentor-blockers-workspace";
 
 export const metadata: Metadata = {
-  title: "Pod Blocker Triage (F09) | Vedam Cohort Dashboard",
+  title: "Pod Blocker Triage | Vedam Cohort Dashboard",
   description:
     "Triage, resolve, and escalate learner blockers in your supervised pods.",
 };

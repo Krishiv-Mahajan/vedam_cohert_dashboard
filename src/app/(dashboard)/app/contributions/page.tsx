@@ -14,7 +14,7 @@ import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-cla
 import { AppealDecisionCard } from "@/features/contributions/components/appeal-decision-card";
 
 export const metadata: Metadata = {
-  title: "My Contributions (S09 / F12) | Vedam Cohort Dashboard",
+  title: "My Contributions | Vedam Cohort Dashboard",
   description:
     "Track your own contribution claims, their verification status, and the pull request behind each one.",
 };
@@ -42,7 +42,7 @@ export default async function MyContributionsPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="Active enrolment required"
-          message="My Contributions (S09) is for actively enrolled students and shows only your own claims. Staff review claims in the verification workspace."
+          message="My Contributions is for actively enrolled students and shows only your own claims. Staff review claims in the verification workspace."
         />
       </main>
     );

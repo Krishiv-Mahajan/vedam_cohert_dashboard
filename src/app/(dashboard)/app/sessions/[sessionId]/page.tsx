@@ -14,7 +14,7 @@ interface SessionDetailPageProps {
 }
 
 export const metadata: Metadata = {
-  title: "Session Brief & Resources (S05) | Vedam School of Technology",
+  title: "Session Brief & Resources | Vedam School of Technology",
   description:
     "View cohort session objectives, public speaker bios, workshop templates, and asynchronous recordings.",
 };

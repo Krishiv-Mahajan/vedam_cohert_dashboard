@@ -88,7 +88,7 @@ export function MentorReviewWorkspace({
       <div className="flex flex-col gap-2 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Mentor Learning Review Workspace (W03)
+            Mentor Learning Review Workspace
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Evaluate mission submissions from your assigned pod members.
@@ -109,7 +109,7 @@ export function MentorReviewWorkspace({
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
         <div className="space-y-1">
           <p className="font-semibold text-slate-800">
-            PRD Invariant IA04 (Learning & Rewards Separation):
+            Learning & Rewards Separation:
           </p>
           <p>
             Accepting learning evidence confirms milestone syllabus completion

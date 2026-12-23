@@ -8,7 +8,7 @@ import { getNotificationDispatchDesk } from "@/features/notifications/queries/ge
 import { NotificationDispatchDesk } from "@/features/notifications/components/notification-dispatch-desk";
 
 export const metadata: Metadata = {
-  title: "Announcements & Dispatch (A05) | Vedam School of Technology",
+  title: "Announcements & Dispatch | Vedam School of Technology",
   description:
     "Compose and dispatch targeted in-app notifications to cohort, track, pod, or staff audiences.",
 };

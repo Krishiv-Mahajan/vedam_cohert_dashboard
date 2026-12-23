@@ -472,8 +472,8 @@ export function CurriculumEditorWorkspace({
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Select any mission to edit its content, preview student view
-                  (S03), or publish draft revisions.
+                  Select any mission to edit its content, preview student view,
+                  or publish draft revisions.
                 </p>
               </div>
             </div>
@@ -630,7 +630,7 @@ export function CurriculumEditorWorkspace({
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
                         >
                           <Eye className="h-3.5 w-3.5 text-indigo-600" />
-                          <span>S03 Preview</span>
+                          <span>Student Preview</span>
                         </button>
 
                         <button
@@ -673,7 +673,7 @@ export function CurriculumEditorWorkspace({
                     {previewModalMission.code}
                   </span>
                   <span className="text-xs font-semibold text-slate-500">
-                    Student View Preview (S03)
+                    Student View Preview
                   </span>
                 </div>
                 <button

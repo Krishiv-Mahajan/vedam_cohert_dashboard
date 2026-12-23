@@ -10,7 +10,7 @@ import { canAccessMyContributions } from "@/features/contributions/types/access"
 import { RecordPullRequestForm } from "@/features/contributions/components/record-pull-request-form";
 
 export const metadata: Metadata = {
-  title: "Record a Pull Request (F12) | Vedam Cohort Dashboard",
+  title: "Record a Pull Request | Vedam Cohort Dashboard",
   description:
     "Record a merged GitHub pull request as contribution evidence for verification.",
 };
@@ -38,7 +38,7 @@ export default async function RecordPullRequestPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="Active enrolment required"
-          message="Recording a pull request (F12) is for actively enrolled students. Staff review claims in the verification workspace."
+          message="Recording a pull request is for actively enrolled students. Staff review claims in the verification workspace."
         />
       </main>
     );
@@ -48,7 +48,7 @@ export default async function RecordPullRequestPage() {
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <div className="mb-6">
         <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-          Contributions (F12)
+          Contributions
         </p>
         <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           Record a pull request

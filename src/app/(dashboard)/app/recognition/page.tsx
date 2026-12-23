@@ -9,7 +9,7 @@ import { RecognitionBoard } from "@/features/recognition/components/recognition-
 import { getRecognitionBoard } from "@/features/recognition/queries/get-recognition";
 
 export const metadata: Metadata = {
-  title: "Recognition (S16 / F26) | Vedam Cohort Dashboard",
+  title: "Recognition | Vedam Cohort Dashboard",
   description:
     "See verified contribution XP, your own counted contributions, and where you stand in the current recognition period.",
 };

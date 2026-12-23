@@ -8,8 +8,7 @@ import { SystemSettingsView } from "@/features/administration/components/system-
 import { canAccessSystemAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title:
-    "System Settings & Configuration (F36 / A08) | Vedam School of Technology",
+  title: "System Settings & Configuration | Vedam School of Technology",
   description:
     "Review technical infrastructure configuration, integration parameters, and live system health.",
 };

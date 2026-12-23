@@ -81,9 +81,6 @@ export function RewardsHub({
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Future Benefits & Rewards
             </h1>
-            <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
-              F37 • S12 / W09
-            </span>
             {userRoleLabels.length > 0 && (
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                 {userRoleLabels.join(", ")}
@@ -179,7 +176,7 @@ export function RewardsHub({
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            Confirmed Passes (S12)
+            Confirmed Passes
           </button>
 
           <button
@@ -205,7 +202,7 @@ export function RewardsHub({
               }`}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
-              Partnerships Workspace (W09)
+              Partnerships Workspace
             </button>
           )}
         </nav>
@@ -306,7 +303,7 @@ export function RewardsHub({
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-foreground">
-                  Future Benefits Lifecycle (W09)
+                  Future Benefits Lifecycle
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   Manage proposed passes, confirm provider capacity, and link

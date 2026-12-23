@@ -8,9 +8,9 @@ import { getContentPublishingData } from "@/features/public-content/content-publ
 import { ContentPublishingWorkspace } from "@/features/public-content/components/content-publishing-workspace";
 
 export const metadata: Metadata = {
-  title: "Content Publishing Desk (A05) | Vedam School of Technology",
+  title: "Content Publishing Desk | Vedam School of Technology",
   description:
-    "Manage public, cohort, and internal content publishing, traceable versioning, and audience separation (F28).",
+    "Manage public, cohort, and internal content publishing, traceable versioning, and audience separation.",
 };
 
 export default async function ContentPublishingPage() {

@@ -62,7 +62,7 @@ export function ProposeBenefitDialog({
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
-              Feature F37 • Step 1
+              Step 1
             </span>
             <h2 className="mt-2 text-lg font-bold text-foreground">
               Propose Future Benefit

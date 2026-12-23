@@ -7,7 +7,7 @@ import { getCurriculumEditorData } from "@/features/learning/queries/get-curricu
 import { CurriculumEditorWorkspace } from "@/features/learning/components/curriculum-editor-workspace";
 
 export const metadata: Metadata = {
-  title: "Curriculum & Workload Editor (W04) | Vedam School of Technology",
+  title: "Curriculum & Workload Editor | Vedam School of Technology",
   description:
     "180-day curriculum management, weekly workload calibration, and non-destructive mission version publishing.",
 };

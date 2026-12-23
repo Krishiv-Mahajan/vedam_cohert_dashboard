@@ -7,7 +7,7 @@ import { StudentSessionsWorkspace } from "@/features/learning/components/student
 import { getStudentSessionsIndex } from "@/features/learning/queries/get-student-sessions-index";
 
 export const metadata: Metadata = {
-  title: "Session Calendar (S04 / F05) | Vedam School of Technology",
+  title: "Session Calendar | Vedam School of Technology",
   description:
     "Follow your 26 cohort masterclasses, systems workshops, and asynchronous learning materials.",
 };

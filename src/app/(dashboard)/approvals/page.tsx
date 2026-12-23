@@ -14,7 +14,7 @@ import {
 import { isAuthorizedForApprovals } from "@/features/administration/utils/approvals-authorization";
 
 export const metadata: Metadata = {
-  title: "Operational Approvals (F38) | Vedam School of Technology",
+  title: "Operational Approvals | Vedam School of Technology",
   description:
     "Review desk for operational approvals, financial commitments, and policy exceptions.",
 };

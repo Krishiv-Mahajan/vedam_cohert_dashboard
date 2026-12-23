@@ -146,14 +146,9 @@ export function DiagnosticAssessmentDesk({
       {/* Top Banner & Context */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-card sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
-              W13
-            </span>
-            <h2 className="text-lg font-bold text-foreground">
-              Onboarding Diagnostic Assessment Desk
-            </h2>
-          </div>
+          <h2 className="text-lg font-bold text-foreground">
+            Onboarding Diagnostic Assessment Desk
+          </h2>
           <p className="text-xs text-muted-foreground">
             Review student onboarding diagnostic practicals, evaluate technical
             evidence, and assign readiness pathways for{" "}

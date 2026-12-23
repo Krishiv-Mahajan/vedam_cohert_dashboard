@@ -7,7 +7,7 @@ import { getNotificationsInbox } from "@/features/notifications/queries/get-noti
 import { NotificationsInbox } from "@/features/notifications/components/notifications-inbox";
 
 export const metadata: Metadata = {
-  title: "Notifications (X01) | Vedam School of Technology",
+  title: "Notifications | Vedam School of Technology",
   description:
     "View your in-app notifications for missions, pod updates, rewards, and cohort announcements.",
 };
