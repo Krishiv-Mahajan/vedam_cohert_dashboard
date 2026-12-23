@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
+import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
+import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
 
 export const metadata: Metadata = {
   title: "Claim verification (W05 / F13) | Vedam Cohort Dashboard",
@@ -66,6 +68,15 @@ export default async function VerificationClaimPage({
   }
 
   const claim = result.claim;
+  const rubric = await getActiveRubric();
+
+  // The reviewer scores through their own assignment; a verifier who is not
+  // assigned sees the evidence and status actions only.
+  const ownAssignment = claim.assignments.find(
+    (assignment) =>
+      assignment.endedAt === null && assignment.reviewerId === user.id,
+  );
+  const canScore = Boolean(ownAssignment) && rubric.criteria.length > 0;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -148,6 +159,13 @@ export default async function VerificationClaimPage({
           ))}
         </ul>
       </section>
+
+      <VerificationClaimActions
+        claimId={claim.claimId}
+        assignmentId={ownAssignment?.assignmentId ?? null}
+        rubric={rubric.criteria}
+        canScore={canScore}
+      />
 
       {claim.decisions.length > 0 && (
         <section className="mt-4 rounded-xl border border-border p-4">
