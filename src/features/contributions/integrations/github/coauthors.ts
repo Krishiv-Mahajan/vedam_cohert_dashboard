@@ -114,8 +114,10 @@ export function coauthorIdsFromMessages(
  * Reads the pull request's commits and returns the co-author ids they name.
  *
  * The read is bounded: one page of commits, and at most ten user lookups for
- * the trailers that name a login without an id. Throws when GitHub cannot be
- * read, so the caller can tell "no co-authors" from "we did not find out".
+ * the trailers that name a login without an id. Throws when any part of it
+ * cannot be read, including a single user lookup, so the caller can tell "no
+ * co-authors" from "we did not find out" and never mistake a partial answer
+ * for the whole one.
  */
 export async function resolveCoauthorIds(
   ref: GitHubPullRequestRef,
@@ -159,19 +161,15 @@ export async function resolveCoauthorIds(
 
     lookups += 1;
 
-    // One login that cannot be read, a deleted account or a refusal, must not
-    // throw away the ids the addresses already gave us.
-    let id: number | null = null;
-
-    try {
-      const user = await fetchJson<UserPayload>(
-        `/users/${encodeURIComponent(login)}`,
-      );
-
-      id = typeof user?.id === "number" ? user.id : null;
-    } catch {
-      id = null;
-    }
+    // A lookup that fails makes the whole answer unknown rather than partial.
+    // Returning the ids we happen to have would let the writer treat a short
+    // list as the complete one and delete a co-author whose lookup failed, so
+    // the error is left to the caller, which reports no answer at all and
+    // leaves the stored rows untouched.
+    const user = await fetchJson<UserPayload>(
+      `/users/${encodeURIComponent(login)}`,
+    );
+    const id = typeof user?.id === "number" ? user.id : null;
 
     if (id !== null && id !== authorGithubUserId) {
       ids.add(id);

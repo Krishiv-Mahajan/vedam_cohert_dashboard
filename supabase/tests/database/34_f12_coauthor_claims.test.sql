@@ -84,7 +84,7 @@ select public.record_github_evidence(
     "is_archived": false, "is_public": true}'::jsonb,
   '{"github_pr_id": 5100000001, "number": 42, "title": "Add the export", "html_url": "https://github.com/example/sdk/pull/42",
     "author_github_user_id": 700000001, "state": "open", "merged_at": null, "closed_at": null,
-    "merge_commit_sha": null, "coauthors": [700000002]}'::jsonb
+    "merge_commit_sha": null, "coauthors": [700000002, 700000004]}'::jsonb
 );
 
 select public.record_github_evidence(
@@ -108,15 +108,15 @@ select public.record_github_evidence(
 select is(
   (select count(*)::integer from public.pull_request_coauthors
     where pull_request_id = (select id from public.pull_requests where github_pr_id = 5100000001)),
-  1,
-  'the co-author named by the commit trailer is stored with the pull request'
+  2,
+  'both co-authors named by the commit trailers are stored, including one who has not linked an account'
 );
 
 select is(
-  (select github_user_id from public.pull_request_coauthors
+  (select array_agg(github_user_id order by github_user_id) from public.pull_request_coauthors
     where pull_request_id = (select id from public.pull_requests where github_pr_id = 5100000001)),
-  700000002::bigint,
-  'the co-author is stored by immutable GitHub id, not by login'
+  array[700000002, 700000004]::bigint[],
+  'the co-authors are stored by immutable GitHub id, not by login'
 );
 
 -- A payload with no co-author key says nothing about co-authors: the commit read
@@ -133,8 +133,8 @@ select public.record_github_evidence(
 select is(
   (select count(*)::integer from public.pull_request_coauthors
     where pull_request_id = (select id from public.pull_requests where github_pr_id = 5100000001)),
-  1,
-  'a read that could not reach the commits leaves the stored co-authors alone'
+  2,
+  'a read that could not reach the commits leaves every stored co-author in place, not just one'
 );
 
 -- An explicit empty list is the answer "there are none", and it clears what the
@@ -152,7 +152,7 @@ select is(
   (select count(*)::integer from public.pull_request_coauthors
     where pull_request_id = (select id from public.pull_requests where github_pr_id = 5100000001)),
   0,
-  'an empty co-author list clears the row the previous read stored'
+  'an empty co-author list clears every row the previous read stored'
 );
 
 -- Put the co-author back, then check what each member can see and claim.

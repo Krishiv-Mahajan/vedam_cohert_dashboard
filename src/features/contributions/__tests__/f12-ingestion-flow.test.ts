@@ -14,6 +14,7 @@ import {
   coauthorIdsFromMessages,
   parseCoauthorTrailers,
   readCoauthorAddress,
+  resolveCoauthorIds,
 } from "../integrations/github/coauthors";
 import { recordPullRequest } from "../integrations/github/record-pull-request";
 import { RECENT_RESULT_TTL_MINUTES } from "../integrations/github/shared-quota";
@@ -565,6 +566,64 @@ async function testFailedCommitReadKeepsWhatIsStored() {
   );
 }
 
+// A read that is only partly successful is not an answer: if one co-author's
+// account cannot be read, the whole list is unknown, so nothing stored is
+// dropped on the strength of a short list.
+async function testPartialCoauthorReadIsUnknown() {
+  const commits = [
+    {
+      commit: {
+        message: [
+          "feat(05): two co-authors",
+          "",
+          "Co-authored-by: Asha <1234567+asha@users.noreply.github.com>",
+          "Co-authored-by: Ravi <ravi-k@users.noreply.github.com>",
+        ].join("\n"),
+      },
+    },
+  ];
+
+  let lookupFailed = false;
+  const failingLookup = async (path: string): Promise<unknown> => {
+    if (path.startsWith("/repos/")) {
+      return commits;
+    }
+    lookupFailed = true;
+    throw new Error("user lookup refused");
+  };
+
+  let threw = false;
+
+  try {
+    await resolveCoauthorIds(
+      REF,
+      4242,
+      failingLookup as unknown as Parameters<typeof resolveCoauthorIds>[2],
+    );
+  } catch {
+    threw = true;
+  }
+
+  assert(
+    lookupFailed && threw,
+    "a co-author whose account cannot be read makes the whole read unknown rather than returning a short list",
+  );
+
+  const complete = await resolveCoauthorIds(REF, 4242, (async (path: string) =>
+    path.startsWith("/repos/")
+      ? commits
+      : { id: 7654321 }) as unknown as Parameters<
+    typeof resolveCoauthorIds
+  >[2]);
+
+  assert(
+    complete.length === 2 &&
+      complete.includes(1234567) &&
+      complete.includes(7654321),
+    "a read where every part answers returns every co-author id",
+  );
+}
+
 function freshRow() {
   return {
     repository: {
@@ -600,6 +659,7 @@ async function main() {
   await testUnrelatedMemberStillRefused();
   await testCoauthorMayReuseTheRecordedRow();
   await testFailedCommitReadKeepsWhatIsStored();
+  await testPartialCoauthorReadIsUnknown();
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {
