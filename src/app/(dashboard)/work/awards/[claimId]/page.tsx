@@ -126,7 +126,10 @@ export default async function ClaimAwardPage({
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-            <CorrectAwardForm awardId={award.awardId} />
+            <CorrectAwardForm
+              awardId={award.awardId}
+              currentTier={award.tier}
+            />
           </div>
         </section>
       ) : (

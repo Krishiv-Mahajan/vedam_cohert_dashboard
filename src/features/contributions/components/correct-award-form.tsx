@@ -7,8 +7,20 @@ import { correctAward, type CorrectAwardState } from "../actions/correct-award";
 const INITIAL: CorrectAwardState = { status: "idle" };
 const TIERS = ["B1", "B2", "B3", "B4"] as const;
 
-/** Corrects an issued award by appending reversal entries. */
-export function CorrectAwardForm({ awardId }: { awardId: string }) {
+/**
+ * Corrects an issued award by appending reversal entries and a re-credit.
+ *
+ * The tier is required and defaults to the award's current tier, so the ordinary
+ * "the figure was wrong, not the tier" correction keeps the member's balance and
+ * still leaves a linked reversal behind.
+ */
+export function CorrectAwardForm({
+  awardId,
+  currentTier,
+}: {
+  awardId: string;
+  currentTier: string;
+}) {
   const [state, formAction, pending] = useActionState(correctAward, INITIAL);
 
   return (
@@ -38,15 +50,18 @@ export function CorrectAwardForm({ awardId }: { awardId: string }) {
             htmlFor="newTier"
             className="text-xs font-semibold text-foreground"
           >
-            New tier (optional)
+            Tier to re-credit at
           </label>
           <select
             id="newTier"
+            required
             name="newTier"
-            defaultValue=""
+            defaultValue={currentTier}
             className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
           >
-            <option value="">Keep the current tier</option>
+            <option value="">
+              Keep the current tier (re-credits at the same tier)
+            </option>
             {TIERS.map((tier) => (
               <option key={tier} value={tier}>
                 {tier}

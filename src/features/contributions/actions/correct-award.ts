@@ -13,8 +13,13 @@ export interface CorrectAwardState {
  * Corrects an issued award.
  *
  * The command appends reversal entries and a correction row; nothing already
- * posted is edited. Self-correction and a correction with no changed appeal
- * decision behind it are both refused there, not here.
+ * posted is edited. What it refuses is a correction by one of the claim's own
+ * authors, not by the lead who issued the award: a lead may correct an award
+ * they issued themselves.
+ *
+ * The tier is required. The command reverses every posting and re-credits only
+ * when it is given a tier, so a correction with no tier would leave the member at
+ * zero; the form always sends one, defaulting to the award's current tier.
  */
 export async function correctAward(
   _previous: CorrectAwardState,
@@ -68,7 +73,7 @@ export async function correctAward(
 
 function correctionFailureMessage(message: string): string {
   if (message.includes("Separation of duties")) {
-    return "You cannot correct an award on your own claim.";
+    return "You cannot correct an award on a claim you are an author of.";
   }
 
   if (message.includes("changed outcome")) {
