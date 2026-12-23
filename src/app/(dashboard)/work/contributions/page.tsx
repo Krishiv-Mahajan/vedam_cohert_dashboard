@@ -12,7 +12,7 @@ import {
 } from "@/features/contributions/types/verification";
 
 export const metadata: Metadata = {
-  title: "Verification queue (W06 / F13) | Vedam Cohort Dashboard",
+  title: "Verification queue | Vedam Cohort Dashboard",
   description:
     "Verify contribution claims: evidence checks, reviewer assignment and the review queue.",
 };
@@ -87,7 +87,7 @@ export default async function VerificationQueuePage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Verification queue (W06 · F13)
+            Verification queue
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Contribution verification

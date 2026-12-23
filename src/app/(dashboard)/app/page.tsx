@@ -7,7 +7,7 @@ import { StudentDashboardWorkspace } from "@/features/learning/components/studen
 import { getStudentLearningOverview } from "@/features/learning/queries/get-student-learning-overview";
 
 export const metadata: Metadata = {
-  title: "Student Learning Dashboard (S01 / F05) | Vedam Cohort",
+  title: "Student Learning Dashboard | Vedam Cohort",
   description:
     "Follow your 180-day curriculum roadmap, current phase, daily focus missions, and scheduled workshop sessions.",
 };

@@ -357,7 +357,7 @@ export function ContentPublishingWorkspace({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="text-xs font-semibold tracking-wider text-violet-600 uppercase">
-            CONTENT GOVERNANCE • F28
+            CONTENT GOVERNANCE
           </span>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Content Publishing &amp; Audience Boundary
@@ -1087,9 +1087,9 @@ export function ContentPublishingWorkspace({
             </div>
 
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Per Rule <strong>F28</strong>, withdrawn content is removed from
-              public search and views. Old URLs resolve to a safe withdrawn
-              state with the recorded audit reason.
+              Withdrawn content is removed from public search and views. Old
+              URLs resolve to a safe withdrawn state with the recorded audit
+              reason.
             </p>
 
             <form onSubmit={handleWithdrawItem} className="space-y-4 text-xs">

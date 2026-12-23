@@ -10,7 +10,7 @@ import { getMyPortfolio } from "@/features/portfolio/queries/get-my-portfolio";
 import { getPortfolioCandidates } from "@/features/portfolio/queries/get-portfolio-candidates";
 
 export const metadata: Metadata = {
-  title: "Portfolio (S16 / F25) | Vedam Cohort Dashboard",
+  title: "Portfolio | Vedam Cohort Dashboard",
   description:
     "Assemble your own evidence into a portfolio. Private until you choose otherwise.",
 };

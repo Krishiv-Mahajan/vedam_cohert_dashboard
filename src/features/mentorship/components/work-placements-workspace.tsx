@@ -86,14 +86,9 @@ export function WorkPlacementsWorkspace({
       {/* 1. Header Banner */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Track &amp; Pod Placement Manager
-            </h1>
-            <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-              W02
-            </span>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Track &amp; Pod Placement Manager
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Cohort:{" "}
             <span className="font-semibold text-slate-700">

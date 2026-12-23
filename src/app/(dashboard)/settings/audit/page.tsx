@@ -9,7 +9,7 @@ import { AuditInbox } from "@/features/administration/components/audit-inbox";
 import { canAccessAuditAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Audit Trail & Provenance (F34 / A07) | Vedam School of Technology",
+  title: "Audit Trail & Provenance | Vedam School of Technology",
   description:
     "Immutable append-only business event log. Inspect who changed decisions, balances, stock, or permissions and why.",
 };
@@ -102,8 +102,8 @@ export default async function SettingsAuditPage({
           </h3>
           <p className="mt-1 max-w-md text-xs text-zinc-500">
             You are signed in as an authorized user, but audit trail inspection
-            (Desk A07) requires an active Governance Officer or Platform
-            Administrator grant.
+            requires an active Governance Officer or Platform Administrator
+            grant.
           </p>
           <Link
             href="/welcome"

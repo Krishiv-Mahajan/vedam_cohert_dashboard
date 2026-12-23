@@ -9,8 +9,7 @@ import { ProgrammeHealthView } from "@/features/administration/components/progra
 import { ErrorState, EmptyState } from "@/components/shared";
 
 export const metadata: Metadata = {
-  title:
-    "Programme Health Reporting (F29 / W01 / A03) | Vedam School of Technology",
+  title: "Programme Health Reporting | Vedam School of Technology",
   description:
     "Operational overview of learning progress, review queues, mentor capacity, and blocker health.",
 };

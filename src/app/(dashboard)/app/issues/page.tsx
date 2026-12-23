@@ -14,7 +14,7 @@ import { deriveW05Permissions } from "@/features/contributions/types/issues";
 import { getCuratedIssues } from "@/features/contributions/queries/get-curated-issues";
 
 export const metadata: Metadata = {
-  title: "Issue Bank (S08 / F11) | Vedam Cohort Dashboard",
+  title: "Issue Bank | Vedam Cohort Dashboard",
   description:
     "Discover scoped open-source contribution opportunities, verify repository eligibility dates, and coordinate local issue claims.",
 };
@@ -42,7 +42,7 @@ export default async function LearnerIssueBankPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="Active enrolment required"
-          message="The Issue Bank (S08) is for actively enrolled students, and for authorized issue curators within their assigned scope. Claiming an issue requires active enrolment."
+          message="The Issue Bank is for actively enrolled students, and for authorized issue curators within their assigned scope. Claiming an issue requires active enrolment."
           actionHref="/apply"
           actionLabel="View Application"
         />

@@ -98,7 +98,7 @@ export function MissionDiagnosticsCard({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-indigo-700 uppercase">
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-              Readiness &amp; Mission Diagnostics (F04)
+              Readiness &amp; Mission Diagnostics
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${meta.badgeClass}`}

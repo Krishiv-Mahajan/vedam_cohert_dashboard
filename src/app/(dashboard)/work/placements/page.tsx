@@ -8,7 +8,7 @@ import { WorkPlacementsWorkspace } from "@/features/mentorship/components/work-p
 import { getWorkPlacementsDesk } from "@/features/mentorship/queries/get-work-placements-desk";
 
 export const metadata: Metadata = {
-  title: "Track & Pod Placement Manager (W02 / F08) | Vedam Cohort Dashboard",
+  title: "Track & Pod Placement Manager | Vedam Cohort Dashboard",
   description:
     "Manage single primary track placements, pod formation, and mentor assignments for enrolled cohort learners.",
 };
@@ -55,7 +55,7 @@ export default async function PlacementsManagerPage({
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <AccessDeniedState
           title="Placement Manager Access Restricted"
-          message="Access to the Track &amp; Pod Placement Manager (W02) is restricted to Track Leads, Curriculum Leads, Governance Officers, and Platform Administrators."
+          message="Access to the Track &amp; Pod Placement Manager is restricted to Track Leads, Curriculum Leads, Governance Officers, and Platform Administrators."
         />
       </main>
     );

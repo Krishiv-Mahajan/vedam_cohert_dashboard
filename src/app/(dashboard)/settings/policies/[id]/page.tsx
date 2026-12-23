@@ -40,7 +40,7 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${policy.title} | Policy Management (F32)`,
+    title: `${policy.title} | Policy Management`,
     description: policy.description ?? "Inspect policy versioning and rules.",
   };
 }

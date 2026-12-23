@@ -7,7 +7,7 @@ import { AlumniDashboard } from "@/features/portfolio/components/alumni-dashboar
 import { canAccessAlumni } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Alumni & Continuing Community (F35) | Vedam School of Technology",
+  title: "Alumni & Continuing Community | Vedam School of Technology",
   description:
     "Review your graduation credential, historic portfolio, lifetime XP, and published alumni terms.",
 };

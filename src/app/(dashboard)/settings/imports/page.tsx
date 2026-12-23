@@ -7,7 +7,7 @@ import { ImportsInbox } from "@/features/administration/components/imports-inbox
 import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Programme & Cohort Imports (F33 / A06) | Vedam School of Technology",
+  title: "Programme & Cohort Imports | Vedam School of Technology",
   description:
     "Bulk import, preview, dry-run reconciliation, and two-person approval workflows for curriculum schedules, phases, and sessions.",
 };
