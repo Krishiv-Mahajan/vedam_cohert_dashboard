@@ -233,6 +233,48 @@ export function canAccessProgrammeHealth(
 }
 
 /**
+ * Validates whether user is authorized to access Track & Pod Placement Management (W02 / F08).
+ * Accessible ONLY to authorized placement/track/programme staff:
+ * platform_admin, governance, curriculum_lead, or track_lead.
+ * Regular students, applicants, and unauthorized roles receive false.
+ */
+export function canManagePlacements(
+  auth: UserAuthorizationResult,
+  cohortId?: string,
+): boolean {
+  if (!auth.isAuthorized || !auth.isStaff) return false;
+  if (hasGlobalAdmin(auth)) return true;
+
+  const roles = auth.activeRoles || [];
+  return roles.some((r) => {
+    if (r.role === "curriculum_lead") {
+      return (
+        r.scope_type === "global" ||
+        (r.scope_type === "cohort" && (!cohortId || r.scope_id === cohortId))
+      );
+    }
+    if (r.role === "track_lead") {
+      return (
+        r.scope_type === "global" ||
+        r.scope_type === "track" ||
+        r.scope_type === "cohort_track" ||
+        (r.scope_type === "cohort" && (!cohortId || r.scope_id === cohortId))
+      );
+    }
+    return false;
+  });
+}
+
+/**
+ * Validates whether user is authorized to access the Confidential Support Desk (W14 / F10).
+ * Strictly restricted to global governance and platform_admin welfare officers.
+ * Mentors (MEN), Track Leads (TRL), Curriculum Leads (CUR), and Students (STU) are strictly denied.
+ */
+export function canManageSupport(auth: UserAuthorizationResult): boolean {
+  return hasGlobalAdmin(auth);
+}
+
+/**
  * Validates whether user is authorized to access Cohort Onboarding (/onboarding).
  * Requires active or paused student cohort membership. Pure staff/admin users are denied.
  */
@@ -447,6 +489,10 @@ export interface AdditiveCapabilities {
   canAudit: boolean;
   canSystem: boolean;
 
+  // Placement & Support capabilities (F08 / W02, F10 / W14)
+  canManagePlacements: boolean;
+  canManageSupport: boolean;
+
   // Reporting capabilities (F29)
   canProgrammeHealth: boolean;
 }
@@ -507,6 +553,8 @@ export function getAdditiveCapabilities(
     canAudit: canAccessAuditAdmin(auth),
     canSystem: canAccessSystemAdmin(auth),
 
+    canManagePlacements: canManagePlacements(auth),
+    canManageSupport: canManageSupport(auth),
     canProgrammeHealth: canAccessProgrammeHealth(auth),
   };
 }
