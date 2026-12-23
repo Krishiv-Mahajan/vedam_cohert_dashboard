@@ -7185,6 +7185,15 @@ export type Database = {
           evaluator_id: string;
         }[];
       };
+      list_dispatchable_pods: {
+        Args: { p_cohort_id?: string | null };
+        Returns: {
+          cohort_id: string;
+          id: string;
+          name: string;
+          track_id: string;
+        }[];
+      };
       reconcile_stock_count: {
         Args: { p_count_id: string; p_notes: string };
         Returns: undefined;
@@ -7321,6 +7330,20 @@ export type Database = {
       approve_benefit_offer_terms: {
         Args: { p_id: string; p_expected: Json };
         Returns: undefined;
+      };
+      dispatch_notification: {
+        Args: {
+          p_audience_type: string;
+          p_body: string;
+          p_category: string;
+          p_cohort_id?: string | null;
+          p_deep_link?: string | null;
+          p_pod_id?: string | null;
+          p_request_id: string;
+          p_title: string;
+          p_track_id?: string | null;
+        };
+        Returns: Json;
       };
       draft_benefit_offer_terms: {
         Args: {
