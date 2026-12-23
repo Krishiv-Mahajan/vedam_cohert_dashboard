@@ -7,6 +7,8 @@ import { ErrorState } from "@/components/shared/ErrorState";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getWalletAccess } from "@/features/rewards/queries/get-wallet-access";
 import { WalletView } from "@/features/rewards/components/wallet-view";
+import { getMyAwards } from "@/features/contributions/queries/get-my-awards";
+import { ContributionAwardCard } from "@/features/contributions/components/contribution-award-card";
 
 export const metadata = { title: "My Wallet | Vedam Cohort" };
 
@@ -29,6 +31,7 @@ export default async function WalletPage({
           message: "Your wallet could not be loaded. Please try again.",
         }
       : await loadOwnWallet(supabase, await searchParams);
+  const { awards } = await getMyAwards();
   if (!result.ok && result.code === "unauthenticated")
     redirect("/login?returnTo=%2Frewards%2Fwallet");
   return (
@@ -64,6 +67,26 @@ export default async function WalletPage({
             <Link href="/rewards/wallet">Open latest wallet entries</Link>
           </Button>
         </div>
+      )}
+
+      {awards.length > 0 && (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Contribution awards
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              One award per verified pull request. A shared award pays each
+              author their own share, and a correction appends a linked reversal
+              rather than changing what was posted.
+            </p>
+          </div>
+          <div className="space-y-4">
+            {awards.map((award) => (
+              <ContributionAwardCard key={award.awardId} award={award} />
+            ))}
+          </div>
+        </section>
       )}
     </main>
   );

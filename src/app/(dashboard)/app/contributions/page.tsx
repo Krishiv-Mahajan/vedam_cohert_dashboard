@@ -90,6 +90,18 @@ export default async function MyContributionsPage() {
       ) : (
         <ContributionList claims={claims} />
       )}
+
+      <p className="mt-8 text-sm text-muted-foreground">
+        Awards for these claims, with your share and any correction history, are
+        in your{" "}
+        <Link
+          href="/rewards/wallet"
+          className="font-semibold text-primary underline"
+        >
+          wallet
+        </Link>
+        .
+      </p>
     </main>
   );
 }

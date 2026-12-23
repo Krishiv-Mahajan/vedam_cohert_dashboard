@@ -30,6 +30,7 @@ export interface VerificationClaimDetail {
   failedChecks: string[];
   assignments: Array<{
     assignmentId: string;
+    reviewerId: string;
     reviewerName: string;
     reviewKind: string;
     assignedAt: string;
@@ -102,6 +103,7 @@ interface DetailRow {
   }> | null;
   claim_reviewer_assignments: Array<{
     id: string;
+    reviewer_id: string;
     review_kind: string;
     assigned_at: string;
     ended_at: string | null;
@@ -156,7 +158,7 @@ export async function getVerificationClaim(
       cohorts ( code ),
       contribution_claim_authors ( role, profiles ( full_name ) ),
       claim_evidence_checks ( check_type, result, notes, created_at ),
-      claim_reviewer_assignments ( id, review_kind, assigned_at, ended_at, profiles ( full_name ) ),
+      claim_reviewer_assignments ( id, reviewer_id, review_kind, assigned_at, ended_at, profiles ( full_name ) ),
       claim_reviews ( id, review_kind, total_score, pass_threshold, passed, recommendation, recommended_tier, rationale, submitted_at, profiles ( full_name ) ),
       claim_decisions ( id, decision, tier, rationale, safe_explanation, decided_at )
     `,
@@ -216,6 +218,7 @@ export async function getVerificationClaim(
       failedChecks: standing.failed,
       assignments: (row.claim_reviewer_assignments ?? []).map((assignment) => ({
         assignmentId: assignment.id,
+        reviewerId: assignment.reviewer_id,
         reviewerName: assignment.profiles?.full_name ?? "Member without a name",
         reviewKind: assignment.review_kind,
         assignedAt: assignment.assigned_at,
