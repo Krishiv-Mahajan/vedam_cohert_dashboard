@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
 import { ProjectEvidence } from "./project-evidence";
 import { ProjectLifecycleForm } from "./project-lifecycle-form";
+import { canAccessProjectVerification } from "./project-verification-access";
 
 export async function ProjectVerificationPage() {
   const db = await createClient();
@@ -11,6 +13,11 @@ export async function ProjectVerificationPage() {
   } = await db.auth.getUser();
   if (authError || !user) {
     redirect("/login?returnTo=/work/projects");
+  }
+
+  const auth = await getUserAuthorization(db, user.id);
+  if (!canAccessProjectVerification(auth)) {
+    redirect("/access-denied");
   }
 
   const { data: queue, error } = await db.rpc("get_project_review_queue");
