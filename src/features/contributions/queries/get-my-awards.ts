@@ -10,6 +10,8 @@ export interface MyAward {
   myXp: number;
   myVc: number;
   issuedAt: string;
+  sourceUrl: string | null;
+  sourceNumber: number | null;
   corrections: Array<{ id: string; reason: string; createdAt: string }>;
 }
 
@@ -37,7 +39,7 @@ export async function getMyAwards(): Promise<{
     const { data, error } = await supabase
       .from("contribution_awards")
       .select(
-        "id, claim_id, tier, total_xp, total_vc, issued_at, contribution_award_shares(user_id, share_bps, xp_amount, vc_amount), award_corrections(id, reason, created_at)",
+        "id, claim_id, tier, total_xp, total_vc, issued_at, pull_requests(number, html_url), contribution_award_shares(user_id, share_bps, xp_amount, vc_amount), award_corrections(id, reason, created_at)",
       )
       .order("issued_at", { ascending: false });
 
@@ -47,6 +49,10 @@ export async function getMyAwards(): Promise<{
     }
 
     const awards = (data ?? []).map((row) => {
+      const source = Array.isArray(row.pull_requests)
+        ? row.pull_requests[0]
+        : row.pull_requests;
+
       const mine = (row.contribution_award_shares ?? []).find(
         (share) => share.user_id === user.id,
       );
@@ -61,6 +67,8 @@ export async function getMyAwards(): Promise<{
         myXp: mine?.xp_amount ?? 0,
         myVc: mine?.vc_amount ?? 0,
         issuedAt: row.issued_at,
+        sourceUrl: source?.html_url ?? null,
+        sourceNumber: source?.number ?? null,
         corrections: (row.award_corrections ?? []).map((correction) => ({
           id: correction.id,
           reason: correction.reason,

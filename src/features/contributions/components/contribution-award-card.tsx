@@ -21,6 +21,21 @@ export function ContributionAwardCard({ award }: { award: MyAward }) {
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Issued {new Date(award.issuedAt).toLocaleDateString()}
+            {award.sourceUrl && (
+              <>
+                {" · "}
+                <a
+                  href={award.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-primary underline"
+                >
+                  {award.sourceNumber
+                    ? `Source pull request #${award.sourceNumber}`
+                    : "Source pull request"}
+                </a>
+              </>
+            )}
           </p>
         </div>
       </div>

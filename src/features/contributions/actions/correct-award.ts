@@ -66,7 +66,7 @@ export async function correctAward(
     };
   }
 
-  revalidatePath("/work/awards");
+  revalidatePath("/work/contributions");
   revalidatePath("/app/contributions");
   return { status: "corrected", message: "Correction recorded and posted." };
 }

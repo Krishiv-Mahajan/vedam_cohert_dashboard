@@ -77,7 +77,7 @@ export async function issueAward(
     return { status: "error", message: awardFailureMessage(error.message) };
   }
 
-  revalidatePath("/work/awards");
+  revalidatePath("/work/contributions");
   revalidatePath("/app/contributions");
 
   return decision === "approved"

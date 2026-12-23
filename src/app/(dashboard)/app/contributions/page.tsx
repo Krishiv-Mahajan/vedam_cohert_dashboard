@@ -11,8 +11,6 @@ import {
   canAccessMyContributions,
   getMyClaims,
 } from "@/features/contributions";
-import { getMyAwards } from "@/features/contributions/queries/get-my-awards";
-import { ContributionAwardCard } from "@/features/contributions/components/contribution-award-card";
 
 export const metadata: Metadata = {
   title: "My Contributions (S09 / F12) | Vedam Cohort Dashboard",
@@ -55,7 +53,6 @@ export default async function MyContributionsPage() {
   }
 
   const { claims, error } = await getMyClaims(user.id);
-  const { awards } = await getMyAwards();
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -94,23 +91,17 @@ export default async function MyContributionsPage() {
         <ContributionList claims={claims} />
       )}
 
-      {awards.length > 0 && (
-        <section className="mt-10">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            Awards
-          </h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            One award per verified pull request. A shared award pays each author
-            their own share, and a correction appends a linked reversal rather
-            than changing what was posted.
-          </p>
-          <div className="mt-4 space-y-4">
-            {awards.map((award) => (
-              <ContributionAwardCard key={award.awardId} award={award} />
-            ))}
-          </div>
-        </section>
-      )}
+      <p className="mt-8 text-sm text-muted-foreground">
+        Awards for these claims, with your share and any correction history, are
+        in your{" "}
+        <Link
+          href="/rewards/wallet"
+          className="font-semibold text-primary underline"
+        >
+          wallet
+        </Link>
+        .
+      </p>
     </main>
   );
 }
