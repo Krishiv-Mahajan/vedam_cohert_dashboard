@@ -156,7 +156,7 @@ export async function getVerificationClaim(
       attribution_notes,
       pull_requests ( number, title, html_url, state, repositories ( full_name ) ),
       cohorts ( code ),
-      contribution_claim_authors ( role, profiles ( full_name ) ),
+      contribution_claim_authors ( role, profiles!contribution_claim_authors_user_id_fkey ( full_name ) ),
       claim_evidence_checks ( check_type, result, notes, created_at ),
       claim_reviewer_assignments ( id, reviewer_id, review_kind, assigned_at, ended_at, profiles ( full_name ) ),
       claim_reviews ( id, review_kind, total_score, pass_threshold, passed, recommendation, recommended_tier, rationale, submitted_at, profiles ( full_name ) ),
