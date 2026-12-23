@@ -1,7 +1,7 @@
 -- F33 GitHub repository import. Fixtures exist only within this rollback transaction.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 -- FIXTURE ONLY. Rollback transaction or disposable database; never a seed.
 insert into auth.users (id, email) values
@@ -100,6 +100,12 @@ select is(
   'a re-run does not duplicate a repository'
 );
 
+select is(
+  (select (checkpoint->>'applied')::integer from public.import_jobs where id = '50000000-0000-0000-0000-000000000001'),
+  2,
+  'the checkpoint keeps the earlier run and a no-op re-run does not reset it'
+);
+
 -- A partial failure keeps the good row and reports the bad one.
 select is(
   (public.execute_github_repository_import('50000000-0000-0000-0000-000000000002') ->> 'failed')::integer,
@@ -116,6 +122,27 @@ select is(
   1,
   'the good row of a partial failure still applied'
 );
+
+-- Staging this import type is a verification lead's job; the pipeline's own
+-- policies let governance draft any import, so this proves the restrictive one
+-- holds for this kind.
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}';
+select throws_ok(
+  $$ insert into public.import_jobs (import_type, source_reference, cohort_id, requested_by)
+     values ('github_repositories', 'Governance attempt', '20000000-0000-0000-0000-000000000001',
+             '00000000-0000-0000-0000-0000000000a1') $$,
+  '42501', null, 'governance cannot stage a GitHub import'
+);
+
+set local request.jwt.claims to '{"sub": "00000000-0000-0000-0000-0000000000d1", "role": "authenticated"}';
+select lives_ok(
+  $$ insert into public.import_jobs (import_type, source_reference, cohort_id, requested_by)
+     values ('github_repositories', 'Verifier attempt', '20000000-0000-0000-0000-000000000001',
+             '00000000-0000-0000-0000-0000000000d1') $$,
+  'a verification lead can stage a GitHub import'
+);
+reset role;
 
 select * from pgtap.finish();
 rollback;

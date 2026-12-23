@@ -48,7 +48,7 @@ begin
   end if;
 
   perform private.require_role(
-    array['verification_lead', 'governance']::public.app_role[],
+    array['verification_lead']::public.app_role[],
     p_cohort_id
   );
 
@@ -182,6 +182,9 @@ begin
     end;
   end loop;
 
+  -- The checkpoint is a running total, not this run's slice: a no-op re-run must
+  -- not report zero applied when two rows applied earlier, and a retry must not
+  -- forget the row that already landed.
   update public.import_jobs
   set status = (case
         when v_failed > 0 and v_applied > 0 then 'partially_failed'
@@ -190,7 +193,14 @@ begin
       end)::public.import_status,
       finished_at = now(),
       error_summary = case when v_failed > 0 then v_failed || ' row(s) failed' else null end,
-      checkpoint = jsonb_build_object('applied', v_applied, 'failed', v_failed, 'skipped', v_skipped),
+      checkpoint = jsonb_build_object(
+        'applied',
+        coalesce((v_job.checkpoint->>'applied')::integer, 0) + v_applied,
+        'failed',
+        coalesce((v_job.checkpoint->>'failed')::integer, 0) + v_failed,
+        'skipped',
+        coalesce((v_job.checkpoint->>'skipped')::integer, 0) + v_skipped
+      ),
       updated_at = now()
   where id = p_job_id;
 
@@ -257,6 +267,32 @@ with check (
     where j.id = job_id
       and j.import_type = 'github_repositories'
       and j.status in ('draft', 'validated')
+      and j.requested_by = (select auth.uid())
+      and private.has_role(array['verification_lead']::public.app_role[], j.cohort_id)
+  )
+);
+
+-- Staging a GitHub import is a verification lead's job. The pipeline's own
+-- policies let governance and curriculum leads draft any import type, so this
+-- kind gets a restrictive policy on top: it can only narrow what those allow,
+-- and it leaves every other import type untouched.
+create policy "import jobs: only a verification lead stages github imports"
+on public.import_jobs as restrictive for insert to authenticated
+with check (
+  import_type <> 'github_repositories'
+  or private.has_role(array['verification_lead']::public.app_role[], cohort_id)
+);
+
+create policy "import job rows: only a verification lead stages github rows"
+on public.import_job_rows as restrictive for insert to authenticated
+with check (
+  not exists (
+    select 1 from public.import_jobs j
+    where j.id = job_id and j.import_type = 'github_repositories'
+  )
+  or exists (
+    select 1 from public.import_jobs j
+    where j.id = job_id
       and j.requested_by = (select auth.uid())
       and private.has_role(array['verification_lead']::public.app_role[], j.cohort_id)
   )

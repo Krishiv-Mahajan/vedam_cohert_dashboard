@@ -69,7 +69,15 @@ export default async function GitHubImportPage() {
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-        <GitHubImportForm cohorts={cohorts} />
+        {isVerificationLead ? (
+          <GitHubImportForm cohorts={cohorts} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Staging a GitHub import is limited to a verification lead for the
+            cohort. As an imports administrator you can approve a staged import
+            and read its result below.
+          </p>
+        )}
       </section>
 
       <section className="mt-8">

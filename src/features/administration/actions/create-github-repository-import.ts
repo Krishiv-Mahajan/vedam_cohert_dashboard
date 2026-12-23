@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { canAccessImportsAdmin } from "../utils/admin-authorization";
 import {
   MAX_REPOSITORIES_PER_IMPORT,
   parseRepositoryList,
@@ -75,11 +74,13 @@ export async function createGitHubRepositoryImport(
     (grant) => grant.role === "verification_lead",
   );
 
-  if (!isVerificationLead && !canAccessImportsAdmin(auth, cohortId)) {
+  // Staging is a verification lead's job. An imports administrator approves the
+  // job afterwards, so the two roles stay separate for this import type.
+  if (!isVerificationLead) {
     return {
       status: "error",
       message:
-        "Only a verification lead or an imports administrator can stage a GitHub import.",
+        "Only a verification lead can stage a GitHub import. An imports administrator approves it afterwards.",
     };
   }
 
