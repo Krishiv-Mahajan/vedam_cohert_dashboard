@@ -14,6 +14,7 @@ import type { PublicTrackSummary } from "../types";
 interface TrackCardGridProps {
   tracks: PublicTrackSummary[];
   columns?: 2 | 4;
+  showDetailsLink?: boolean;
 }
 
 interface TrackVisualConfig {
@@ -80,7 +81,11 @@ const defaultConfig: TrackVisualConfig = {
   focusArea: "Days 29–180 • Primary Track",
 };
 
-export function TrackCardGrid({ tracks, columns }: TrackCardGridProps) {
+export function TrackCardGrid({
+  tracks,
+  columns,
+  showDetailsLink = true,
+}: TrackCardGridProps) {
   const gridColsClass =
     columns === 4
       ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
@@ -94,7 +99,8 @@ export function TrackCardGrid({ tracks, columns }: TrackCardGridProps) {
         return (
           <div
             key={track.id}
-            className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border ${config.bgGradient} p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 ${config.borderHover} hover:shadow-card-hover`}
+            id={track.code}
+            className={`group relative flex scroll-mt-24 flex-col justify-between overflow-hidden rounded-xl border border-border ${config.bgGradient} p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 ${config.borderHover} hover:shadow-card-hover`}
           >
             {/* Subtle decorative corner radial tint */}
             <div
@@ -125,25 +131,27 @@ export function TrackCardGrid({ tracks, columns }: TrackCardGridProps) {
               </p>
             </div>
 
-            <div className="mt-6 border-t border-border/60 pt-4">
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="h-auto p-0 text-xs font-semibold text-primary hover:bg-transparent"
-              >
-                <Link
-                  href="/programme"
-                  className="inline-flex items-center gap-1.5 transition-transform group-hover:translate-x-0.5"
+            {showDetailsLink && (
+              <div className="mt-6 border-t border-border/60 pt-4">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto p-0 text-xs font-semibold text-primary hover:bg-transparent"
                 >
-                  View Track Details &amp; Syllabus
-                  <ArrowRight
-                    className="size-3.5 transition group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </Button>
-            </div>
+                  <Link
+                    href={`/programme#${track.code}`}
+                    className="inline-flex items-center gap-1.5 transition-transform group-hover:translate-x-0.5"
+                  >
+                    View Track Details &amp; Syllabus
+                    <ArrowRight
+                      className="size-3.5 transition group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </Button>
+              </div>
+            )}
           </div>
         );
       })}
