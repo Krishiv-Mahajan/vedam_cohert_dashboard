@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 // The staff verification queue's rules (F13 issue #114).
 //
 // The queue must group claims by where they stand, require the evidence checks
@@ -204,9 +207,6 @@ main();
  * live API, which a unit test cannot reach.
  */
 function testProfileEmbedsAreQualified() {
-  const fs = require("node:fs") as typeof import("node:fs");
-  const path = require("node:path") as typeof import("node:path");
-
   const files = [
     path.join(__dirname, "../queries/get-verification-queue.ts"),
     path.join(__dirname, "../queries/get-verification-claim.ts"),

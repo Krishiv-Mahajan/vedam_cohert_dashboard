@@ -38,6 +38,19 @@ export {
 export { getMyClaims, type MyClaimsResult } from "./queries/get-my-claims";
 export { ContributionList } from "./components/contribution-list";
 
+// Recorded pull requests (F12 / S09)
+export {
+  mapRecordedPullRequest,
+  pickClaimStatus,
+  type RecordedPullRequest,
+  type RecordedPullRequestRowInput,
+} from "./types/recorded-pull-requests";
+export {
+  getMyRecordedPullRequests,
+  type MyRecordedPullRequestsResult,
+} from "./queries/get-my-recorded-pull-requests";
+export { RecordedPullRequestList } from "./components/recorded-pull-request-list";
+
 // Server Actions
 export {
   claimIssueAction,
