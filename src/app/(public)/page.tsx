@@ -6,6 +6,7 @@ import {
   getProgrammeOverview,
   getPublicSessions,
   getConsentedRecognition,
+  isPublicApplicationSubmissionOpen,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -24,10 +25,11 @@ export const metadata = {
 };
 
 export default async function ProgrammeOverviewPage() {
-  const [data, sessions, recognition] = await Promise.all([
+  const [data, sessions, recognition, applicationsOpen] = await Promise.all([
     getProgrammeOverview(),
     getPublicSessions(2),
     getConsentedRecognition(),
+    isPublicApplicationSubmissionOpen(),
   ]);
 
   const { showcaseItems } = recognition;
@@ -50,13 +52,19 @@ export default async function ProgrammeOverviewPage() {
 
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="flex flex-col items-center text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#e3f6e8] px-4 py-1.5 text-xs font-semibold text-[#166534]">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#166534] opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-[#166534]" />
-              </span>
-              <span>Applications Open for Cohort 01</span>
-            </div>
+            {applicationsOpen ? (
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#e3f6e8] px-4 py-1.5 text-xs font-semibold text-[#166534]">
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#166534] opacity-75" />
+                  <span className="relative inline-flex size-2 rounded-full bg-[#166534]" />
+                </span>
+                <span>Applications Open for Cohort 01</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#f5ebff] px-4 py-1.5 text-xs font-semibold text-[#530e99]">
+                <span>Vedam Student Pilot · Cohort 01</span>
+              </div>
+            )}
 
             <h1 className="mt-6 max-w-4xl font-heading text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl lg:text-6xl">
               180 Days of Rigorous{" "}
@@ -72,8 +80,8 @@ export default async function ProgrammeOverviewPage() {
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Button asChild size="lg">
-                <Link href="/login">
-                  Login
+                <Link href={applicationsOpen ? "/apply" : "/login"}>
+                  {applicationsOpen ? "Apply" : "Login"}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
@@ -351,8 +359,8 @@ export default async function ProgrammeOverviewPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Button asChild size="lg" className="gap-2 font-semibold">
-                <Link href="/login">
-                  Login
+                <Link href={applicationsOpen ? "/apply" : "/login"}>
+                  {applicationsOpen ? "Apply" : "Login"}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>

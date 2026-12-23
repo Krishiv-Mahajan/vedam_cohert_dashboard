@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/app/mission",
+        destination: "/app/missions",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -5,6 +5,10 @@ import { canAccessCohortAdmin } from "@/features/administration/utils/admin-auth
 import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
 import {
+  getAssessmentRubricScope,
+  getStaffAssessmentsAccess,
+} from "./assessment-access";
+import {
   evaluationFields,
   rubricKinds,
   textList,
@@ -31,14 +35,10 @@ export async function StaffAssessmentsPage({
     searchParams,
     getUserAuthorization(db, user.id),
   ]);
-  const grants = auth.activeRoles.filter(
-    ({ role }) => role === "curriculum_lead" || role === "governance",
-  );
-  const global = grants.some(({ scope_type }) => scope_type === "global");
-  const allowed = grants.flatMap(({ scope_type, scope_id }) =>
-    scope_type === "cohort" && scope_id ? [scope_id] : [],
-  );
-  if (auth.error || (!global && !allowed.length)) redirect("/access-denied");
+  const access = getStaffAssessmentsAccess(auth);
+  if (access === "review") redirect("/work/assessments/review");
+  if (access === "deny") redirect("/access-denied");
+  const { global, allowed } = getAssessmentRubricScope(auth);
 
   const query = db.from("cohorts").select("id,name,code").order("name");
   const membership = await (global ? query : query.in("id", allowed));

@@ -19,6 +19,7 @@ interface DashboardHeaderProps {
   isStaff?: boolean;
   isStudent?: boolean;
   roleDescription?: string;
+  unreadNotificationCount?: number;
 }
 
 function getInitials(name?: string, email?: string): string {
@@ -36,6 +37,7 @@ export function DashboardHeader({
   isStaff = false,
   isStudent = true,
   roleDescription,
+  unreadNotificationCount = 0,
 }: DashboardHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -156,12 +158,26 @@ export function DashboardHeader({
           </Link>
 
           <Link
-            href="/welcome"
-            aria-label="Notifications and updates"
-            title="Updates"
-            className="hidden size-[40px] items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground sm:inline-flex"
+            href="/notifications"
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Notifications (${unreadNotificationCount} unread)`
+                : "Notifications"
+            }
+            title="Notifications"
+            className={cn(
+              "relative inline-flex size-[40px] items-center justify-center rounded-full transition-colors duration-120",
+              pathname?.startsWith("/notifications")
+                ? "bg-[#f5ebff] text-[#530e99]"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
           >
             <Bell className="size-5" aria-hidden="true" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1 py-0.5 text-[10px] leading-none font-bold text-primary-foreground shadow-xs">
+                {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+              </span>
+            )}
           </Link>
 
           {user && (
