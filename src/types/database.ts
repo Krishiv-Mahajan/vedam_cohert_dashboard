@@ -5005,6 +5005,9 @@ export type Database = {
           id: string;
           last_sync_error: string | null;
           last_synced_at: string | null;
+          linked_issue: Json | null;
+          linked_issue_number: number | null;
+          linked_issue_state: string | null;
           merge_commit_sha: string | null;
           merged_at: string | null;
           number: number;
@@ -5024,6 +5027,9 @@ export type Database = {
           id?: string;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
+          linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number: number;
@@ -5042,6 +5048,9 @@ export type Database = {
           id?: string;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
+          linked_issue?: Json | null;
+          linked_issue_number?: number | null;
+          linked_issue_state?: string | null;
           merge_commit_sha?: string | null;
           merged_at?: string | null;
           number?: number;
@@ -5293,6 +5302,42 @@ export type Database = {
           },
         ];
       };
+      github_import_requests: {
+        Row: {
+          cohort_id: string;
+          requests: number;
+          window_start: string;
+        };
+        Insert: {
+          cohort_id: string;
+          requests?: number;
+          window_start: string;
+        };
+        Update: {
+          cohort_id?: string;
+          requests?: number;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
+      github_ingestion_requests: {
+        Row: {
+          requests: number;
+          user_id: string;
+          window_start: string;
+        };
+        Insert: {
+          requests?: number;
+          user_id: string;
+          window_start: string;
+        };
+        Update: {
+          requests?: number;
+          user_id?: string;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
       repositories: {
         Row: {
           created_at: string;
@@ -5301,6 +5346,7 @@ export type Database = {
           html_url: string;
           id: string;
           is_archived: boolean;
+          is_public: boolean;
           is_deleted: boolean;
           last_sync_error: string | null;
           last_synced_at: string | null;
@@ -5315,6 +5361,7 @@ export type Database = {
           html_url: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
@@ -5328,6 +5375,7 @@ export type Database = {
           html_url?: string;
           id?: string;
           is_archived?: boolean;
+          is_public?: boolean;
           is_deleted?: boolean;
           last_sync_error?: string | null;
           last_synced_at?: string | null;
@@ -7178,6 +7226,56 @@ export type Database = {
         Args: { p_reservation_id: string };
         Returns: boolean;
       };
+      reserve_github_import_slot: {
+        Args: {
+          p_cohort_id: string;
+          p_limit?: number;
+          p_window_minutes?: number;
+        };
+        Returns: boolean;
+      };
+      execute_github_repository_import: {
+        Args: { p_job_id: string };
+        Returns: Json;
+      };
+      reserve_github_ingestion_slot: {
+        Args: {
+          p_actor: string;
+          p_limit?: number;
+          p_window_minutes?: number;
+        };
+        Returns: boolean;
+      };
+      record_github_evidence: {
+        Args: { p_pull_request: Json; p_repository: Json };
+        Returns: {
+          pull_request_id: string;
+          repository_id: string;
+        }[];
+      };
+      my_claim_decisions: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          decision_id: string;
+          claim_id: string;
+          decision: Database["public"]["Enums"]["claim_decision"];
+          tier: Database["public"]["Enums"]["contribution_tier"] | null;
+          safe_explanation: string;
+          decided_at: string;
+          filing_deadline: string | null;
+          appeal_id: string | null;
+          appeal_status: Database["public"]["Enums"]["appeal_status"] | null;
+          can_appeal: boolean;
+        }[];
+      };
+      submit_contribution_appeal: {
+        Args: {
+          p_claim_decision_id: string;
+          p_grounds: string;
+          p_additional_evidence?: string;
+        };
+        Returns: string;
+      };
       list_assessment_evaluators: {
         Args: { p_name?: string; p_submission_id: string };
         Returns: {
@@ -8112,6 +8210,7 @@ export type Database = {
         | "inventory_plan"
         | "speakers"
         | "budget"
+        | "github_repositories"
         | "admissions_roster";
       issue_claim_status: "active" | "released" | "expired" | "completed";
       learning_review_decision: "accepted" | "changes_requested";

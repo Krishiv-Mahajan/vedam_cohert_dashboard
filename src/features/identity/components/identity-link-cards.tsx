@@ -320,6 +320,10 @@ export function IdentityLinkCards({
                 records and is held for review. Ordinary learning access remains
                 available.
               </p>
+              <p className="text-[11px] leading-relaxed text-purple-800">
+                You cannot connect another account until this is cleared.
+                Contact the programme team and they will resolve it with you.
+              </p>
               <div className="pt-1 text-[11px] text-purple-700">
                 GitHub User ID: {githubAccount.github_user_id}
               </div>
@@ -351,26 +355,41 @@ export function IdentityLinkCards({
           )}
 
           <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              disabled
-              title="GitHub linking disabled pending Decision D08 ratification."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-border bg-gray-100 px-4 py-2 text-xs font-semibold text-muted-foreground"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="h-3.5 w-3.5"
+            {ghStatus === "active" && (
+              <form
+                action="/api/integrations/github/unlink"
+                method="post"
+                className="mr-2"
               >
-                <path
-                  fillRule="evenodd"
-                  d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Connect GitHub (Gated)
-            </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                >
+                  Disconnect GitHub
+                </button>
+              </form>
+            )}
+            {(!ghStatus || ghStatus === "unlinked") && (
+              <a
+                href="/api/integrations/github/connect"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="h-3.5 w-3.5"
+                  aria-hidden="true"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                Connect GitHub
+              </a>
+            )}
           </div>
         </div>
       </div>

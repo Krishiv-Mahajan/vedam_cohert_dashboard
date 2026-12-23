@@ -6,11 +6,9 @@ import { ArrowLeft, GitBranch } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 // Direct query import keeps the dependency surface minimal across module boundaries.
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  RepositoryGovernanceWorkspace,
-  getRepositoriesGovernance,
-} from "@/features/contributions";
+import { ErrorState } from "@/components/shared";
+import { RepositoryGovernanceWorkspace } from "@/features/contributions";
+import { resolveStaffGovernanceAccess } from "@/features/contributions/queries/resolve-governance-access";
 
 export const metadata: Metadata = {
   title: "Repository Governance (W05 / F11) | Vedam Cohort Dashboard",
@@ -52,20 +50,19 @@ export default async function StaffRepositoryGovernancePage() {
     );
   }
 
-  const governanceData = await getRepositoriesGovernance(auth.activeRoles);
+  // A member without a governance grant is sent to the shared access-denied
+  // page, like every other staff route, instead of being shown a page that
+  // looks like a broken workspace.
+  const access = await resolveStaffGovernanceAccess({
+    supabase,
+    activeRoles: auth.activeRoles,
+  });
 
-  if (!governanceData.permissions.canAccessW05) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Staff repository governance access required"
-          message="This workspace (W05) requires an active technical_lead, verification_lead, or track_lead role grant."
-          actionHref="/app/issues"
-          actionLabel="Go to Learner Issue Bank"
-        />
-      </main>
-    );
+  if (access.kind === "redirect") {
+    redirect(access.to);
   }
+
+  const governanceData = access.data;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
