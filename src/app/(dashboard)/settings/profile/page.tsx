@@ -31,6 +31,15 @@ const GITHUB_NOTICES: Record<
     message:
       "GitHub connected. Your pull requests can now be attributed to you.",
   },
+  unlinked: {
+    tone: "success",
+    message:
+      "GitHub disconnected. Contributions already attributed to that account stay attributed.",
+  },
+  not_linked: {
+    tone: "warning",
+    message: "No GitHub account is linked to your profile.",
+  },
   already_linked: {
     tone: "warning",
     message: "A GitHub account is already linked to your profile.",

@@ -343,6 +343,20 @@ export function IdentityLinkCards({
           )}
 
           <div className="flex justify-end pt-1">
+            {ghStatus === "active" && (
+              <form
+                action="/api/integrations/github/unlink"
+                method="post"
+                className="mr-2"
+              >
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                >
+                  Disconnect GitHub
+                </button>
+              </form>
+            )}
             {!ghStatus && (
               <a
                 href="/api/integrations/github/connect"
