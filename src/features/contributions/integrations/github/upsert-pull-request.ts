@@ -36,6 +36,7 @@ export async function upsertPullRequest(
   actorId: string,
   linkedIssue: LinkedIssueEvidence = { status: "unknown", number: null },
   observedAt: Date = new Date(),
+  coauthors: number[] | null = null,
 ): Promise<UpsertedPullRequest> {
   const supabase = createAdminClient();
   // The observation time is when the read started, not when the write happens:
@@ -49,6 +50,7 @@ export async function upsertPullRequest(
     syncedAt,
     "insert",
     linkedIssue,
+    coauthors,
   );
   // The function takes the repository from its own upsert, so the payload
   // carries no foreign key.

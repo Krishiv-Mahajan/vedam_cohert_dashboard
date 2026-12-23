@@ -23,6 +23,8 @@ export type RecentPullRequest = {
   repositoryId: string;
   resolved: ResolvedPullRequest;
   linkedIssue: LinkedIssueSummary | null;
+  /** The co-author ids recorded for the row, so a co-author can reuse it. */
+  coauthorGithubUserIds: number[];
 };
 
 export async function findRecentPullRequest(
@@ -62,7 +64,7 @@ export async function findRecentPullRequestRecord(
   const { data: pullRequest, error: pullRequestError } = await supabase
     .from("pull_requests")
     .select(
-      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at, linked_issue, linked_issue_number, linked_issue_state",
+      "id, repository_id, github_pr_id, number, title, html_url, author_github_user_id, state, merged_at, closed_at, merge_commit_sha, last_synced_at, linked_issue, linked_issue_number, linked_issue_state, pull_request_coauthors ( github_user_id )",
     )
     .eq("repository_id", repository.id)
     .eq("number", ref.number)
@@ -102,7 +104,28 @@ export async function findRecentPullRequestRecord(
     repositoryId: repository.id,
     resolved,
     linkedIssue: currentLinkedIssue(pullRequest),
+    coauthorGithubUserIds: readCoauthorIds(pullRequest.pull_request_coauthors),
   };
+}
+
+/**
+ * The co-author ids on the stored row. The read policy already limits the pull
+ * request to its author or a co-author, so an unrelated caller never gets this
+ * far; the ids are returned so the gate can make that decision explicit rather
+ * than relying on the row being visible.
+ */
+function readCoauthorIds(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((row) =>
+      row && typeof row === "object"
+        ? (row as { github_user_id?: unknown }).github_user_id
+        : null,
+    )
+    .filter((id): id is number => typeof id === "number");
 }
 
 /**

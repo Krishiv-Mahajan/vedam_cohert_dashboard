@@ -7,6 +7,7 @@ import {
   ingestPullRequestInputSchema,
 } from "@/features/contributions/types/pull-requests";
 import { recordPullRequest } from "@/features/contributions/integrations/github/record-pull-request";
+import { ATTRIBUTION_MESSAGES } from "@/features/contributions/integrations/github/attribution";
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -103,14 +104,47 @@ export async function POST(request: Request) {
     );
   }
 
+  // Attribution starts here: without a proven GitHub account there is no way to
+  // tell whose pull request this is, so nothing is recorded.
+  const { data: linkedAccount } = await supabase
+    .from("github_accounts")
+    .select("github_user_id")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .limit(1)
+    .maybeSingle();
+
   try {
     const admin = createAdminClient();
     const outcome = await recordPullRequest({
       supabase,
       admin,
       actorId: user.id,
+      actorGithubUserId: linkedAccount?.github_user_id ?? null,
       reference,
     });
+
+    if (outcome.kind === "no_linked_account") {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "no_linked_account",
+          message: ATTRIBUTION_MESSAGES.no_linked_account,
+        },
+        { status: 403 },
+      );
+    }
+
+    if (outcome.kind === "not_author") {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "not_author",
+          message: ATTRIBUTION_MESSAGES.not_author,
+        },
+        { status: 422 },
+      );
+    }
 
     if (outcome.kind === "unavailable") {
       return NextResponse.json(

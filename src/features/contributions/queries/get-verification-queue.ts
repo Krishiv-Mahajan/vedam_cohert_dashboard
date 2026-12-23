@@ -93,7 +93,7 @@ export async function getVerificationQueue(): Promise<VerificationQueueResult> {
       claimant_membership_id,
       pull_requests ( number, title, html_url, repositories ( full_name ) ),
       cohorts ( code ),
-      contribution_claim_authors ( user_id, role, profiles ( full_name ) ),
+      contribution_claim_authors ( user_id, role, profiles!contribution_claim_authors_user_id_fkey ( full_name ) ),
       claim_evidence_checks ( check_type, result, created_at )
     `,
     )
