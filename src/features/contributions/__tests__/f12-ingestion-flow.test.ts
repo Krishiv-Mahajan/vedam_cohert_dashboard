@@ -163,6 +163,7 @@ async function testAuthorizedLearner() {
     supabase: learner.client,
     admin: admin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
     reference: REF,
   });
 
@@ -193,6 +194,7 @@ async function testAuthorizedLearner() {
     supabase: limitedLearner.client,
     admin: limitedAdmin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
     reference: REF,
   });
   assert(
@@ -206,6 +208,7 @@ async function testAuthorizedLearner() {
     supabase: brokenLearner.client,
     admin: brokenAdmin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
     reference: REF,
   });
   assert(
@@ -245,6 +248,7 @@ async function testFreshLookupStoresLinkedIssue() {
     supabase: learner.client,
     admin: admin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
     reference: REF,
     resolve: async () => ({
       pullRequest: resolvedRow,
@@ -305,6 +309,7 @@ async function testAbsenceAndFailedReadReachTheWriter() {
       supabase: learner.client,
       admin: admin.client,
       actorId: "33333333-3333-3333-3333-333333333333",
+      actorGithubUserId: 4242,
       reference: REF,
       resolve: async () => ({
         pullRequest: resolvedRow,
@@ -347,6 +352,7 @@ async function testChangedReferenceWithFailedLookup() {
     supabase: learner.client,
     admin: admin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
     reference: REF,
   });
 
@@ -373,6 +379,7 @@ async function testChangedReferenceWithFailedLookup() {
 async function main() {
   await testCacheExpiry();
   await testAuthorizedLearner();
+  await testAttributionGates();
   await testFreshLookupStoresLinkedIssue();
   await testAbsenceAndFailedReadReachTheWriter();
   await testChangedReferenceWithFailedLookup();
@@ -387,3 +394,52 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
+
+async function testAttributionGates() {
+  // No linked account: refused before any GitHub read or quota spend.
+  const unlinkedAdmin = fakeAdmin(true);
+  const unlinked = await recordPullRequest({
+    supabase: fakeLearner(row(2)).client,
+    admin: unlinkedAdmin.client,
+    actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: null,
+    reference: REF,
+  });
+
+  assert(
+    unlinked.kind === "no_linked_account",
+    "a member with no linked GitHub account cannot record a pull request",
+  );
+  assert(
+    unlinkedAdmin.calls.length === 0,
+    "the refusal happens before the quota is spent",
+  );
+
+  // Someone else's pull request: refused even though the read succeeds.
+  const foreign = await recordPullRequest({
+    supabase: fakeLearner(row(2)).client,
+    admin: fakeAdmin(true).client,
+    actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 999,
+    reference: REF,
+  });
+
+  assert(
+    foreign.kind === "not_author",
+    "a pull request authored by another account is refused",
+  );
+
+  // The author's own pull request still records.
+  const own = await recordPullRequest({
+    supabase: fakeLearner(row(2)).client,
+    admin: fakeAdmin(true).client,
+    actorId: "33333333-3333-3333-3333-333333333333",
+    actorGithubUserId: 4242,
+    reference: REF,
+  });
+
+  assert(
+    own.kind === "recorded" || own.kind === "cached",
+    "the author's own pull request is still recorded",
+  );
+}

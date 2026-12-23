@@ -34,12 +34,16 @@ export type RecordPullRequestResult =
       rateLimit: ReturnType<typeof getLastRateLimit>;
     }
   | { kind: "rate_limited" }
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  | { kind: "no_linked_account" }
+  | { kind: "not_author"; authorLogin: string };
 
 export async function recordPullRequest(options: {
   supabase: SupabaseClient<Database>;
   admin: SupabaseClient<Database>;
   actorId: string;
+  /** The caller's linked GitHub user id, or null when they have not linked one. */
+  actorGithubUserId: number | null;
   reference: GitHubPullRequestRef;
   /** The GitHub read and the writer, injectable so the flow can be tested. */
   resolve?: typeof resolvePullRequest;
@@ -49,10 +53,15 @@ export async function recordPullRequest(options: {
     supabase,
     admin,
     actorId,
+    actorGithubUserId,
     reference,
     resolve = resolvePullRequest,
     record = upsertPullRequest,
   } = options;
+
+  if (actorGithubUserId === null) {
+    return { kind: "no_linked_account" };
+  }
 
   const { data: slotReserved, error: slotError } = await admin.rpc(
     "reserve_github_ingestion_slot",
@@ -76,6 +85,13 @@ export async function recordPullRequest(options: {
   const recent = await findRecentPullRequestRecord(supabase, reference);
 
   if (recent) {
+    if (recent.resolved.authorGithubUserId !== actorGithubUserId) {
+      return {
+        kind: "not_author",
+        authorLogin: recent.resolved.authorLogin,
+      };
+    }
+
     return {
       kind: "cached",
       pullRequestId: recent.pullRequestId,
@@ -91,6 +107,14 @@ export async function recordPullRequest(options: {
   // restoring what GitHub said a moment earlier.
   const observedAt = new Date();
   const evidence = await resolve(reference);
+
+  if (evidence.pullRequest.authorGithubUserId !== actorGithubUserId) {
+    return {
+      kind: "not_author",
+      authorLogin: evidence.pullRequest.authorLogin,
+    };
+  }
+
   const upserted = await record(
     evidence.pullRequest,
     actorId,
