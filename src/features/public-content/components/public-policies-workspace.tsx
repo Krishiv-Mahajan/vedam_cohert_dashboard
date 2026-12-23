@@ -168,39 +168,63 @@ export function PublicPoliciesWorkspace({
             </div>
 
             {filteredPolicies.length === 0 ? (
-              <div className="grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
-                {/* Fallback Static Cards if database policy versions are being initialized */}
-                <div className="group rounded-xl border border-[#0B6B7E]/25 bg-gradient-to-br from-[#0B6B7E]/[0.08] via-card to-[#1F7A44]/[0.06] p-6 shadow-xs">
-                  <div className="mb-4 inline-flex size-10 items-center justify-center rounded-lg border border-[#0B6B7E]/20 bg-[#0B6B7E]/10 text-[#0B6B7E]">
-                    <ShieldCheck className="size-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="font-heading text-lg font-semibold text-foreground">
-                    Contribution Quality Rubric (v1.0)
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Eligible merged pull requests are evaluated across 5
-                    weighted criteria: Technical Complexity (30%), Code Quality
-                    &amp; Testing (25%), Repository Impact (20%), Documentation
-                    &amp; PR Hygiene (15%), and Community Collaboration (10%).
-                    Requires ≥75 points for award approval.
+              searchQuery.trim() ? (
+                <div className="rounded-xl border border-dashed border-border bg-muted/20 p-8 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    No ratified policies match &ldquo;{searchQuery.trim()}
+                    &rdquo;
                   </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Try a different keyword or clear the search filter to view
+                    all ratified policies.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSearchQuery("")}
+                    className="mt-4"
+                  >
+                    Clear search
+                  </Button>
                 </div>
+              ) : (
+                <div className="grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+                  {/* Fallback Static Cards if database policy versions are being initialized */}
+                  <div className="group rounded-xl border border-[#0B6B7E]/25 bg-gradient-to-br from-[#0B6B7E]/[0.08] via-card to-[#1F7A44]/[0.06] p-6 shadow-xs">
+                    <div className="mb-4 inline-flex size-10 items-center justify-center rounded-lg border border-[#0B6B7E]/20 bg-[#0B6B7E]/10 text-[#0B6B7E]">
+                      <ShieldCheck className="size-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="font-heading text-lg font-semibold text-foreground">
+                      Contribution Quality Rubric (v1.0)
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      Eligible merged pull requests are evaluated across 5
+                      weighted criteria: Technical Complexity (30%), Code
+                      Quality &amp; Testing (25%), Repository Impact (20%),
+                      Documentation &amp; PR Hygiene (15%), and Community
+                      Collaboration (10%). Requires ≥75 points for award
+                      approval.
+                    </p>
+                  </div>
 
-                <div className="group rounded-xl border border-[#F97D03]/25 bg-gradient-to-br from-[#F97D03]/[0.08] via-card to-[#D97706]/[0.06] p-6 shadow-xs">
-                  <div className="mb-4 inline-flex size-10 items-center justify-center rounded-lg border border-[#F97D03]/20 bg-[#F97D03]/10 text-[#F97D03]">
-                    <FileCheck className="size-5" aria-hidden="true" />
+                  <div className="group rounded-xl border border-[#F97D03]/25 bg-gradient-to-br from-[#F97D03]/[0.08] via-card to-[#D97706]/[0.06] p-6 shadow-xs">
+                    <div className="mb-4 inline-flex size-10 items-center justify-center rounded-lg border border-[#F97D03]/20 bg-[#F97D03]/10 text-[#F97D03]">
+                      <FileCheck className="size-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="font-heading text-lg font-semibold text-foreground">
+                      Separation of Duties &amp; Appeals (v1.0)
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      Mentors cannot approve their own students&apos;
+                      contribution claims. Reviews require two independent
+                      checks for tiers B3 and B4. Appeals are judged by an
+                      independent appeals panel with original decision-maker
+                      recusal.
+                    </p>
                   </div>
-                  <h3 className="font-heading text-lg font-semibold text-foreground">
-                    Separation of Duties &amp; Appeals (v1.0)
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Mentors cannot approve their own students&apos; contribution
-                    claims. Reviews require two independent checks for tiers B3
-                    and B4. Appeals are judged by an independent appeals panel
-                    with original decision-maker recusal.
-                  </p>
                 </div>
-              </div>
+              )
             ) : (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {filteredPolicies.map((policy) => (
@@ -234,7 +258,15 @@ export function PublicPoliciesWorkspace({
                         <Calendar className="size-3 text-muted-foreground" />
                         Effective:{" "}
                         {policy.effectiveFrom
-                          ? new Date(policy.effectiveFrom).toLocaleDateString()
+                          ? new Date(policy.effectiveFrom).toLocaleDateString(
+                              "en-IN",
+                              {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                                timeZone: "Asia/Kolkata",
+                              },
+                            )
                           : "Active"}
                       </span>
                       <span className="flex items-center gap-1 font-medium text-emerald-600">
@@ -286,34 +318,40 @@ export function PublicPoliciesWorkspace({
             </div>
 
             <div className="max-w-4xl space-y-3">
-              {filteredFaqs.map((faq, idx) => {
-                const isExpanded = expandedFaqIndex === idx;
-                return (
-                  <div
-                    key={idx}
-                    className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition-colors"
-                  >
-                    <button
-                      onClick={() => toggleFaq(idx)}
-                      className="flex w-full items-center justify-between p-4 text-left font-medium text-foreground transition-colors hover:bg-muted/30"
+              {filteredFaqs.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+                  No FAQs match your current filter.
+                </div>
+              ) : (
+                filteredFaqs.map((faq, idx) => {
+                  const isExpanded = expandedFaqIndex === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className="overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition-colors"
                     >
-                      <span className="text-sm font-semibold">
-                        {faq.question}
-                      </span>
-                      {isExpanded ? (
-                        <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                      <button
+                        onClick={() => toggleFaq(idx)}
+                        className="flex w-full items-center justify-between p-4 text-left font-medium text-foreground transition-colors hover:bg-muted/30"
+                      >
+                        <span className="text-sm font-semibold">
+                          {faq.question}
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                        )}
+                      </button>
+                      {isExpanded && (
+                        <div className="border-t border-border/40 bg-muted/10 px-4 pt-1 pb-4 text-xs leading-relaxed text-muted-foreground">
+                          {faq.answer}
+                        </div>
                       )}
-                    </button>
-                    {isExpanded && (
-                      <div className="border-t border-border/40 bg-muted/10 px-4 pt-1 pb-4 text-xs leading-relaxed text-muted-foreground">
-                        {faq.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
 

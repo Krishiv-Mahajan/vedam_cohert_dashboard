@@ -77,7 +77,7 @@ export default async function ProgrammeSyllabusPage() {
             </p>
           </div>
 
-          <TrackCardGrid tracks={tracks} columns={4} />
+          <TrackCardGrid tracks={tracks} columns={4} showDetailsLink={false} />
         </div>
       </section>
 

@@ -163,12 +163,12 @@ export function LoginHero() {
               <p className="mt-3.5 text-[11px] leading-relaxed font-normal text-gray-600">
                 Advanced calculus, algebra, and mathematical analysis....
               </p>
-              <button
-                type="button"
-                className="mt-4 w-full rounded-xl border border-[#8A18FF] bg-white py-2 text-center text-[11px] font-semibold text-[#8A18FF] transition-colors hover:bg-[#8A18FF]/5"
+              <div
+                aria-hidden="true"
+                className="mt-4 w-full rounded-xl border border-[#8A18FF] bg-white py-2 text-center text-[11px] font-semibold text-[#8A18FF]"
               >
                 Explore this Class!
-              </button>
+              </div>
             </div>
           </div>
         </div>
