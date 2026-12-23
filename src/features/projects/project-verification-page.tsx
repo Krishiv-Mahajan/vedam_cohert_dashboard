@@ -42,7 +42,13 @@ export async function ProjectVerificationPage() {
           Project verification could not be loaded. Reload to try again.
         </p>
       )}
-      {queue?.length === 0 && <p>No projects are available for your review.</p>}
+      {queue?.length === 0 && (
+        <p>
+          No projects are awaiting verification or verified in your review
+          scope. Incubating drafts stay private until a student lists the
+          project (Day 91+) and requests independent verification.
+        </p>
+      )}
       {queue?.map((project) => (
         <section
           key={project.id}
