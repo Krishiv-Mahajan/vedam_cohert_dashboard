@@ -11,15 +11,21 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StudentRoadmapData } from "../types/roadmap";
+import type { LearningMissionDiagnosticsData } from "../types/diagnostics";
 import { CurriculumProgressBar } from "./curriculum-progress-bar";
 import { CalendarPauseBanner } from "./calendar-pause-banner";
+import { MissionDiagnosticsCard } from "./mission-diagnostics-card";
 import { PhaseTimelineSection } from "./phase-timeline-section";
 
 interface RoadmapWorkspaceProps {
   roadmap: StudentRoadmapData;
+  diagnostics?: LearningMissionDiagnosticsData | null;
 }
 
-export function RoadmapWorkspace({ roadmap }: RoadmapWorkspaceProps) {
+export function RoadmapWorkspace({
+  roadmap,
+  diagnostics,
+}: RoadmapWorkspaceProps) {
   const {
     cohortName,
     cohortCode,
@@ -110,6 +116,9 @@ export function RoadmapWorkspace({ roadmap }: RoadmapWorkspaceProps) {
         daysRemaining={Math.max(0, 180 - currentDayNumber)}
         isPaused={isPaused}
       />
+
+      {/* F04 Readiness & Mission Diagnostics Handoff */}
+      {diagnostics && <MissionDiagnosticsCard diagnostics={diagnostics} />}
 
       {/* Curriculum Rules & Scope Notice */}
       <div className="space-y-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/60 p-5 shadow-2xs sm:p-6">

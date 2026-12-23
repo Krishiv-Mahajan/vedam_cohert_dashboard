@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import { RoadmapWorkspace, getStudentRoadmap } from "@/features/learning";
+import {
+  RoadmapWorkspace,
+  getStudentRoadmap,
+  getLearningDiagnostics,
+} from "@/features/learning";
 
 export const metadata: Metadata = {
   title: "180-Day Curriculum Roadmap (S02 / F05) | Vedam Cohort",
@@ -73,9 +77,14 @@ export default async function StudentRoadmapPage() {
     );
   }
 
+  const { data: diagnostics } = await getLearningDiagnostics(
+    supabase,
+    roadmap.membershipId,
+  );
+
   return (
     <main className="min-h-[calc(100vh-4rem)] pb-12">
-      <RoadmapWorkspace roadmap={roadmap} />
+      <RoadmapWorkspace roadmap={roadmap} diagnostics={diagnostics} />
     </main>
   );
 }
