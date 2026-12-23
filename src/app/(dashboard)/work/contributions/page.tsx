@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { ErrorState } from "@/components/shared";
+import { AccessDeniedState, ErrorState } from "@/components/shared";
 import { getVerificationQueue } from "@/features/contributions/queries/get-verification-queue";
 import {
   QUEUE_BUCKET_LABELS,
@@ -63,7 +63,14 @@ export default async function VerificationQueuePage() {
   );
 
   if (!isVerifier) {
-    redirect("/access-denied");
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+        <AccessDeniedState
+          title="Verification staff only"
+          message="This queue lists contribution claims for verification staff. Your account does not hold that grant, so there is nothing here to review."
+        />
+      </main>
+    );
   }
 
   const queue = await getVerificationQueue();

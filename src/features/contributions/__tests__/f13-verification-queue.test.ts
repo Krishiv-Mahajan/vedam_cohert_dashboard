@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 // The staff verification queue's rules (F13 issue #114).
 //
 // The queue must group claims by where they stand, require the evidence checks
@@ -186,6 +189,7 @@ function main() {
   testEvidenceRequirements();
   testReviewCounts();
   testNextReviewKinds();
+  testProfileEmbedsAreQualified();
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) {
@@ -194,3 +198,29 @@ function main() {
 }
 
 main();
+
+/**
+ * The embed of profiles inside contribution_claim_authors has to name its foreign
+ * key. The table has two keys to profiles (user_id and verified_by), so an
+ * unqualified embed makes PostgREST answer PGRST201 and the whole page fails to
+ * load. This is a source-shape check because the fault only appears against a
+ * live API, which a unit test cannot reach.
+ */
+function testProfileEmbedsAreQualified() {
+  const files = [
+    path.join(__dirname, "../queries/get-verification-queue.ts"),
+    path.join(__dirname, "../queries/get-verification-claim.ts"),
+  ];
+
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+    assert(
+      source.includes("profiles!contribution_claim_authors_user_id_fkey"),
+      `${path.basename(file)} names the author foreign key on its profiles embed`,
+    );
+    assert(
+      !/contribution_claim_authors\s*\([^)]*\bprofiles\s*\(/.test(source),
+      `${path.basename(file)} has no unqualified profiles embed under authors`,
+    );
+  }
+}

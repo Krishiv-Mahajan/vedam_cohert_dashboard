@@ -32,6 +32,13 @@ export type UpsertMode = "insert" | "sync";
 export type PullRequestEvidencePayload = PullRequestInsert &
   PullRequestUpdate & {
     linked_issue_state?: LinkedIssueEvidence["status"];
+    /**
+     * Not a column: the co-author ids the commit read found. The key is present
+     * only when the read succeeded, so the writer can tell a confirmed empty
+     * list, which clears the stored co-authors, from a failed read, which must
+     * leave them alone.
+     */
+    coauthors?: number[];
   };
 
 export function buildRepositoryUpsert(
@@ -62,6 +69,7 @@ export function buildPullRequestUpsert(
   syncedAt: string,
   mode: UpsertMode = "insert",
   linkedIssue: LinkedIssueEvidence = { status: "unknown", number: null },
+  coauthors: number[] | null = null,
 ): PullRequestEvidencePayload {
   const payload: PullRequestEvidencePayload = {
     repository_id: repositoryId,
@@ -104,6 +112,12 @@ export function buildPullRequestUpsert(
   }
 
   payload.linked_issue_state = linkedIssue.status;
+
+  // Null means the commit read failed, so the key is left out and the writer
+  // keeps what it already has.
+  if (coauthors !== null) {
+    payload.coauthors = coauthors;
+  }
 
   return payload;
 }
