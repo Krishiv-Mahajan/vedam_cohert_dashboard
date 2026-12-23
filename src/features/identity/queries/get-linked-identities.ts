@@ -11,6 +11,7 @@ import type { InstitutionalIdentity, GitHubAccount } from "../types/profile";
 export async function getLinkedIdentities(userId?: string): Promise<{
   institutionalIdentity: InstitutionalIdentity | null;
   githubAccount: GitHubAccount | null;
+  isD08Resolved: boolean;
   error?: string;
 }> {
   try {
@@ -27,6 +28,7 @@ export async function getLinkedIdentities(userId?: string): Promise<{
         return {
           institutionalIdentity: null,
           githubAccount: null,
+          isD08Resolved: false,
           error: "Unauthenticated",
         };
       }
@@ -80,15 +82,25 @@ export async function getLinkedIdentities(userId?: string): Promise<{
       githubAccount.login_history = historyData || [];
     }
 
+    const { data: d08Row } = await supabase
+      .from("policy_decisions")
+      .select("status")
+      .eq("code", "D08")
+      .maybeSingle();
+
+    const isD08Resolved = d08Row?.status === "resolved";
+
     return {
       institutionalIdentity,
       githubAccount,
+      isD08Resolved,
     };
   } catch (err) {
     console.error("[GET_LINKED_IDENTITIES_UNEXPECTED]", err);
     return {
       institutionalIdentity: null,
       githubAccount: null,
+      isD08Resolved: false,
       error: "An unexpected error occurred while loading linked identities.",
     };
   }
