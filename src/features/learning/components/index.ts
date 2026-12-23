@@ -13,3 +13,4 @@ export * from "./student-sessions-workspace";
 export * from "./session-detail-workspace";
 export * from "./curriculum-editor-workspace";
 export * from "./sessions-ops-workspace";
+export * from "./mission-diagnostics-card";
