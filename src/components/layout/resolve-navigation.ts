@@ -137,6 +137,7 @@ export function resolveNavigation(
       href: "/onboarding",
       label: "Onboarding & Diagnostics",
     });
+    primaryItems.push({ href: "/app/pod", label: "My Pod" });
   }
 
   if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
@@ -201,6 +202,10 @@ export function resolveNavigation(
     primaryItems.push({ href: "/alumni", label: "Alumni" });
   }
 
+  if (caps.isEnrolledStudent) {
+    primaryItems.push({ href: "/support", label: "Support" });
+  }
+
   if (auth.isAuthorized) {
     primaryItems.push({
       href: "/notifications",
@@ -239,6 +244,33 @@ export function resolveNavigation(
       label: "Cohorts & Tracks",
       description:
         "Manage cohort schedules, calendar pauses, and track capacity",
+    });
+  }
+
+  if (caps.canManagePlacements) {
+    adminWorkspaceItems.push({
+      href: "/work/placements",
+      label: "Placements",
+      description:
+        "Manage track placements, pod formation, and mentor assignments",
+    });
+  }
+
+  if (caps.canAccessMentor || caps.canManagePlacements) {
+    adminWorkspaceItems.push({
+      href: "/work/pod-blockers",
+      label: "Pod Blockers",
+      description:
+        "Triage, resolve, and escalate learner blockers in supervised pods",
+    });
+  }
+
+  if (caps.canManageSupport) {
+    adminWorkspaceItems.push({
+      href: "/work/support",
+      label: "Support Desk",
+      description:
+        "Review confidential support cases and grant deadline accommodations",
     });
   }
 

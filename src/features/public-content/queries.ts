@@ -443,3 +443,26 @@ async function getPublishedLeaderboard(): Promise<
     };
   }
 }
+
+/**
+ * Check whether application submissions are currently enabled (F03).
+ * Uses the authenticated-only `get_application_submission_consent` RPC,
+ * returning false for unauthenticated visitors and during the student pilot.
+ */
+export async function isPublicApplicationSubmissionOpen(): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { data: consent, error } = await supabase
+      .rpc("get_application_submission_consent")
+      .maybeSingle();
+
+    return !error && Boolean(consent);
+  } catch {
+    return false;
+  }
+}
