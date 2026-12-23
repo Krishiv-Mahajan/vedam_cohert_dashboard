@@ -103,18 +103,8 @@ export function DiagnosticAssessmentDesk({
         const studentName = (
           d.member.profile?.display_name || ""
         ).toLowerCase();
-        const studentEmail = (
-          d.member.profile?.primary_email || ""
-        ).toLowerCase();
-        const githubUser = (
-          d.member.profile?.github_username || ""
-        ).toLowerCase();
 
-        if (
-          !studentName.includes(q) &&
-          !studentEmail.includes(q) &&
-          !githubUser.includes(q)
-        ) {
+        if (!studentName.includes(q)) {
           return false;
         }
       }
@@ -296,7 +286,7 @@ export function DiagnosticAssessmentDesk({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student by name, email, or GitHub handle..."
+              placeholder="Search student by name..."
               className="w-full rounded-xl border border-border bg-card py-2 pr-8 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-hidden"
             />
             {searchQuery && (
@@ -437,12 +427,7 @@ export function DiagnosticAssessmentDesk({
           <div className="divide-y divide-gray-100">
             {filteredDiagnostics.map((diagnostic) => {
               const studentName =
-                diagnostic.member.profile?.display_name ||
-                diagnostic.member.profile?.primary_email.split("@")[0] ||
-                "Student";
-              const studentEmail =
-                diagnostic.member.profile?.primary_email || "No email";
-              const githubUser = diagnostic.member.profile?.github_username;
+                diagnostic.member.profile?.display_name || "Student";
 
               const isPending = diagnostic.status === "submitted";
               const isAssessed = diagnostic.status === "assessed";
@@ -494,10 +479,10 @@ export function DiagnosticAssessmentDesk({
                         )}
                       </div>
                       <div className="flex items-center gap-2 truncate text-xs text-muted-foreground">
-                        <span>{studentEmail}</span>
-                        {githubUser && <span>· @{githubUser}</span>}
-                        {submissionDate && (
-                          <span>· Submitted {submissionDate}</span>
+                        {submissionDate ? (
+                          <span>Submitted {submissionDate}</span>
+                        ) : (
+                          <span>Not submitted yet</span>
                         )}
                       </div>
                     </div>

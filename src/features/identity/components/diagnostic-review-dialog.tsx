@@ -149,12 +149,7 @@ export function DiagnosticReviewDialog({
     }
   };
 
-  const studentName =
-    diagnostic.member.profile?.display_name ||
-    diagnostic.member.profile?.primary_email.split("@")[0] ||
-    "Student";
-  const studentEmail = diagnostic.member.profile?.primary_email || "No email";
-  const githubUser = diagnostic.member.profile?.github_username;
+  const studentName = diagnostic.member.profile?.display_name || "Student";
 
   const formattedSubmissionDate = diagnostic.submitted_at
     ? new Date(diagnostic.submitted_at).toLocaleDateString("en-IN", {
@@ -227,8 +222,7 @@ export function DiagnosticReviewDialog({
                 )}
               </div>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {studentEmail} {githubUser ? `· @${githubUser}` : ""} · Cohort{" "}
-                {cohortCode}
+                Attempt #{diagnostic.attempt_number} · Cohort {cohortCode}
               </p>
             </div>
           </div>
@@ -732,7 +726,7 @@ export function DiagnosticReviewDialog({
                       <div className="flex items-center justify-between border-b border-border pb-2">
                         <span className="text-muted-foreground">Student:</span>
                         <span className="font-bold text-foreground">
-                          {studentName} ({studentEmail})
+                          {studentName}
                         </span>
                       </div>
 
