@@ -1,3 +1,4 @@
+import { getVerifiedUser } from "./get-dashboard-identity";
 import { createClient } from "@/lib/supabase/server";
 import type {
   UserProfile,
@@ -45,12 +46,9 @@ export async function getUserProfile(
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const user = await getVerifiedUser();
 
-    if (userError || !user) {
+    if (!user) {
       return { profile: null, error: "Unauthenticated" };
     }
 
@@ -128,12 +126,9 @@ export async function getCanonicalIdentityProfile(
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const user = await getVerifiedUser();
 
-    if (userError || !user) {
+    if (!user) {
       return { data: null, error: "Unauthenticated" };
     }
 

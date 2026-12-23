@@ -28,7 +28,7 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
         "rounded-2xl border p-4 transition-all duration-150 sm:p-5",
         hasErrors
           ? "border-amber-200 bg-amber-50/60 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200"
-          : "border-border/80 bg-card text-foreground shadow-2xs",
+          : "border-border/80 bg-card text-foreground shadow-card",
         className,
       )}
       role="region"
@@ -103,7 +103,7 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                   isOk &&
                     "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900/40",
                   isEmpty &&
-                    "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:ring-zinc-700",
+                    "bg-zinc-100 text-muted-foreground ring-1 ring-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:ring-zinc-700",
                   !isOk &&
                     !isEmpty &&
                     "bg-rose-50 text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:ring-rose-900/40",

@@ -36,8 +36,8 @@ const STATUS_CONFIGS: Record<ImportStatus, StatusConfig> = {
   draft: {
     label: "Draft",
     icon: FileEdit,
-    badgeClasses: "bg-zinc-50 text-zinc-700 ring-1 ring-inset ring-zinc-300",
-    iconClasses: "text-zinc-500",
+    badgeClasses: "bg-muted text-zinc-700 ring-1 ring-inset ring-zinc-300",
+    iconClasses: "text-muted-foreground",
   },
   validated: {
     label: "Validated",
@@ -82,8 +82,9 @@ const STATUS_CONFIGS: Record<ImportStatus, StatusConfig> = {
   cancelled: {
     label: "Cancelled",
     icon: Ban,
-    badgeClasses: "bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-300",
-    iconClasses: "text-zinc-500",
+    badgeClasses:
+      "bg-zinc-100 text-muted-foreground ring-1 ring-inset ring-zinc-300",
+    iconClasses: "text-muted-foreground",
   },
 };
 
@@ -94,8 +95,8 @@ export function ImportStatusBadge({
   const config = STATUS_CONFIGS[status] ?? {
     label: status,
     icon: FileEdit,
-    badgeClasses: "bg-zinc-50 text-zinc-700 ring-1 ring-inset ring-zinc-300",
-    iconClasses: "text-zinc-500",
+    badgeClasses: "bg-muted text-zinc-700 ring-1 ring-inset ring-zinc-300",
+    iconClasses: "text-muted-foreground",
   };
 
   const Icon = config.icon;
@@ -139,7 +140,7 @@ export function ImportActionBadge({
     case "skip":
       return (
         <span
-          className={`inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 ring-1 ring-zinc-200 ring-inset ${className}`}
+          className={`inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-zinc-200 ring-inset ${className}`}
         >
           <Minus className="h-3 w-3" />
           <span>Skip</span>
@@ -168,7 +169,7 @@ export function ImportRowStatusBadge({
     case "pending":
       return (
         <span
-          className={`inline-flex items-center rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 ${className}`}
+          className={`inline-flex items-center rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-muted-foreground ${className}`}
         >
           Pending
         </span>

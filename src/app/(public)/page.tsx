@@ -6,7 +6,6 @@ import {
   getProgrammeOverview,
   getPublicSessions,
   getConsentedRecognition,
-  getConsentedShowcaseItems,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -25,14 +24,13 @@ export const metadata = {
 };
 
 export default async function ProgrammeOverviewPage() {
-  const [data, sessions, recognition, showcaseItems] = await Promise.all([
+  const [data, sessions, recognition] = await Promise.all([
     getProgrammeOverview(),
-    getPublicSessions(),
+    getPublicSessions(2),
     getConsentedRecognition(),
-    getConsentedShowcaseItems(),
   ]);
 
-  const upcomingSessions = sessions.slice(0, 2);
+  const { showcaseItems } = recognition;
 
   return (
     <div className="flex flex-col">
@@ -50,22 +48,20 @@ export default async function ProgrammeOverviewPage() {
           className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[520px] w-[800px] -translate-x-1/2 opacity-60 blur-3xl hero-glow"
         />
 
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="flex flex-col items-center text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-background/90 px-4 py-1.5 text-xs font-semibold text-foreground shadow-xs backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#e3f6e8] px-4 py-1.5 text-xs font-semibold text-[#166534]">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1F7A44] opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-[#1F7A44]" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#166534] opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-[#166534]" />
               </span>
               <span>Applications Open for Cohort 01</span>
             </div>
 
-            <h1 className="mt-6 max-w-4xl font-heading text-4xl font-extrabold tracking-[-0.025em] text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 max-w-4xl font-heading text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl lg:text-6xl">
               180 Days of Rigorous{" "}
-              <span className="bg-gradient-to-r from-[#2B135C] via-[#8A18FF] to-[#F97D03] bg-clip-text text-transparent">
-                Software Mastery
-              </span>{" "}
-              &amp; Open Source Impact
+              <span className="text-primary">Software Mastery</span> &amp; Open
+              Source Impact
             </h1>
 
             <p className="mt-5 max-w-2xl text-lg text-muted-foreground sm:text-xl">
@@ -75,11 +71,7 @@ export default async function ProgrammeOverviewPage() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <Button
-                asChild
-                size="lg"
-                className="gap-2 font-bold shadow-xs hover:shadow-card"
-              >
+              <Button asChild size="lg">
                 <Link href="/login">
                   Login
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -89,43 +81,43 @@ export default async function ProgrammeOverviewPage() {
                 asChild
                 variant="outline"
                 size="lg"
-                className="font-semibold shadow-xs hover:border-primary/40"
+                className="rounded-full"
               >
                 <Link href="/programme">Explore Syllabus</Link>
               </Button>
             </div>
 
             {/* Key Metrics */}
-            <div className="mt-14 grid w-full max-w-4xl grid-cols-2 gap-4 border-t border-border/60 pt-8 sm:grid-cols-4 sm:gap-6">
-              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
-                <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+            <div className="mt-14 grid w-full max-w-4xl grid-cols-2 gap-4 border-t border-border pt-8 sm:grid-cols-4 sm:gap-6">
+              <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
+                <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {data.plannedDays}
                 </span>
-                <span className="mt-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Cohort Days
                 </span>
               </div>
-              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
-                <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+              <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
+                <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {data.plannedSessions}
                 </span>
-                <span className="mt-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Curated Sessions
                 </span>
               </div>
-              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
-                <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+              <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
+                <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   4
                 </span>
-                <span className="mt-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Specialized Tracks
                 </span>
               </div>
-              <div className="group flex flex-col items-center rounded-xl border border-[#8A18FF]/20 bg-gradient-to-br from-[#8A18FF]/[0.08] via-card to-[#8A18FF]/[0.03] p-4 shadow-xs backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8A18FF]/50 hover:shadow-card">
-                <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+              <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
+                <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   100%
                 </span>
-                <span className="mt-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Peer &amp; Mentor Reviewed
                 </span>
               </div>
@@ -222,7 +214,7 @@ export default async function ProgrammeOverviewPage() {
               </div>
 
               {/* Upcoming & Published Sessions Preview */}
-              {upcomingSessions.length > 0 && (
+              {sessions.length > 0 && (
                 <div>
                   <div className="mb-6 flex flex-col gap-3 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
                     <div>
@@ -247,7 +239,7 @@ export default async function ProgrammeOverviewPage() {
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {upcomingSessions.map((s) => (
+                    {sessions.map((s) => (
                       <SessionCard
                         key={s.id}
                         session={s}

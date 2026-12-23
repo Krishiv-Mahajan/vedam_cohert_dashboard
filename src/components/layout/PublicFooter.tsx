@@ -4,8 +4,8 @@ import Image from "next/image";
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-border bg-card/40 text-muted-foreground">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+    <footer className="border-t border-border bg-card text-muted-foreground">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 py-8 sm:flex-row lg:px-8">
         <div className="flex flex-col items-center gap-2 sm:items-start">
           <Image
             src="/brand/vedam-logo.png"

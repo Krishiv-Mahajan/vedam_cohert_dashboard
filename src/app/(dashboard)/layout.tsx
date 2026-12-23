@@ -1,9 +1,9 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   DashboardHeader,
+  DashboardRail,
   PublicFooter,
   resolveNavigation,
   toClientNavigation,
@@ -25,20 +25,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  // 1. Server-side authentication verification
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    redirect("/login");
-  }
-
-  // 2. Server-side authorization verification
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const identity = await getDashboardIdentity();
+  if (!identity) redirect("/login");
+  const { user, authResult } = identity;
 
   if (authResult.error) {
     // Database query failure: redirect safely without exposing internal details
@@ -60,7 +49,7 @@ export default async function DashboardLayout({
   const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
       <DashboardHeader
         user={{
           email: user.email,
@@ -71,7 +60,10 @@ export default async function DashboardLayout({
         isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
       />
-      <div className="flex-1">{children}</div>
+      <div className="flex flex-1">
+        <DashboardRail navigationModel={navigationModel} />
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
       <PublicFooter />
     </div>
   );

@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
 import { ProjectEvidence } from "./project-evidence";
 import { ProjectLifecycleForm } from "./project-lifecycle-form";
+import { canAccessProjectVerification } from "./project-verification-access";
 
 export async function ProjectVerificationPage() {
   const db = await createClient();
@@ -11,6 +13,11 @@ export async function ProjectVerificationPage() {
   } = await db.auth.getUser();
   if (authError || !user) {
     redirect("/login?returnTo=/work/projects");
+  }
+
+  const auth = await getUserAuthorization(db, user.id);
+  if (!canAccessProjectVerification(auth)) {
+    redirect("/access-denied");
   }
 
   const { data: queue, error } = await db.rpc("get_project_review_queue");
@@ -35,7 +42,13 @@ export async function ProjectVerificationPage() {
           Project verification could not be loaded. Reload to try again.
         </p>
       )}
-      {queue?.length === 0 && <p>No projects are available for your review.</p>}
+      {queue?.length === 0 && (
+        <p>
+          No projects are awaiting verification or verified in your review
+          scope. Incubating drafts stay private until a student lists the
+          project (Day 91+) and requests independent verification.
+        </p>
+      )}
       {queue?.map((project) => (
         <section
           key={project.id}

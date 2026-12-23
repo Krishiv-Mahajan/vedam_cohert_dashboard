@@ -85,23 +85,22 @@ export function LoginCard({
         </div>
 
         {/* Title */}
-        <h1 className="text-3xl leading-[1.14] font-black tracking-tight text-[#111827] sm:text-4xl xl:text-[40px]">
-          Vedam School
-          <br />
-          of Technology
+        <h1 className="font-heading text-3xl leading-[1.15] font-bold tracking-tight text-foreground sm:text-4xl">
+          Sign in to your cohort
         </h1>
 
         {/* Subtitle */}
-        <p className="mt-3.5 text-sm leading-relaxed font-normal text-gray-500 sm:mt-4">
-          Login with your email-id registered with Vedam
+        <p className="mt-3 text-sm leading-relaxed font-normal text-muted-foreground sm:mt-4">
+          Use the Google account registered with Vedam. Access is limited to the
+          cohort roster.
         </p>
 
         {/* Not registered alert if auth is not successful */}
         {errorMsg && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800">
-            <span className="mt-0.5 inline-block h-2 w-2 shrink-0 rounded-full bg-red-500" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#fdece8] bg-[#fdece8] p-3.5 text-xs text-[#991b1b]">
+            <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-[#991b1b]" />
             <div className="leading-relaxed">
-              <strong className="font-semibold text-red-900">
+              <strong className="font-semibold text-[#991b1b]">
                 Not registered.
               </strong>{" "}
               Please login with your email-id registered with Vedam.

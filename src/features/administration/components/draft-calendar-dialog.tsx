@@ -73,22 +73,22 @@ export function DraftCalendarDialog({
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md rounded-2xl bg-card p-6 shadow-xl"
             role="dialog"
             aria-modal="true"
           >
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  Draft Calendar Version (S02)
+                <h3 className="text-base font-bold text-foreground">
+                  Draft Calendar Version
                 </h3>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Propose start date, timezone, and calendar revision rationale.
                 </p>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -104,7 +104,7 @@ export function DraftCalendarDialog({
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               {/* Start Date */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Cohort Start Date <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -112,7 +112,7 @@ export function DraftCalendarDialog({
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   required
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
                 {fieldErrors.startDate && (
                   <p className="mt-1 text-[11px] text-rose-600">
@@ -123,13 +123,13 @@ export function DraftCalendarDialog({
 
               {/* Timezone */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Programme Timezone <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 >
                   {COMMON_TIMEZONES.map((tz) => (
                     <option key={tz} value={tz}>
@@ -146,7 +146,7 @@ export function DraftCalendarDialog({
 
               {/* Change Reason */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Change Reason / Revision Rationale{" "}
                   <span className="text-rose-500">*</span>
                 </label>
@@ -156,7 +156,7 @@ export function DraftCalendarDialog({
                   onChange={(e) => setChangeReason(e.target.value)}
                   placeholder="Explain why this calendar schedule is being proposed or revised..."
                   required
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
                 {fieldErrors.changeReason && (
                   <p className="mt-1 text-[11px] text-rose-600">
@@ -165,11 +165,11 @@ export function DraftCalendarDialog({
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                 >
                   Cancel
                 </button>

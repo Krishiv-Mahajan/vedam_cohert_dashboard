@@ -167,15 +167,15 @@ export function RequestRoleGrantDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-border bg-card p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-2 text-purple-900">
             <ShieldPlus className="h-5 w-5" />
             <div>
-              <h3 className="text-base font-semibold text-gray-900">
+              <h3 className="text-base font-semibold text-foreground">
                 Request Scoped Role Grant
               </h3>
-              <p className="mt-0.5 text-xs text-gray-500">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Create a pending role grant requiring independent governance
                 review.
               </p>
@@ -185,7 +185,7 @@ export function RequestRoleGrantDialog({
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             <X className="h-5 w-5" />
           </button>
@@ -224,7 +224,7 @@ export function RequestRoleGrantDialog({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
           {/* Grantee Member Selection */}
           <div>
-            <label className="block font-medium text-gray-700">
+            <label className="block font-medium text-foreground">
               Grantee Member <span className="text-red-500">*</span>
             </label>
             {selectedMember ? (
@@ -234,10 +234,10 @@ export function RequestRoleGrantDialog({
                     <User className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="font-semibold text-gray-900">
+                    <div className="font-semibold text-foreground">
                       {selectedMember.full_name}
                     </div>
-                    <div className="font-mono text-[10px] text-gray-500">
+                    <div className="font-mono text-[10px] text-muted-foreground">
                       ID: {selectedMember.id}
                     </div>
                   </div>
@@ -245,7 +245,7 @@ export function RequestRoleGrantDialog({
                 <button
                   type="button"
                   onClick={handleClearSelectedMember}
-                  className="rounded p-1 text-gray-400 hover:bg-white hover:text-gray-700"
+                  className="rounded p-1 text-muted-foreground hover:bg-card hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -253,32 +253,32 @@ export function RequestRoleGrantDialog({
             ) : (
               <div className="mt-1.5 space-y-2">
                 <div className="relative">
-                  <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-muted-foreground" />
                   <input
                     type="text"
                     value={memberSearchQuery}
                     onChange={(e) => handleSearchMembers(e.target.value)}
                     placeholder="Search member by full name..."
-                    className="w-full rounded-lg border border-gray-300 py-1.5 pr-2.5 pl-8 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                    className="w-full rounded-lg border border-border py-1.5 pr-2.5 pl-8 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
                   />
                   {isSearching && (
-                    <Loader2 className="absolute top-2.5 right-2.5 h-3.5 w-3.5 animate-spin text-gray-400" />
+                    <Loader2 className="absolute top-2.5 right-2.5 h-3.5 w-3.5 animate-spin text-muted-foreground" />
                   )}
                 </div>
 
                 {searchResults.length > 0 && (
-                  <div className="rounded-lg border border-gray-200 bg-white shadow-xs">
+                  <div className="rounded-lg border border-border bg-card shadow-xs">
                     {searchResults.map((m) => (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => handleSelectMember(m)}
-                        className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-gray-50"
+                        className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-muted"
                       >
-                        <span className="font-medium text-gray-900">
+                        <span className="font-medium text-foreground">
                           {m.full_name}
                         </span>
-                        <span className="font-mono text-[10px] text-gray-400">
+                        <span className="font-mono text-[10px] text-muted-foreground">
                           {m.id.slice(0, 8)}...
                         </span>
                       </button>
@@ -286,7 +286,7 @@ export function RequestRoleGrantDialog({
                   </div>
                 )}
 
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[11px] text-muted-foreground">
                   Or enter grantee UUID directly:
                 </div>
                 <input
@@ -294,7 +294,7 @@ export function RequestRoleGrantDialog({
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
                   placeholder="e.g. 00000000-0000-0000-0000-000000000000"
-                  className="w-full rounded-lg border border-gray-300 px-2.5 py-1.5 font-mono text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                  className="w-full rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
                 />
               </div>
             )}
@@ -305,7 +305,7 @@ export function RequestRoleGrantDialog({
             <div>
               <label
                 htmlFor="request-role"
-                className="block font-medium text-gray-700"
+                className="block font-medium text-foreground"
               >
                 Staff Role <span className="text-red-500">*</span>
               </label>
@@ -313,7 +313,7 @@ export function RequestRoleGrantDialog({
                 id="request-role"
                 value={role}
                 onChange={(e) => handleRoleChange(e.target.value as AppRole)}
-                className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
               >
                 {APP_ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -340,7 +340,7 @@ export function RequestRoleGrantDialog({
                   </div>
                 </label>
               ) : (
-                <div className="rounded-lg border border-gray-100 bg-gray-50 p-2 text-[11px] text-gray-400">
+                <div className="rounded-lg border border-border bg-muted p-2 text-[11px] text-muted-foreground">
                   Senior flag applies exclusively to the &apos;scorer&apos;
                   role.
                 </div>
@@ -353,7 +353,7 @@ export function RequestRoleGrantDialog({
             <div>
               <label
                 htmlFor="request-scope-type"
-                className="block font-medium text-gray-700"
+                className="block font-medium text-foreground"
               >
                 Scope Type <span className="text-red-500">*</span>
               </label>
@@ -363,7 +363,7 @@ export function RequestRoleGrantDialog({
                 onChange={(e) =>
                   handleScopeTypeChange(e.target.value as GrantScopeType)
                 }
-                className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-900 capitalize focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground capitalize focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
               >
                 {GRANT_SCOPE_TYPES.map((st) => (
                   <option key={st} value={st}>
@@ -376,7 +376,7 @@ export function RequestRoleGrantDialog({
             <div>
               <label
                 htmlFor="request-scope-id"
-                className="block font-medium text-gray-700"
+                className="block font-medium text-foreground"
               >
                 Scope Target UUID{" "}
                 {scopeType !== "global" && (
@@ -394,7 +394,7 @@ export function RequestRoleGrantDialog({
                     ? "Global scope has no target ID"
                     : "e.g. Cohort, Track, or Pod UUID"
                 }
-                className="mt-1 w-full rounded-lg border border-gray-300 px-2.5 py-1.5 font-mono text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:bg-gray-100 disabled:text-gray-400"
+                className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:bg-gray-100 disabled:text-muted-foreground"
               />
             </div>
           </div>
@@ -403,11 +403,11 @@ export function RequestRoleGrantDialog({
           <div>
             <label
               htmlFor="request-valid-until"
-              className="block font-medium text-gray-700"
+              className="block font-medium text-foreground"
             >
               Expiration Date &amp; Time (Optional)
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Leave blank for indefinite validity. Time-bounded grants
               automatically expire.
             </p>
@@ -416,7 +416,7 @@ export function RequestRoleGrantDialog({
               type="datetime-local"
               value={validUntil}
               onChange={(e) => setValidUntil(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-64"
+              className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-64"
             />
           </div>
 
@@ -424,12 +424,12 @@ export function RequestRoleGrantDialog({
           <div>
             <label
               htmlFor="request-reason"
-              className="block font-medium text-gray-700"
+              className="block font-medium text-foreground"
             >
               Justification &amp; Purpose{" "}
               <span className="text-red-500">*</span>
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Document why this role assignment is needed. Immutably recorded in
               the audit log.
             </p>
@@ -441,15 +441,15 @@ export function RequestRoleGrantDialog({
               maxLength={1000}
               rows={3}
               placeholder="e.g. Appointed as Web3 track lead for Cohort Alpha following curriculum sign-off."
-              className="mt-1 w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+              className="mt-1 w-full rounded-lg border border-border p-2.5 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
             />
-            <div className="mt-0.5 text-right text-[10px] text-gray-400">
+            <div className="mt-0.5 text-right text-[10px] text-muted-foreground">
               {reason.length}/1,000 characters
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-border pt-3">
             <Button
               type="button"
               variant="outline"

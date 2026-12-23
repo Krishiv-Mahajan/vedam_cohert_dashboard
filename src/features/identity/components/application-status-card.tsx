@@ -63,9 +63,9 @@ const STATUS_CONFIG: Record<
   },
   withdrawn: {
     label: "Withdrawn",
-    bg: "bg-gray-50 border-gray-200",
-    text: "text-gray-700",
-    dot: "bg-gray-500",
+    bg: "bg-muted border-border",
+    text: "text-foreground",
+    dot: "bg-muted0",
     description: "This application was withdrawn.",
   },
 };
@@ -100,7 +100,7 @@ export function ApplicationStatusCard({
           </div>
 
           {application?.updated_at && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               Last saved:{" "}
               {new Date(application.updated_at).toLocaleTimeString([], {
                 hour: "2-digit",
@@ -110,14 +110,16 @@ export function ApplicationStatusCard({
           )}
         </div>
 
-        <p className="mt-2 text-xs leading-relaxed text-gray-600 sm:text-sm">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {config.description}
         </p>
 
         {/* Display decision reason if given */}
         {application?.decision_reason && (
-          <div className="mt-3 rounded-lg border border-gray-200 bg-white/80 p-3 text-xs text-gray-700">
-            <span className="font-semibold text-gray-900">Reviewer Note: </span>
+          <div className="mt-3 rounded-lg border border-border bg-card/80 p-3 text-xs text-foreground">
+            <span className="font-semibold text-foreground">
+              Reviewer Note:{" "}
+            </span>
             {application.decision_reason}
           </div>
         )}
@@ -125,14 +127,14 @@ export function ApplicationStatusCard({
         {/* Display status audit history events if transitions have occurred */}
         {history.length > 1 && (
           <div className="mt-3.5 border-t border-black/5 pt-3">
-            <span className="text-[11px] font-semibold tracking-wider text-gray-700 uppercase">
+            <span className="text-[11px] font-semibold tracking-wider text-foreground uppercase">
               Status History
             </span>
             <ul className="mt-2 space-y-1.5">
               {history.map((evt) => (
                 <li
                   key={evt.id}
-                  className="flex items-center justify-between text-xs text-gray-600"
+                  className="flex items-center justify-between text-xs text-muted-foreground"
                 >
                   <span className="flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
@@ -147,17 +149,17 @@ export function ApplicationStatusCard({
                       ) : (
                         "Created as "
                       )}
-                      <span className="font-semibold text-gray-800">
+                      <span className="font-semibold text-foreground">
                         {evt.to_status}
                       </span>
                     </span>
                     {evt.reason && (
-                      <span className="text-gray-500 italic">
+                      <span className="text-muted-foreground italic">
                         ({evt.reason})
                       </span>
                     )}
                   </span>
-                  <span className="text-[11px] text-gray-400">
+                  <span className="text-[11px] text-muted-foreground">
                     {new Date(evt.created_at).toLocaleDateString()}
                   </span>
                 </li>

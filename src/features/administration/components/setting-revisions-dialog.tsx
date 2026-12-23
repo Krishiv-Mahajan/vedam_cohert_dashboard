@@ -46,12 +46,12 @@ function SettingRevisionsContent({
   }, [setting.key]);
 
   return (
-    <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+    <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-border bg-card p-6 shadow-2xl">
+      <div className="flex items-center justify-between border-b border-border pb-4">
         <div className="flex items-center gap-2.5">
           <History className="h-5 w-5 text-purple-600" />
           <div>
-            <h3 className="text-base font-bold text-gray-900">
+            <h3 className="text-base font-bold text-foreground">
               Configuration Revision History
             </h3>
             <p className="font-mono text-xs font-semibold text-purple-700">
@@ -61,7 +61,7 @@ function SettingRevisionsContent({
         </div>
         <button
           onClick={onClose}
-          className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          className="rounded-lg p-1.5 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
         >
           <X className="h-5 w-5" />
         </button>
@@ -73,7 +73,7 @@ function SettingRevisionsContent({
             <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
           </div>
         ) : revisions.length === 0 ? (
-          <div className="py-8 text-center text-xs text-gray-500">
+          <div className="py-8 text-center text-xs text-muted-foreground">
             No historical revisions found for this setting.
           </div>
         ) : (
@@ -81,19 +81,19 @@ function SettingRevisionsContent({
             {revisions.map((rev, index) => (
               <div
                 key={rev.id}
-                className="rounded-xl border border-gray-200 bg-gray-50/50 p-4"
+                className="rounded-xl border border-border bg-muted/50 p-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200/60 pb-2.5 text-xs text-gray-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5 text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span className="text-2xs rounded-md bg-purple-100 px-2 py-0.5 font-mono font-semibold text-purple-800">
                       Rev #{revisions.length - index}
                     </span>
-                    <span className="flex items-center gap-1 font-medium text-gray-900">
-                      <User className="h-3.5 w-3.5 text-gray-400" />
+                    <span className="flex items-center gap-1 font-medium text-foreground">
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
                       {rev.changedByName}
                     </span>
                   </div>
-                  <span className="text-2xs flex items-center gap-1 text-gray-400">
+                  <span className="text-2xs flex items-center gap-1 text-muted-foreground">
                     <Clock className="h-3 w-3" />
                     {new Date(rev.createdAt).toLocaleString()}
                   </span>
@@ -102,10 +102,10 @@ function SettingRevisionsContent({
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {/* Previous Value */}
                   <div>
-                    <span className="text-2xs font-semibold tracking-wider text-gray-400 uppercase">
+                    <span className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
                       Previous Value
                     </span>
-                    <pre className="text-2xs mt-1 max-h-36 overflow-auto rounded-lg border border-gray-200 bg-white p-2.5 font-mono text-gray-700">
+                    <pre className="text-2xs mt-1 max-h-36 overflow-auto rounded-lg border border-border bg-card p-2.5 font-mono text-foreground">
                       {rev.previousValue !== null &&
                       rev.previousValue !== undefined
                         ? JSON.stringify(rev.previousValue, null, 2)
@@ -129,10 +129,10 @@ function SettingRevisionsContent({
         )}
       </div>
 
-      <div className="border-t border-gray-100 pt-4 text-right">
+      <div className="border-t border-border pt-4 text-right">
         <button
           onClick={onClose}
-          className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+          className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
         >
           Close
         </button>

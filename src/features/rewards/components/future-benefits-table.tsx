@@ -36,10 +36,10 @@ export function FutureBenefitsTable({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-gray-200 bg-gray-50/75 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+            <thead className="border-b border-border bg-muted/75 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
               <tr>
                 <th className="px-5 py-3.5">Benefit Offer / SKU</th>
                 <th className="px-4 py-3.5">Status</th>
@@ -58,7 +58,7 @@ export function FutureBenefitsTable({
                 <tr>
                   <td
                     colSpan={canManage ? 8 : 7}
-                    className="py-12 text-center text-xs text-gray-500"
+                    className="py-12 text-center text-xs text-muted-foreground"
                   >
                     No future benefits or sponsored passes found.
                   </td>
@@ -72,14 +72,14 @@ export function FutureBenefitsTable({
                   return (
                     <tr
                       key={item.id}
-                      className="transition-colors hover:bg-gray-50/50"
+                      className="transition-colors hover:bg-muted/50"
                     >
                       {/* Name / SKU */}
                       <td className="px-5 py-4">
-                        <div className="font-bold text-gray-900">
+                        <div className="font-bold text-foreground">
                           {item.name}
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-gray-500">
+                        <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                           {variant?.sku || "NO-SKU"} •{" "}
                           {variant?.label || "Pass"}
                         </div>
@@ -109,7 +109,7 @@ export function FutureBenefitsTable({
                           </span>
                         )}
                         {item.status === "retired" && (
-                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                             Retired
                           </span>
                         )}
@@ -119,10 +119,10 @@ export function FutureBenefitsTable({
                       <td className="px-4 py-4">
                         {isConfirmed ? (
                           <div>
-                            <span className="font-medium text-gray-900">
+                            <span className="font-medium text-foreground">
                               Verified
                             </span>
-                            <div className="text-[11px] text-gray-500">
+                            <div className="text-[11px] text-muted-foreground">
                               By {item.providerConfirmedByName || "Staff"}
                             </div>
                           </div>
@@ -134,21 +134,21 @@ export function FutureBenefitsTable({
                       </td>
 
                       {/* VC Price */}
-                      <td className="px-4 py-4 text-right font-semibold text-gray-900">
+                      <td className="px-4 py-4 text-right font-semibold text-foreground">
                         {variant?.vcPrice ?? "--"} VC
                       </td>
 
                       {/* Confirmed Allotment */}
-                      <td className="px-4 py-4 text-right font-medium text-gray-900">
+                      <td className="px-4 py-4 text-right font-medium text-foreground">
                         {variant?.receivedQty || 0}
                       </td>
 
                       {/* Reserved / Remaining */}
                       <td className="px-4 py-4 text-right">
-                        <span className="font-semibold text-gray-900">
+                        <span className="font-semibold text-foreground">
                           {variant?.availableQty ?? 0}
                         </span>
-                        <span className="text-gray-500">
+                        <span className="text-muted-foreground">
                           {" "}
                           ({variant?.reservedQty ?? 0} held)
                         </span>
@@ -157,11 +157,13 @@ export function FutureBenefitsTable({
                       {/* Terms */}
                       <td className="px-4 py-4">
                         {item.terms ? (
-                          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700">
+                          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
                             v{item.terms.versionNumber}
                           </span>
                         ) : (
-                          <span className="text-gray-400">Not Linked</span>
+                          <span className="text-muted-foreground">
+                            Not Linked
+                          </span>
                         )}
                       </td>
 

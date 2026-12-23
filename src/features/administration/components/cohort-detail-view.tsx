@@ -187,22 +187,22 @@ export function CohortDetailView({
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Return Link */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-200 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Link
               href="/settings/cohorts"
               className="transition-colors hover:text-purple-900"
             >
-              Cohorts (A01)
+              Cohorts
             </Link>
             <span>/</span>
-            <span className="font-mono font-medium text-gray-800">
+            <span className="font-mono font-medium text-foreground">
               {cohort.code}
             </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               {cohort.name}
             </h1>
             <CohortStatusBadge status={cohort.status} />
@@ -221,7 +221,7 @@ export function CohortDetailView({
 
           <Link
             href="/settings/cohorts"
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All Cohorts</span>
@@ -248,7 +248,7 @@ export function CohortDetailView({
       {/* Tabs Navigation */}
       <nav
         aria-label="Cohort sections"
-        className="flex overflow-x-auto border-b border-gray-200"
+        className="flex overflow-x-auto border-b border-border"
       >
         <Link
           href={`/settings/cohorts/${cohort.id}?tab=overview`}
@@ -257,7 +257,7 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "overview"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Settings className="h-4 w-4" />
@@ -271,11 +271,11 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "calendar"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Calendar className="h-4 w-4" />
-          <span>Calendar Versions (S02)</span>
+          <span>Calendar Versions</span>
           {cohort.approvedCalendar && (
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           )}
@@ -288,12 +288,12 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "tracks"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Users className="h-4 w-4" />
           <span>Track Capacities</span>
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-muted-foreground">
             {cohort.tracks.length}
           </span>
         </Link>
@@ -305,12 +305,12 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "schedule"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <CalendarDays className="h-4 w-4" />
           <span>Programme Schedule</span>
-          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-muted-foreground">
             {cohort.daysCount} / {cohort.plannedDays} Days
           </span>
         </Link>
@@ -322,11 +322,11 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "members"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <GraduationCap className="h-4 w-4" />
-          <span>Members &amp; Graduation (F35)</span>
+          <span>Members &amp; Graduation</span>
           <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
             {members.length}
           </span>
@@ -339,18 +339,18 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "admissions"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <ClipboardList className="h-4 w-4" />
-          <span>Admissions (A02)</span>
+          <span>Admissions</span>
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
               applications.filter((a) =>
                 ["submitted", "under_review"].includes(a.status),
               ).length > 0
                 ? "bg-amber-100 text-amber-800"
-                : "bg-gray-100 text-gray-600"
+                : "bg-gray-100 text-muted-foreground"
             }`}
           >
             {applications.length}
@@ -364,7 +364,7 @@ export function CohortDetailView({
           className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
             activeTab === "diagnostics"
               ? "border-purple-700 text-purple-900"
-              : "border-transparent text-gray-500 hover:text-gray-700"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <BookOpen className="h-4 w-4" />
@@ -374,7 +374,7 @@ export function CohortDetailView({
               {diagnosticsSummary.pending}
             </span>
           ) : (
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-muted-foreground">
               {diagnostics.length}
             </span>
           )}
@@ -388,17 +388,17 @@ export function CohortDetailView({
             className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
               activeTab === "placements"
                 ? "border-purple-700 text-purple-900"
-                : "border-transparent text-gray-500 hover:text-gray-700"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             <ArrowRightLeft className="h-4 w-4" />
-            <span>Track Placements (W02)</span>
+            <span>Track Placements</span>
             {placementsDeskData && (
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   placementsDeskData.summary.awaitingPlacementCount > 0
                     ? "bg-purple-100 text-purple-800"
-                    : "bg-gray-100 text-gray-600"
+                    : "bg-gray-100 text-muted-foreground"
                 }`}
               >
                 {placementsDeskData.summary.placedCount} /{" "}
@@ -413,9 +413,11 @@ export function CohortDetailView({
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Settings Form */}
-          <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs lg:col-span-2">
-            <h3 className="text-sm font-bold text-gray-900">Cohort Settings</h3>
-            <p className="mt-1 text-xs text-gray-500">
+          <div className="rounded-xl border border-border bg-card p-6 shadow-xs lg:col-span-2">
+            <h3 className="text-sm font-bold text-foreground">
+              Cohort Settings
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
               Configure name, descriptive summary, and review intake rules.
             </p>
 
@@ -433,7 +435,7 @@ export function CohortDetailView({
 
             <form onSubmit={handleSaveSettings} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Cohort Name
                 </label>
                 <input
@@ -441,12 +443,12 @@ export function CohortDetailView({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   disabled={!callerCapabilities.canEditCohort}
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700">
+                <label className="block text-xs font-semibold text-foreground">
                   Summary / Operating Cadence Notes
                 </label>
                 <textarea
@@ -454,7 +456,7 @@ export function CohortDetailView({
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   disabled={!callerCapabilities.canEditCohort}
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden disabled:bg-gray-50 disabled:text-gray-500"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden disabled:bg-muted disabled:text-muted-foreground"
                 />
               </div>
 
@@ -479,46 +481,48 @@ export function CohortDetailView({
 
           {/* Intake Rules & Plan Metadata Sidebar */}
           <div className="space-y-4">
-            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
-              <h4 className="text-xs font-bold tracking-wide text-gray-900 uppercase">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+              <h4 className="text-xs font-bold tracking-wide text-foreground uppercase">
                 Intake &amp; Eligibility
               </h4>
               <dl className="mt-3 space-y-3 text-xs">
                 <div>
-                  <dt className="text-gray-500">Cohort Code</dt>
-                  <dd className="font-mono font-semibold text-gray-900">
+                  <dt className="text-muted-foreground">Cohort Code</dt>
+                  <dd className="font-mono font-semibold text-foreground">
                     {cohort.code}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Intake Sequence</dt>
-                  <dd className="font-semibold text-gray-900">
+                  <dt className="text-muted-foreground">Intake Sequence</dt>
+                  <dd className="font-semibold text-foreground">
                     Intake #{cohort.intakeNumber}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Academic Year Eligibility</dt>
-                  <dd className="font-semibold text-gray-900">
+                  <dt className="text-muted-foreground">
+                    Academic Year Eligibility
+                  </dt>
+                  <dd className="font-semibold text-foreground">
                     {cohort.eligibleAcademicYears
                       .map((y) => `Year ${y}`)
                       .join(", ")}
                   </dd>
-                  <p className="mt-0.5 text-[11px] text-gray-400">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {cohort.intakeNumber === 1
                       ? "Mixed Year 1 and Year 2 permitted."
                       : "First-year students only per DB constraint."}
                   </p>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Programme Plan</dt>
-                  <dd className="font-semibold text-gray-900">
+                  <dt className="text-muted-foreground">Programme Plan</dt>
+                  <dd className="font-semibold text-foreground">
                     {cohort.plannedDays} Days • {cohort.plannedSessions}{" "}
                     Sessions
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-gray-500">Immutable Plan Rule</dt>
-                  <dd className="text-gray-600">
+                  <dt className="text-muted-foreground">Immutable Plan Rule</dt>
+                  <dd className="text-muted-foreground">
                     {isDraft
                       ? "Intake and plan size can be modified while in draft."
                       : "Intake and plan size are permanently locked once out of draft."}
@@ -528,9 +532,9 @@ export function CohortDetailView({
             </div>
 
             {/* Launch Decision D03 */}
-            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold tracking-wide text-gray-900 uppercase">
+                <h4 className="text-xs font-bold tracking-wide text-foreground uppercase">
                   Decision D03 Gate
                 </h4>
                 {cohort.isD03Resolved ? (
@@ -545,7 +549,7 @@ export function CohortDetailView({
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-xs text-muted-foreground">
                 Authoritative programme calendar timezone (America/Los_Angeles
                 vs Asia/Kolkata).
               </p>
@@ -563,14 +567,14 @@ export function CohortDetailView({
               <div>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-emerald-700" />
-                  <h3 className="text-base font-bold text-gray-900">
+                  <h3 className="text-base font-bold text-foreground">
                     {cohort.approvedCalendar
                       ? `Active Calendar (Version v${cohort.approvedCalendar.versionNumber})`
                       : "No Approved Calendar Active"}
                   </h3>
                 </div>
                 {cohort.approvedCalendar ? (
-                  <p className="mt-1 text-xs text-gray-600">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Cohort starts on{" "}
                     <strong>{cohort.approvedCalendar.startDate}</strong> in
                     timezone <strong>{cohort.approvedCalendar.timezone}</strong>
@@ -583,7 +587,7 @@ export function CohortDetailView({
                     .
                   </p>
                 ) : (
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     This cohort operates on draft calendar versions. Propose and
                     approve a calendar to publish dates.
                   </p>
@@ -602,7 +606,7 @@ export function CohortDetailView({
 
           {/* List of Calendar Versions */}
           <div className="space-y-4">
-            <h4 className="text-xs font-bold tracking-wide text-gray-700 uppercase">
+            <h4 className="text-xs font-bold tracking-wide text-foreground uppercase">
               Calendar Version History &amp; Drafts
             </h4>
 
@@ -610,12 +614,12 @@ export function CohortDetailView({
               cohort.calendarVersions.map((version) => (
                 <div
                   key={version.id}
-                  className="rounded-xl border border-gray-200 bg-white p-5 shadow-xs"
+                  className="rounded-xl border border-border bg-card p-5 shadow-xs"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-gray-900">
+                        <span className="font-mono text-sm font-bold text-foreground">
                           Version v{version.versionNumber}
                         </span>
                         <span
@@ -624,13 +628,13 @@ export function CohortDetailView({
                               ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20 ring-inset"
                               : version.status === "draft"
                                 ? "bg-amber-50 text-amber-800 ring-1 ring-amber-600/20 ring-inset"
-                                : "bg-gray-100 text-gray-700 ring-1 ring-gray-600/20 ring-inset"
+                                : "bg-gray-100 text-foreground ring-1 ring-gray-600/20 ring-inset"
                           }`}
                         >
                           {version.status}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Start Date: <strong>{version.startDate}</strong> •
                         Timezone: <strong>{version.timezone}</strong>
                       </p>
@@ -659,8 +663,8 @@ export function CohortDetailView({
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
-                    <span className="font-semibold text-gray-900">
+                  <div className="mt-3 rounded-lg bg-muted p-3 text-xs text-foreground">
+                    <span className="font-semibold text-foreground">
                       Revision Reason:{" "}
                     </span>
                     {version.changeReason}
@@ -668,8 +672,8 @@ export function CohortDetailView({
 
                   {/* Pauses List */}
                   {version.pauses.length > 0 && (
-                    <div className="mt-4 border-t border-gray-100 pt-3">
-                      <div className="text-xs font-semibold text-gray-700">
+                    <div className="mt-4 border-t border-border pt-3">
+                      <div className="text-xs font-semibold text-foreground">
                         Scheduled Pauses ({version.pauses.length}):
                       </div>
                       <div className="mt-2 space-y-1.5">
@@ -681,7 +685,7 @@ export function CohortDetailView({
                             <span className="font-medium">
                               {pause.startDate} → {pause.endDate}
                             </span>
-                            <span className="text-gray-600">
+                            <span className="text-muted-foreground">
                               {pause.reason}
                             </span>
                           </div>
@@ -690,7 +694,7 @@ export function CohortDetailView({
                     </div>
                   )}
 
-                  <div className="mt-3 flex items-center justify-between text-[11px] text-gray-400">
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>
                       Drafted by: {version.drafterName ?? version.draftedBy}
                     </span>
@@ -704,7 +708,7 @@ export function CohortDetailView({
                 </div>
               ))
             ) : (
-              <div className="rounded-xl border border-dashed border-gray-300 p-8 text-center text-xs text-gray-500">
+              <div className="rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
                 No calendar versions drafted yet. Click &quot;Draft New Calendar
                 Version&quot; above.
               </div>
@@ -715,13 +719,13 @@ export function CohortDetailView({
 
       {/* TAB 3: TRACK CAPACITIES */}
       {activeTab === "tracks" && (
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+        <div className="rounded-xl border border-border bg-card p-6 shadow-xs">
+          <div className="flex items-center justify-between border-b border-border pb-4">
             <div>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h3 className="text-sm font-bold text-foreground">
                 Track Seat Allocations &amp; Offerings
               </h3>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Manage enrollment capacities and status across all 4 tracks.
               </p>
             </div>
@@ -756,15 +760,15 @@ export function CohortDetailView({
                 >
                   <div className="sm:col-span-5">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-900">
+                      <span className="font-semibold text-foreground">
                         {track.name}
                       </span>
-                      <span className="font-mono text-xs text-gray-400">
+                      <span className="font-mono text-xs text-muted-foreground">
                         ({track.code})
                       </span>
                     </div>
                     {track.summary && (
-                      <p className="mt-0.5 line-clamp-1 text-xs text-gray-500">
+                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                         {track.summary}
                       </p>
                     )}
@@ -772,15 +776,15 @@ export function CohortDetailView({
 
                   {/* Enrolled Count */}
                   <div className="text-xs sm:col-span-2">
-                    <span className="text-gray-500">Placed: </span>
-                    <strong className="text-gray-900">
+                    <span className="text-muted-foreground">Placed: </span>
+                    <strong className="text-foreground">
                       {track.enrolledCount} Students
                     </strong>
                   </div>
 
                   {/* Capacity Input */}
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-medium text-gray-500">
+                    <label className="text-[11px] font-medium text-muted-foreground">
                       Capacity
                     </label>
                     <input
@@ -800,13 +804,13 @@ export function CohortDetailView({
                         })
                       }
                       placeholder="e.g. 30"
-                      className="mt-0.5 w-full rounded-md border border-gray-300 px-2.5 py-1 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden disabled:bg-gray-50"
+                      className="mt-0.5 w-full rounded-md border border-border px-2.5 py-1 text-xs text-foreground focus:border-purple-600 focus:outline-hidden disabled:bg-muted"
                     />
                   </div>
 
                   {/* Status Dropdown */}
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] font-medium text-gray-500">
+                    <label className="text-[11px] font-medium text-muted-foreground">
                       Status
                     </label>
                     <select
@@ -821,7 +825,7 @@ export function CohortDetailView({
                           },
                         })
                       }
-                      className="mt-0.5 w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden disabled:bg-gray-50"
+                      className="mt-0.5 w-full rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground focus:border-purple-600 focus:outline-hidden disabled:bg-muted"
                     >
                       <option value="planned">Planned</option>
                       <option value="open">Open</option>
@@ -836,7 +840,7 @@ export function CohortDetailView({
                       <button
                         onClick={() => handleSaveTrackCapacity(track.id)}
                         disabled={savingTrackId === track.id}
-                        className="rounded-md border border-gray-300 bg-white p-1.5 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        className="rounded-md border border-border bg-card p-1.5 text-foreground hover:bg-muted disabled:opacity-50"
                         title="Save Track Capacity"
                       >
                         {savingTrackId === track.id ? (
@@ -856,13 +860,13 @@ export function CohortDetailView({
 
       {/* TAB 4: PROGRAMME SCHEDULE (180 DAYS) */}
       {activeTab === "schedule" && (
-        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+        <div className="rounded-xl border border-border bg-card p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
             <div>
-              <h3 className="text-sm font-bold text-gray-900">
+              <h3 className="text-sm font-bold text-foreground">
                 180-Day Programme Schedule Mapping
               </h3>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Relative programme days mapped to calendar dates, phases, and
                 daily planned minutes.
               </p>
@@ -870,11 +874,11 @@ export function CohortDetailView({
 
             {/* Phase Filter */}
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-gray-500">Filter Phase:</span>
+              <span className="text-muted-foreground">Filter Phase:</span>
               <select
                 value={selectedPhase}
                 onChange={(e) => setSelectedPhase(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs text-gray-900 focus:border-purple-600 focus:outline-hidden"
+                className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
               >
                 <option value="all">All Phases</option>
                 {cohort.phases.map((p) => (
@@ -889,7 +893,7 @@ export function CohortDetailView({
           {filteredSchedule.length > 0 ? (
             <div className="mt-4 max-h-[600px] overflow-y-auto">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-gray-50 text-[11px] font-semibold tracking-wider text-gray-500 uppercase">
+                <thead className="sticky top-0 bg-muted text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                   <tr>
                     <th className="px-3 py-2">Programme Day</th>
                     <th className="px-3 py-2">Calendar Date</th>
@@ -899,27 +903,27 @@ export function CohortDetailView({
                     <th className="px-3 py-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
+                <tbody className="divide-y divide-gray-100 font-medium text-foreground">
                   {filteredSchedule.map((day) => (
                     <tr
                       key={day.id}
                       className={
-                        day.isBreak ? "bg-amber-50/40" : "hover:bg-gray-50/80"
+                        day.isBreak ? "bg-amber-50/40" : "hover:bg-muted/80"
                       }
                     >
                       <td className="px-3 py-2 font-mono font-bold text-purple-900">
                         Day {day.dayNumber}
                       </td>
-                      <td className="px-3 py-2 text-gray-900">
+                      <td className="px-3 py-2 text-foreground">
                         {day.calendarDate ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-gray-500">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {day.phaseName ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-gray-900">
+                      <td className="px-3 py-2 text-foreground">
                         {day.title ?? `Day ${day.dayNumber} Curriculum`}
                       </td>
-                      <td className="px-3 py-2 text-gray-600">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {day.plannedMinutes} min
                       </td>
                       <td className="px-3 py-2">
@@ -939,7 +943,7 @@ export function CohortDetailView({
               </table>
             </div>
           ) : (
-            <div className="mt-4 rounded-xl border border-dashed border-gray-300 p-8 text-center text-xs text-gray-500">
+            <div className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
               No programme schedule days found matching the selected filter.
             </div>
           )}
@@ -992,11 +996,11 @@ export function CohortDetailView({
             currentUserId={currentUserId}
           />
         ) : (
-          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-xs">
-            <h3 className="text-sm font-bold text-gray-900">
+          <div className="rounded-xl border border-border bg-card p-8 text-center shadow-xs">
+            <h3 className="text-sm font-bold text-foreground">
               Track Placement Desk Unavailable
             </h3>
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Placement records could not be loaded for this cohort. Please
               ensure you have appropriate track or cohort lead authorization.
             </p>

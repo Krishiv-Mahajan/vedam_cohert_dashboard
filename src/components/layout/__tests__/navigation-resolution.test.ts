@@ -130,7 +130,10 @@ test("Test 2: Enrolled active student receives learner navigation without admini
 
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
     "/app/pod",
     "/app/projects",
@@ -255,7 +258,10 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
   assert.deepStrictEqual(
     primaryHrefs,
     [
-      "/welcome",
+      "/app",
+      "/app/roadmap",
+      "/app/missions",
+      "/app/sessions",
       "/onboarding",
       "/app/pod",
       "/app/projects",
@@ -321,7 +327,10 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
   // Student baseline intact
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
     "/app/pod",
     "/app/projects",
@@ -376,7 +385,10 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
   // Primary navigation: Student baseline
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
     "/app/pod",
     "/app/projects",
@@ -446,7 +458,10 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
   // Primary navigation remains student baseline
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
     "/app/pod",
     "/app/projects",
@@ -517,7 +532,10 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
   // Student baseline never displaced
   const primaryHrefs = nav.primaryItems.map((i) => i.href);
   assert.deepStrictEqual(primaryHrefs, [
-    "/welcome",
+    "/app",
+    "/app/roadmap",
+    "/app/missions",
+    "/app/sessions",
     "/onboarding",
     "/app/pod",
     "/app/projects",
@@ -848,7 +866,7 @@ test("Test 14: Mobile Navigation Drawer Structural Parity & Section Isolation", 
     "Pure student mobile drawer has 0 administration links",
   );
   const studentHrefs = studentMobile.baselineLinks.map((i) => i.href);
-  assert(studentHrefs.includes("/welcome"), "Student mobile has /welcome");
+  assert(studentHrefs.includes("/app"), "Student mobile has /app");
   assert(
     studentHrefs.includes("/onboarding"),
     "Student mobile has /onboarding",
@@ -895,8 +913,8 @@ test("Test 14: Mobile Navigation Drawer Structural Parity & Section Isolation", 
   // Student links retained in baseline section
   const saBaselineHrefs = studentAdminMobile.baselineLinks.map((i) => i.href);
   assert(
-    saBaselineHrefs.includes("/welcome"),
-    "Student+Admin retains /welcome in baseline",
+    saBaselineHrefs.includes("/app"),
+    "Student+Admin retains /app in baseline",
   );
   assert(
     saBaselineHrefs.includes("/onboarding"),
