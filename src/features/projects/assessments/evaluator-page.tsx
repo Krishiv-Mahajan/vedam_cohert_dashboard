@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
+import { canAccessAssessmentReview } from "./assessment-access";
 import {
   evaluationFields,
-  evaluatorRoles,
   textList,
   type AssessmentQuery,
 } from "./assessment-fields";
@@ -27,13 +27,7 @@ export async function EvaluatorAssessmentsPage({
     getUserAuthorization(db, user.id),
     searchParams,
   ]);
-  if (
-    auth.error ||
-    !auth.activeRoles.some(({ role }) =>
-      evaluatorRoles.some((candidate) => candidate === role),
-    )
-  )
-    redirect("/access-denied");
+  if (!canAccessAssessmentReview(auth)) redirect("/access-denied");
 
   const selection = z.uuid().safeParse(params.submission);
   const offset = z.coerce
