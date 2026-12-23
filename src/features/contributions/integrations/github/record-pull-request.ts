@@ -85,7 +85,7 @@ export async function recordPullRequest(options: {
   const recent = await findRecentPullRequestRecord(supabase, reference);
 
   if (recent) {
-    if (recent.resolved.authorGithubUserId !== actorGithubUserId) {
+    if (!ownsAttribution(recent, actorGithubUserId)) {
       return {
         kind: "not_author",
         authorLogin: recent.resolved.authorLogin,
@@ -108,7 +108,10 @@ export async function recordPullRequest(options: {
   const observedAt = new Date();
   const evidence = await resolve(reference);
 
-  if (evidence.pullRequest.authorGithubUserId !== actorGithubUserId) {
+  if (
+    evidence.pullRequest.authorGithubUserId !== actorGithubUserId &&
+    !(evidence.coauthors ?? []).includes(actorGithubUserId)
+  ) {
     return {
       kind: "not_author",
       authorLogin: evidence.pullRequest.authorLogin,
@@ -120,6 +123,7 @@ export async function recordPullRequest(options: {
     actorId,
     evidence.linkedIssue,
     observedAt,
+    evidence.coauthors,
   );
 
   return {
@@ -130,6 +134,21 @@ export async function recordPullRequest(options: {
     linkedIssue: summarize(evidence.linkedIssue),
     rateLimit: getLastRateLimit(),
   };
+}
+
+/**
+ * The caller must be the pull request's author or one of its co-authors. A
+ * co-author is an author for every read policy in the database, so the same
+ * rule decides who may record it and who may claim it.
+ */
+function ownsAttribution(
+  recent: { resolved: ResolvedPullRequest; coauthorGithubUserIds: number[] },
+  actorGithubUserId: number,
+): boolean {
+  return (
+    recent.resolved.authorGithubUserId === actorGithubUserId ||
+    recent.coauthorGithubUserIds.includes(actorGithubUserId)
+  );
 }
 
 /** The response carries the issue when there is one, and null otherwise. */
