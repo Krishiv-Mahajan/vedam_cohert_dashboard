@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   GITHUB_OAUTH_STATE_COOKIE,
   GitHubConnectError,
+  buildResultRedirect,
   exchangeCodeForToken,
   readGitHubIdentity,
   readGitHubOAuthCredentials,
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const origin = requestUrl.origin;
   const fail = (code: string) =>
-    NextResponse.redirect(`${origin}${PROFILE_PATH}?github=${code}`);
+    NextResponse.redirect(buildResultRedirect(origin, PROFILE_PATH, code));
 
   const supabase = await createClient();
   const {
@@ -117,7 +118,7 @@ export async function GET(request: Request) {
     }
 
     const response = NextResponse.redirect(
-      `${origin}${PROFILE_PATH}?github=connected`,
+      buildResultRedirect(origin, PROFILE_PATH, "connected"),
     );
     response.cookies.delete(GITHUB_OAUTH_STATE_COOKIE);
     return response;

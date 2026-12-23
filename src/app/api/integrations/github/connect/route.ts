@@ -5,6 +5,7 @@ import {
   GITHUB_OAUTH_STATE_COOKIE,
   GITHUB_OAUTH_STATE_MAX_AGE_SECONDS,
   buildAuthorizeUrl,
+  buildResultRedirect,
   createOAuthState,
   readGitHubOAuthCredentials,
   safeReturnPath,
@@ -39,7 +40,9 @@ export async function GET(request: Request) {
   const credentials = readGitHubOAuthCredentials();
 
   if (!credentials) {
-    return NextResponse.redirect(`${origin}${returnTo}?github=not_configured`);
+    return NextResponse.redirect(
+      buildResultRedirect(origin, returnTo, "not_configured"),
+    );
   }
 
   const { data: linked } = await supabase
@@ -50,7 +53,9 @@ export async function GET(request: Request) {
     .limit(1);
 
   if (linked && linked.length > 0) {
-    return NextResponse.redirect(`${origin}${returnTo}?github=already_linked`);
+    return NextResponse.redirect(
+      buildResultRedirect(origin, returnTo, "already_linked"),
+    );
   }
 
   const state = createOAuthState();

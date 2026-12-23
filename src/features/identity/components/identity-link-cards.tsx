@@ -312,6 +312,10 @@ export function IdentityLinkCards({
                 records and is held for review. Ordinary learning access remains
                 available.
               </p>
+              <p className="text-[11px] leading-relaxed text-purple-800">
+                You cannot connect another account until this is cleared.
+                Contact the programme team and they will resolve it with you.
+              </p>
               <div className="pt-1 text-[11px] text-purple-700">
                 GitHub User ID: {githubAccount.github_user_id}
               </div>
@@ -357,7 +361,7 @@ export function IdentityLinkCards({
                 </button>
               </form>
             )}
-            {!ghStatus && (
+            {(!ghStatus || ghStatus === "unlinked") && (
               <a
                 href="/api/integrations/github/connect"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"

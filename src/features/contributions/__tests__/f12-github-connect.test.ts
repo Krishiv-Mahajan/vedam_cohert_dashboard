@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 
 import {
   GITHUB_CONNECT_MESSAGES,
+  buildResultRedirect,
   GITHUB_OAUTH_SCOPE,
   GitHubConnectError,
   buildAuthorizeUrl,
@@ -281,6 +282,26 @@ function testReturnPath() {
   );
 }
 
+function testResultRedirect() {
+  assert(
+    buildResultRedirect(
+      "https://app.example.com",
+      "/settings/profile",
+      "connected",
+    ) === "https://app.example.com/settings/profile?github=connected",
+    "a result code is attached to the profile path",
+  );
+  assert(
+    buildResultRedirect(
+      "https://app.example.com",
+      "/settings/profile?tab=identity",
+      "already_linked",
+    ) ===
+      "https://app.example.com/settings/profile?tab=identity&github=already_linked",
+    "a return path that already has a query keeps it and gains the code",
+  );
+}
+
 function testWebhookSignature() {
   const payload = JSON.stringify({ action: "opened", number: 12 });
   const secret = "webhook-secret";
@@ -360,6 +381,7 @@ async function main() {
   await testCodeExchange();
   await testIdentityRead();
   testReturnPath();
+  testResultRedirect();
   testWebhookSignature();
   testMessages();
 

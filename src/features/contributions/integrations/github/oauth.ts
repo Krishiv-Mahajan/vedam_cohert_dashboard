@@ -245,3 +245,20 @@ export function safeReturnPath(value: string | null | undefined): string {
 
   return value;
 }
+
+/**
+ * Builds a redirect back into the app with a result code attached.
+ *
+ * The return path may already carry a query of its own, so the code is appended
+ * with URL rather than string concatenation; a second "?" would leave the member
+ * on a broken path instead of their profile.
+ */
+export function buildResultRedirect(
+  origin: string,
+  path: string,
+  code: string,
+): string {
+  const url = new URL(path, origin);
+  url.searchParams.set("github", code);
+  return url.toString();
+}

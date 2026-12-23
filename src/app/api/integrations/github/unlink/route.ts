@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { buildResultRedirect } from "@/features/contributions/integrations/github/oauth";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,7 @@ const UNLINK_REASON = "Member disconnected the GitHub account.";
 export async function POST(request: Request) {
   const origin = new URL(request.url).origin;
   const fail = (code: string) =>
-    NextResponse.redirect(`${origin}${PROFILE_PATH}?github=${code}`, 303);
+    NextResponse.redirect(buildResultRedirect(origin, PROFILE_PATH, code), 303);
 
   const supabase = await createClient();
   const {
