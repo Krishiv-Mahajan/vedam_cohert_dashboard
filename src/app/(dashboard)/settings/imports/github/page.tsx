@@ -23,17 +23,19 @@ export default async function GitHubImportPage() {
     redirect("/login?returnTo=/settings/imports/github");
   }
   const { user, authResult: auth } = identity;
-  const isVerificationLead = auth.activeRoles.some(
-    (grant) => grant.role === "verification_lead",
+  const canStageGitHubImport = auth.activeRoles.some(
+    (grant) =>
+      grant.role === "verification_lead" ||
+      (grant.role === "platform_admin" && grant.scope_type === "global"),
   );
   const isImportsAdmin = canAccessImportsAdmin(auth);
 
-  if (!isVerificationLead && !isImportsAdmin) {
+  if (!canStageGitHubImport && !isImportsAdmin) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="GitHub imports are staff only"
-          message="Staging a GitHub repository import needs a verification lead grant; approving one needs an imports administrator."
+          message="Staging a GitHub repository import needs a verification lead or platform admin grant; approving one needs an imports administrator."
         />
       </main>
     );
@@ -63,13 +65,13 @@ export default async function GitHubImportPage() {
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-        {isVerificationLead ? (
+        {canStageGitHubImport ? (
           <GitHubImportForm cohorts={cohorts} />
         ) : (
           <p className="text-sm text-muted-foreground">
-            Staging a GitHub import is limited to a verification lead for the
-            cohort. As an imports administrator you can approve a staged import
-            and read its result below.
+            Staging a GitHub import is limited to a verification lead or
+            platform admin. As an imports administrator you can approve a staged
+            import and read its result below.
           </p>
         )}
       </section>
@@ -114,7 +116,7 @@ export default async function GitHubImportPage() {
                     jobId={job.id}
                     status={job.status}
                     canApprove={isImportsAdmin && job.requestedBy !== user.id}
-                    canRun={isVerificationLead || isImportsAdmin}
+                    canRun={canStageGitHubImport || isImportsAdmin}
                   />
                 </div>
               </li>
