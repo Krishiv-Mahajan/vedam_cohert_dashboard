@@ -7,13 +7,14 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(4);
+select plan(6);
 
 insert into auth.users (id, email) values
   ('d6000000-0000-0000-0000-000000000001', 'd6_gov@vedam.test'),
   ('d6000000-0000-0000-0000-000000000002', 'd6_student@vedam.test'),
   ('d6000000-0000-0000-0000-000000000003', 'd6_mentor@vedam.test'),
-  ('d6000000-0000-0000-0000-000000000004', 'd6_req@vedam.test')
+  ('d6000000-0000-0000-0000-000000000004', 'd6_req@vedam.test'),
+  ('d6000000-0000-0000-0000-000000000005', 'd6_admin@vedam.test')
 on conflict do nothing;
 
 insert into public.cohorts (id, code, name, intake_number, eligible_academic_years, status) values
@@ -27,7 +28,8 @@ on conflict do nothing;
 insert into public.role_grants (
   id, user_id, role, scope_type, scope_id, reason, requested_by, status, decided_by, decided_at
 ) values
-  ('d6300000-0000-0000-0000-000000000001', 'd6000000-0000-0000-0000-000000000001', 'governance', 'global', null, 'D6 gov', 'd6000000-0000-0000-0000-000000000004', 'active', 'd6000000-0000-0000-0000-000000000003', now())
+  ('d6300000-0000-0000-0000-000000000001', 'd6000000-0000-0000-0000-000000000001', 'governance', 'global', null, 'D6 gov', 'd6000000-0000-0000-0000-000000000004', 'active', 'd6000000-0000-0000-0000-000000000003', now()),
+  ('d6300000-0000-0000-0000-000000000002', 'd6000000-0000-0000-0000-000000000005', 'platform_admin', 'global', null, 'D6 admin', 'd6000000-0000-0000-0000-000000000004', 'active', 'd6000000-0000-0000-0000-000000000003', now())
 on conflict do nothing;
 
 insert into public.policies (id, key, title) values
@@ -110,6 +112,27 @@ select is(
      and n.title = 'Support Case Assigned'),
   1,
   'requester receives in-app notification when support case is assigned'
+);
+
+-- 3. Student opens a non-confidential support case -> platform_admin is notified
+set local role authenticated;
+set local "request.jwt.claim.sub" to 'd6000000-0000-0000-0000-000000000002';
+
+select lives_ok(
+  $$select public.open_support_case('accommodation', 'Need extra time', 'Details', null, 'd6100000-0000-0000-0000-000000000001', 'd6400000-0000-0000-0000-000000000001')$$,
+  'student can open accommodation support case'
+);
+
+reset role;
+
+select is(
+  (select count(*)::int from public.notification_recipients nr
+   join public.notifications n on n.id = nr.notification_id
+   where nr.user_id = 'd6000000-0000-0000-0000-000000000005'
+     and n.category = 'support.case'
+     and n.title = 'New Support Case Opened'),
+  1,
+  'platform_admin receives in-app notification for non-confidential support case'
 );
 
 select * from finish();

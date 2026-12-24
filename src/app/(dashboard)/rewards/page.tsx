@@ -95,8 +95,16 @@ export default async function RewardsPage() {
         approvedTerms={termsRes.approvedTerms}
         allTerms={termsRes.allTerms}
         viewerId={user.id}
-        canDraftTerms={hasGlobalRole("rewards_custodian", "finance_lead")}
-        canApproveTerms={hasGlobalRole("governance", "finance_lead")}
+        canDraftTerms={hasGlobalRole(
+          "rewards_custodian",
+          "finance_lead",
+          "platform_admin",
+        )}
+        canApproveTerms={hasGlobalRole(
+          "governance",
+          "finance_lead",
+          "platform_admin",
+        )}
         canReleaseBenefit={hasGlobalRole("rewards_custodian")}
         canRefundBenefit={hasGlobalRole("finance_lead")}
         memberReservations={myReservationsRes.data}
