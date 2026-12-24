@@ -10,7 +10,7 @@ import { getMyPanelAppeals } from "@/features/contributions/queries/get-my-panel
 import { AppealPanelCard } from "@/features/contributions/components/appeal-panel-card";
 
 export const metadata: Metadata = {
-  title: "Appeal Panel | Vedam Cohort Dashboard",
+  title: "Appeal Panel | Vedam School of Technology",
   description:
     "Appeals assigned to you as an appeals panelist, with their grounds and the decision.",
 };

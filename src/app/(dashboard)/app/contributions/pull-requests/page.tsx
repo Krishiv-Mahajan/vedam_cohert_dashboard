@@ -10,7 +10,7 @@ import { canAccessMyContributions } from "@/features/contributions/types/access"
 import { RecordPullRequestForm } from "@/features/contributions/components/record-pull-request-form";
 
 export const metadata: Metadata = {
-  title: "Record a Pull Request | Vedam Cohort Dashboard",
+  title: "Record a Pull Request | Vedam School of Technology",
   description:
     "Record a merged GitHub pull request as contribution evidence for verification.",
 };

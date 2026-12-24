@@ -8,7 +8,7 @@ import { getSupportDesk } from "@/features/mentorship/queries/get-support-desk";
 import { SupportDeskWorkspace } from "@/features/mentorship/components/support-desk-workspace";
 
 export const metadata: Metadata = {
-  title: "Confidential Support Desk | Vedam Cohort Dashboard",
+  title: "Confidential Support Desk | Vedam School of Technology",
   description:
     "Welfare & Governance desk for confidential support cases and clean deadline accommodations.",
 };

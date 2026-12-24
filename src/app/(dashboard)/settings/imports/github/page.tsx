@@ -12,7 +12,7 @@ import { GitHubImportJobActions } from "@/features/administration/components/git
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 
 export const metadata: Metadata = {
-  title: "GitHub Repository Import | Vedam Cohort Dashboard",
+  title: "GitHub Repository Import | Vedam School of Technology",
   description:
     "Stage, approve and run a GitHub repository import for a cohort, with a preview of what will be created and what conflicts.",
 };

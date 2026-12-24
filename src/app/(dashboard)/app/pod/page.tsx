@@ -7,7 +7,7 @@ import { getStudentPodWorkspace } from "@/features/mentorship/queries/get-studen
 import { StudentPodWorkspace } from "@/features/mentorship/components/student-pod-workspace";
 
 export const metadata: Metadata = {
-  title: "My Pod & Blocker Tracker | Vedam Cohort Dashboard",
+  title: "My Pod & Blocker Tracker | Vedam School of Technology",
   description:
     "View your assigned pod, peer roster, pod mentor, and track technical blockers.",
 };
