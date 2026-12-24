@@ -27,6 +27,11 @@ interface ApprovePolicyVersionDialogProps {
   currentUserId: string;
 }
 
+function toLocalDateTimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function ApprovePolicyVersionDialog({
   isOpen,
   onClose,
@@ -48,8 +53,8 @@ export function ApprovePolicyVersionDialog({
     authorizedDecisionCodes.includes(d.code),
   );
 
-  // Form state
-  const defaultEffectiveDate = new Date().toISOString().slice(0, 16); // YYYY-MM-DDTHH:mm
+  // Form state (datetime-local expects local wall-clock YYYY-MM-DDTHH:mm, not UTC)
+  const defaultEffectiveDate = toLocalDateTimeInputValue(new Date());
   const [effectiveDate, setEffectiveDate] = useState(defaultEffectiveDate);
   const [selectedDecisions, setSelectedDecisions] = useState<string[]>([]);
   const [resolutionNotes, setResolutionNotes] = useState("");

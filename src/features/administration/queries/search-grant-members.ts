@@ -48,8 +48,14 @@ export async function searchGrantMembers(
     return [];
   }
 
-  // Sanitize search query to prevent ILIKE pattern injection
-  const safeQuery = sanitized.replace(/[%_\\]/g, "\\$&");
+  // Sanitize search query to prevent ILIKE pattern or PostgREST .or() syntax injection
+  const safeQuery = sanitized
+    .replace(/[%_\\]/g, "\\$&")
+    .replace(/[(),]/g, " ")
+    .trim();
+  if (!safeQuery) {
+    return [];
+  }
 
   const { data, error } = await supabase
     .from("profiles")

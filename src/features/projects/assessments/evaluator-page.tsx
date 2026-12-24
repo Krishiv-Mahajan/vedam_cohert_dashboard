@@ -5,7 +5,10 @@ import { ClipboardCheck, Inbox } from "lucide-react";
 import { EmptyState } from "@/components/shared";
 import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
-import { canAccessAssessmentReview } from "./assessment-access";
+import {
+  canAccessAssessmentReview,
+  getAssessmentRubricScope,
+} from "./assessment-access";
 import {
   evaluationFields,
   textList,
@@ -50,7 +53,24 @@ export async function EvaluatorAssessmentsPage({
     .order("assigned_at", { ascending: false })
     .order("id")
     .range(start, start + 24);
-  const [list, selectionResult] = await Promise.all([
+  const { global: canAssignGlobally, allowed: assignCohortIds } =
+    getAssessmentRubricScope(auth);
+  const canAssignEvaluators = canAssignGlobally || assignCohortIds.length > 0;
+
+  const unassignedQuery = canAssignEvaluators
+    ? db
+        .from("assessment_submissions")
+        .select(
+          "id,definition_id,attempt_number,submitted_at,rubric:assessment_definitions!assessment_submissions_definition_id_fkey!inner(id,title,cohort_id,kind),assignments:assessment_evaluator_assignments(id,ended_at)",
+        )
+        .eq("status", "submitted")
+        .neq("rubric.kind", "graduation_review")
+        .not("submitted_at", "is", null)
+        .order("submitted_at", { ascending: false })
+        .limit(20)
+    : null;
+
+  const [list, selectionResult, unassignedResult] = await Promise.all([
     queue,
     selection.success
       ? db
@@ -64,7 +84,18 @@ export async function EvaluatorAssessmentsPage({
           .in("submission.status", ["submitted", "evaluated"])
           .maybeSingle()
       : null,
+    unassignedQuery,
   ]);
+
+  const unassignedSubmissions = (unassignedResult?.data ?? []).filter((row) => {
+    if (!canAssignGlobally && !assignCohortIds.includes(row.rubric.cohort_id)) {
+      return false;
+    }
+    const activeAssignments = (row.assignments ?? []).filter(
+      (a) => a.ended_at === null,
+    );
+    return activeAssignments.length === 0;
+  });
   const selected = selectionResult?.data;
   const feedback =
     selected?.submission.status === "evaluated"
@@ -134,6 +165,43 @@ export async function EvaluatorAssessmentsPage({
           </p>
         </div>
       </section>
+
+      {unassignedSubmissions.length > 0 && (
+        <section
+          aria-label="Unassigned assessment submissions"
+          className="rounded-2xl border border-amber-300/70 bg-amber-50/60 p-5 shadow-card"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-amber-950">
+                Awaiting Evaluator Assignment ({unassignedSubmissions.length})
+              </h2>
+              <p className="text-xs text-amber-900/80">
+                These submitted assessments do not have an active evaluator yet.
+                Assign an independent evaluator to route them into the review
+                queue.
+              </p>
+            </div>
+          </div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {unassignedSubmissions.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/work/assessments?assessment=${item.definition_id}&submission=${item.id}`}
+                  className="flex items-center justify-between rounded-xl border border-amber-200 bg-card px-3 py-2 text-xs transition-colors hover:bg-amber-50"
+                >
+                  <span className="font-medium text-foreground">
+                    {item.rubric.title} · Attempt {item.attempt_number}
+                  </span>
+                  <span className="font-semibold text-primary">
+                    Assign Evaluator →
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid items-start gap-6 md:grid-cols-[1fr_2fr]">
         <nav
