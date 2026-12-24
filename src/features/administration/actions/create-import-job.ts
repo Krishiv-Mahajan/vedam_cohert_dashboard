@@ -6,7 +6,10 @@ import { loadInventoryImportKeys } from "../queries/load-inventory-import-keys";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { canAccessImportsAdmin } from "../utils/admin-authorization";
+import {
+  canAccessImportsAdmin,
+  canManageBudgetImports,
+} from "../utils/admin-authorization";
 import type { Json } from "@/types/database";
 import {
   createImportJobSchema,
@@ -46,14 +49,8 @@ export async function createImportJob(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    const hasBudgetImportRole = authResult.activeRoles.some(
-      (grant) =>
-        (grant.role === "governance" || grant.role === "finance_lead") &&
-        (grant.scope_type === "global" ||
-          (grant.scope_type === "cohort" && grant.scope_id === cohortId)),
-    );
     if (importType === "budget") {
-      if (authResult.error || !hasBudgetImportRole) {
+      if (!canManageBudgetImports(authResult, cohortId)) {
         return {
           success: false,
           error:

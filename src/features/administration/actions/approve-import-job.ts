@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { canAccessImportsAdmin } from "../utils/admin-authorization";
+import {
+  canAccessImportsAdmin,
+  canManageBudgetImports,
+} from "../utils/admin-authorization";
 import type { ImportActionResult } from "../types/imports";
 
 export async function approveImportJob(
@@ -37,14 +40,7 @@ export async function approveImportJob(
 
     const authResult = await getUserAuthorization(supabase, user.id);
     if (job.import_type === "budget") {
-      const canApproveBudget = authResult.activeRoles.some(
-        (grant) =>
-          (grant.role === "governance" || grant.role === "finance_lead") &&
-          (grant.scope_type === "global" ||
-            (grant.scope_type === "cohort" &&
-              grant.scope_id === job.cohort_id)),
-      );
-      if (authResult.error || !canApproveBudget) {
+      if (!canManageBudgetImports(authResult, job.cohort_id)) {
         return {
           success: false,
           error:

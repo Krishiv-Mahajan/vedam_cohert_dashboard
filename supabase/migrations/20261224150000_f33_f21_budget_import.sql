@@ -322,7 +322,15 @@ begin
    values(v_job,v_index,v_key,(v_row->>'action')::public.import_row_action,v_payload);
  end loop;
  update public.import_jobs set status='validated' where id=v_job;
- perform private.record_audit('import.staged','import_jobs',v_job,p_cohort_id,null,null,jsonb_build_object('row_count',v_count));
+ perform private.record_audit(
+   'import.staged',
+   'import_jobs',
+   v_job,
+   p_cohort_id,
+   'Staged ' || p_import_type::text || ' import (' || btrim(p_source_reference) || ')',
+   null,
+   jsonb_build_object('row_count', v_count)
+ );
  return v_job;
 end;
 $$;
