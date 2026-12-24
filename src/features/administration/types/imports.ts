@@ -18,6 +18,21 @@ export const IMPORT_TYPES = [
 ] as const satisfies readonly ImportType[];
 export type SupportedImportType = (typeof IMPORT_TYPES)[number];
 
+/**
+ * All import types handled by `public.execute_import_job` (includes
+ * `github_repositories`, which has its own staging flow).
+ */
+export const EXECUTABLE_IMPORT_TYPES = [
+  ...IMPORT_TYPES,
+  "github_repositories",
+] as const satisfies readonly ImportType[];
+
+export function isSupportedExecutableImportType(
+  value: string,
+): value is ImportType {
+  return (EXECUTABLE_IMPORT_TYPES as readonly string[]).includes(value);
+}
+
 export const IMPORT_STATUSES: readonly ImportStatus[] = [
   "draft",
   "validated",

@@ -7,7 +7,10 @@ import {
   canAccessImportsAdmin,
   canManageBudgetImports,
 } from "../utils/admin-authorization";
-import type { ImportActionResult } from "../types/imports";
+import {
+  isSupportedExecutableImportType,
+  type ImportActionResult,
+} from "../types/imports";
 
 export async function approveImportJob(
   jobId: string,
@@ -52,6 +55,14 @@ export async function approveImportJob(
         success: false,
         error:
           "Permission denied: You do not have authorization to approve import jobs.",
+      };
+    }
+
+    if (!isSupportedExecutableImportType(job.import_type)) {
+      return {
+        success: false,
+        error:
+          "This import type is not supported by the current import executor and cannot be approved.",
       };
     }
 
