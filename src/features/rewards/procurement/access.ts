@@ -4,7 +4,10 @@ export function procurementScope(auth: UserAuthorizationResult) {
   if (auth.error || !auth.isAuthorized || !auth.isStaff) return null;
 
   const financeGrants = auth.activeRoles.filter(
-    (grant) => grant.role === "finance_lead" || grant.role === "governance",
+    (grant) =>
+      grant.role === "finance_lead" ||
+      grant.role === "governance" ||
+      grant.role === "platform_admin",
   );
   if (
     financeGrants.some(
