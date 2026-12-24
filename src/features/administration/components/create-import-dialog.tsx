@@ -107,8 +107,9 @@ export function CreateImportDialog({
   const [error, setError] = useState<string | null>(null);
 
   const [cohortId, setCohortId] = useState(cohorts[0]?.id ?? "");
-  const [importType, setImportType] =
-    useState<CreateImportJobInput["importType"]>("cohort_days");
+  const [importType, setImportType] = useState<
+    CreateImportJobInput["importType"]
+  >(canImportRoster ? "admissions_roster" : "cohort_days");
   const [sourceReference, setSourceReference] = useState("");
   const [format, setFormat] = useState<"csv" | "json">("csv");
   const [rawContent, setRawContent] = useState("");
@@ -461,9 +462,10 @@ export function CreateImportDialog({
                     setPreviewResult(null);
                   }}
                   placeholder={
-                    format === "csv"
+                    TEMPLATES[importType]?.[format] ??
+                    (format === "csv"
                       ? "day_number,title,planned_minutes,notes\n1,Orientation,120,Welcome"
-                      : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]'
+                      : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]')
                   }
                   className="block w-full rounded-lg border border-border p-3 font-mono text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />
