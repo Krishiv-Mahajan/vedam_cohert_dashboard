@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(4);
+select plan(5);
 
 insert into auth.users (id, email) values
   ('d1000000-0000-0000-0000-000000000001', 'd1_admin@vedam.test'),
@@ -61,6 +61,13 @@ select lives_ok(
   $$insert into public.pods (id, cohort_id, cohort_track_id, name, capacity)
     values ('d1400000-0000-0000-0000-000000000002', 'd1100000-0000-0000-0000-000000000002', 'd1200000-0000-0000-0000-000000000002', 'D1 Draft Cohort Pod', 8)$$,
   'platform_admin can insert a pod in a draft cohort under RLS'
+);
+
+select lives_ok(
+  $$insert into public.pods (id, cohort_id, cohort_track_id, name, capacity)
+    values ('d1400000-0000-0000-0000-000000000003', 'd1100000-0000-0000-0000-000000000001', 'd1200000-0000-0000-0000-000000000001', 'D1 Returning Pod', 8)
+    returning id$$,
+  'platform_admin can insert ... returning id on public.pods under RLS'
 );
 
 select * from finish();
