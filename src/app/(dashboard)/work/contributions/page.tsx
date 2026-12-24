@@ -82,6 +82,13 @@ export default async function VerificationQueuePage() {
     items: queue.items.filter((item) => item.bucket === bucket),
   })).filter((group) => group.items.length > 0);
 
+  const canGovernRepositories = auth.activeRoles.some(
+    (grant) =>
+      grant.role === "technical_lead" ||
+      grant.role === "verification_lead" ||
+      grant.role === "track_lead",
+  );
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -97,13 +104,15 @@ export default async function VerificationQueuePage() {
             limited to the cohorts you hold a verification grant for.
           </p>
         </div>
-        <Link
-          href="/work/repositories"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Repository governance
-        </Link>
+        {canGovernRepositories && (
+          <Link
+            href="/work/repositories"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Repository governance
+          </Link>
+        )}
       </div>
 
       {queue.items.length === 0 ? (

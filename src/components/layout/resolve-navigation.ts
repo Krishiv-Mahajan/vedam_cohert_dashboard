@@ -291,6 +291,33 @@ export function resolveNavigation(
     });
   }
 
+  const canVerifyContributions = activeRoles.some(
+    (r) => r.role === "verification_lead" || r.role === "governance",
+  );
+  if (canVerifyContributions) {
+    adminWorkspaceItems.push({
+      href: "/work/contributions",
+      label: "Contribution Queue",
+      description:
+        "Verify merged pull request claims, assign scorers, and approve awards",
+    });
+  }
+
+  const canGovernRepositories = activeRoles.some(
+    (r) =>
+      r.role === "technical_lead" ||
+      r.role === "verification_lead" ||
+      r.role === "track_lead",
+  );
+  if (canGovernRepositories) {
+    adminWorkspaceItems.push({
+      href: "/work/repositories",
+      label: "Repository Governance",
+      description:
+        "Manage repository eligibility classifications and curate Issue Bank items",
+    });
+  }
+
   if (caps.canCurriculum) {
     adminWorkspaceItems.push({
       href: "/work/curriculum",
