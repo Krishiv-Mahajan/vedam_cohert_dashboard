@@ -12,7 +12,7 @@ import {
 } from "@/features/contributions/types/verification";
 
 export const metadata: Metadata = {
-  title: "Verification queue | Vedam Cohort Dashboard",
+  title: "Verification queue | Vedam School of Technology",
   description:
     "Verify contribution claims: evidence checks, reviewer assignment and the review queue.",
 };

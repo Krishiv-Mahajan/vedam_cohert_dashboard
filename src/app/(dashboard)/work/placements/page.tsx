@@ -8,7 +8,7 @@ import { WorkPlacementsWorkspace } from "@/features/mentorship/components/work-p
 import { getWorkPlacementsDesk } from "@/features/mentorship/queries/get-work-placements-desk";
 
 export const metadata: Metadata = {
-  title: "Track & Pod Placement Manager | Vedam Cohort Dashboard",
+  title: "Track & Pod Placement Manager | Vedam School of Technology",
   description:
     "Manage single primary track placements, pod formation, and mentor assignments for enrolled cohort learners.",
 };

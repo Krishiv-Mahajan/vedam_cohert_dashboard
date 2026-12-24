@@ -13,7 +13,7 @@ import { IssueAwardForm } from "@/features/contributions/components/issue-award-
 import { CorrectAwardForm } from "@/features/contributions/components/correct-award-form";
 
 export const metadata: Metadata = {
-  title: "Scoring and award case | Vedam Cohort Dashboard",
+  title: "Scoring and award case | Vedam School of Technology",
 };
 
 /**
