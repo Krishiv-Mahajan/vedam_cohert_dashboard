@@ -9,6 +9,7 @@ export type AssessmentQuery = {
   submission?: string | string[];
   evaluator?: string | string[];
   page?: string | string[];
+  status?: string | string[];
 };
 export type AssessmentCohort = { id: string; name: string };
 
