@@ -132,3 +132,16 @@ export interface RescheduleSessionInput {
   scheduledEnd: string; // ISO
   changeReason: string;
 }
+
+export interface CreateSessionInput {
+  cohortId: string;
+  code: string;
+  title: string;
+  dayNumber: number;
+  audience: Database["public"]["Enums"]["content_audience"];
+  status: "draft" | "proposed" | "scheduled";
+  objectives?: string | null;
+  locationLabel?: string | null;
+  scheduledStart?: string | null;
+  scheduledEnd?: string | null;
+}
