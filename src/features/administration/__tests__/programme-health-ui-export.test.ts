@@ -1,13 +1,15 @@
 import assert from "node:assert";
+import { canAccessProgrammeHealth } from "../utils/admin-authorization";
 import {
-  canAccessProgrammeHealth,
   formatProgrammeHealthAsCSV,
   formatProgrammeHealthAsJSON,
   sanitizeCSVValue,
-  F29_METRIC_CATALOG,
+} from "../utils/reporting-export";
+import { F29_METRIC_CATALOG } from "../types/reporting";
+import {
   aggregateProgrammeHealth,
   calculateAgingBreakdown,
-} from "@/features/administration";
+} from "../queries/get-programme-health";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import type {
   ProgrammeHealthReport,
