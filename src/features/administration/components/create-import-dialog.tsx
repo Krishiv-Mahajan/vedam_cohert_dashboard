@@ -68,6 +68,22 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   { "code": "S02", "sequence": 2, "day_number": 2, "title": "Git Workflows", "audience": "cohort", "status": "draft" }
 ]`,
   },
+  missions: {
+    csv: `code,day_number,kind,title,difficulty,estimated_minutes,objective,evidence_requirements
+"M01",1,"required","Set up local Git and SSH","foundation",45,"Verify local git identity and SSH commit signing","Commit hash and terminal output"
+"M02",2,"required","Create your first feature branch","standard",60,"Practice branching, PR review, and conflict resolution","Pull request URL"`,
+    json: `[
+  { "code": "M01", "day_number": 1, "kind": "required", "title": "Set up local Git and SSH", "difficulty": "foundation", "estimated_minutes": 45, "objective": "Verify local git setup", "evidence_requirements": "Commit hash" }
+]`,
+  },
+  speakers: {
+    csv: `session_code,display_name,kind,status,is_backup,public_bio
+"S01","Ada Lovelace","external","proposed",false,"Systems engineer and open-source maintainer"
+"S02","Grace Hopper","internal","proposed",true,"Faculty lead for tooling and compilers"`,
+    json: `[
+  { "session_code": "S01", "display_name": "Ada Lovelace", "kind": "external", "status": "proposed", "is_backup": false, "public_bio": "Systems engineer" }
+]`,
+  },
   inventory_plan: {
     csv: `sku,proposed_quantity,proposed_unit_cost,notes
 "BAG-PRO-99",50,25.50,"Cohort welcome backpack proposal"
@@ -299,6 +315,12 @@ export function CreateImportDialog({
                     <option value="phases">Curriculum Phases</option>
                     <option value="sessions">
                       Session Schedule (S01, S02...)
+                    </option>
+                    <option value="missions">
+                      Missions (Draft Curriculum Tasks)
+                    </option>
+                    <option value="speakers">
+                      Session Speakers (Proposed Only)
                     </option>
                     <option value="inventory_plan">
                       Gift & Merchandise Proposals (inventory_plan)

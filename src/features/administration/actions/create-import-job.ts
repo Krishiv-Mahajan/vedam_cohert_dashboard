@@ -164,6 +164,52 @@ export async function createImportJob(
           existingKeys.add(s.code);
         }
       }
+    } else if (importType === "missions") {
+      const { data: missionsData, error: lookupError } = await supabase
+        .from("missions")
+        .select("code")
+        .eq("cohort_id", cohortId);
+      if (lookupError)
+        return {
+          success: false,
+          error: "Import preview could not be verified. Try again.",
+        };
+      if (missionsData) {
+        for (const m of missionsData) {
+          existingKeys.add(m.code);
+        }
+      }
+    } else if (importType === "speakers") {
+      const { data: sessionsData, error: sessionsError } = await supabase
+        .from("sessions")
+        .select("id, code")
+        .eq("cohort_id", cohortId);
+      if (sessionsError)
+        return {
+          success: false,
+          error: "Import preview could not be verified. Try again.",
+        };
+      const sessionIds = (sessionsData ?? []).map((s) => s.id);
+      if (sessionIds.length > 0) {
+        const codeById = new Map(
+          (sessionsData ?? []).map((s) => [s.id, s.code]),
+        );
+        const { data: speakersData, error: speakersError } = await supabase
+          .from("session_speakers")
+          .select("session_id, display_name")
+          .in("session_id", sessionIds);
+        if (speakersError)
+          return {
+            success: false,
+            error: "Import preview could not be verified. Try again.",
+          };
+        for (const sp of speakersData ?? []) {
+          const code = codeById.get(sp.session_id);
+          if (code) {
+            existingKeys.add(`${code}:${sp.display_name.trim().toLowerCase()}`);
+          }
+        }
+      }
     } else if (importType === "inventory_plan") {
       const keys = await loadInventoryImportKeys(supabase, cohortId, rawRows);
       if (!keys) {
