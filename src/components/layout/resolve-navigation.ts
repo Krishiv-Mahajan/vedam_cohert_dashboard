@@ -315,6 +315,8 @@ export function resolveNavigation(
 
   const canGovernRepositories = activeRoles.some(
     (r) =>
+      r.role === "platform_admin" ||
+      r.role === "governance" ||
       r.role === "technical_lead" ||
       r.role === "verification_lead" ||
       r.role === "track_lead",
