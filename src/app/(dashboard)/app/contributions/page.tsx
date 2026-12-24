@@ -71,13 +71,22 @@ export default async function MyContributionsPage() {
           </p>
         </div>
 
-        <Link
-          href="/welcome"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Dashboard
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/app/contributions/pull-requests"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-card transition-colors hover:bg-primary/90"
+          >
+            <GitPullRequest className="size-3.5" aria-hidden="true" />
+            Record a Pull Request
+          </Link>
+          <Link
+            href="/welcome"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Dashboard
+          </Link>
+        </div>
       </div>
 
       {error ? (
