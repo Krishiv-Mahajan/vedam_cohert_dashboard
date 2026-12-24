@@ -1,6 +1,7 @@
 import { evaluatorRoles } from "@/features/projects/assessments/assessment-fields";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
+  canAccessProgrammeHealth,
   canDispatchNotifications,
   getAdditiveCapabilities,
   type AdditiveCapabilities,
@@ -271,6 +272,15 @@ export function resolveNavigation(
       label: "Support Desk",
       description:
         "Review confidential support cases and grant deadline accommodations",
+    });
+  }
+
+  if (canAccessProgrammeHealth(auth)) {
+    adminWorkspaceItems.push({
+      href: "/reporting",
+      label: "Programme Health",
+      description:
+        "Cohort learning progress, review queue aging, mentor capacity, and blocker health",
     });
   }
 
