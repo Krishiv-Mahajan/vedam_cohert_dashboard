@@ -1,0 +1,48 @@
+name: Issue Self-Assign
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  assign:
+    name: Handle /assign and /unassign commands
+    if: ${{ !github.event.issue.pull_request && github.event.sender.type != 'Bot' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Process assignment command
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = (context.payload.comment.body || "").trim();
+            const isAssign = /^\/assign(?:\s+me)?$/im.test(body);
+            const isUnassign = /^\/unassign(?:\s+me)?$/im.test(body);
+
+            if (!isAssign && !isUnassign) {
+              return;
+            }
+
+            const { owner, repo } = context.repo;
+            const issueNumber = context.payload.issue.number;
+            const commenter = context.payload.comment.user.login;
+
+            if (isAssign) {
+              await github.rest.issues.addAssignees({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                assignees: [commenter],
+              });
+              core.info(`Assigned @${commenter} to #${issueNumber}.`);
+              return;
+            }
+
+            await github.rest.issues.removeAssignees({
+              owner,
+              repo,
+              issue_number: issueNumber,
+              assignees: [commenter],
+            });
+            core.info(`Unassigned @${commenter} from #${issueNumber}.`);
