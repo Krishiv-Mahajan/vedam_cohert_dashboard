@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canManagePlacements } from "@/features/administration/utils/admin-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { ErrorState } from "@/components/shared";
 import { WorkPlacementsWorkspace } from "@/features/mentorship/components/work-placements-workspace";
 import { getWorkPlacementsDesk } from "@/features/mentorship/queries/get-work-placements-desk";
 
@@ -51,14 +51,7 @@ export default async function PlacementsManagerPage({
   }
 
   if (!canManagePlacements(auth, cohortId)) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          title="Placement Manager Access Restricted"
-          message="Access to the Track &amp; Pod Placement Manager is restricted to Track Leads, Curriculum Leads, Governance Officers, and Platform Administrators."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const deskData = await getWorkPlacementsDesk(cohortId);

@@ -9,7 +9,7 @@ import { RepositoryGovernanceWorkspace } from "@/features/contributions/componen
 import { resolveStaffGovernanceAccess } from "@/features/contributions/queries/resolve-governance-access";
 
 export const metadata: Metadata = {
-  title: "Repository Governance (W05 / F11) | Vedam Cohort Dashboard",
+  title: "Repository Governance | Vedam Cohort Dashboard",
   description:
     "Manage repository eligibility classifications, review revocation history, and curate issues for the Learner Issue Bank.",
 };

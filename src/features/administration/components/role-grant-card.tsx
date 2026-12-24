@@ -201,6 +201,17 @@ export function RoleGrantCard({
               <span className="font-semibold text-foreground">
                 {granteeName}
               </span>
+              {isGrantee && (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+                  You
+                </span>
+              )}
+              <span
+                className="font-mono text-[11px] text-muted-foreground"
+                title={grant.user_id}
+              >
+                #{grant.user_id.slice(0, 8)}
+              </span>
               <span className="text-gray-300">•</span>
               <span className="rounded bg-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-purple-900">
                 {grant.role}

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canDispatchNotifications } from "@/features/administration/utils/admin-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { ErrorState } from "@/components/shared";
 import { getNotificationDispatchDesk } from "@/features/notifications/queries/get-notification-dispatch-desk";
 import { NotificationDispatchDesk } from "@/features/notifications/components/notification-dispatch-desk";
 
@@ -20,12 +20,7 @@ export default async function AdminNotificationsPage() {
   }
   const { authResult: auth, supabase } = identity;
   if (!canDispatchNotifications(auth)) {
-    return (
-      <AccessDeniedState
-        title="Announcement Dispatch Restricted"
-        message="Only Community Publishers (COM), Governance (GOV), or Platform Admins (SYS) can dispatch cohort notifications."
-      />
-    );
+    redirect("/access-denied");
   }
 
   const { data, error } = await getNotificationDispatchDesk(supabase);

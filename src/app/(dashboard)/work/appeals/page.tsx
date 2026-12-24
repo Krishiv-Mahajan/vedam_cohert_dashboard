@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Scale } from "lucide-react";
 
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
+import { EmptyState, ErrorState } from "@/components/shared";
 import { getMyPanelAppeals } from "@/features/contributions/queries/get-my-panel-appeals";
 import { AppealPanelCard } from "@/features/contributions/components/appeal-panel-card";
 
@@ -38,14 +38,7 @@ export default async function AppealPanelPage() {
   );
 
   if (!isPanelist) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Appeals panel only"
-          message="This workspace lists the appeals assigned to an appeals panelist. Members file and follow their own appeal on their contributions page."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const { appeals, error } = await getMyPanelAppeals();

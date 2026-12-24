@@ -2,7 +2,6 @@ import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import { AccessDeniedState } from "@/components/shared";
 import { getCurriculumEditorData } from "@/features/learning/queries/get-curriculum-editor-data";
 import { CurriculumEditorWorkspace } from "@/features/learning/components/curriculum-editor-workspace";
 
@@ -37,15 +36,7 @@ export default async function CurriculumEditorPage() {
     (isGlobalAdmin || isCurriculumLead || isTrackLead);
 
   if (!isAuthorized) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          message="You do not hold an active Curriculum Lead, Track Lead, or Governance role required to access the Curriculum & Workload Editor."
-          actionHref="/welcome"
-          actionLabel="Go to Dashboard"
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   // 2. Fetch editor data under session client RLS

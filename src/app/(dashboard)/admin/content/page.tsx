@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canAccessContentPublishing } from "@/features/administration/utils/admin-authorization";
-import { AccessDeniedState } from "@/components/shared";
 import { getContentPublishingData } from "@/features/public-content/content-publishing-queries";
 import { ContentPublishingWorkspace } from "@/features/public-content/components/content-publishing-workspace";
 
@@ -23,15 +22,7 @@ export default async function ContentPublishingPage() {
     authResult.isAuthorized && canAccessContentPublishing(authResult);
 
   if (!isAuthorized) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          message="You do not hold an active Community Publisher, Content Owner, or Governance role required to access the Content Publishing Desk."
-          actionHref="/welcome"
-          actionLabel="Go to Dashboard"
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   // 2. Fetch content items under session client RLS

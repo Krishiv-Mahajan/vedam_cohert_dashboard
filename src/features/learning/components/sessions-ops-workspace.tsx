@@ -17,6 +17,7 @@ import {
   XCircle,
   Check,
   AlertTriangle,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ import type {
   SessionSpeakerOpsItem,
 } from "../types/session-ops";
 import {
+  createSessionAction,
   updateSessionLogisticsAction,
   updateSpeakerLogisticsAction,
   activateBackupPracticalAction,
@@ -49,6 +51,7 @@ export function SessionsOpsWorkspace({
   );
 
   // Modal / panel states
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
   const [isEditingLogistics, setIsEditingLogistics] = useState(false);
   const [isEditingSpeaker, setIsEditingSpeaker] = useState(false);
   const [isActivatingBackup, setIsActivatingBackup] = useState(false);
@@ -60,6 +63,75 @@ export function SessionsOpsWorkspace({
 
   const selectedSession =
     data.sessions.find((s) => s.id === selectedSessionId) || null;
+
+  // Form states for Create Session
+  const [newCode, setNewCode] = useState("S01");
+  const [newTitle, setNewTitle] = useState("");
+  const [newDayNumber, setNewDayNumber] = useState(1);
+  const [newAudience, setNewAudience] = useState<
+    "cohort" | "public" | "internal"
+  >("cohort");
+  const [newStatus, setNewStatus] = useState<
+    "draft" | "proposed" | "scheduled"
+  >("proposed");
+  const [newLocation, setNewLocation] = useState("");
+  const [newObjectives, setNewObjectives] = useState("");
+  const [newScheduledStart, setNewScheduledStart] = useState("");
+  const [newScheduledEnd, setNewScheduledEnd] = useState("");
+
+  const handleOpenCreateModal = () => {
+    setActionError(null);
+    setActionSuccess(null);
+    const nextNum = data.totalSessions + 1;
+    setNewCode(`S${String(nextNum).padStart(2, "0")}`);
+    setNewTitle("");
+    setNewDayNumber(1);
+    setNewAudience("cohort");
+    setNewStatus("proposed");
+    setNewLocation("");
+    setNewObjectives("");
+    setNewScheduledStart("");
+    setNewScheduledEnd("");
+    setIsCreatingSession(true);
+  };
+
+  const handleCreateSessionSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionError(null);
+    startTransition(async () => {
+      const res = await createSessionAction({
+        cohortId: data.cohort.id,
+        code: newCode,
+        title: newTitle,
+        dayNumber: Number(newDayNumber),
+        audience: newAudience,
+        status: newStatus,
+        locationLabel: newLocation || null,
+        objectives: newObjectives || null,
+        scheduledStart: newScheduledStart || null,
+        scheduledEnd: newScheduledEnd || null,
+      });
+
+      if (!res.success || !res.data?.session) {
+        setActionError(res.error || "Failed to create session.");
+        return;
+      }
+
+      const created = res.data.session;
+      setData((prev) => ({
+        ...prev,
+        totalSessions: prev.totalSessions + 1,
+        proposedCount:
+          created.status === "proposed"
+            ? prev.proposedCount + 1
+            : prev.proposedCount,
+        sessions: [...prev.sessions, created],
+      }));
+      setSelectedSessionId(created.id);
+      setIsCreatingSession(false);
+      setActionSuccess(`Session ${created.code} created.`);
+    });
+  };
 
   // Form states for Session Logistics & Private Details
   const [formTitle, setFormTitle] = useState("");
@@ -461,36 +533,46 @@ export function SessionsOpsWorkspace({
           </p>
         </div>
 
-        {selectedSession && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => handleOpenLogisticsEditor(selectedSession)}
-            >
-              Edit Logistics &amp; Brief
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 border-amber-200 text-amber-700 hover:bg-amber-50"
-              onClick={() => handleOpenBackupModal(selectedSession)}
-            >
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-              Activate Backup Practical
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => handleOpenRescheduleModal(selectedSession)}
-            >
-              <Calendar className="h-4 w-4" />
-              Reschedule
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            className="gap-1.5 bg-indigo-600 text-white hover:bg-indigo-700"
+            onClick={handleOpenCreateModal}
+          >
+            <Plus className="h-4 w-4" />
+            New Session
+          </Button>
+          {selectedSession && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => handleOpenLogisticsEditor(selectedSession)}
+              >
+                Edit Logistics &amp; Brief
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 border-amber-200 text-amber-700 hover:bg-amber-50"
+                onClick={() => handleOpenBackupModal(selectedSession)}
+              >
+                <ShieldAlert className="h-4 w-4 text-amber-600" />
+                Activate Backup Practical
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => handleOpenRescheduleModal(selectedSession)}
+              >
+                <Calendar className="h-4 w-4" />
+                Reschedule
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Global Alerts */}
@@ -612,8 +694,20 @@ export function SessionsOpsWorkspace({
           {/* Session Cards Scroll Container */}
           <div className="max-h-[720px] space-y-2.5 overflow-y-auto pr-1">
             {filteredSessions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-                No sessions matching your filter criteria.
+              <div className="space-y-3 rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                <p>No sessions matching your filter criteria.</p>
+                {data.totalSessions === 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={handleOpenCreateModal}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Create First Session
+                  </Button>
+                )}
               </div>
             ) : (
               filteredSessions.map((session) => {
@@ -1524,6 +1618,184 @@ export function SessionsOpsWorkspace({
                   className="bg-indigo-600 text-white"
                 >
                   {isPending ? "Rescheduling..." : "Save Reschedule"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Create New Session */}
+      {isCreatingSession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-bold text-slate-900">
+              Create New Session
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Add a session to {data.cohort.code}. Scheduled sessions require
+              start and end times.
+            </p>
+
+            <form
+              onSubmit={handleCreateSessionSubmit}
+              className="mt-4 space-y-3 text-xs"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Code (S01–S999)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    pattern="^S[0-9]{2,3}$"
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value)}
+                    placeholder="S01"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Cohort Day (1–180)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    required
+                    value={newDayNumber}
+                    onChange={(e) => setNewDayNumber(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Audience
+                  </label>
+                  <select
+                    value={newAudience}
+                    onChange={(e) =>
+                      setNewAudience(
+                        e.target.value as "cohort" | "public" | "internal",
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  >
+                    <option value="cohort">Cohort</option>
+                    <option value="public">Public</option>
+                    <option value="internal">Internal</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Session Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={300}
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. Git Workflows & Open Source Etiquette"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Initial Status
+                  </label>
+                  <select
+                    value={newStatus}
+                    onChange={(e) =>
+                      setNewStatus(
+                        e.target.value as "draft" | "proposed" | "scheduled",
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  >
+                    <option value="proposed">Proposed</option>
+                    <option value="draft">Draft</option>
+                    <option value="scheduled">Scheduled</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Location / Meeting Link
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    placeholder="Room 201 or Zoom/Meet URL"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Scheduled Start{" "}
+                    {newStatus === "scheduled" ? "(Required)" : "(Optional)"}
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required={newStatus === "scheduled"}
+                    value={newScheduledStart}
+                    onChange={(e) => setNewScheduledStart(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    Scheduled End{" "}
+                    {newStatus === "scheduled" ? "(Required)" : "(Optional)"}
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required={newStatus === "scheduled"}
+                    value={newScheduledEnd}
+                    onChange={(e) => setNewScheduledEnd(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">
+                  Objectives (Optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={newObjectives}
+                  onChange={(e) => setNewObjectives(e.target.value)}
+                  placeholder="Key takeaways and practical goals for this session..."
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsCreatingSession(false)}
+                  disabled={isPending}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isPending}
+                  className="bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  {isPending ? "Creating..." : "Create Session"}
                 </Button>
               </div>
             </form>

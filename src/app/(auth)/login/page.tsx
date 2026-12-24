@@ -1,5 +1,9 @@
 import React from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { determineCallbackRedirect } from "@/features/identity/utils/redirect";
 import { LoginHero } from "@/features/identity/components/login-hero";
 import { LoginCard } from "@/features/identity/components/login-card";
 
@@ -10,12 +14,36 @@ export const metadata: Metadata = {
 };
 
 interface LoginPageProps {
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{
+    error?: string;
+    returnTo?: string;
+    next?: string;
+  }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const resolvedParams = searchParams ? await searchParams : undefined;
   const error = resolvedParams?.error;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (!userError && user) {
+    const authResult = await getUserAuthorization(supabase, user.id);
+    if (!authResult.error) {
+      const target = resolvedParams?.returnTo || resolvedParams?.next;
+      if (authResult.isAuthorized || !error) {
+        const destination = determineCallbackRedirect({
+          isAuthorized: authResult.isAuthorized,
+          destination: target,
+        });
+        redirect(destination);
+      }
+    }
+  }
 
   return (
     <main className="flex min-h-screen w-full flex-col bg-white lg:grid lg:grid-cols-12">

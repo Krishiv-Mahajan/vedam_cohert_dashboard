@@ -62,6 +62,11 @@ function getNavIcon(href: string) {
     return <BookOpen className="size-5 shrink-0" />;
   if (href.startsWith("/work/reviews"))
     return <Briefcase className="size-5 shrink-0" />;
+  if (
+    href.startsWith("/work/contributions") ||
+    href.startsWith("/work/repositories")
+  )
+    return <FileCheck className="size-5 shrink-0" />;
   if (href.startsWith("/approvals"))
     return <FileCheck className="size-5 shrink-0" />;
   if (href.startsWith("/settings/cohorts"))

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import type { SystemHealthReport } from "../types/system";
@@ -75,14 +76,29 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
     isAuthHealthy = false;
   }
 
-  // 3. Check Storage buckets
+  // 3. Check Storage buckets (requires service role to list private buckets under storage.buckets RLS;
+  // falls back to probing the public avatars bucket when SUPABASE_SERVICE_ROLE_KEY is absent)
   try {
-    const { data: buckets, error: storageError } =
-      await supabase.storage.listBuckets();
-    if (storageError) {
-      storageBucketsStatus = "degraded";
-    } else if (buckets && buckets.length > 0) {
-      storageBucketsStatus = "healthy";
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const adminClient = createAdminClient();
+      const { data: buckets, error: storageError } =
+        await adminClient.storage.listBuckets();
+      if (storageError) {
+        storageBucketsStatus = "degraded";
+      } else if (buckets && buckets.length > 0) {
+        storageBucketsStatus = "healthy";
+      }
+    } else {
+      const { data: buckets, error: storageError } =
+        await supabase.storage.listBuckets();
+      if (!storageError && buckets && buckets.length > 0) {
+        storageBucketsStatus = "healthy";
+      } else {
+        const { error: probeError } = await supabase.storage
+          .from("avatars")
+          .list("", { limit: 1 });
+        storageBucketsStatus = probeError ? "degraded" : "healthy";
+      }
     }
   } catch {
     storageBucketsStatus = "unavailable";
