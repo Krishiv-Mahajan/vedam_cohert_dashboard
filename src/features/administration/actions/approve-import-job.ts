@@ -27,7 +27,7 @@ export async function approveImportJob(
     // 1. Fetch job to verify status, cohort scope, and separation of duties
     const { data: job, error: jobError } = await supabase
       .from("import_jobs")
-      .select("id, status, requested_by, cohort_id")
+      .select("id, import_type, status, requested_by, cohort_id")
       .eq("id", jobId)
       .maybeSingle();
 
@@ -36,7 +36,22 @@ export async function approveImportJob(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
+    if (job.import_type === "budget") {
+      const canApproveBudget = authResult.activeRoles.some(
+        (grant) =>
+          (grant.role === "governance" || grant.role === "finance_lead") &&
+          (grant.scope_type === "global" ||
+            (grant.scope_type === "cohort" &&
+              grant.scope_id === job.cohort_id)),
+      );
+      if (authResult.error || !canApproveBudget) {
+        return {
+          success: false,
+          error:
+            "Permission denied: Finance lead or governance access for this cohort is required to approve budget imports.",
+        };
+      }
+    } else if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
       return {
         success: false,
         error:

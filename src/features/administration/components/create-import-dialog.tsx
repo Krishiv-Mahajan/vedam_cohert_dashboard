@@ -93,6 +93,15 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   { "sku": "HOODIE-VEDAM-01", "proposed_quantity": 120, "proposed_unit_cost": 35.00, "notes": "Milestone hoodie" }
 ]`,
   },
+  budget: {
+    csv: `line_key,category,description,currency,proposed_amount,planned_quantity,notes
+"SPK-DAY01","speakers","Opening keynote speaker travel and honorarium estimate","INR","25000.00",1,"Synthetic planning estimate only"
+"MERCH-TEE","merchandise","Cohort t-shirt planning batch (not received stock)","INR","45000.50",100,"Matches F20 inventory plan draft"`,
+    json: `[
+  { "line_key": "SPK-DAY01", "category": "speakers", "description": "Opening keynote speaker estimate", "currency": "INR", "proposed_amount": "25000.00", "planned_quantity": 1, "notes": "Planning estimate only" },
+  { "line_key": "MERCH-TEE", "category": "merchandise", "description": "Cohort t-shirt planning batch", "currency": "INR", "proposed_amount": "45000.50", "planned_quantity": 100, "notes": "Matches F20 inventory plan draft" }
+]`,
+  },
 };
 
 export function CreateImportDialog({
@@ -159,6 +168,7 @@ export function CreateImportDialog({
         rawRows: rows,
         existingKeys: new Set(), // Client-side quick preview
         contentChecksum: "", // Authoritative checksum is computed on the server.
+        cohortCode: cohorts.find((c) => c.id === cohortId)?.code,
       });
 
       setPreviewResult(res);
@@ -350,6 +360,9 @@ export function CreateImportDialog({
                     </option>
                     <option value="inventory_plan">
                       Gift & Merchandise Proposals (inventory_plan)
+                    </option>
+                    <option value="budget">
+                      Budget Proposals (Draft Only)
                     </option>
                   </select>
                 </div>

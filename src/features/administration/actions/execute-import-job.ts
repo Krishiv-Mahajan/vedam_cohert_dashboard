@@ -27,7 +27,7 @@ export async function executeImportJob(
     // 1. Fetch job to verify status and cohort scope
     const { data: job, error: jobError } = await supabase
       .from("import_jobs")
-      .select("id, status, cohort_id")
+      .select("id, import_type, status, cohort_id")
       .eq("id", jobId)
       .maybeSingle();
 
@@ -36,7 +36,22 @@ export async function executeImportJob(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
+    if (job.import_type === "budget") {
+      const canExecuteBudget = authResult.activeRoles.some(
+        (grant) =>
+          (grant.role === "governance" || grant.role === "finance_lead") &&
+          (grant.scope_type === "global" ||
+            (grant.scope_type === "cohort" &&
+              grant.scope_id === job.cohort_id)),
+      );
+      if (authResult.error || !canExecuteBudget) {
+        return {
+          success: false,
+          error:
+            "Permission denied: Finance lead or governance access for this cohort is required to execute budget imports.",
+        };
+      }
+    } else if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
       return {
         success: false,
         error:
@@ -68,6 +83,9 @@ export async function executeImportJob(
     revalidatePath(`/settings/imports/${jobId}`);
     if (job.cohort_id) {
       revalidatePath(`/settings/cohorts/${job.cohort_id}`);
+    }
+    if (job.import_type === "budget") {
+      revalidatePath("/rewards/procurement", "layout");
     }
 
     return {

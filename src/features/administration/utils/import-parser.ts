@@ -1,4 +1,8 @@
 import {
+  buildBudgetSourceKey,
+  budgetImportRowSchema,
+} from "@/features/rewards/procurement/budget-import-contract";
+import {
   cohortDaysRowSchema,
   rosterRowSchema,
   phasesRowSchema,
@@ -119,8 +123,10 @@ export function validateAndPreviewImport(params: {
   rawRows: Array<Record<string, unknown>>;
   existingKeys: Set<string>;
   contentChecksum: string;
+  cohortCode?: string;
 }): ParseImportResult {
-  const { importType, rawRows, existingKeys, contentChecksum } = params;
+  const { importType, rawRows, existingKeys, contentChecksum, cohortCode } =
+    params;
 
   if (rawRows.length > 1000) {
     return {
@@ -189,6 +195,12 @@ export function validateAndPreviewImport(params: {
         sourceKey =
           parsed.sku ||
           (parsed.variant_id ? String(parsed.variant_id) : `row_${rowNumber}`);
+        validatedPayload = parsed as unknown as Record<string, unknown>;
+      } else if (importType === "budget") {
+        const parsed = budgetImportRowSchema.parse(raw);
+        sourceKey = cohortCode
+          ? buildBudgetSourceKey(cohortCode, parsed.line_key)
+          : parsed.line_key;
         validatedPayload = parsed as unknown as Record<string, unknown>;
       } else {
         throw new Error(

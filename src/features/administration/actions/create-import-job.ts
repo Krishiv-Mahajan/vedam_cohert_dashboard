@@ -46,7 +46,21 @@ export async function createImportJob(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessImportsAdmin(authResult, cohortId)) {
+    const hasBudgetImportRole = authResult.activeRoles.some(
+      (grant) =>
+        (grant.role === "governance" || grant.role === "finance_lead") &&
+        (grant.scope_type === "global" ||
+          (grant.scope_type === "cohort" && grant.scope_id === cohortId)),
+    );
+    if (importType === "budget") {
+      if (authResult.error || !hasBudgetImportRole) {
+        return {
+          success: false,
+          error:
+            "Permission denied: Finance lead or governance access for this cohort is required to import budget proposals.",
+        };
+      }
+    } else if (!canAccessImportsAdmin(authResult, cohortId)) {
       return {
         success: false,
         error:
@@ -93,6 +107,7 @@ export async function createImportJob(
 
     // 2. Fetch existing keys from target tables for duplicate/update determination
     const existingKeys = new Set<string>();
+    let cohortCode: string | undefined;
 
     if (importType === "admissions_roster") {
       if (rawRows.length > 1000) {
@@ -210,6 +225,36 @@ export async function createImportJob(
           }
         }
       }
+    } else if (importType === "budget") {
+      const { data: cohortRow, error: cohortError } = await supabase
+        .from("cohorts")
+        .select("code")
+        .eq("id", cohortId)
+        .maybeSingle();
+      if (cohortError || !cohortRow) {
+        return {
+          success: false,
+          error: "Budget import cohort could not be verified.",
+        };
+      }
+      cohortCode = cohortRow.code;
+
+      const { data: priorRows, error: priorError } = await supabase
+        .from("import_job_rows")
+        .select("source_key, import_jobs!inner(cohort_id, import_type)")
+        .eq("import_jobs.cohort_id", cohortId)
+        .eq("import_jobs.import_type", "budget")
+        .eq("target_table", "budget_lines")
+        .eq("status", "applied");
+      if (priorError) {
+        return {
+          success: false,
+          error: "Budget import preview could not be verified. Try again.",
+        };
+      }
+      for (const row of priorRows ?? []) {
+        if (row.source_key) existingKeys.add(row.source_key);
+      }
     } else if (importType === "inventory_plan") {
       const keys = await loadInventoryImportKeys(supabase, cohortId, rawRows);
       if (!keys) {
@@ -229,6 +274,7 @@ export async function createImportJob(
       rawRows,
       existingKeys,
       contentChecksum: checksum,
+      cohortCode,
     });
 
     if (!previewResult.success) {
