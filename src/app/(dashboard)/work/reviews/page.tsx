@@ -8,10 +8,9 @@ import {
 } from "@/features/administration/utils/admin-authorization";
 import { getMentorReviewQueue } from "@/features/learning/queries/get-mentor-review-queue";
 import { MentorReviewWorkspace } from "@/features/learning/components/mentor-review-workspace";
-import { AccessDeniedState } from "@/components/shared";
 
 export const metadata: Metadata = {
-  title: "Mentor Learning Review Workspace (W03) | Vedam School of Technology",
+  title: "Mentor Learning Review Workspace | Vedam School of Technology",
   description:
     "Review and provide actionable feedback on learning mission submissions from your assigned pods.",
 };
@@ -32,15 +31,7 @@ export default async function MentorReviewsPage() {
       ));
 
   if (!isAuthorized) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          message="You do not hold an active Mentor, Track Lead, or Curriculum Lead grant to access the Learning Review Desk."
-          actionHref="/welcome"
-          actionLabel="Go to Dashboard"
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const { data: queue, error } = await getMentorReviewQueue(supabase);

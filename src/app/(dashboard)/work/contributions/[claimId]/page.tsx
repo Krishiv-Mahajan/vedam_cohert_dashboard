@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
 import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
@@ -51,14 +51,7 @@ export default async function VerificationClaimPage({
   );
 
   if (!isVerifier) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Verification staff only"
-          message="A claim's verification case is for verification staff. Your account does not hold that grant, so this case is not yours to read."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const result = await getVerificationClaim(claimId);

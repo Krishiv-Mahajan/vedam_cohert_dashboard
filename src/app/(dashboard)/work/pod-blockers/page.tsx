@@ -6,7 +6,7 @@ import {
   canAccessMentor,
   canManagePlacements,
 } from "@/features/administration/utils/admin-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { ErrorState } from "@/components/shared";
 import { getMentorPodBlockers } from "@/features/mentorship/queries/get-mentor-pod-blockers";
 import { MentorBlockersWorkspace } from "@/features/mentorship/components/mentor-blockers-workspace";
 
@@ -35,14 +35,7 @@ export default async function MentorPodBlockersPage() {
   }
 
   if (!canAccessMentor(auth) && !canManagePlacements(auth)) {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          title="Pod Blocker Triage Restricted"
-          message="Access to Pod Blocker Triage is restricted to Pod Mentors, Track Leads, Curriculum Leads, and Governance staff."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const data = await getMentorPodBlockers();
