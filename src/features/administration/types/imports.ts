@@ -13,6 +13,7 @@ export const IMPORT_TYPES = [
   "missions",
   "speakers",
   "inventory_plan",
+  "budget",
   "admissions_roster",
 ] as const satisfies readonly ImportType[];
 export type SupportedImportType = (typeof IMPORT_TYPES)[number];
@@ -344,6 +345,11 @@ export const inventoryPlanRowSchema = z.strictObject({
 });
 
 export type InventoryPlanRowInput = z.infer<typeof inventoryPlanRowSchema>;
+
+export {
+  budgetImportRowSchema as budgetRowSchema,
+  type BudgetImportRow as BudgetRowInput,
+} from "@/features/rewards/procurement/budget-import-contract";
 
 // Generic schema for creating an import job
 export const createImportJobSchema = z.strictObject({
