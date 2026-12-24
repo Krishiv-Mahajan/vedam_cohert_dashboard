@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ClipboardCheck, Inbox } from "lucide-react";
+import { EmptyState } from "@/components/shared";
 import { getUserAuthorization } from "@/features/identity";
 import { createClient } from "@/lib/supabase/server";
 import { canAccessAssessmentReview } from "./assessment-access";
@@ -74,68 +76,161 @@ export async function EvaluatorAssessmentsPage({
           .order("signed_at")
       : null;
 
+  const statusFilter =
+    params.status === "submitted" || params.status === "evaluated"
+      ? params.status
+      : "all";
+  const allRows = list.data ?? [];
+  const pendingCount = allRows.filter(
+    (r) => r.submission.status === "submitted",
+  ).length;
+  const evaluatedCount = allRows.filter(
+    (r) => r.submission.status === "evaluated",
+  ).length;
+  const filteredRows =
+    statusFilter === "all"
+      ? allRows
+      : allRows.filter((r) => r.submission.status === statusFilter);
+
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <h1 className="font-heading text-2xl font-bold">Assigned assessments</h1>
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Assessments · Evaluation Queue
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Assigned Assessments
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Review milestone, capstone, and technical defense submissions assigned
+          to you and sign rubric-backed evaluations.
+        </p>
+      </section>
+
+      <section
+        aria-label="Assignment summary"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <p className="text-xs font-medium text-muted-foreground">
+            Assigned on Page
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {allRows.length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <p className="text-xs font-medium text-muted-foreground">
+            Pending Evaluation
+          </p>
+          <p className="mt-1 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {pendingCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
+          <p className="text-xs font-medium text-muted-foreground">Evaluated</p>
+          <p className="mt-1 font-heading text-2xl font-bold text-foreground tabular-nums">
+            {evaluatedCount}
+          </p>
+        </div>
+      </section>
+
       <div className="grid items-start gap-6 md:grid-cols-[1fr_2fr]">
         <nav
           aria-label="Assigned assessments"
-          className="space-y-3 rounded-lg border border-border p-5"
+          className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card"
         >
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "submitted", label: "Pending" },
+                { id: "evaluated", label: "Evaluated" },
+              ] as const
+            ).map((tab) => (
+              <Link
+                key={tab.id}
+                href={`?page=${start}&status=${tab.id}`}
+                className={
+                  statusFilter === tab.id
+                    ? "rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground"
+                    : "rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                }
+              >
+                {tab.label}
+              </Link>
+            ))}
+          </div>
+
           {list.error ? (
-            <p role="alert">Assignments could not be loaded.</p>
-          ) : list.data.length ? (
+            <p role="alert" className="text-sm text-destructive">
+              Assignments could not be loaded.
+            </p>
+          ) : filteredRows.length ? (
             <ul className="space-y-2">
-              {list.data.map(({ id, submission }) => (
+              {filteredRows.map(({ id, submission }) => (
                 <li key={id}>
                   <Link
-                    className="text-primary underline"
-                    href={`?page=${start}&submission=${submission.id}`}
+                    className="block rounded-xl border border-border p-3 transition-colors hover:bg-muted/50"
+                    href={`?page=${start}&status=${statusFilter}&submission=${submission.id}`}
                   >
-                    {submission.rubric.title} · Attempt{" "}
-                    {submission.attempt_number}
+                    <p className="text-sm font-semibold text-foreground">
+                      {submission.rubric.title} · Attempt{" "}
+                      {submission.attempt_number}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground capitalize">
+                      {submission.status}
+                      {submission.submitted_at && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <time dateTime={submission.submitted_at}>
+                            {submission.submitted_at
+                              .slice(0, 16)
+                              .replace("T", " ")}{" "}
+                            UTC
+                          </time>
+                        </>
+                      )}
+                    </p>
                   </Link>
-                  <p className="text-sm text-muted-foreground capitalize">
-                    {submission.status}
-                    {submission.submitted_at && (
-                      <>
-                        {" "}
-                        ·{" "}
-                        <time dateTime={submission.submitted_at}>
-                          {submission.submitted_at
-                            .slice(0, 16)
-                            .replace("T", " ")}{" "}
-                          UTC
-                        </time>
-                      </>
-                    )}
-                  </p>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>No assignments on this page.</p>
+            <EmptyState
+              icon={Inbox}
+              title="No assignments on this page"
+              description="Assigned milestone, capstone, and technical defense submissions will appear here once routed to you."
+            />
           )}
           <div className="flex gap-3 text-sm">
             {start > 0 && (
               <Link
-                className="underline"
-                href={`?page=${Math.max(0, start - 25)}`}
+                className="text-primary underline"
+                href={`?page=${Math.max(0, start - 25)}&status=${statusFilter}`}
               >
                 Previous
               </Link>
             )}
             {list.data?.length === 25 && start < 100000 && (
-              <Link className="underline" href={`?page=${start + 25}`}>
+              <Link
+                className="text-primary underline"
+                href={`?page=${start + 25}&status=${statusFilter}`}
+              >
                 Next
               </Link>
             )}
           </div>
         </nav>
         {selectionResult?.error ? (
-          <p role="alert">This assignment could not be loaded.</p>
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
+            <p role="alert" className="text-sm text-destructive">
+              This assignment could not be loaded.
+            </p>
+          </div>
         ) : selected ? (
-          <section className="space-y-4 rounded-lg border border-border p-5">
+          <section className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card">
             <h2 className="text-lg font-semibold">
               {selected.submission.rubric.title}
             </h2>
@@ -167,8 +262,20 @@ export async function EvaluatorAssessmentsPage({
             )}
           </section>
         ) : params.submission !== undefined ? (
-          <p role="status">This assignment is unavailable.</p>
-        ) : null}
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
+            <p role="status" className="text-sm text-muted-foreground">
+              This assignment is unavailable.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
+            <EmptyState
+              icon={ClipboardCheck}
+              title="Select an assigned submission"
+              description="Choose a submission from the queue on the left to inspect its rubric, review submitted evidence, and record your evaluation."
+            />
+          </div>
+        )}
       </div>
     </main>
   );
