@@ -164,9 +164,13 @@ export function ImportsInbox({
       {/* Filter and Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div className="relative w-full min-w-0 flex-1 sm:min-w-[240px]">
-          <Search className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400" />
+          <Search
+            className="absolute top-2.5 left-3 h-4 w-4 text-zinc-400"
+            aria-hidden="true"
+          />
           <input
             type="text"
+            aria-label="Search import jobs by source reference, cohort, or requester"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by source reference, cohort or requester..."
@@ -177,6 +181,7 @@ export function ImportsInbox({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {/* Cohort Filter */}
           <select
+            aria-label="Filter import jobs by cohort"
             value={selectedCohort}
             onChange={(e) => setSelectedCohort(e.target.value)}
             className="w-full max-w-full rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden sm:w-auto"
@@ -191,6 +196,7 @@ export function ImportsInbox({
 
           {/* Status Filter */}
           <select
+            aria-label="Filter import jobs by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
