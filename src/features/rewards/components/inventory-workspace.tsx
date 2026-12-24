@@ -57,6 +57,23 @@ export default async function InventoryPage({
     .order("id")
     .limit(51);
   if (typeof p.receipts === "string") receipts = receipts.gt("id", p.receipts);
+  const { data: allProgrammeTerms, error: termsError } = await db
+    .from("reward_offer_terms")
+    .select(
+      "id,version_number,status,drafted_by,collection_window,cancellation_terms,exchange_rules,hold_duration",
+    )
+    .is("benefit_item_id", null)
+    .in("status", ["draft", "approved"])
+    .order("version_number", { ascending: false })
+    .limit(20);
+  if (termsError) throw Error("Offer terms unavailable");
+  const draftTerms = (allProgrammeTerms ?? []).filter(
+    (t) => t.status === "draft",
+  );
+  const latestApprovedTerms = (allProgrammeTerms ?? []).filter(
+    (t) => t.status === "approved",
+  );
+
   const [mr, rr, pr, tr] = v
     ? await Promise.all([
         movements,
@@ -106,6 +123,98 @@ export default async function InventoryPage({
       <Link href={inventoryDraftHref(p)} className="underline">
         Draft new merchandise
       </Link>
+      <section className="space-y-4 rounded-xl border p-5">
+        <h2 className="text-xl font-semibold">
+          Programme-wide merchandise offer terms
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Publishing merchandise requires an approved programme-wide terms
+          version (drafted by one staff member and approved by a second
+          independent reviewer).
+        </p>
+        {latestApprovedTerms.length > 0 ? (
+          <p className="text-sm font-medium">
+            Approved version(s):{" "}
+            {latestApprovedTerms
+              .map((t) => `v${t.version_number} (${t.collection_window})`)
+              .join(", ")}
+          </p>
+        ) : (
+          <p className="text-sm text-amber-800">
+            No approved programme-wide terms yet. Draft and approve a version
+            below before publishing merchandise.
+          </p>
+        )}
+        {draftTerms.map((term) => (
+          <div key={term.id} className="space-y-2 rounded border p-4">
+            <p className="text-sm font-semibold">
+              Draft v{term.version_number} · Collection:{" "}
+              {term.collection_window}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Cancellation: {term.cancellation_terms} · Exchange:{" "}
+              {term.exchange_rules}
+            </p>
+            {term.drafted_by === user.id ? (
+              <p className="text-xs text-muted-foreground">
+                You drafted this version. An independent finance lead or
+                governance reviewer must approve it.
+              </p>
+            ) : access.approveTerms ? (
+              <InventoryForm
+                key={`approve-terms-${term.id}`}
+                base={{ op: "approve_terms", termsId: term.id }}
+                fields={[]}
+                label={`Approve terms v${term.version_number} (2-Person Rule)`}
+                consent="I reviewed these programme-wide merchandise offer terms."
+                returnTo={href()}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Awaiting finance lead or governance approval.
+              </p>
+            )}
+          </div>
+        ))}
+        <InventoryForm
+          key={`draft-terms-${draftTerms.length}-${latestApprovedTerms.length}`}
+          base={{ op: "draft_terms", termsId: crypto.randomUUID() }}
+          fields={[
+            {
+              name: "holdHours",
+              label: "Reservation hold duration (hours)",
+              type: "number",
+              required: true,
+              min: 1,
+              max: 596523,
+            },
+            {
+              name: "collection",
+              label: "Collection window",
+              type: "text",
+              required: true,
+              maxLength: 2000,
+            },
+            {
+              name: "cancellation",
+              label: "Cancellation terms",
+              type: "textarea",
+              required: true,
+              maxLength: 2000,
+            },
+            {
+              name: "exchange",
+              label: "Exchange rules",
+              type: "textarea",
+              required: true,
+              maxLength: 2000,
+            },
+          ]}
+          label="Draft merchandise offer terms"
+          consent="I confirm these draft terms are ready for independent review."
+          returnTo={href()}
+        />
+      </section>
       <section className="space-y-2">
         <h2 className="text-xl font-semibold">SKUs and variants</h2>
         {!variants?.length && <p>No variants on this page.</p>}

@@ -14,6 +14,8 @@ import {
 } from "@/features/administration/types/roles";
 import { canAccessRolesAdmin } from "@/features/administration/utils/admin-authorization";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Role & Access Management | Vedam School of Technology",
   description:
@@ -109,7 +111,10 @@ export default async function SettingsRolesPage({
         </h1>
         <p className="text-sm text-muted-foreground sm:text-base">
           Audit staff permissions, review two-person role requests, and manage
-          access revocations.
+          access revocations.{" "}
+          <span className="font-mono text-xs text-muted-foreground/80">
+            (Signed in as #{user.id.slice(0, 8)})
+          </span>
         </p>
       </section>
 

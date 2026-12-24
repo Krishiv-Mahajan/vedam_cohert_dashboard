@@ -17,6 +17,8 @@ import type {
   PolicyVersionDetail,
 } from "@/features/administration/types/policies";
 
+export const dynamic = "force-dynamic";
+
 interface PolicyDetailPageProps {
   params: Promise<{
     id: string;

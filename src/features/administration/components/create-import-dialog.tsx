@@ -93,6 +93,15 @@ const TEMPLATES: Record<string, { csv: string; json: string }> = {
   { "sku": "HOODIE-VEDAM-01", "proposed_quantity": 120, "proposed_unit_cost": 35.00, "notes": "Milestone hoodie" }
 ]`,
   },
+  budget: {
+    csv: `line_key,category,description,currency,proposed_amount,planned_quantity,notes
+"SPK-DAY01","speakers","Opening keynote speaker travel and honorarium estimate","INR","25000.00",1,"Synthetic planning estimate only"
+"MERCH-TEE","merchandise","Cohort t-shirt planning batch (not received stock)","INR","45000.50",100,"Matches F20 inventory plan draft"`,
+    json: `[
+  { "line_key": "SPK-DAY01", "category": "speakers", "description": "Opening keynote speaker estimate", "currency": "INR", "proposed_amount": "25000.00", "planned_quantity": 1, "notes": "Planning estimate only" },
+  { "line_key": "MERCH-TEE", "category": "merchandise", "description": "Cohort t-shirt planning batch", "currency": "INR", "proposed_amount": "45000.50", "planned_quantity": 100, "notes": "Matches F20 inventory plan draft" }
+]`,
+  },
 };
 
 export function CreateImportDialog({
@@ -107,8 +116,9 @@ export function CreateImportDialog({
   const [error, setError] = useState<string | null>(null);
 
   const [cohortId, setCohortId] = useState(cohorts[0]?.id ?? "");
-  const [importType, setImportType] =
-    useState<CreateImportJobInput["importType"]>("cohort_days");
+  const [importType, setImportType] = useState<
+    CreateImportJobInput["importType"]
+  >(canImportRoster ? "admissions_roster" : "cohort_days");
   const [sourceReference, setSourceReference] = useState("");
   const [format, setFormat] = useState<"csv" | "json">("csv");
   const [rawContent, setRawContent] = useState("");
@@ -159,6 +169,7 @@ export function CreateImportDialog({
         rawRows: rows,
         existingKeys: new Set(), // Client-side quick preview
         contentChecksum: "", // Authoritative checksum is computed on the server.
+        cohortCode: cohorts.find((c) => c.id === cohortId)?.code,
       });
 
       setPreviewResult(res);
@@ -351,6 +362,9 @@ export function CreateImportDialog({
                     <option value="inventory_plan">
                       Gift & Merchandise Proposals (inventory_plan)
                     </option>
+                    <option value="budget">
+                      Budget Proposals (Draft Only)
+                    </option>
                   </select>
                 </div>
               </div>
@@ -461,9 +475,10 @@ export function CreateImportDialog({
                     setPreviewResult(null);
                   }}
                   placeholder={
-                    format === "csv"
+                    TEMPLATES[importType]?.[format] ??
+                    (format === "csv"
                       ? "day_number,title,planned_minutes,notes\n1,Orientation,120,Welcome"
-                      : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]'
+                      : '[{ "day_number": 1, "title": "Orientation", "planned_minutes": 120 }]')
                   }
                   className="block w-full rounded-lg border border-border p-3 font-mono text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 />

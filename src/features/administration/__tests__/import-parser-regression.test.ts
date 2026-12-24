@@ -31,27 +31,7 @@ describe("Programme import validation regressions", () => {
     for (const value of ["[null]", "[1]", "[[]]", '["text"]', "{}"])
       assert.throws(() => parseJSON(value));
   });
-  it("blocks unsupported types and unknown fields", () => {
-    for (const importType of ["budget"] as const) {
-      assert.equal(
-        createImportJobSchema.safeParse({
-          cohortId: "34100000-0000-0000-0000-000000000001",
-          importType,
-          sourceReference: "test",
-          rawContent: "[]",
-        }).success,
-        false,
-      );
-      assert.equal(
-        validateAndPreviewImport({
-          importType,
-          rawRows: [{ code: "X" }],
-          existingKeys: new Set(),
-          contentChecksum: "x",
-        }).success,
-        false,
-      );
-    }
+  it("blocks unknown fields on supported import types and validates budget drafts", () => {
     assert.equal(
       validateAndPreviewImport({
         importType: "cohort_days",
@@ -60,6 +40,105 @@ describe("Programme import validation regressions", () => {
         contentChecksum: "x",
       }).success,
       false,
+    );
+
+    const validBudget = validateAndPreviewImport({
+      importType: "budget",
+      cohortCode: "c01",
+      rawRows: parseCSV(
+        'line_key,category,description,currency,proposed_amount,planned_quantity,notes\nspk-01,speakers,"Keynote estimate",inr,25000.00,1,"Planning only"\nmerch-01,merchandise,"T-shirt draft",INR,45000.50,100,"Draft"',
+      ),
+      existingKeys: new Set(["C01:SPK-01"]),
+      contentChecksum: "x",
+    });
+    assert.equal(validBudget.success, true);
+    assert.equal(validBudget.rows[0].sourceKey, "C01:SPK-01");
+    assert.equal(validBudget.rows[0].action, "update");
+    assert.equal(validBudget.rows[1].sourceKey, "C01:MERCH-01");
+    assert.equal(validBudget.rows[1].action, "create");
+
+    // Reject duplicate line_key case-insensitively
+    const dupBudget = validateAndPreviewImport({
+      importType: "budget",
+      cohortCode: "C01",
+      rawRows: parseCSV(
+        "line_key,category,description,currency,proposed_amount\nspk-01,speakers,One,INR,100.00\nSPK-01,speakers,Two,INR,200.00",
+      ),
+      existingKeys: new Set(),
+      contentChecksum: "x",
+    });
+    assert.equal(dupBudget.success, false);
+    assert.equal(dupBudget.preview.conflicts, 1);
+
+    // Reject approval/spend/VC fields, floats, negatives, >2 decimals, bad currency
+    for (const badRow of [
+      {
+        line_key: "B01",
+        category: "speakers",
+        description: "Test",
+        currency: "INR",
+        proposed_amount: "100.00",
+        approved_amount: "100.00",
+      },
+      {
+        line_key: "B01",
+        category: "speakers",
+        description: "Test",
+        currency: "INR",
+        proposed_amount: "100.00",
+        status: "approved",
+      },
+      {
+        line_key: "B01",
+        category: "speakers",
+        description: "Test",
+        currency: "INR",
+        proposed_amount: 100,
+      },
+      {
+        line_key: "B01",
+        category: "speakers",
+        description: "Test",
+        currency: "INR",
+        proposed_amount: "-1.00",
+      },
+      {
+        line_key: "B01",
+        category: "speakers",
+        description: "Test",
+        currency: "IN",
+        proposed_amount: "100.00",
+      },
+      {
+        line_key: "B01",
+        category: "travel",
+        description: "Test",
+        currency: "INR",
+        proposed_amount: "100.00",
+      },
+    ]) {
+      assert.equal(
+        validateAndPreviewImport({
+          importType: "budget",
+          cohortCode: "C01",
+          rawRows: [badRow],
+          existingKeys: new Set(),
+          contentChecksum: "x",
+        }).success,
+        false,
+        JSON.stringify(badRow),
+      );
+    }
+
+    assert.equal(
+      createImportJobSchema.safeParse({
+        cohortId: "34100000-0000-4000-8000-000000000001",
+        importType: "budget",
+        sourceReference: "budget_plan.csv",
+        rawContent:
+          "line_key,category,description,currency,proposed_amount\nB01,events,Demo,INR,100.00",
+      }).success,
+      true,
     );
   });
   it("validates missions imports and rejects unknown fields or invalid bounds", () => {
