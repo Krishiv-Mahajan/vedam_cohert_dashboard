@@ -624,7 +624,12 @@ export function deriveW05Permissions(
   const curatableRepoSet = new Set<string>();
 
   for (const grant of activeRoles) {
-    if (grant.role === "technical_lead" || grant.role === "verification_lead") {
+    if (
+      grant.role === "platform_admin" ||
+      grant.role === "governance" ||
+      grant.role === "technical_lead" ||
+      grant.role === "verification_lead"
+    ) {
       if (grant.scope_type === "global") {
         canClassifyGlobal = true;
       } else if (grant.scope_type === "repository" && grant.scope_id) {
@@ -632,7 +637,12 @@ export function deriveW05Permissions(
       }
     }
 
-    if (grant.role === "track_lead" || grant.role === "technical_lead") {
+    if (
+      grant.role === "platform_admin" ||
+      grant.role === "governance" ||
+      grant.role === "track_lead" ||
+      grant.role === "technical_lead"
+    ) {
       if (grant.scope_type === "global") {
         canCurateGlobal = true;
       } else if (grant.scope_type === "track" && grant.scope_id) {
