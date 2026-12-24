@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { ErrorState } from "@/components/shared";
 import { getVerificationQueue } from "@/features/contributions/queries/get-verification-queue";
 import {
   QUEUE_BUCKET_LABELS,
@@ -57,14 +57,7 @@ export default async function VerificationQueuePage() {
   );
 
   if (!isVerifier) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Verification staff only"
-          message="This queue lists contribution claims for verification staff. Your account does not hold that grant, so there is nothing here to review."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const queue = await getVerificationQueue();
