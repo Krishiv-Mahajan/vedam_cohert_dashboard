@@ -32,7 +32,7 @@ describe("Programme import validation regressions", () => {
       assert.throws(() => parseJSON(value));
   });
   it("blocks unsupported types and unknown fields", () => {
-    for (const importType of ["missions", "speakers", "budget"] as const) {
+    for (const importType of ["budget"] as const) {
       assert.equal(
         createImportJobSchema.safeParse({
           cohortId: "34100000-0000-0000-0000-000000000001",
@@ -56,6 +56,67 @@ describe("Programme import validation regressions", () => {
       validateAndPreviewImport({
         importType: "cohort_days",
         rawRows: [{ day_number: 1, title: "Day one", role: "governance" }],
+        existingKeys: new Set(),
+        contentChecksum: "x",
+      }).success,
+      false,
+    );
+  });
+  it("validates missions imports and rejects unknown fields or invalid bounds", () => {
+    const valid = validateAndPreviewImport({
+      importType: "missions",
+      rawRows: parseCSV(
+        "code,day_number,kind,title,difficulty,estimated_minutes\nM01,1,required,First Mission,foundation,45",
+      ),
+      existingKeys: new Set(["M01"]),
+      contentChecksum: "x",
+    });
+    assert.equal(valid.success, true);
+    assert.equal(valid.rows[0].sourceKey, "M01");
+    assert.equal(valid.rows[0].action, "update");
+    assert.equal(valid.rows[0].payload.estimated_minutes, 45);
+
+    assert.equal(
+      validateAndPreviewImport({
+        importType: "missions",
+        rawRows: [
+          {
+            code: "M02",
+            day_number: 1,
+            title: "Bad Mission",
+            role: "governance",
+          },
+        ],
+        existingKeys: new Set(),
+        contentChecksum: "x",
+      }).success,
+      false,
+    );
+  });
+  it("validates speakers imports as proposed entries and deduplicates case-insensitively", () => {
+    const dup = validateAndPreviewImport({
+      importType: "speakers",
+      rawRows: parseCSV(
+        "session_code,display_name,kind,is_backup\nS01,Ada Lovelace,external,false\nS01,ada lovelace,external,true",
+      ),
+      existingKeys: new Set(),
+      contentChecksum: "x",
+    });
+    assert.equal(dup.success, false);
+    assert.equal(dup.rows[0].sourceKey, "S01:ada lovelace");
+    assert.equal(dup.preview.conflicts, 1);
+
+    assert.equal(
+      validateAndPreviewImport({
+        importType: "speakers",
+        rawRows: [
+          {
+            session_code: "S01",
+            display_name: "Grace Hopper",
+            kind: "internal",
+            status: "confirmed",
+          },
+        ],
         existingKeys: new Set(),
         contentChecksum: "x",
       }).success,

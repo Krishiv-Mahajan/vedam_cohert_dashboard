@@ -16,7 +16,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"36000000-0000-0000-0000-000000000003","role":"authenticated"}';
 select throws_ok($$select public.stage_programme_import('36100000-0000-0000-0000-000000000001','cohort_days','test',repeat('a',64),'[]','{}')$$,'42501',null,'ordinary user cannot stage');
 set local request.jwt.claims = '{"sub":"36000000-0000-0000-0000-000000000001","role":"authenticated"}';
-select throws_ok($$select public.stage_programme_import('36100000-0000-0000-0000-000000000001','missions','test',repeat('a',64),'[]','{}')$$,'55000',null,'unsupported planning contract fails closed');
+select throws_ok($$select public.stage_programme_import('36100000-0000-0000-0000-000000000001','budget','test',repeat('a',64),'[]','{}')$$,'55000',null,'unsupported planning contract fails closed');
 select throws_ok($$select public.stage_programme_import('36100000-0000-0000-0000-000000000001','cohort_days','test',repeat('a',64),'[]','{}')$$,'22023',null,'empty import rejected');
 select throws_ok($$select public.stage_programme_import('36100000-0000-0000-0000-000000000001','cohort_days','test',repeat('a',64),'[{"source_key":"1","action":"create","payload":{"day_number":1,"title":"First"}},{"source_key":"1","action":"create","payload":{"day_number":1,"title":"Duplicate"}}]','{}')$$,'22023',null,'duplicate source fails atomically after first staged row');
 select is((select count(*) from public.import_jobs where cohort_id='36100000-0000-0000-0000-000000000001'),0::bigint,'failed staging leaves no partial parent job');

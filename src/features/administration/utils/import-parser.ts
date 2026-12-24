@@ -3,6 +3,8 @@ import {
   rosterRowSchema,
   phasesRowSchema,
   sessionsRowSchema,
+  missionsRowSchema,
+  speakersRowSchema,
   inventoryPlanRowSchema,
   type ImportRowAction,
   type ImportType,
@@ -173,6 +175,14 @@ export function validateAndPreviewImport(params: {
       } else if (importType === "sessions") {
         const parsed = sessionsRowSchema.parse(raw);
         sourceKey = parsed.code;
+        validatedPayload = parsed as unknown as Record<string, unknown>;
+      } else if (importType === "missions") {
+        const parsed = missionsRowSchema.parse(raw);
+        sourceKey = parsed.code;
+        validatedPayload = parsed as unknown as Record<string, unknown>;
+      } else if (importType === "speakers") {
+        const parsed = speakersRowSchema.parse(raw);
+        sourceKey = `${parsed.session_code}:${parsed.display_name.toLowerCase()}`;
         validatedPayload = parsed as unknown as Record<string, unknown>;
       } else if (importType === "inventory_plan") {
         const parsed = inventoryPlanRowSchema.parse(raw);
