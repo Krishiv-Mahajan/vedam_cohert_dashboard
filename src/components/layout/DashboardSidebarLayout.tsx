@@ -13,17 +13,40 @@ import {
   LayoutDashboard,
   Target,
   Calendar,
+  CalendarClock,
   Compass,
   Gift,
   GraduationCap,
-  Settings,
+  UserCog,
   BookOpen,
-  Briefcase,
+  ClipboardCheck,
+  ClipboardList,
   Users,
   Sliders,
-  FileCheck,
   Building,
   Map,
+  FolderGit2,
+  Rocket,
+  Bug,
+  GitPullRequest,
+  GitMerge,
+  GitFork,
+  GitBranch,
+  LifeBuoy,
+  Bell,
+  Megaphone,
+  AlertTriangle,
+  Headset,
+  BarChart3,
+  KeyRound,
+  MessageSquare,
+  Globe,
+  Scale,
+  Upload,
+  History,
+  ServerCog,
+  Award,
+  CheckCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
@@ -41,7 +64,7 @@ interface DashboardSidebarProps {
   children: React.ReactNode;
 }
 
-// Icon mapper matching the reference student portal
+// Icon mapper matching each sidebar heading
 function getNavIcon(href: string) {
   if (href === "/welcome" || href === "/app")
     return <LayoutDashboard className="size-5 shrink-0" />;
@@ -53,26 +76,66 @@ function getNavIcon(href: string) {
     return <Calendar className="size-5 shrink-0" />;
   if (href.startsWith("/onboarding"))
     return <Compass className="size-5 shrink-0" />;
+  if (href.startsWith("/app/pod")) return <Users className="size-5 shrink-0" />;
+  if (href.startsWith("/app/projects"))
+    return <FolderGit2 className="size-5 shrink-0" />;
+  if (href.startsWith("/app/assessments"))
+    return <ClipboardCheck className="size-5 shrink-0" />;
+  if (href.startsWith("/app/issues"))
+    return <Bug className="size-5 shrink-0" />;
+  if (href.startsWith("/app/contributions"))
+    return <GitPullRequest className="size-5 shrink-0" />;
   if (href.startsWith("/rewards")) return <Gift className="size-5 shrink-0" />;
   if (href.startsWith("/alumni"))
     return <GraduationCap className="size-5 shrink-0" />;
+  if (href.startsWith("/support"))
+    return <LifeBuoy className="size-5 shrink-0" />;
+  if (href.startsWith("/notifications"))
+    return <Bell className="size-5 shrink-0" />;
   if (href.startsWith("/settings/profile"))
-    return <Settings className="size-5 shrink-0" />;
-  if (href.startsWith("/work/curriculum"))
-    return <BookOpen className="size-5 shrink-0" />;
-  if (href.startsWith("/work/reviews"))
-    return <Briefcase className="size-5 shrink-0" />;
-  if (
-    href.startsWith("/work/contributions") ||
-    href.startsWith("/work/repositories")
-  )
-    return <FileCheck className="size-5 shrink-0" />;
+    return <UserCog className="size-5 shrink-0" />;
+  if (href.startsWith("/work/projects"))
+    return <Rocket className="size-5 shrink-0" />;
+  if (href.startsWith("/work/assessments/review"))
+    return <ClipboardList className="size-5 shrink-0" />;
+  if (href.startsWith("/work/assessments"))
+    return <Award className="size-5 shrink-0" />;
+  if (href.startsWith("/admin/notifications"))
+    return <Megaphone className="size-5 shrink-0" />;
   if (href.startsWith("/approvals"))
-    return <FileCheck className="size-5 shrink-0" />;
+    return <CheckCircle2 className="size-5 shrink-0" />;
   if (href.startsWith("/settings/cohorts"))
     return <Building className="size-5 shrink-0" />;
+  if (href.startsWith("/work/placements"))
+    return <GitBranch className="size-5 shrink-0" />;
+  if (href.startsWith("/work/pod-blockers"))
+    return <AlertTriangle className="size-5 shrink-0" />;
+  if (href.startsWith("/work/support"))
+    return <Headset className="size-5 shrink-0" />;
+  if (href.startsWith("/reporting"))
+    return <BarChart3 className="size-5 shrink-0" />;
   if (href.startsWith("/settings/roles"))
-    return <Users className="size-5 shrink-0" />;
+    return <KeyRound className="size-5 shrink-0" />;
+  if (href.startsWith("/work/reviews"))
+    return <MessageSquare className="size-5 shrink-0" />;
+  if (href.startsWith("/work/contributions"))
+    return <GitMerge className="size-5 shrink-0" />;
+  if (href.startsWith("/work/repositories"))
+    return <GitFork className="size-5 shrink-0" />;
+  if (href.startsWith("/work/curriculum"))
+    return <BookOpen className="size-5 shrink-0" />;
+  if (href.startsWith("/work/sessions"))
+    return <CalendarClock className="size-5 shrink-0" />;
+  if (href.startsWith("/admin/content"))
+    return <Globe className="size-5 shrink-0" />;
+  if (href.startsWith("/settings/policies"))
+    return <Scale className="size-5 shrink-0" />;
+  if (href.startsWith("/settings/imports"))
+    return <Upload className="size-5 shrink-0" />;
+  if (href.startsWith("/settings/audit"))
+    return <History className="size-5 shrink-0" />;
+  if (href.startsWith("/settings/system"))
+    return <ServerCog className="size-5 shrink-0" />;
   return <Sliders className="size-5 shrink-0" />;
 }
 
