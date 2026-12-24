@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -363,6 +364,15 @@ export function RepositoryGovernanceWorkspace({
           </button>
         </div>
 
+        {activeTab === "repositories" && (
+          <Button asChild type="button" size="sm" variant="outline">
+            <Link href="/settings/imports/github">
+              <GitBranch className="mr-1.5 size-3.5" />
+              Import GitHub Repositories
+            </Link>
+          </Button>
+        )}
+
         {activeTab === "issues" &&
           canCurateAny &&
           curatableRepositories.length > 0 && (
@@ -386,11 +396,20 @@ export function RepositoryGovernanceWorkspace({
           className="space-y-4"
         >
           {initialData.repositories.length === 0 ? (
-            <EmptyState
-              icon={GitBranch}
-              title="No registered repositories yet"
-              description="W05 governs eligibility and curated issues for already-registered repositories. Repositories appear here once ingested through the approved GitHub integration workflow (F33 / D08)."
-            />
+            <div className="space-y-4">
+              <EmptyState
+                icon={GitBranch}
+                title="No registered repositories yet"
+                description="W05 governs eligibility and curated issues for already-registered repositories. Repositories appear here once ingested through the approved GitHub integration workflow (F33 / D08)."
+              />
+              <div className="flex justify-center">
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/settings/imports/github">
+                    Go to GitHub Repository Imports
+                  </Link>
+                </Button>
+              </div>
+            </div>
           ) : (
             initialData.repositories.map((repo) => {
               const isExpanded = expandedRepoId === repo.id;
