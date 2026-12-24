@@ -7,7 +7,10 @@ import {
   canAccessImportsAdmin,
   canManageBudgetImports,
 } from "../utils/admin-authorization";
-import type { ImportActionResult } from "../types/imports";
+import {
+  isSupportedExecutableImportType,
+  type ImportActionResult,
+} from "../types/imports";
 
 export async function executeImportJob(
   jobId: string,
@@ -55,6 +58,14 @@ export async function executeImportJob(
       };
     }
 
+    if (!isSupportedExecutableImportType(job.import_type)) {
+      return {
+        success: false,
+        error:
+          "This import type is not supported by the current import executor.",
+      };
+    }
+
     if (job.status !== "approved" && job.status !== "partially_failed") {
       return {
         success: false,
@@ -69,9 +80,17 @@ export async function executeImportJob(
 
     if (rpcError) {
       console.error("[EXECUTE_IMPORT_JOB_ERROR]", rpcError);
+      const rawMessage = rpcError.message || "";
+      if (rawMessage.includes("Unsupported import type")) {
+        return {
+          success: false,
+          error:
+            "This import type is not supported by the current import executor.",
+        };
+      }
       return {
         success: false,
-        error: rpcError.message || "Failed to execute import job",
+        error: rawMessage || "Failed to execute import job",
       };
     }
 
