@@ -7,7 +7,7 @@ import { getStudentSupportCases } from "@/features/mentorship/queries/get-studen
 import { StudentSupportPortal } from "@/features/mentorship/components/student-support-portal";
 
 export const metadata: Metadata = {
-  title: "Confidential Support | Vedam Cohort Dashboard",
+  title: "Confidential Support | Vedam School of Technology",
   description:
     "Submit confidential welfare support or deadline accommodation requests and view safe status updates.",
 };

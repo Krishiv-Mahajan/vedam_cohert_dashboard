@@ -12,7 +12,7 @@ import {
 } from "@/features/public-content/components";
 
 export const metadata = {
-  title: "Public Syllabus & Tracks | Vedam Cohort Dashboard",
+  title: "Public Syllabus & Tracks | Vedam School of Technology",
   description:
     "Explore the 4 specialized engineering tracks, phase progression, and curriculum roadmap for the 180-day Vedam Cohort.",
 };

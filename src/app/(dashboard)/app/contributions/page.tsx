@@ -14,7 +14,7 @@ import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-cla
 import { AppealDecisionCard } from "@/features/contributions/components/appeal-decision-card";
 
 export const metadata: Metadata = {
-  title: "My Contributions | Vedam Cohort Dashboard",
+  title: "My Contributions | Vedam School of Technology",
   description:
     "Track your own contribution claims, their verification status, and the pull request behind each one.",
 };

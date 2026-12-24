@@ -11,7 +11,7 @@ import { SessionCard } from "@/features/public-content/components";
 import { EmptyState } from "@/components/shared";
 
 export const metadata = {
-  title: "Public Events & Sessions | Vedam Cohort Dashboard",
+  title: "Public Events & Sessions | Vedam School of Technology",
   description:
     "Published interactive workshops, technical deep dives, and guest speaker sessions open to the public and cohort candidates.",
 };

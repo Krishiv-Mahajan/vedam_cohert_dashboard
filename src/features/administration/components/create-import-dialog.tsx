@@ -121,7 +121,12 @@ export function CreateImportDialog({
     const t = TEMPLATES[importType];
     if (t) {
       setRawContent(format === "json" ? t.json : t.csv);
-      if (!sourceReference) {
+      setPreviewResult(null);
+      if (
+        !sourceReference ||
+        sourceReference.endsWith("_plan_template.csv") ||
+        sourceReference.endsWith("_plan_template.json")
+      ) {
         setSourceReference(`${importType}_plan_template.${format}`);
       }
     }
@@ -299,10 +304,31 @@ export function CreateImportDialog({
                     id={`${fieldId}-type`}
                     value={importType}
                     onChange={(e) => {
-                      setImportType(
-                        e.target.value as CreateImportJobInput["importType"],
-                      );
+                      const nextType = e.target
+                        .value as CreateImportJobInput["importType"];
+                      const prevTemplate = TEMPLATES[importType];
+                      const nextTemplate = TEMPLATES[nextType];
+                      const isUsingTemplate =
+                        prevTemplate &&
+                        (rawContent === prevTemplate.csv ||
+                          rawContent === prevTemplate.json);
+                      setImportType(nextType);
                       setPreviewResult(null);
+                      if (isUsingTemplate && nextTemplate) {
+                        setRawContent(
+                          format === "json"
+                            ? nextTemplate.json
+                            : nextTemplate.csv,
+                        );
+                        if (
+                          sourceReference.endsWith("_plan_template.csv") ||
+                          sourceReference.endsWith("_plan_template.json")
+                        ) {
+                          setSourceReference(
+                            `${nextType}_plan_template.${format}`,
+                          );
+                        }
+                      }
                     }}
                     className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   >

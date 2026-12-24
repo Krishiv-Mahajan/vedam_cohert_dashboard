@@ -14,7 +14,7 @@ import { deriveW05Permissions } from "@/features/contributions/types/issues";
 import { getCuratedIssues } from "@/features/contributions/queries/get-curated-issues";
 
 export const metadata: Metadata = {
-  title: "Issue Bank | Vedam Cohort Dashboard",
+  title: "Issue Bank | Vedam School of Technology",
   description:
     "Discover scoped open-source contribution opportunities, verify repository eligibility dates, and coordinate local issue claims.",
 };
