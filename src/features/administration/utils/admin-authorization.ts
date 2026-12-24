@@ -78,6 +78,26 @@ export function canAccessImportsAdmin(
 }
 
 /**
+ * Validates whether user is authorized to stage, approve, or execute F21 budget
+ * planning imports for a cohort. Strictly requires finance_lead or governance
+ * (global or matching cohort scope).
+ */
+export function canManageBudgetImports(
+  auth: UserAuthorizationResult,
+  cohortId?: string | null,
+): boolean {
+  if (auth.error || !auth.isAuthorized || !auth.isStaff || !cohortId) {
+    return false;
+  }
+  return (auth.activeRoles || []).some(
+    (grant) =>
+      (grant.role === "governance" || grant.role === "finance_lead") &&
+      (grant.scope_type === "global" ||
+        (grant.scope_type === "cohort" && grant.scope_id === cohortId)),
+  );
+}
+
+/**
  * Validates whether user is authorized to access Audit Trail (/settings/audit).
  * Strictly requires platform_admin or governance with global scope.
  */
