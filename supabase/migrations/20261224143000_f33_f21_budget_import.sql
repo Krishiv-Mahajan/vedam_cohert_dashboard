@@ -20,24 +20,56 @@ as $$
 declare
   v_job public.import_jobs;
   v_actor uuid;
+  v_conflict_count integer;
+  v_row_count integer;
 begin
   select * into v_job from public.import_jobs where id = p_job_id for update;
 
-  if v_job.id is null or v_job.status <> 'validated' then
-    raise exception 'Import job % must be validated before approval', p_job_id;
+  if v_job.id is null then
+    raise exception 'Import job % not found', p_job_id;
   end if;
 
-  if v_job.import_type = 'budget' then
+  if v_job.status <> 'validated' then
+    raise exception 'Import job % must be validated before approval (current status: %)', p_job_id, v_job.status;
+  end if;
+
+  if v_job.import_type = 'admissions_roster' then
+    v_actor := private.require_role(array['governance']::public.app_role[]);
+  elsif v_job.import_type = 'budget' then
     v_actor := private.require_role(array['governance', 'finance_lead']::public.app_role[], v_job.cohort_id);
   else
-    v_actor := private.require_role(array['governance', 'curriculum_lead']::public.app_role[], v_job.cohort_id);
+    v_actor := private.require_role(
+      array['governance', 'curriculum_lead', 'rewards_custodian', 'finance_lead']::public.app_role[],
+      v_job.cohort_id
+    );
   end if;
 
   if v_actor = v_job.requested_by then
     raise exception 'Separation of duties: the requester cannot approve their own import' using errcode = '42501';
   end if;
 
-  update public.import_jobs set status = 'approved', approved_by = v_actor, approved_at = now() where id = p_job_id;
+  -- Ensure rows exist
+  select count(*) into v_row_count from public.import_job_rows where job_id = p_job_id;
+  if v_row_count = 0 then
+    raise exception 'Cannot approve an import job with no staged rows';
+  end if;
+
+  -- Block approval if any unresolved conflicts exist
+  select count(*) into v_conflict_count
+  from public.import_job_rows
+  where job_id = p_job_id and action = 'conflict';
+
+  if v_conflict_count > 0 then
+    raise exception 'Cannot approve import job with % unresolved conflict(s)', v_conflict_count
+      using errcode = '42501';
+  end if;
+
+  update public.import_jobs
+  set status = 'approved',
+      approved_by = v_actor,
+      approved_at = now(),
+      updated_at = now()
+  where id = p_job_id;
 
   perform private.record_audit('import.approved', 'import_jobs', p_job_id, v_job.cohort_id);
 end;
