@@ -71,7 +71,13 @@ begin
       updated_at = now()
   where id = p_job_id;
 
-  perform private.record_audit('import.approved', 'import_jobs', p_job_id, v_job.cohort_id);
+  perform private.record_audit(
+    'import.approved',
+    'import_jobs',
+    p_job_id,
+    v_job.cohort_id,
+    'Approved ' || v_job.import_type::text || ' import (' || coalesce(nullif(btrim(v_job.source_reference), ''), p_job_id::text) || ')'
+  );
 end;
 $$;
 revoke all on function public.approve_import_job(uuid) from public, anon, authenticated, service_role;
