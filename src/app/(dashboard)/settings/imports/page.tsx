@@ -1,6 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { getAdminImportJobs } from "@/features/administration/queries/get-admin-import-jobs";
 import { ImportsInbox } from "@/features/administration/components/imports-inbox";
@@ -53,17 +55,22 @@ export default async function SettingsImportsPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Page Header */}
-      <section className="flex flex-col gap-1">
-        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
-          Settings · Imports
-        </span>
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Roster &amp; Programme Imports
-        </h1>
-        <p className="text-sm text-muted-foreground sm:text-base">
-          Structured curriculum, roster, and programme imports with dry-run
-          diffs and two-person approval.
-        </p>
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Settings · Imports
+          </span>
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Roster &amp; Programme Imports
+          </h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
+            Structured curriculum, roster, and programme imports with dry-run
+            diffs and two-person approval.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link href="/settings/imports/github">GitHub Repository Imports</Link>
+        </Button>
       </section>
 
       {/* Read-Only Notice if not governance / curriculum_lead */}
