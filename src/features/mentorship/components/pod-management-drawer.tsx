@@ -79,31 +79,41 @@ export function PodManagementDrawer({
     e.preventDefault();
     setError(null);
     setSuccessMessage(null);
-    if (!newPodName.trim()) {
+    const trimmedName = newPodName.trim();
+    if (!trimmedName) {
       setError("Pod name is required.");
+      return;
+    }
+    if (trimmedName.length > 120) {
+      setError("Pod name must be between 1 and 120 characters.");
       return;
     }
 
     setLoading(true);
-    const res = await createPod({
-      cohortId,
-      cohortTrackId: newPodTrackId,
-      name: newPodName.trim(),
-      charter: newPodCharter.trim() || null,
-      capacity: newPodCapacity || null,
-    });
+    try {
+      const res = await createPod({
+        cohortId,
+        cohortTrackId: newPodTrackId,
+        name: trimmedName,
+        charter: newPodCharter.trim() || null,
+        capacity: newPodCapacity || null,
+      });
 
-    setLoading(false);
-    if (!res.success) {
-      setError(res.error || "Failed to create pod.");
-      return;
+      if (!res.success) {
+        setError(res.fieldErrors?.name || res.error || "Failed to create pod.");
+        return;
+      }
+
+      setNewPodName("");
+      setNewPodCharter("");
+      setShowCreatePod(false);
+      setSuccessMessage("Pod created successfully.");
+      onSuccess();
+    } catch {
+      setError("Failed to create pod. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    setNewPodName("");
-    setNewPodCharter("");
-    setShowCreatePod(false);
-    setSuccessMessage("Pod created successfully.");
-    onSuccess();
   };
 
   const handleAssignStudent = async (e: React.FormEvent) => {
@@ -186,14 +196,18 @@ export function PodManagementDrawer({
         </div>
         <button
           type="button"
-          onClick={() => setShowCreatePod(true)}
+          onClick={() => {
+            setError(null);
+            setSuccessMessage(null);
+            setShowCreatePod(true);
+          }}
           className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-slate-800"
         >
           + Create Pod
         </button>
       </div>
 
-      {error && (
+      {error && !showCreatePod && (
         <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
           {error}
         </div>
@@ -407,16 +421,31 @@ export function PodManagementDrawer({
               Form a collaborative student pod within a specific cohort track.
             </p>
 
+            {error && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+              >
+                {error}
+              </div>
+            )}
+
             <form onSubmit={handleCreatePod} className="mt-4 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Pod Name <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Pod Name <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[11px] text-slate-400">
+                    {newPodName.length}/120
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={newPodName}
                   onChange={(e) => setNewPodName(e.target.value)}
                   placeholder="e.g. Atlas Pod, Cygnus Alpha"
+                  maxLength={120}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-hidden"
                   required
                 />
@@ -469,7 +498,10 @@ export function PodManagementDrawer({
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreatePod(false)}
+                  onClick={() => {
+                    setError(null);
+                    setShowCreatePod(false);
+                  }}
                   className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700"
                 >
                   Cancel
