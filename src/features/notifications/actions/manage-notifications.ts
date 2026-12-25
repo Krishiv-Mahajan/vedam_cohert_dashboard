@@ -6,6 +6,7 @@ import { getUserAuthorization } from "@/features/identity";
 import { canDispatchNotifications } from "@/features/administration/utils/admin-authorization";
 import { getNotificationsInbox } from "../queries/get-notifications-inbox";
 import { normalizeSafeInternalPath } from "../utils/safe-path";
+import { sendOptionalEmailUpdatesForNotification } from "./send-optional-email-updates";
 import type {
   DispatchAudienceType,
   NotificationCategory,
@@ -247,6 +248,28 @@ export async function dispatchNotification(
     typeof data.recipient_count === "number"
       ? data.recipient_count
       : 0;
+
+  const notificationId =
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data) &&
+    "notification_id" in data &&
+    typeof data.notification_id === "string"
+      ? data.notification_id
+      : null;
+
+  if (notificationId) {
+    // Non-blocking optional email delivery (respects D09 policy gate & user opt-in)
+    await sendOptionalEmailUpdatesForNotification({
+      notificationId,
+      category: input.category,
+      title,
+      body,
+      deepLink: normalizedDeepLink,
+    }).catch((err) => {
+      console.error("[OPTIONAL_EMAIL_DISPATCH_ERROR]", err);
+    });
+  }
 
   revalidatePath("/admin/notifications");
   revalidatePath("/notifications");

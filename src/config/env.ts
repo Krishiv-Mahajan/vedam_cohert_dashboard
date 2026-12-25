@@ -21,3 +21,28 @@ export function getSupabaseEnv() {
     ),
   };
 }
+
+export interface BrevoEnv {
+  apiKey: string;
+  senderEmail: string;
+  senderName: string;
+}
+
+/**
+ * Returns Brevo transactional email configuration when configured, or null.
+ * Server-only: BREVO_API_KEY must never be prefixed with NEXT_PUBLIC_.
+ */
+export function getOptionalBrevoEnv(): BrevoEnv | null {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim();
+  if (!apiKey || !senderEmail) {
+    return null;
+  }
+
+  return {
+    apiKey,
+    senderEmail,
+    senderName:
+      process.env.BREVO_SENDER_NAME?.trim() || "Vedam Cohort Dashboard",
+  };
+}
