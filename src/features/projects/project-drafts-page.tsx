@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Plus, FolderGit2, ArrowUpRight } from "lucide-react";
 import { z } from "zod";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import { ProjectDraftForm } from "./project-draft-form";
 import { ProjectEvidence } from "./project-evidence";
 import { ProjectLifecycleForm } from "./project-lifecycle-form";
@@ -17,6 +20,64 @@ const statusLabels = {
   revoked: "Verification revoked",
   archived: "Archived",
 };
+const statusBadgeClasses: Record<keyof typeof statusLabels, string> = {
+  incubating: "bg-[#f5ebff] text-[#530e99] border-[#d9c7f0]",
+  listed: "bg-secondary text-secondary-foreground border-border",
+  verification_requested: "bg-[#fef3c7] text-[#92400e] border-[#fde68a]",
+  verified: "bg-[#e3f6e8] text-[#166534] border-[#bbf7d0]",
+  revoked: "bg-[#fdece8] text-[#991b1b] border-[#fecaca]",
+  archived: "bg-muted text-muted-foreground border-border",
+};
+
+function ProjectSidebarList({
+  items,
+  activeId,
+}: {
+  items: Array<{ id: string; name: string; status: keyof typeof statusLabels }>;
+  activeId?: string;
+}) {
+  return (
+    <ul className="mt-4 space-y-2.5">
+      {items.map((item) => {
+        const isActive = activeId === item.id;
+        return (
+          <li key={item.id}>
+            <Link
+              className={cn(
+                "group flex flex-col gap-2 rounded-xl border p-3.5 transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                isActive
+                  ? "border-primary/40 bg-[#f5ebff]/60 ring-1 ring-primary/20"
+                  : "border-border/80 bg-background/40 hover:border-[#d9c7f0] hover:bg-muted/40",
+              )}
+              href={`/app/projects?draft=${item.id}`}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-sm leading-snug font-semibold text-foreground group-hover:text-primary">
+                  {item.name}
+                </span>
+                <ArrowUpRight
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                  aria-hidden="true"
+                />
+              </div>
+              <div>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                    statusBadgeClasses[item.status],
+                  )}
+                >
+                  {statusLabels[item.status]}
+                </span>
+              </div>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export async function ProjectDraftsPage({
   searchParams,
@@ -128,71 +189,62 @@ export async function ProjectDraftsPage({
         <aside className="space-y-4">
           {!!cohorts.length && (
             <section
-              className="rounded-lg border border-border p-5"
+              className="rounded-2xl border border-border bg-card p-5 shadow-card"
               aria-labelledby="your-projects"
             >
-              <h2 id="your-projects" className="font-semibold">
-                Your projects
-              </h2>
-              <Link
-                className="mt-3 inline-block text-primary underline"
-                href="/app/projects"
-              >
-                New project draft
-              </Link>
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="your-projects"
+                  className="font-heading text-base font-semibold text-foreground"
+                >
+                  Your projects
+                </h2>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <Link href="/app/projects">
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    New project draft
+                  </Link>
+                </Button>
+              </div>
               {projects.length ? (
-                <ul className="mt-4 space-y-2">
-                  {projects.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        className="text-primary underline"
-                        href={`/app/projects?draft=${item.id}`}
-                        aria-current={
-                          project?.id === item.id ? "page" : undefined
-                        }
-                      >
-                        {item.name}
-                      </Link>
-                      <p className="text-sm text-muted-foreground">
-                        {statusLabels[item.status]}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+                <ProjectSidebarList items={projects} activeId={project?.id} />
               ) : (
-                <p className="mt-4 text-sm text-muted-foreground">
-                  You have no project drafts yet.
-                </p>
+                <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/30 p-4 text-center">
+                  <FolderGit2
+                    className="mx-auto mb-1.5 size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    You have no project drafts yet.
+                  </p>
+                </div>
               )}
             </section>
           )}
           <section
-            className="rounded-lg border border-border p-5"
+            className="rounded-2xl border border-border bg-card p-5 shadow-card"
             aria-labelledby="listed-projects"
           >
-            <h2 id="listed-projects" className="font-semibold">
+            <h2
+              id="listed-projects"
+              className="font-heading text-base font-semibold text-foreground"
+            >
               Recently listed projects
             </h2>
             {community?.error ? (
-              <p role="alert" className="mt-3 text-sm">
+              <p role="alert" className="mt-3 text-sm text-destructive">
                 The project listing could not be loaded.
               </p>
             ) : community?.data?.length ? (
-              <ul className="mt-3 space-y-2">
-                {community.data.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      className="text-primary underline"
-                      href={`/app/projects?draft=${item.id}`}
-                    >
-                      {item.name}
-                    </Link>
-                    <p className="text-sm text-muted-foreground">
-                      {statusLabels[item.status]}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <ProjectSidebarList
+                items={community.data}
+                activeId={project?.id}
+              />
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">
                 No listed projects yet.
@@ -201,7 +253,7 @@ export async function ProjectDraftsPage({
           </section>
         </aside>
         <section
-          className="rounded-lg border border-border p-5"
+          className="rounded-2xl border border-border bg-card p-6 shadow-card"
           aria-labelledby="project-editor"
         >
           <h2 id="project-editor" className="mb-4 font-semibold">
