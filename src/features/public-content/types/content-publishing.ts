@@ -96,3 +96,18 @@ export interface PublicFaqItem {
   category:
     "admissions" | "curriculum" | "contributions" | "hardware" | "appeals";
 }
+
+export interface PublishedContentView {
+  id: string;
+  slug: string;
+  kind: ContentKind;
+  audience: ContentAudience;
+  cohortId: string | null;
+  cohortName: string | null;
+  versionNumber: number;
+  title: string;
+  body: string | null;
+  publishedAt: string | null;
+  firstPublishedAt: string | null;
+  updatedAt: string;
+}

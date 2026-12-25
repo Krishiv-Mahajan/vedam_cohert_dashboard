@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BlurText, CountUp, FadeContent } from "@/components/shared";
 import {
   getProgrammeOverview,
   getPublicSessions,
@@ -67,9 +68,10 @@ export default async function ProgrammeOverviewPage() {
             )}
 
             <h1 className="mt-6 max-w-4xl font-heading text-4xl font-bold tracking-[-0.02em] text-foreground sm:text-5xl lg:text-6xl">
-              180 Days of Rigorous{" "}
-              <span className="text-primary">Software Mastery</span> &amp; Open
-              Source Impact
+              <BlurText
+                text="180 Days of Rigorous Software Mastery & Open Source Impact"
+                highlightWords={["Software", "Mastery"]}
+              />
             </h1>
 
             <p className="mt-5 max-w-2xl text-lg text-muted-foreground sm:text-xl">
@@ -99,7 +101,7 @@ export default async function ProgrammeOverviewPage() {
             <div className="mt-14 grid w-full max-w-4xl grid-cols-2 gap-4 border-t border-border pt-8 sm:grid-cols-4 sm:gap-6">
               <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
                 <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                  {data.plannedDays}
+                  <CountUp to={data.plannedDays} />
                 </span>
                 <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Cohort Days
@@ -107,7 +109,7 @@ export default async function ProgrammeOverviewPage() {
               </div>
               <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
                 <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                  {data.plannedSessions}
+                  <CountUp to={data.plannedSessions} />
                 </span>
                 <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Curated Sessions
@@ -115,7 +117,7 @@ export default async function ProgrammeOverviewPage() {
               </div>
               <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
                 <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                  4
+                  <CountUp to={4} durationMs={500} />
                 </span>
                 <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Specialized Tracks
@@ -123,7 +125,7 @@ export default async function ProgrammeOverviewPage() {
               </div>
               <div className="flex flex-col items-center rounded-2xl border border-border bg-card p-5 shadow-card transition-all duration-120 hover:border-[#d9c7f0]">
                 <span className="font-heading text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                  100%
+                  <CountUp to={100} suffix="%" />
                 </span>
                 <span className="mt-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                   Peer &amp; Mentor Reviewed
@@ -188,10 +190,12 @@ export default async function ProgrammeOverviewPage() {
                       : "Relative Cohort Days"}
                   </span>
                 </div>
-                <PhaseTimeline
-                  phases={data.phases}
-                  hasApprovedCalendar={data.hasApprovedCalendar}
-                />
+                <FadeContent>
+                  <PhaseTimeline
+                    phases={data.phases}
+                    hasApprovedCalendar={data.hasApprovedCalendar}
+                  />
+                </FadeContent>
               </div>
 
               {/* Consented Project & Artifact Showcase Preview */}
@@ -218,7 +222,9 @@ export default async function ProgrammeOverviewPage() {
                     <Link href="/showcase">View All Showcase &rarr;</Link>
                   </Button>
                 </div>
-                <ShowcaseGrid items={showcaseItems} limit={4} />
+                <FadeContent delayMs={80}>
+                  <ShowcaseGrid items={showcaseItems} limit={4} />
+                </FadeContent>
               </div>
 
               {/* Upcoming & Published Sessions Preview */}

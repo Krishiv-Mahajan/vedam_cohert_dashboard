@@ -1,5 +1,6 @@
 import React from "react";
 import { FolderGit2, User } from "lucide-react";
+import { SpotlightCard } from "@/components/shared";
 import type { ConsentedPortfolioItem } from "../types";
 
 interface ShowcaseGridProps {
@@ -37,43 +38,45 @@ export function ShowcaseGrid({ items, limit }: ShowcaseGridProps) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {displayItems.map((item) => (
-        <article
+        <SpotlightCard
           key={item.id}
           className="group flex flex-col justify-between rounded-xl border border-border bg-card p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card-hover"
         >
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
-                {sourceLabelMap[item.sourceType] ?? "Artifact"}
-              </span>
-              <span className="font-mono text-[11px] text-muted-foreground">
-                Consented
-              </span>
+          <article className="relative z-10 flex h-full flex-col justify-between">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="rounded bg-secondary px-2 py-0.5 text-[11px] font-semibold text-secondary-foreground">
+                  {sourceLabelMap[item.sourceType] ?? "Artifact"}
+                </span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Consented
+                </span>
+              </div>
+              <h4 className="font-heading text-base font-semibold text-foreground">
+                {item.publicTitle}
+              </h4>
+              {item.publicSummary && (
+                <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                  {item.publicSummary}
+                </p>
+              )}
             </div>
-            <h4 className="font-heading text-base font-semibold text-foreground">
-              {item.publicTitle}
-            </h4>
-            {item.publicSummary && (
-              <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                {item.publicSummary}
-              </p>
-            )}
-          </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 text-xs">
-            <div className="flex items-center gap-1.5 text-muted-foreground">
-              <User className="size-3.5" aria-hidden="true" />
-              <span className="font-medium text-foreground">
-                {item.authorDisplayName ?? "Anonymous Builder"}
-              </span>
+            <div className="mt-4 flex items-center justify-between border-t border-border/40 pt-3 text-xs">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <User className="size-3.5" aria-hidden="true" />
+                <span className="font-medium text-foreground">
+                  {item.authorDisplayName ?? "Anonymous Builder"}
+                </span>
+              </div>
+              {item.authorHeadline && (
+                <span className="max-w-[140px] truncate text-[11px] text-muted-foreground">
+                  {item.authorHeadline}
+                </span>
+              )}
             </div>
-            {item.authorHeadline && (
-              <span className="max-w-[140px] truncate text-[11px] text-muted-foreground">
-                {item.authorHeadline}
-              </span>
-            )}
-          </div>
-        </article>
+          </article>
+        </SpotlightCard>
       ))}
     </div>
   );
