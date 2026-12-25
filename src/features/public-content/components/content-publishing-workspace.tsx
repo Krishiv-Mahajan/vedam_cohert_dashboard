@@ -14,6 +14,7 @@ import {
   Search,
   AlertTriangle,
   Check,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -593,7 +594,18 @@ export function ContentPublishingWorkspace({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedItem.status === "published" && (
+                      <a
+                        href={`/${selectedItem.slug.replace(/^\/+/, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+                      >
+                        <ExternalLink className="size-3.5" />
+                        Open Live Page
+                      </a>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -997,7 +1009,19 @@ export function ContentPublishingWorkspace({
 
             <div className="space-y-4 rounded-xl border border-border bg-background p-6">
               <div className="flex items-center justify-between border-b border-border/40 pb-2 text-xs text-muted-foreground">
-                <span>/{selectedItem.slug}</span>
+                {selectedItem.status === "published" ? (
+                  <a
+                    href={`/${selectedItem.slug.replace(/^\/+/, "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-primary hover:underline"
+                  >
+                    /{selectedItem.slug}
+                    <ExternalLink className="size-3" />
+                  </a>
+                ) : (
+                  <span className="font-mono">/{selectedItem.slug}</span>
+                )}
                 <span className="capitalize">
                   {selectedItem.kind.replace("_", " ")}
                 </span>
@@ -1016,6 +1040,17 @@ export function ContentPublishingWorkspace({
                 {selectedItem.currentVersion?.status}
               </span>
               <div className="flex items-center gap-2">
+                {selectedItem.status === "published" && (
+                  <a
+                    href={`/${selectedItem.slug.replace(/^\/+/, "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+                  >
+                    <ExternalLink className="size-3.5" />
+                    Open Live Page
+                  </a>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
