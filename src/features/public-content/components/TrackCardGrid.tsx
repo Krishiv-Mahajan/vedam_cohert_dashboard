@@ -9,6 +9,7 @@ import {
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SpotlightCard } from "@/components/shared";
 import type { PublicTrackSummary } from "../types";
 
 interface TrackCardGridProps {
@@ -97,7 +98,7 @@ export function TrackCardGrid({
         const config = trackConfigMap[track.code] || defaultConfig;
 
         return (
-          <div
+          <SpotlightCard
             key={track.id}
             id={track.code}
             className={`group relative flex scroll-mt-24 flex-col justify-between overflow-hidden rounded-xl border border-border ${config.bgGradient} p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 ${config.borderHover} hover:shadow-card-hover`}
@@ -152,7 +153,7 @@ export function TrackCardGrid({
                 </Button>
               </div>
             )}
-          </div>
+          </SpotlightCard>
         );
       })}
     </div>
