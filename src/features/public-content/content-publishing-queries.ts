@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessContentPublishing } from "@/features/administration/utils/admin-authorization";
@@ -6,6 +7,7 @@ import type {
   ContentPublishingDashboardData,
   ContentVersionItem,
   PublicPolicyItem,
+  PublishedContentView,
 } from "./types/content-publishing";
 
 /**
@@ -272,3 +274,137 @@ export async function getContentPublishingData(): Promise<{
     };
   }
 }
+
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9/-]{1,200}$/;
+
+/**
+ * Fetch the active published revision of a content item by slug (F28).
+ *
+ * Security & Audience Boundaries:
+ * - Executes through the cookie-session Supabase client under PostgreSQL RLS.
+ * - Strictly returns `null` for drafts, withdrawn items, or nonexistent slugs
+ *   so callers render `notFound()` (404).
+ * - `audience = 'public'`: readable by signed-out and signed-in visitors.
+ * - `audience = 'cohort'`: requires authentication + active/paused cohort membership.
+ * - `audience = 'internal'`: requires an authorized staff role grant.
+ */
+export const getPublishedContentBySlug = cache(
+  async (rawSlug: string): Promise<PublishedContentView | null> => {
+    const normalizedSlug = rawSlug
+      .trim()
+      .toLowerCase()
+      .replace(/^\/+/, "")
+      .replace(/\/+$/, "");
+
+    if (!SLUG_PATTERN.test(normalizedSlug)) {
+      return null;
+    }
+
+    try {
+      const supabase = await createClient();
+
+      const { data: item, error } = await supabase
+        .from("content_items")
+        .select(
+          `
+          id,
+          slug,
+          kind,
+          audience,
+          cohort_id,
+          status,
+          first_published_at,
+          updated_at,
+          cohorts (
+            name
+          ),
+          content_versions (
+            id,
+            version_number,
+            status,
+            title,
+            body,
+            published_at
+          )
+        `,
+        )
+        .eq("slug", normalizedSlug)
+        .eq("status", "published")
+        .maybeSingle();
+
+      if (error || !item || item.status !== "published") {
+        return null;
+      }
+
+      if (item.audience === "cohort") {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user || !item.cohort_id) {
+          return null;
+        }
+        const { data: membership } = await supabase
+          .from("cohort_memberships")
+          .select("id")
+          .eq("cohort_id", item.cohort_id)
+          .eq("user_id", user.id)
+          .in("status", ["active", "paused"])
+          .maybeSingle();
+
+        if (!membership) {
+          return null;
+        }
+      } else if (item.audience === "internal") {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) {
+          return null;
+        }
+        const auth = await getUserAuthorization(supabase, user.id);
+        if (!auth.isAuthorized) {
+          return null;
+        }
+      }
+
+      const rawVersions = (item.content_versions || []) as unknown as Array<{
+        id: string;
+        version_number: number;
+        status: string;
+        title: string;
+        body: string | null;
+        published_at: string | null;
+      }>;
+
+      const publishedVersion = rawVersions
+        .filter((v) => v.status === "published")
+        .sort((a, b) => b.version_number - a.version_number)[0];
+
+      if (!publishedVersion) {
+        return null;
+      }
+
+      const cohort = Array.isArray(item.cohorts)
+        ? item.cohorts[0]
+        : item.cohorts;
+
+      return {
+        id: item.id,
+        slug: item.slug,
+        kind: item.kind,
+        audience: item.audience,
+        cohortId: item.cohort_id,
+        cohortName: cohort?.name ?? null,
+        versionNumber: publishedVersion.version_number,
+        title: publishedVersion.title,
+        body: publishedVersion.body,
+        publishedAt: publishedVersion.published_at,
+        firstPublishedAt: item.first_published_at,
+        updatedAt: item.updated_at,
+      };
+    } catch (err) {
+      console.error("[getPublishedContentBySlug Error]", err);
+      return null;
+    }
+  },
+);
