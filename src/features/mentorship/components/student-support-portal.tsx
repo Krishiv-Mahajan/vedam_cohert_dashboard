@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Plus, Send, CheckCircle2 } from "lucide-react";
 import {
@@ -57,44 +57,52 @@ export function StudentSupportPortal({ data }: StudentSupportPortalProps) {
   // Follow-up note state
   const [replyByCase, setReplyByCase] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setError(null);
     setSuccess(null);
     setLoading(true);
 
-    const res = await submitSupportCase({
-      kind,
-      urgency,
-      summary,
-      description,
-      contactPreference,
-      missionId: kind === "accommodation" ? missionId || undefined : undefined,
-      requestedExtensionDate:
-        kind === "accommodation"
-          ? requestedExtensionDate || undefined
-          : undefined,
-      cohortId: data.cohortId,
-      membershipId: data.membershipId,
-    });
+    try {
+      const res = await submitSupportCase({
+        kind,
+        urgency,
+        summary,
+        description,
+        contactPreference,
+        missionId:
+          kind === "accommodation" ? missionId || undefined : undefined,
+        requestedExtensionDate:
+          kind === "accommodation"
+            ? requestedExtensionDate || undefined
+            : undefined,
+        cohortId: data.cohortId,
+        membershipId: data.membershipId,
+      });
 
-    setLoading(false);
-    if (!res.success) {
-      setError(res.error || "Failed to submit support request.");
-      return;
+      if (!res.success) {
+        setError(res.error || "Failed to submit support request.");
+        return;
+      }
+
+      setSummary("");
+      setDescription("");
+      setContactPreference("");
+      setMissionId("");
+      setRequestedExtensionDate("");
+      setShowForm(false);
+      setSuccess(res.message || "Support request submitted.");
+      router.refresh();
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
-
-    setSummary("");
-    setDescription("");
-    setContactPreference("");
-    setMissionId("");
-    setRequestedExtensionDate("");
-    setShowForm(false);
-    setSuccess(res.message || "Support request submitted.");
-    router.refresh();
   };
 
   const handleReply = async (caseId: string) => {
