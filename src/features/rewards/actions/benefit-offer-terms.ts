@@ -51,11 +51,23 @@ export async function saveBenefitOfferTerms(input: unknown) {
             p_id: value.id,
             p_expected: value.expected,
           });
-    if (result.error?.code === "42501")
+    if (result.error?.code === "42501") {
+      if (value.action === "draft") {
+        return {
+          error:
+            "Your role cannot draft benefit offer terms. Requires rewards_custodian, finance_lead, platform_admin, or governance.",
+        };
+      }
+      if (result.error.message?.includes("independent reviewer")) {
+        return {
+          error: "Approval requires a different reviewer from the drafter.",
+        };
+      }
       return {
         error:
-          "Your role cannot perform this action. Approval requires a different reviewer from the drafter.",
+          "Your role cannot approve benefit offer terms. Requires governance, finance_lead, or platform_admin.",
       };
+    }
     if (result.error?.code === "P3701")
       return {
         error:

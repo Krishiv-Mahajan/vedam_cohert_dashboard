@@ -99,6 +99,7 @@ export default async function RewardsPage() {
           "rewards_custodian",
           "finance_lead",
           "platform_admin",
+          "governance",
         )}
         canApproveTerms={hasGlobalRole(
           "governance",
