@@ -333,6 +333,7 @@ export function RewardsHub({
             <FutureBenefitsTable
               benefits={allBenefits}
               approvedTerms={approvedTerms}
+              allTerms={allTerms}
               isD05Resolved={isD05Resolved}
               canManage={canDraftTerms}
               onRefresh={() => router.refresh()}
