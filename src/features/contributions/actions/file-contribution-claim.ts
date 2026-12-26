@@ -104,10 +104,15 @@ export async function fileContributionClaimAction(
 
     const targetStatus: "tracking" | "submitted" =
       pr.state === "merged" ? "submitted" : "tracking";
+    const claimId = crypto.randomUUID();
 
-    const { data: inserted, error: insertError } = await supabase
+    // Omit .select() so PostgREST executes INSERT without RETURNING; the SELECT
+    // RLS policy checks contribution_claim_authors, which is populated in the
+    // AFTER INSERT trigger.
+    const { error: insertError } = await supabase
       .from("contribution_claims")
       .insert({
+        id: claimId,
         pull_request_id: pr.id,
         claimant_membership_id: membership.id,
         cohort_id: membership.cohort_id,
@@ -115,12 +120,10 @@ export async function fileContributionClaimAction(
         issue_context: parsed.data.issueContext,
         test_notes: parsed.data.testNotes,
         attribution_notes: parsed.data.attributionNotes,
-      })
-      .select("id, status")
-      .single();
+      });
 
-    if (insertError || !inserted) {
-      if (insertError?.code === "23505") {
+    if (insertError) {
+      if (insertError.code === "23505") {
         return {
           ok: false,
           message: "A claim has already been filed for this pull request.",
@@ -129,7 +132,7 @@ export async function fileContributionClaimAction(
       return {
         ok: false,
         message:
-          insertError?.message ??
+          insertError.message ??
           "Could not file your contribution claim. Please try again.",
       };
     }
@@ -139,7 +142,7 @@ export async function fileContributionClaimAction(
 
     return {
       ok: true,
-      claimId: inserted.id,
+      claimId,
       status: targetStatus,
     };
   } catch {
