@@ -115,7 +115,14 @@ export function DashboardRail({ navigationModel }: DashboardRailProps) {
     (item) => item.href === "/approvals",
   );
 
-  const railItems = approvalsItem
+  const hasAdminDesks = (navigationModel?.adminWorkspaceItems.length ?? 0) > 0;
+  const adminSettingsHref =
+    navigationModel?.adminWorkspaceItems.find(
+      (item) =>
+        item.href === "/settings/roles" || item.href === "/settings/cohorts",
+    )?.href ?? "/settings/profile";
+
+  const baseRailItems = approvalsItem
     ? [
         ...primaryItems.slice(0, -1),
         approvalsItem,
@@ -123,16 +130,23 @@ export function DashboardRail({ navigationModel }: DashboardRailProps) {
       ]
     : primaryItems;
 
+  const railItems = hasAdminDesks
+    ? [
+        ...baseRailItems.filter((item) => item.href !== "/settings/profile"),
+        { href: adminSettingsHref, label: "Settings" },
+      ]
+    : baseRailItems;
+
   const activeHref = resolveActiveNavHref(pathname, railItems);
 
   return (
     <aside
       aria-label="Primary navigation rail"
-      className="group/rail sticky top-[76px] z-30 hidden h-[calc(100vh-76px)] w-[80px] shrink-0 flex-col justify-between border-r border-border bg-card py-4 transition-[width] duration-150 ease-out focus-within:w-[232px] hover:w-[232px] md:flex"
+      className="sticky top-[76px] z-30 hidden h-[calc(100vh-76px)] w-[232px] shrink-0 flex-col justify-between border-r border-border bg-card py-4 md:flex"
     >
       <nav
         aria-label="Primary navigation"
-        className="flex w-full flex-col gap-2 overflow-y-auto px-4"
+        className="flex w-full flex-col gap-1.5 overflow-y-auto px-3"
       >
         {railItems.map((item) => {
           const Icon = getIconForHref(item.href);
@@ -143,17 +157,16 @@ export function DashboardRail({ navigationModel }: DashboardRailProps) {
               key={item.href}
               href={item.href}
               title={item.label}
-              aria-label={item.label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex h-12 w-full items-center gap-3 overflow-hidden rounded-full px-[13px] transition-colors duration-120 ease-out",
+                "flex h-11 w-full items-center gap-3 overflow-hidden rounded-full px-3.5 transition-colors duration-120 ease-out",
                 isActive
                   ? "bg-[#530e99] text-white shadow-xs"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="size-[22px] shrink-0" aria-hidden="true" />
-              <span className="truncate text-sm font-medium whitespace-nowrap opacity-0 transition-opacity duration-150 group-focus-within/rail:opacity-100 group-hover/rail:opacity-100">
+              <Icon className="size-5 shrink-0" aria-hidden="true" />
+              <span className="truncate text-sm font-medium whitespace-nowrap">
                 {item.label}
               </span>
             </Link>

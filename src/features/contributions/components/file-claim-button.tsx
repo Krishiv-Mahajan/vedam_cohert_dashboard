@@ -9,6 +9,7 @@ import type { EligibilityPreview } from "../types/recorded-pull-requests";
 
 interface FileClaimButtonProps {
   pullRequestId: string;
+  pullRequestTitle?: string;
   repositoryName: string;
   pullRequestNumber: number;
   pullRequestState: ClaimPullRequestState;
@@ -17,6 +18,7 @@ interface FileClaimButtonProps {
 
 export function FileClaimButton({
   pullRequestId,
+  pullRequestTitle,
   repositoryName,
   pullRequestNumber,
   pullRequestState,
@@ -24,12 +26,14 @@ export function FileClaimButton({
 }: FileClaimButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [issueContext, setIssueContext] = useState("");
+  const [issueLink, setIssueLink] = useState("");
+  const [issueContext, setIssueContext] = useState(pullRequestTitle ?? "");
   const [testNotes, setTestNotes] = useState("");
   const [attributionNotes, setAttributionNotes] = useState("");
+  const [submittedConfirmation, setSubmittedConfirmation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const contextRef = useRef<HTMLTextAreaElement>(null);
+  const contextRef = useRef<HTMLInputElement>(null);
   const isPendingRef = useRef(isPending);
 
   useEffect(() => {
@@ -65,10 +69,23 @@ export function FileClaimButton({
     event.preventDefault();
     setError(null);
 
+    const trimmedIssueLink = issueLink.trim();
+    if (!trimmedIssueLink) {
+      setError(
+        "Please paste the issue link this PR closes (e.g. https://github.com/org/repo/issues/12).",
+      );
+      contextRef.current?.focus();
+      return;
+    }
+
+    const combinedContext = issueContext.trim()
+      ? `Issue: ${trimmedIssueLink}\n\n${issueContext.trim()}`
+      : `Issue: ${trimmedIssueLink}`;
+
     startTransition(async () => {
       const result = await fileContributionClaimAction({
         pullRequestId,
-        issueContext,
+        issueContext: combinedContext,
         testNotes,
         attributionNotes,
       });
@@ -78,10 +95,7 @@ export function FileClaimButton({
         return;
       }
 
-      setOpen(false);
-      setIssueContext("");
-      setTestNotes("");
-      setAttributionNotes("");
+      setSubmittedConfirmation(true);
       router.refresh();
     });
   }
@@ -92,6 +106,8 @@ export function FileClaimButton({
         type="button"
         onClick={() => {
           setError(null);
+          setSubmittedConfirmation(false);
+          setIssueContext(pullRequestTitle ?? "");
           setOpen(true);
         }}
         className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
@@ -162,81 +178,133 @@ export function FileClaimButton({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-              <div>
-                <label
-                  htmlFor={`issue-context-${pullRequestId}`}
-                  className="block text-xs font-semibold text-foreground"
+            {submittedConfirmation ? (
+              <div className="mt-4 space-y-4">
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900"
                 >
-                  Summary & issue context (optional)
-                </label>
-                <textarea
-                  ref={contextRef}
-                  id={`issue-context-${pullRequestId}`}
-                  rows={3}
-                  value={issueContext}
-                  onChange={(e) => setIssueContext(e.target.value)}
-                  placeholder="Briefly describe what problem this PR solved and any linked issue."
-                  className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                />
+                  <p className="font-semibold">Claim submitted</p>
+                  <p className="mt-1 leading-relaxed">
+                    A reviewer checks this within 3 working days; you&apos;ll
+                    get a notification when there is an update.
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      setSubmittedConfirmation(false);
+                      setIssueLink("");
+                      setTestNotes("");
+                      setAttributionNotes("");
+                    }}
+                    className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                <div>
+                  <label
+                    htmlFor={`issue-link-${pullRequestId}`}
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Linked issue URL (required)
+                  </label>
+                  <input
+                    ref={contextRef}
+                    id={`issue-link-${pullRequestId}`}
+                    type="url"
+                    required
+                    value={issueLink}
+                    onChange={(e) => setIssueLink(e.target.value)}
+                    placeholder="https://github.com/org/repo/issues/12"
+                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Paste the issue link this PR closes, e.g.
+                    github.com/org/repo/issues/12
+                  </p>
+                </div>
 
-              <div>
-                <label
-                  htmlFor={`test-notes-${pullRequestId}`}
-                  className="block text-xs font-semibold text-foreground"
-                >
-                  Verification & test notes (optional)
-                </label>
-                <textarea
-                  id={`test-notes-${pullRequestId}`}
-                  rows={2}
-                  value={testNotes}
-                  onChange={(e) => setTestNotes(e.target.value)}
-                  placeholder="Checks, tests, or reproduction steps reviewers should inspect."
-                  className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor={`issue-context-${pullRequestId}`}
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Summary &amp; issue context
+                  </label>
+                  <textarea
+                    id={`issue-context-${pullRequestId}`}
+                    rows={3}
+                    value={issueContext}
+                    onChange={(e) => setIssueContext(e.target.value)}
+                    placeholder="Briefly describe what problem this PR solved."
+                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor={`attribution-notes-${pullRequestId}`}
-                  className="block text-xs font-semibold text-foreground"
-                >
-                  Co-author / attribution notes (optional)
-                </label>
-                <input
-                  id={`attribution-notes-${pullRequestId}`}
-                  type="text"
-                  value={attributionNotes}
-                  onChange={(e) => setAttributionNotes(e.target.value)}
-                  placeholder="Any co-author split or external review notes."
-                  className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor={`test-notes-${pullRequestId}`}
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Verification &amp; test notes (optional)
+                  </label>
+                  <textarea
+                    id={`test-notes-${pullRequestId}`}
+                    rows={2}
+                    value={testNotes}
+                    onChange={(e) => setTestNotes(e.target.value)}
+                    placeholder="Checks, tests, or reproduction steps reviewers should inspect."
+                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                  />
+                </div>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() => setOpen(false)}
-                  className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                >
-                  {isPending
-                    ? "Submitting..."
-                    : isMerged
-                      ? "Submit for verification"
-                      : "Save tracking claim"}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label
+                    htmlFor={`attribution-notes-${pullRequestId}`}
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Co-author / attribution notes (optional)
+                  </label>
+                  <input
+                    id={`attribution-notes-${pullRequestId}`}
+                    type="text"
+                    value={attributionNotes}
+                    onChange={(e) => setAttributionNotes(e.target.value)}
+                    placeholder="Any co-author split or external review notes."
+                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => setOpen(false)}
+                    className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    {isPending
+                      ? "Submitting..."
+                      : isMerged
+                        ? "Submit for verification"
+                        : "Save tracking claim"}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

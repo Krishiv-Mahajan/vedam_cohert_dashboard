@@ -101,17 +101,171 @@ export default async function HomePage() {
   );
   const adminItems = navigationModel.adminWorkspaceItems;
 
-  const primaryAction = authResult.isStudent
-    ? onboardingData?.activePathway
-      ? { href: "/app/issues", label: "Explore Issue Bank" }
-      : { href: "/onboarding", label: "Continue Onboarding" }
-    : adminItems[0]
-      ? { href: adminItems[0].href, label: `Open ${adminItems[0].label}` }
-      : { href: "/settings/profile", label: "Profile & Identity" };
+  // Destinations shown in the primary rail so Home does not repeat them
+  const railHrefs = new Set(navigationModel.primaryItems.map((i) => i.href));
+  const nonRailStudentItems = workspaceItems.filter(
+    (item) => !railHrefs.has(item.href),
+  );
+
+  // Plain-language titles and descriptions for staff destinations (Finding 10)
+  const STAFF_PLAIN_COPY: Record<
+    string,
+    { group: "run" | "review" | "settings"; label: string; description: string }
+  > = {
+    "/work/sessions": {
+      group: "run",
+      label: "Manage workshops & speakers",
+      description: "Schedule live sessions, speakers, and backup practicals",
+    },
+    "/work/curriculum": {
+      group: "run",
+      label: "Edit 180-day curriculum",
+      description: "Update daily missions, track syllabus, and study workload",
+    },
+    "/work/placements": {
+      group: "run",
+      label: "Assign tracks & pods",
+      description: "Place students into tracks, form pods, and assign mentors",
+    },
+    "/work/pod-blockers": {
+      group: "run",
+      label: "Resolve student blockers",
+      description: "Triage, unblock, and escalate issues raised in pods",
+    },
+    "/work/support": {
+      group: "run",
+      label: "Handle support & extensions",
+      description: "Review private support cases and grant deadline extensions",
+    },
+    "/admin/notifications": {
+      group: "run",
+      label: "Send announcements",
+      description: "Post in-app updates to a cohort, track, pod, or staff team",
+    },
+    "/admin/content": {
+      group: "run",
+      label: "Publish public pages & news",
+      description:
+        "Draft, preview, and publish public announcements and guides",
+    },
+    "/reporting": {
+      group: "run",
+      label: "Check cohort progress",
+      description: "Track mission completion, review queues, and mentor load",
+    },
+    "/work/contributions": {
+      group: "review",
+      label: "Approve XP for merged PRs",
+      description: "Verify student PR claims, assign scorers, and issue awards",
+    },
+    "/work/reviews": {
+      group: "review",
+      label: "Review mission submissions",
+      description:
+        "Check and accept daily mission work from your assigned pods",
+    },
+    "/work/projects": {
+      group: "review",
+      label: "Verify student projects",
+      description:
+        "Review and sign off on submitted capstone and track projects",
+    },
+    "/work/assessments/review": {
+      group: "review",
+      label: "Score assigned assessments",
+      description: "Grade practical and milestone assessments assigned to you",
+    },
+    "/work/assessments": {
+      group: "review",
+      label: "Manage assessment rubrics",
+      description: "Set scoring criteria and rubrics for cohort assessments",
+    },
+    "/work/repositories": {
+      group: "review",
+      label: "Approve open-source repos",
+      description:
+        "Mark repositories as eligible for XP and curate the Issue Bank",
+    },
+    "/approvals": {
+      group: "settings",
+      label: "Approve budgets & exceptions",
+      description: "Sign off on pending budgets, purchases, and policy changes",
+    },
+    "/settings/cohorts": {
+      group: "settings",
+      label: "Set up cohorts & calendars",
+      description: "Configure cohort dates, calendar pauses, and track limits",
+    },
+    "/settings/roles": {
+      group: "settings",
+      label: "Manage staff access & desks",
+      description:
+        "Assign staff roles, policies, data imports, and view audit logs",
+    },
+  };
+
+  const staffAllItems = [
+    ...workspaceItems.filter((i) => i.href.startsWith("/work/")),
+    ...adminItems,
+  ].filter(
+    (item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx,
+  );
+
+  const staffGroups = [
+    {
+      key: "run" as const,
+      title: "Run the cohort",
+      subtitle: "Day-to-day teaching, pods, announcements, and cohort health.",
+      items: staffAllItems
+        .map((item) => ({
+          ...item,
+          meta: STAFF_PLAIN_COPY[item.href],
+        }))
+        .filter((item) => item.meta?.group === "run"),
+    },
+    {
+      key: "review" as const,
+      title: "Review student work",
+      subtitle: "Verify pull requests, missions, projects, and assessments.",
+      items: staffAllItems
+        .map((item) => ({
+          ...item,
+          meta: STAFF_PLAIN_COPY[item.href],
+        }))
+        .filter((item) => item.meta?.group === "review"),
+    },
+    {
+      key: "settings" as const,
+      title: "Settings",
+      subtitle: "Approvals, cohort setup, roles, policies, and imports.",
+      items: [
+        ...staffAllItems
+          .map((item) => ({
+            ...item,
+            meta: STAFF_PLAIN_COPY[item.href],
+          }))
+          .filter((item) => item.meta?.group === "settings"),
+        {
+          href: "/settings/imports",
+          label: "Import rosters & curriculum",
+          meta: {
+            group: "settings" as const,
+            label: "Import rosters & curriculum",
+            description:
+              "Upload CSV or JSON files for student rosters, days, and missions",
+          },
+        },
+      ].filter(
+        (item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx,
+      ),
+    },
+  ].filter((g) => g.items.length > 0);
 
   const eyebrowLabel = authResult.isStudent
     ? onboardingData?.membership?.cohort_code || "Vedam Cohort"
     : `Staff · ${navigationModel.roleBadge.label}`;
+
+  const hasPathway = Boolean(onboardingData?.activePathway);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -129,22 +283,49 @@ export default async function HomePage() {
             <strong className="font-semibold text-foreground">
               {displayName}
             </strong>
-            . Your workspaces, status, and recent activity in one place.
+            .{" "}
+            {authResult.isStudent
+              ? "Your next step and cohort progress at a glance."
+              : "Everything you need to run the cohort and review student work."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button asChild>
-            <Link href={primaryAction.href}>
-              {primaryAction.label}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
           <Button asChild variant="outline" className="rounded-full">
             <Link href="/settings/profile">Profile &amp; Settings</Link>
           </Button>
         </div>
       </section>
+
+      {/* Primary Next-Step Card for Students (Finding 3) */}
+      {authResult.isStudent && (
+        <section
+          aria-label="Recommended next step"
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-[#d9c7f0] bg-[#f5ebff]/60 p-6 shadow-card sm:flex-row sm:items-center"
+        >
+          <div className="space-y-1">
+            <span className="inline-flex items-center rounded-full bg-[#530e99] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+              Next
+            </span>
+            <h2 className="font-heading text-xl font-bold text-foreground">
+              {hasPathway
+                ? "Pick an open-source issue or continue today's mission"
+                : "Finish your setup checklist and diagnostic"}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {hasPathway
+                ? `Active pathway: ${onboardingData?.activePathway?.pathway.replace(/_/g, " ")}. Use the navigation rail on the left to jump to any workspace.`
+                : "Complete your 8-step developer setup checklist (about 40 minutes) and submit your baseline diagnostic."}
+            </p>
+          </div>
+          <Button asChild className="shrink-0">
+            <Link href={hasPathway ? "/app/issues" : "/onboarding"}>
+              {hasPathway ? "Browse Issue Bank" : "Open setup checklist"}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </section>
+      )}
 
       {/* 4-Card KPI Row */}
       {authResult.isStudent ? (
@@ -258,118 +439,171 @@ export default async function HomePage() {
 
       {/* Primary 2-Column Content Area */}
       <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left Column (8 cols): Workspaces & Admin Desks */}
+        {/* Left Column (8 cols) */}
         <div className="flex flex-col gap-6 lg:col-span-8">
-          <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">
-            <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
-              <div>
-                <h2 className="font-heading text-lg font-semibold text-foreground">
-                  Your workspaces
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Direct access to the modules enabled for your role.
-                </p>
-              </div>
-              <span className="rounded-full bg-[#f5ebff] px-3 py-1 text-xs font-semibold text-[#530e99]">
-                {workspaceItems.length} available
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {workspaceItems.map((item) => {
-                const Icon = getWorkspaceIcon(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-120 hover:border-[#d9c7f0] hover:bg-muted"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
-                        <Icon className="size-5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
-                          {item.label}
-                        </p>
-                        {item.description && (
-                          <p className="truncate text-xs text-muted-foreground">
-                            {item.description}
-                          </p>
-                        )}
-                      </div>
+          {authResult.isStudent ? (
+            <>
+              {nonRailStudentItems.length > 0 && (
+                <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">
+                  <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+                    <div>
+                      <h2 className="font-heading text-lg font-semibold text-foreground">
+                        More tools
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Destinations not listed in the main navigation rail.
+                      </p>
                     </div>
-                    <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-
-          {adminItems.length > 0 && (
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">
-              <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
-                <div>
-                  <h2 className="font-heading text-lg font-semibold text-foreground">
-                    Administration &amp; governance
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Scoped staff desks for cohorts, approvals, policies, and
-                    audit.
-                  </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {nonRailStudentItems.map((item) => {
+                      const Icon = getWorkspaceIcon(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-120 hover:border-[#d9c7f0] hover:bg-muted"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
+                              <Icon className="size-5" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                                {item.label}
+                              </p>
+                              {item.description && (
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-                <span className="rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]">
-                  Staff access
-                </span>
-              </div>
+              )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {adminItems.map((item) => {
-                  const Icon = getWorkspaceIcon(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-120 hover:border-[#d9c7f0] hover:bg-muted"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground group-hover:bg-[#f5ebff] group-hover:text-[#530e99]">
-                          <Icon className="size-5" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
-                            {item.label}
-                          </p>
-                          {item.description && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {item.description}
+              {staffGroups.map((group) => (
+                <div
+                  key={group.key}
+                  className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card"
+                >
+                  <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+                    <div>
+                      <h2 className="font-heading text-lg font-semibold text-foreground">
+                        {group.title}
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        {group.subtitle}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]">
+                      Staff
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {group.items.map((item) => {
+                      const Icon = getWorkspaceIcon(item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-120 hover:border-[#d9c7f0] hover:bg-muted"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground group-hover:bg-[#f5ebff] group-hover:text-[#530e99]">
+                              <Icon className="size-5" aria-hidden="true" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                                {item.meta?.label ?? item.label}
+                              </p>
+                              <p className="line-clamp-2 text-xs text-muted-foreground">
+                                {item.meta?.description ?? item.description}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : (
+            staffGroups.map((group) => (
+              <div
+                key={group.key}
+                className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card"
+              >
+                <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+                  <div>
+                    <h2 className="font-heading text-lg font-semibold text-foreground">
+                      {group.title}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {group.subtitle}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]">
+                    {group.items.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {group.items.map((item) => {
+                    const Icon = getWorkspaceIcon(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-120 hover:border-[#d9c7f0] hover:bg-muted"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground group-hover:bg-[#f5ebff] group-hover:text-[#530e99]">
+                            <Icon className="size-5" aria-hidden="true" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                              {item.meta?.label ?? item.label}
                             </p>
-                          )}
+                            <p className="line-clamp-2 text-xs text-muted-foreground">
+                              {item.meta?.description ?? item.description}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <ChevronRight
-                        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  );
-                })}
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ))
           )}
         </div>
 
-        {/* Right Column (4 cols): Next Up & Account Summary */}
+        {/* Right Column (4 cols): Status & Account Summary */}
         <div className="flex flex-col gap-6 lg:col-span-4">
           {authResult.isStudent ? (
             <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">
               <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
                 <div>
                   <h2 className="font-heading text-lg font-semibold text-foreground">
-                    Next up
+                    Status summary
                   </h2>
                   <p className="text-xs text-muted-foreground capitalize">
                     {onboardingData?.activePathway
@@ -396,10 +630,6 @@ export default async function HomePage() {
                   </span>
                 </div>
               </div>
-
-              <Button asChild variant="secondary" className="w-full">
-                <Link href="/onboarding">Open onboarding &amp; track</Link>
-              </Button>
             </div>
           ) : (
             <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">

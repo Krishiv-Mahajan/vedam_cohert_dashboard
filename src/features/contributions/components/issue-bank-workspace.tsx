@@ -88,6 +88,46 @@ function getPolicyPausedCopy(claimPolicy: IssueClaimPolicyState): {
   }
 }
 
+function getStudentRewardSummary(issue: CuratedIssueItem): {
+  earns: boolean;
+  line: string;
+} {
+  if (issue.repository.isArchived || issue.repository.isDeleted) {
+    return {
+      earns: false,
+      line: "No rewards — this repository is archived or removed.",
+    };
+  }
+  switch (issue.repository.category) {
+    case "verified":
+      return {
+        earns: true,
+        line: "Earns rewards when your PR is merged and verified.",
+      };
+    case "practice":
+      return {
+        earns: false,
+        line: "Practice only, no rewards — use this to build skills.",
+      };
+    case "listed":
+      return {
+        earns: false,
+        line: "Listed only — does not earn rewards until verified by staff.",
+      };
+    default:
+      return {
+        earns: false,
+        line: "Not yet reviewed — does not earn rewards until verified by staff.",
+      };
+  }
+}
+
+const STUDENT_CATEGORY_LABELS: Record<string, string> = {
+  verified: "Earns rewards",
+  practice: "Practice only, no rewards",
+  listed: "Listed (no rewards yet)",
+};
+
 export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,7 +136,8 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
   const [repoFilter, setRepoFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] =
-    useState<ClaimAvailabilityFilter>("all");
+    useState<ClaimAvailabilityFilter>("open_available");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
 
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(
     initialData.issues[0]?.id ?? null,
@@ -175,7 +216,7 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
     difficultyFilter !== "all" ||
     repoFilter !== "all" ||
     categoryFilter !== "all" ||
-    statusFilter !== "all";
+    statusFilter !== "open_available";
 
   const resetFilters = () => {
     setSearchQuery("");
@@ -183,7 +224,7 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
     setDifficultyFilter("all");
     setRepoFilter("all");
     setCategoryFilter("all");
-    setStatusFilter("all");
+    setStatusFilter("open_available");
   };
 
   const handleReleaseOrComplete = (
@@ -332,30 +373,8 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
         aria-label="Filter curated issues"
         className="rounded-2xl border border-border bg-card p-4 shadow-card"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <Filter className="size-3.5 text-primary" aria-hidden="true" />
-            <span>
-              Filters ({filteredIssues.length} of {initialData.issues.length}{" "}
-              issues)
-            </span>
-          </div>
-          {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="h-7 px-2 text-xs"
-            >
-              <RotateCcw className="mr-1 size-3" />
-              Reset filters
-            </Button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative sm:col-span-2 lg:col-span-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-[220px] flex-1">
             <label htmlFor="issue-search" className="sr-only">
               Search issues
             </label>
@@ -373,103 +392,137 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
             />
           </div>
 
-          <div>
-            <label htmlFor="filter-track" className="sr-only">
-              Filter by track
-            </label>
-            <select
-              id="filter-track"
-              value={trackFilter}
-              onChange={(e) => setTrackFilter(e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              {filteredIssues.length} of {initialData.issues.length} issues
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setFiltersExpanded((prev) => !prev)}
+              aria-expanded={filtersExpanded}
+              className="h-8 gap-1.5 text-xs"
             >
-              <option value="all">All tracks</option>
-              {initialData.tracks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-difficulty" className="sr-only">
-              Filter by difficulty
-            </label>
-            <select
-              id="filter-difficulty"
-              value={difficultyFilter}
-              onChange={(e) => setDifficultyFilter(e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
-            >
-              <option value="all">All difficulties</option>
-              {MISSION_DIFFICULTIES.map((d) => (
-                <option key={d} value={d}>
-                  {d.charAt(0).toUpperCase() + d.slice(1)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-repo" className="sr-only">
-              Filter by repository
-            </label>
-            <select
-              id="filter-repo"
-              value={repoFilter}
-              onChange={(e) => setRepoFilter(e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
-            >
-              <option value="all">All repositories</option>
-              {initialData.repositories.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.fullName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-category" className="sr-only">
-              Filter by repository category
-            </label>
-            <select
-              id="filter-category"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
-            >
-              <option value="all">All repo categories</option>
-              {REPOSITORY_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {getRepositoryEligibilityMeta(cat).label}
-                </option>
-              ))}
-              <option value="unclassified">Unclassified</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="filter-status" className="sr-only">
-              Filter by claim and issue status
-            </label>
-            <select
-              id="filter-status"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as ClaimAvailabilityFilter)
-              }
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
-            >
-              <option value="all">All statuses</option>
-              <option value="open_available">Open &amp; available</option>
-              <option value="my_claims">My active claims</option>
-              <option value="stale_reclaimable">Stale (reclaimable)</option>
-              <option value="closed_or_stale">Closed or stale issues</option>
-            </select>
+              <Filter className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Filters</span>
+            </Button>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-8 px-2 text-xs"
+              >
+                <RotateCcw className="mr-1 size-3" />
+                Reset
+              </Button>
+            )}
           </div>
         </div>
+
+        {filtersExpanded && (
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label htmlFor="filter-track" className="sr-only">
+                Filter by track
+              </label>
+              <select
+                id="filter-track"
+                value={trackFilter}
+                onChange={(e) => setTrackFilter(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+              >
+                <option value="all">All tracks</option>
+                {initialData.tracks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-difficulty" className="sr-only">
+                Filter by difficulty
+              </label>
+              <select
+                id="filter-difficulty"
+                value={difficultyFilter}
+                onChange={(e) => setDifficultyFilter(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+              >
+                <option value="all">All difficulties</option>
+                {MISSION_DIFFICULTIES.map((d) => (
+                  <option key={d} value={d}>
+                    {d.charAt(0).toUpperCase() + d.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-repo" className="sr-only">
+                Filter by repository
+              </label>
+              <select
+                id="filter-repo"
+                value={repoFilter}
+                onChange={(e) => setRepoFilter(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+              >
+                <option value="all">All repositories</option>
+                {initialData.repositories.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-category" className="sr-only">
+                Filter by reward eligibility
+              </label>
+              <select
+                id="filter-category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+              >
+                <option value="all">All reward types</option>
+                {REPOSITORY_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {STUDENT_CATEGORY_LABELS[cat] ??
+                      getRepositoryEligibilityMeta(cat).label}
+                  </option>
+                ))}
+                <option value="unclassified">Not yet reviewed</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="filter-status" className="sr-only">
+                Filter by claim and issue status
+              </label>
+              <select
+                id="filter-status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as ClaimAvailabilityFilter)
+                }
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
+              >
+                <option value="open_available">Open &amp; available</option>
+                <option value="all">All statuses</option>
+                <option value="my_claims">My active claims</option>
+                <option value="stale_reclaimable">Stale (reclaimable)</option>
+                <option value="closed_or_stale">Closed or stale issues</option>
+              </select>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Main Content */}
@@ -525,13 +578,28 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
                     {issue.title}
                   </h3>
 
-                  <div className="mt-2.5">
+                  <div className="mt-2.5 space-y-1.5">
                     <RepositoryEligibilityBadge
                       category={issue.repository.category}
                       effectiveFrom={issue.repository.eligibilityEffectiveFrom}
                       isArchived={issue.repository.isArchived}
                       isDeleted={issue.repository.isDeleted}
                     />
+                    {(() => {
+                      const rewardSummary = getStudentRewardSummary(issue);
+                      return (
+                        <p
+                          className={cn(
+                            "text-[11px] font-medium",
+                            rewardSummary.earns
+                              ? "text-emerald-800"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {rewardSummary.line}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
