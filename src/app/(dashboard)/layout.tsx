@@ -4,7 +4,6 @@ import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-
 import {
   DashboardHeader,
   DashboardRail,
-  PublicFooter,
   resolveNavigation,
   toClientNavigation,
 } from "@/components/layout";
@@ -57,6 +56,12 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <DashboardHeader
         user={{
           email: user.email,
@@ -70,9 +75,14 @@ export default async function DashboardLayout({
       />
       <div className="flex flex-1">
         <DashboardRail navigationModel={navigationModel} />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 focus:outline-none"
+        >
+          {children}
+        </main>
       </div>
-      <PublicFooter />
     </div>
   );
 }

@@ -123,7 +123,7 @@ export function RewardsHub({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Available Balance</span>
+            <span>Your credits</span>
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-foreground">
@@ -131,13 +131,13 @@ export function RewardsHub({
             <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Available for passes and reward reservations
+            Available to spend on passes and rewards
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Active Holds</span>
+            <span>On hold</span>
             <span className="h-2 w-2 rounded-full bg-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-foreground">
@@ -145,13 +145,13 @@ export function RewardsHub({
             <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Held pending digital pass delivery
+            Reserved while your reward request is fulfilled
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Lifetime Posted VC</span>
+            <span>Total earned</span>
             <span className="h-2 w-2 rounded-full bg-blue-500" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-foreground">
@@ -159,10 +159,35 @@ export function RewardsHub({
             <span className="text-xs font-bold text-muted-foreground">VC</span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Authoritative append-only contribution earnings
+            Total credits earned from verified contributions
           </p>
         </div>
       </div>
+
+      {isMember && (wallet?.vcPosted ?? 0) === 0 && (
+        <div className="rounded-2xl border border-border bg-muted/50 p-4 text-xs text-muted-foreground">
+          <p className="font-semibold text-foreground">
+            How to earn your first credits
+          </p>
+          <p className="mt-1">
+            Pick an eligible repository in the{" "}
+            <Link
+              href="/app/issues"
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              Issue Bank
+            </Link>
+            , merge a pull request, and file a claim in{" "}
+            <Link
+              href="/app/contributions"
+              className="font-medium text-primary underline underline-offset-2"
+            >
+              My Contributions
+            </Link>
+            . Once verified, your credits appear here.
+          </p>
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <div className="border-b border-border">

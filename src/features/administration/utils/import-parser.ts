@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import {
   buildBudgetSourceKey,
   budgetImportRowSchema,
@@ -29,6 +30,62 @@ export interface ParseImportResult {
   preview: ImportPreviewStats;
   checksum: string;
   errors: string[];
+}
+
+/**
+ * Converts a ZodError into a plain-language message for non-technical staff.
+ */
+function formatZodImportError(rowNumber: number, error: ZodError): string {
+  const parts: string[] = [];
+  const unknownKeys: string[] = [];
+
+  for (const issue of error.issues) {
+    if (issue.code === "unrecognized_keys") {
+      unknownKeys.push(...issue.keys);
+      continue;
+    }
+
+    const field = issue.path.length > 0 ? issue.path.join(".") : "row";
+
+    if (issue.code === "invalid_type") {
+      const expected =
+        "expected" in issue && typeof issue.expected === "string"
+          ? issue.expected
+          : "value";
+      const received =
+        "received" in issue && typeof issue.received === "string"
+          ? issue.received
+          : "";
+      if (received === "undefined" || received === "NaN") {
+        parts.push(`\`${field}\` is missing or invalid (needs a ${expected})`);
+      } else {
+        parts.push(`\`${field}\` must be a ${expected}`);
+      }
+      continue;
+    }
+
+    if (issue.code === "invalid_value" && "values" in issue) {
+      const allowed = Array.isArray(issue.values)
+        ? issue.values.join(", ")
+        : "";
+      parts.push(
+        allowed
+          ? `\`${field}\` must be one of: ${allowed}`
+          : `\`${field}\` has an unsupported value`,
+      );
+      continue;
+    }
+
+    parts.push(`\`${field}\`: ${issue.message}`);
+  }
+
+  if (unknownKeys.length > 0) {
+    parts.push(
+      `These columns are not recognised: ${unknownKeys.map((k) => `\`${k}\``).join(", ")}`,
+    );
+  }
+
+  return `Row ${rowNumber}: ${parts.join(". ")}.`;
 }
 
 /**
@@ -208,7 +265,9 @@ export function validateAndPreviewImport(params: {
         );
       }
     } catch (err: unknown) {
-      if (err instanceof Error) {
+      if (err instanceof ZodError) {
+        rowError = formatZodImportError(rowNumber, err);
+      } else if (err instanceof Error) {
         rowError = `Row ${rowNumber}: ${err.message}`;
       } else {
         rowError = `Row ${rowNumber}: Invalid format`;
