@@ -8,6 +8,7 @@ import {
   type ClaimStatusTone,
 } from "../types/claims";
 import type { RecordedPullRequest } from "../types/recorded-pull-requests";
+import { FileClaimButton } from "./file-claim-button";
 
 const TONE_CLASSES: Record<ClaimStatusTone, string> = {
   neutral: "border-border bg-secondary/60 text-secondary-foreground",
@@ -85,6 +86,15 @@ export function RecordedPullRequestList({
                   No claim filed
                 </span>
               )}
+
+              {!pullRequest.claimStatus ? (
+                <FileClaimButton
+                  pullRequestId={pullRequest.id}
+                  repositoryName={pullRequest.repositoryName}
+                  pullRequestNumber={pullRequest.number}
+                  pullRequestState={pullRequest.state}
+                />
+              ) : null}
 
               <a
                 className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
