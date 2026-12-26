@@ -283,6 +283,20 @@ describe("F17 history pagination", () => {
       assert.equal(requests.length, 0);
     }
   });
+  it("strips unknown query parameters such as cache-busters", async () => {
+    const parsed = walletHistorySchema.safeParse({
+      _cb: "1735200000",
+      ledger: "vc",
+    });
+    assert.equal(parsed.success, true);
+    if (parsed.success) {
+      assert.deepEqual(parsed.data, {
+        ledger: "vc",
+        before: undefined,
+        entry: undefined,
+      });
+    }
+  });
   it("uses timestamp and ID to paginate tied dates, retaining database microseconds", async () => {
     const { db, requests } = client();
     success(

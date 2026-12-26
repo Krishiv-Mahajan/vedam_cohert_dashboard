@@ -15,17 +15,15 @@ export function parseWalletCursor(value: string) {
     : cursor.safeParse({});
 }
 
-export const walletHistorySchema = z
-  .object({
-    ledger: z.enum(["vc", "xp"]).default("vc"),
-    before: z
-      .string()
-      .max(128)
-      .refine((v) => parseWalletCursor(v).success, "Invalid history cursor")
-      .optional(),
-    entry: uuid.optional(),
-  })
-  .strict();
+export const walletHistorySchema = z.object({
+  ledger: z.enum(["vc", "xp"]).default("vc"),
+  before: z
+    .string()
+    .max(128)
+    .refine((v) => parseWalletCursor(v).success, "Invalid history cursor")
+    .optional(),
+  entry: uuid.optional(),
+});
 
 export type WalletHistoryInput = z.infer<typeof walletHistorySchema>;
 export type WalletLedger = WalletHistoryInput["ledger"];
