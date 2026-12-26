@@ -18,8 +18,16 @@ const DOMAIN_LABELS: Record<SourceDomain, string> = {
 };
 
 export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
-  const hasErrors = Object.values(metadata.sourceAvailability).some(
-    (status) => status === "error" || status === "unavailable",
+  const hasErrors = (
+    Object.entries(metadata.sourceAvailability) as [
+      SourceDomain,
+      ReportingMetadata["sourceAvailability"][SourceDomain],
+    ][]
+  ).some(
+    ([domain, status]) =>
+      status === "error" ||
+      (status === "unavailable" &&
+        !(domain === "calendar" && metadata.calendarStatus === "no_calendar")),
   );
 
   return (
@@ -107,7 +115,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
           {(Object.keys(DOMAIN_LABELS) as SourceDomain[]).map((domain) => {
             const status = metadata.sourceAvailability[domain];
             const isOk = status === "available";
-            const isEmpty = status === "empty";
+            const isEmpty =
+              status === "empty" ||
+              (domain === "calendar" &&
+                status === "unavailable" &&
+                metadata.calendarStatus === "no_calendar");
             return (
               <span
                 key={domain}
