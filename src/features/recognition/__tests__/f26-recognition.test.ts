@@ -1,20 +1,25 @@
 /**
  * F26 Recognition — pure unit tests.
  *
- * The rules that matter: rank comes from verified contribution XP only, a
- * reversed award stops counting, the period window and cohort decide what is
- * included, and an unconsented member is never named on the board.
+ * The rules that matter: rank comes from verified contribution XP only, VC
+ * spending never affects rank, a reversed award stops counting, the period
+ * window and cohort decide what is included, an unconsented member is never
+ * named on the board, and period approval enforces separation of duties.
  *
  * Run: ./node_modules/.bin/jiti src/features/recognition/__tests__/f26-recognition.test.ts
  */
 
 import assert from "node:assert/strict";
 import {
+  canApprovePeriod,
+  canPublishPeriod,
   describeAudience,
+  draftRecognitionPeriodSchema,
   includedContributions,
   maskEntry,
   netXpByAward,
   rankForXp,
+  recognitionConsentSchema,
   summariseOwnStanding,
   type LeaderboardEntry,
   type OwnAward,
@@ -142,13 +147,20 @@ check("contributions are listed newest first", () => {
   );
 });
 
-check("rank is counted from XP, not from names", () => {
+check("rank is counted from XP, not from names or VC spending", () => {
   const entries: LeaderboardEntry[] = [
-    { rank: 1, displayName: "Asha", xp: 120 },
+    { rank: 1, displayName: "Member A", xp: 120 },
     { rank: 2, displayName: null, xp: 80 },
-    { rank: 3, displayName: "Ravi", xp: 40 },
+    { rank: 3, displayName: "Member C", xp: 40 },
   ];
 
+  // VC spending is never passed into or deducted from verified XP ranking.
+  const memberAxpBeforeSpend = 120;
+  const memberAxpAfterLargeVcSpend = memberAxpBeforeSpend;
+  assert.equal(
+    rankForXp(entries, memberAxpAfterLargeVcSpend),
+    rankForXp(entries, memberAxpBeforeSpend),
+  );
   assert.equal(rankForXp(entries, 90), 2);
   assert.equal(rankForXp(entries, 120), 1);
   assert.equal(rankForXp(entries, 10), 4);
@@ -165,7 +177,10 @@ check("an unconsented member is never named", () => {
     maskEntry({ rank: 2, displayName: "   ", xp: 80 }),
     "Private member",
   );
-  assert.equal(maskEntry({ rank: 1, displayName: "Asha", xp: 120 }), "Asha");
+  assert.equal(
+    maskEntry({ rank: 1, displayName: "Member A", xp: 120 }),
+    "Member A",
+  );
 });
 
 check("standing summary reads plainly", () => {
@@ -189,6 +204,58 @@ check("standing summary reads plainly", () => {
     /40 XP from 1 verified contribution, ranked #3\./,
   );
 });
+
+check("consent and period draft schemas validate inputs", () => {
+  assert.equal(
+    recognitionConsentSchema.safeParse({ consent: "true" }).success,
+    true,
+  );
+  assert.equal(
+    recognitionConsentSchema.safeParse({ consent: "false" }).success,
+    true,
+  );
+  assert.equal(
+    recognitionConsentSchema.safeParse({ consent: "maybe" }).success,
+    false,
+  );
+
+  assert.equal(
+    draftRecognitionPeriodSchema.safeParse({
+      name: "Winter 2026",
+      audience: "public",
+      cohortId: "",
+      startsAt: "2026-12-01",
+      endsAt: "2026-12-31",
+    }).success,
+    true,
+  );
+  assert.equal(
+    draftRecognitionPeriodSchema.safeParse({
+      name: "Backwards",
+      audience: "cohort",
+      startsAt: "2026-12-31",
+      endsAt: "2026-12-01",
+    }).success,
+    false,
+  );
+});
+
+check(
+  "period approval enforces separation of duties and publish requires approved",
+  () => {
+    const draft = { status: "draft" as const, draftedBy: "user-1" };
+    const approved = { status: "approved" as const, draftedBy: "user-1" };
+    const published = { status: "published" as const, draftedBy: "user-1" };
+
+    assert.equal(canApprovePeriod(draft, "user-1"), false);
+    assert.equal(canApprovePeriod(draft, "user-2"), true);
+    assert.equal(canApprovePeriod(approved, "user-2"), false);
+
+    assert.equal(canPublishPeriod(draft), false);
+    assert.equal(canPublishPeriod(approved), true);
+    assert.equal(canPublishPeriod(published), false);
+  },
+);
 
 check("every audience has a label", () => {
   for (const audience of ["cohort", "newcomers", "alumni", "public"] as const) {

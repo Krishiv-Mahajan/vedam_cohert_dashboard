@@ -1,20 +1,31 @@
 import { createClient } from "@/lib/supabase/server";
+import { resolveActiveConsentPolicy } from "@/features/portfolio/queries/get-my-portfolio";
 import {
   includedContributions,
   rankForXp,
+  type CohortOption,
   type LeaderboardEntry,
+  type ManagedRecognitionPeriod,
   type OwnAward,
   type OwnContribution,
   type OwnStanding,
   type OwnXpTransaction,
   type RecognitionAudience,
+  type RecognitionConsentState,
   type RecognitionPeriod,
+  type RecognitionPeriodStatus,
 } from "../types/recognition";
 
 export interface RecognitionBoardResult {
+  periods: RecognitionPeriod[];
   period: RecognitionPeriod | null;
   entries: LeaderboardEntry[];
   own: OwnStanding;
+  consent: RecognitionConsentState;
+  canManagePeriods: boolean;
+  managedPeriods: ManagedRecognitionPeriod[];
+  cohorts: CohortOption[];
+  currentUserId: string | null;
   error: string | null;
 }
 
@@ -27,18 +38,43 @@ interface PeriodRow {
   ends_at: string;
 }
 
+interface ManagedPeriodRow extends PeriodRow {
+  status: RecognitionPeriodStatus;
+  drafted_by: string;
+  approved_by: string | null;
+  published_by: string | null;
+  published_at: string | null;
+}
+
 const EMPTY_STANDING: OwnStanding = { xp: 0, rank: null, contributions: [] };
 
+const DEFAULT_CONSENT: RecognitionConsentState = {
+  publicIdentityConsent: false,
+  consentedAt: null,
+  policyAvailable: false,
+  policyVersionId: null,
+  policyReason: "Consent policy is not approved yet.",
+};
+
+function toPeriod(row: PeriodRow): RecognitionPeriod {
+  return {
+    id: row.id,
+    name: row.name,
+    audience: row.audience,
+    cohortId: row.cohort_id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+  };
+}
+
 /**
- * The latest published recognition period the member can see, its board, and
- * the member's own standing inside it.
- *
- * Rank comes from the `recognition_leaderboard` RPC, which already nets
- * reversals and enforces the audience. Own contributions are recomputed from
- * the member's own ledger rows with the same rules, because the RPC returns
- * names only and never a user id.
+ * Loads published recognition periods, the selected period's board, the
+ * member's own standing and public-identity consent, plus period management
+ * data for users holding community_publisher or governance grants.
  */
-export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
+export async function getRecognitionBoard(
+  selectedPeriodId?: string,
+): Promise<RecognitionBoardResult> {
   const supabase = await createClient();
 
   const {
@@ -47,38 +83,142 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
 
   if (!user) {
     return {
+      periods: [],
       period: null,
       entries: [],
       own: EMPTY_STANDING,
+      consent: DEFAULT_CONSENT,
+      canManagePeriods: false,
+      managedPeriods: [],
+      cohorts: [],
+      currentUserId: null,
       error: "Sign in to see recognition.",
     };
   }
 
-  const { data: periodRows, error: periodError } = await supabase
-    .from("recognition_periods")
-    .select("id, name, audience, cohort_id, starts_at, ends_at")
-    .eq("status", "published")
-    .order("ends_at", { ascending: false })
-    .limit(3);
+  const nowIso = new Date().toISOString();
+
+  const [
+    { data: periodRows, error: periodError },
+    { data: prefRow },
+    consentPolicy,
+    { data: grantRows },
+  ] = await Promise.all([
+    supabase
+      .from("recognition_periods")
+      .select("id, name, audience, cohort_id, starts_at, ends_at")
+      .eq("status", "published")
+      .order("ends_at", { ascending: false })
+      .limit(12),
+    supabase
+      .from("recognition_preferences")
+      .select("public_identity_consent, consented_at")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    resolveActiveConsentPolicy(supabase),
+    supabase
+      .from("role_grants")
+      .select("id, role, status, valid_from, valid_until")
+      .eq("user_id", user.id)
+      .in("role", ["community_publisher", "governance"])
+      .eq("status", "active"),
+  ]);
+
+  const consent: RecognitionConsentState = {
+    publicIdentityConsent: Boolean(prefRow?.public_identity_consent),
+    consentedAt: prefRow?.consented_at ?? null,
+    policyAvailable: consentPolicy.available,
+    policyVersionId: consentPolicy.policyVersionId,
+    policyReason: consentPolicy.reason,
+  };
+
+  const canManagePeriods = (grantRows ?? []).some((g) => {
+    if (g.valid_from > nowIso) return false;
+    if (g.valid_until && g.valid_until <= nowIso) return false;
+    return true;
+  });
+
+  let managedPeriods: ManagedRecognitionPeriod[] = [];
+  let cohorts: CohortOption[] = [];
+
+  if (canManagePeriods) {
+    const [{ data: allPeriodRows }, { data: cohortRows }] = await Promise.all([
+      supabase
+        .from("recognition_periods")
+        .select(
+          "id, name, audience, cohort_id, starts_at, ends_at, status, drafted_by, approved_by, published_by, published_at",
+        )
+        .order("created_at", { ascending: false })
+        .limit(25),
+      supabase
+        .from("cohorts")
+        .select("id, code, name")
+        .order("intake_number", { ascending: false })
+        .limit(25),
+    ]);
+
+    managedPeriods = ((allPeriodRows ?? []) as ManagedPeriodRow[]).map(
+      (row) => ({
+        ...toPeriod(row),
+        status: row.status,
+        draftedBy: row.drafted_by,
+        approvedBy: row.approved_by,
+        publishedBy: row.published_by,
+        publishedAt: row.published_at,
+      }),
+    );
+
+    cohorts = (cohortRows ?? []).map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+    }));
+  }
 
   if (periodError) {
     return {
+      periods: [],
       period: null,
       entries: [],
       own: EMPTY_STANDING,
+      consent,
+      canManagePeriods,
+      managedPeriods,
+      cohorts,
+      currentUserId: user.id,
       error: "Could not load recognition periods just now.",
     };
   }
 
-  const periods = (periodRows ?? []) as PeriodRow[];
-  if (periods.length === 0) {
-    return { period: null, entries: [], own: EMPTY_STANDING, error: null };
+  const rawPeriods = (periodRows ?? []) as PeriodRow[];
+  const periods = rawPeriods.map(toPeriod);
+
+  if (rawPeriods.length === 0) {
+    return {
+      periods: [],
+      period: null,
+      entries: [],
+      own: EMPTY_STANDING,
+      consent,
+      canManagePeriods,
+      managedPeriods,
+      cohorts,
+      currentUserId: user.id,
+      error: null,
+    };
   }
+
+  const orderedCandidates = selectedPeriodId
+    ? [
+        ...rawPeriods.filter((row) => row.id === selectedPeriodId),
+        ...rawPeriods.filter((row) => row.id !== selectedPeriodId),
+      ]
+    : rawPeriods;
 
   let period: PeriodRow | null = null;
   let entries: LeaderboardEntry[] = [];
 
-  for (const candidate of periods) {
+  for (const candidate of orderedCandidates) {
     const { data: rows, error: boardError } = await supabase.rpc(
       "recognition_leaderboard",
       { p_period_id: candidate.id },
@@ -99,21 +239,20 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
 
   if (!period) {
     return {
+      periods,
       period: null,
       entries: [],
       own: EMPTY_STANDING,
+      consent,
+      canManagePeriods,
+      managedPeriods,
+      cohorts,
+      currentUserId: user.id,
       error: "Could not load the recognition board just now.",
     };
   }
 
-  const visiblePeriod: RecognitionPeriod = {
-    id: period.id,
-    name: period.name,
-    audience: period.audience,
-    cohortId: period.cohort_id,
-    startsAt: period.starts_at,
-    endsAt: period.ends_at,
-  };
+  const visiblePeriod = toPeriod(period);
 
   const { data: wallet } = await supabase
     .from("wallets")
@@ -122,7 +261,18 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
     .maybeSingle();
 
   if (!wallet?.id) {
-    return { period: visiblePeriod, entries, own: EMPTY_STANDING, error: null };
+    return {
+      periods,
+      period: visiblePeriod,
+      entries,
+      own: EMPTY_STANDING,
+      consent,
+      canManagePeriods,
+      managedPeriods,
+      cohorts,
+      currentUserId: user.id,
+      error: null,
+    };
   }
 
   const { data: transactionRows, error: transactionError } = await supabase
@@ -133,9 +283,15 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
 
   if (transactionError) {
     return {
+      periods,
       period: visiblePeriod,
       entries,
       own: EMPTY_STANDING,
+      consent,
+      canManagePeriods,
+      managedPeriods,
+      cohorts,
+      currentUserId: user.id,
       error: "Could not load your own XP just now.",
     };
   }
@@ -167,9 +323,15 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
 
     if (awardError) {
       return {
+        periods,
         period: visiblePeriod,
         entries,
         own: EMPTY_STANDING,
+        consent,
+        canManagePeriods,
+        managedPeriods,
+        cohorts,
+        currentUserId: user.id,
         error: "Could not load your awarded contributions just now.",
       };
     }
@@ -200,9 +362,15 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
   );
 
   return {
+    periods,
     period: visiblePeriod,
     entries,
     own: { xp, rank: rankForXp(entries, xp), contributions },
+    consent,
+    canManagePeriods,
+    managedPeriods,
+    cohorts,
+    currentUserId: user.id,
     error: null,
   };
 }

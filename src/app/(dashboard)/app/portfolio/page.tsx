@@ -12,7 +12,7 @@ import { getPortfolioCandidates } from "@/features/portfolio/queries/get-portfol
 export const metadata: Metadata = {
   title: "Portfolio | Vedam School of Technology",
   description:
-    "Assemble your own evidence into a portfolio. Private until you choose otherwise.",
+    "Assemble your own evidence into a portfolio. Preview public fields, give item-level consent, and withdraw at any time.",
 };
 
 export default async function PortfolioPage({
@@ -48,7 +48,7 @@ export default async function PortfolioPage({
     );
   }
 
-  const { portfolio, items, error } = await getMyPortfolio();
+  const { portfolio, items, consentPolicy, error } = await getMyPortfolio();
   const candidates = await getPortfolioCandidates(
     items
       .map((item) => item.sourceId)
@@ -69,8 +69,8 @@ export default async function PortfolioPage({
             Your Portfolio
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-            Pick the work you want to be known for. It stays private here until
-            you ask for it to be published, and each item needs its own consent.
+            Pick the work you want to be known for. Preview exactly what would
+            become public, give item-level consent, and withdraw at any time.
           </p>
         </div>
 
@@ -96,6 +96,7 @@ export default async function PortfolioPage({
           portfolio={portfolio}
           items={items}
           candidates={candidates.candidates}
+          consentPolicy={consentPolicy}
         />
       )}
     </main>
