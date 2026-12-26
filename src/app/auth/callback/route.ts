@@ -3,11 +3,20 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { determineCallbackRedirect } from "@/features/identity/utils/redirect";
 
+function resolvePublicOrigin(request: Request, requestUrl: URL): string {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  if (forwardedHost && process.env.NODE_ENV !== "development") {
+    const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+  return requestUrl.origin;
+}
+
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const oauthError = requestUrl.searchParams.get("error");
-  const origin = requestUrl.origin;
+  const origin = resolvePublicOrigin(request, requestUrl);
 
   if (oauthError || !code) {
     return NextResponse.redirect(`${origin}/login?error=not_registered`);
