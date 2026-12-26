@@ -5,3 +5,5 @@ export { HallOfFameWidget } from "./HallOfFameWidget";
 export { RecognitionBoardWidget } from "./RecognitionBoardWidget";
 export { CohortSnapshotWidget } from "./CohortSnapshotWidget";
 export { ShowcaseGrid } from "./ShowcaseGrid";
+export { PublicPoliciesWorkspace } from "./public-policies-workspace";
+export { ContentPublishingWorkspace } from "./content-publishing-workspace";

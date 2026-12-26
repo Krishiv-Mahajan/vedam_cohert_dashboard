@@ -193,9 +193,9 @@ export function PlacementDecisionDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex animate-in items-center justify-center bg-gray-900/60 p-4 backdrop-blur-xs duration-200 fade-in">
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl sm:p-7">
+      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-7">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-gray-100 pb-4">
+        <div className="flex items-start justify-between border-b border-border pb-4">
           <div className="flex items-center gap-3">
             <div
               className={`flex h-10 w-10 items-center justify-center rounded-xl ${
@@ -211,21 +211,23 @@ export function PlacementDecisionDialog({
               )}
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">
+              <h2 className="text-base font-bold text-foreground">
                 {isTransfer
                   ? "Supported Track Transfer (F08)"
                   : "Authoritative Track Placement (F08)"}
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 Candidate:{" "}
-                <strong className="text-gray-800">{candidate.fullName}</strong>{" "}
+                <strong className="text-foreground">
+                  {candidate.fullName}
+                </strong>{" "}
                 • Year {candidate.academicYear}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-gray-100 hover:text-muted-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -278,16 +280,16 @@ export function PlacementDecisionDialog({
         )}
 
         {/* Candidate Readiness Context */}
-        <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 text-xs sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/70 p-3.5 text-xs sm:grid-cols-2">
           <div>
-            <span className="font-medium text-gray-500">
+            <span className="font-medium text-muted-foreground">
               Diagnostic Signal (F04):
             </span>
             <div className="mt-1 flex items-center gap-1.5">
               {candidate.diagnostic ? (
                 <>
                   <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-                  <span className="font-semibold text-gray-800 capitalize">
+                  <span className="font-semibold text-foreground capitalize">
                     {candidate.diagnostic.recommendedPathway ?? "Standard"}{" "}
                     Pathway
                   </span>
@@ -296,7 +298,7 @@ export function PlacementDecisionDialog({
                   </span>
                 </>
               ) : (
-                <span className="text-gray-400 italic">
+                <span className="text-muted-foreground italic">
                   No diagnostic attempt recorded
                 </span>
               )}
@@ -304,16 +306,16 @@ export function PlacementDecisionDialog({
           </div>
 
           <div>
-            <span className="font-medium text-gray-500">
+            <span className="font-medium text-muted-foreground">
               Station Trials &amp; Preferences:
             </span>
             <div className="mt-1 space-y-0.5">
-              <div className="text-gray-700">
+              <div className="text-foreground">
                 Trials Submitted: <strong>{candidate.trials.length}</strong> / 2
                 required
               </div>
               {candidate.preferences.length > 0 ? (
-                <div className="line-clamp-1 text-gray-600">
+                <div className="line-clamp-1 text-muted-foreground">
                   Pref #1:{" "}
                   <strong className="text-purple-900">
                     {candidate.preferences[0].trackName}
@@ -322,7 +324,7 @@ export function PlacementDecisionDialog({
                     ` • #2: ${candidate.preferences[1].trackName}`}
                 </div>
               ) : (
-                <span className="text-gray-400 italic">
+                <span className="text-muted-foreground italic">
                   No preferences ranked
                 </span>
               )}
@@ -330,16 +332,16 @@ export function PlacementDecisionDialog({
           </div>
 
           {isTransfer && candidate.currentPlacement && (
-            <div className="border-t border-gray-200/60 pt-2 sm:col-span-2">
-              <span className="font-medium text-gray-500">
+            <div className="border-t border-border/60 pt-2 sm:col-span-2">
+              <span className="font-medium text-muted-foreground">
                 Current Track Placement:
               </span>
               <div className="mt-0.5 flex items-center gap-2">
-                <span className="font-bold text-gray-900">
+                <span className="font-bold text-foreground">
                   {candidate.currentPlacement.trackName} (
                   {candidate.currentPlacement.trackCode})
                 </span>
-                <span className="text-[11px] text-gray-500">
+                <span className="text-[11px] text-muted-foreground">
                   Placed on{" "}
                   {new Date(
                     candidate.currentPlacement.startedAt,
@@ -354,12 +356,12 @@ export function PlacementDecisionDialog({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {/* Track Selection */}
           <div>
-            <label className="block text-xs font-bold text-gray-700">
+            <label className="block text-xs font-bold text-foreground">
               {isTransfer
                 ? "Select Destination Track"
                 : "Select Primary Track Offering"}
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Choose from the 4 cohort tracks. Capacities and current
               enrollments are enforced atomically.
             </p>
@@ -382,24 +384,24 @@ export function PlacementDecisionDialog({
                     onClick={() => setSelectedCohortTrackId(track.id)}
                     className={`relative rounded-xl border p-3 text-left transition-all ${
                       !isSelectable
-                        ? "cursor-not-allowed border-gray-200 bg-gray-100 opacity-60"
+                        ? "cursor-not-allowed border-border bg-gray-100 opacity-60"
                         : isSelected
                           ? "border-purple-600 bg-purple-50/50 ring-2 ring-purple-600/20"
-                          : "border-gray-200 bg-white hover:border-gray-300"
+                          : "border-border bg-card hover:border-border"
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-gray-900">
+                          <span className="text-xs font-bold text-foreground">
                             {track.name}
                           </span>
-                          <span className="font-mono text-[10px] text-gray-400">
+                          <span className="font-mono text-[10px] text-muted-foreground">
                             ({track.code})
                           </span>
                         </div>
                         <div className="mt-1 flex items-center gap-2 text-[11px]">
-                          <span className="text-gray-500">
+                          <span className="text-muted-foreground">
                             Placed: <strong>{track.placedCount}</strong>
                             {track.capacity !== null
                               ? ` / ${track.capacity}`
@@ -428,7 +430,7 @@ export function PlacementDecisionDialog({
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-purple-700" />
                       )}
                       {isCurrent && (
-                        <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[9px] font-bold text-gray-600 uppercase">
+                        <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground uppercase">
                           Current
                         </span>
                       )}
@@ -462,12 +464,12 @@ export function PlacementDecisionDialog({
 
           {/* Decision Reason */}
           <div>
-            <label className="block text-xs font-bold text-gray-700">
+            <label className="block text-xs font-bold text-foreground">
               {isTransfer
                 ? "Transfer Justification & Reason *"
                 : "Placement Decision Reason *"}
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Recorded in the immutable placement ledger and audit trail.
               Required for compliance.
             </p>
@@ -482,7 +484,7 @@ export function PlacementDecisionDialog({
               }
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
+              className="mt-1.5 w-full rounded-xl border border-border p-2.5 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
             />
             {fieldErrors.reason && (
               <p className="mt-1 text-xs text-rose-600">{fieldErrors.reason}</p>
@@ -491,10 +493,10 @@ export function PlacementDecisionDialog({
 
           {/* Readiness Summary / Bridge Plan */}
           <div>
-            <label className="block text-xs font-bold text-gray-700">
+            <label className="block text-xs font-bold text-foreground">
               Readiness Summary &amp; Bridge Plan Notes (Optional)
             </label>
-            <p className="mt-0.5 text-[11px] text-gray-500">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Summarize relevant trials, diagnostic evidence, or bridge
               assignments needed for this track.
             </p>
@@ -504,7 +506,7 @@ export function PlacementDecisionDialog({
               placeholder="e.g., Station trials 1 and 2 completed; bridge reading assigned for week 5."
               value={readinessSummary}
               onChange={(e) => setReadinessSummary(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-900 placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
+              className="mt-1.5 w-full rounded-xl border border-border p-2.5 text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:outline-hidden"
             />
             {fieldErrors.readinessSummary && (
               <p className="mt-1 text-xs text-rose-600">
@@ -521,12 +523,12 @@ export function PlacementDecisionDialog({
           )}
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-border pt-3">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
             >
               Cancel
             </button>

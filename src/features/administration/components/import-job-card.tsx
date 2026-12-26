@@ -30,7 +30,7 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
       case "sessions":
         return <BookOpen className="h-4 w-4 text-indigo-600" />;
       default:
-        return <FileSpreadsheet className="h-4 w-4 text-zinc-600" />;
+        return <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
@@ -46,6 +46,8 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
         return "Practical Missions";
       case "speakers":
         return "Guest Speakers";
+      case "admissions_roster":
+        return "Approved Student Roster";
       case "inventory_plan":
         return "Merchandise / Stock Plan";
       case "budget":
@@ -58,13 +60,13 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
   const p = job.preview;
 
   return (
-    <div className="group relative rounded-xl border border-zinc-200 bg-white p-5 shadow-xs transition-all hover:border-purple-200 hover:shadow-md">
+    <div className="group relative rounded-xl border border-border bg-card p-5 shadow-xs transition-all hover:border-purple-200 hover:shadow-md">
       {/* Top Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             {getImportTypeIcon()}
-            <span className="text-xs font-semibold tracking-wider text-zinc-500 uppercase">
+            <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               {getImportTypeLabel()}
             </span>
             {job.cohortCode && (
@@ -76,7 +78,7 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
               </>
             )}
           </div>
-          <h3 className="mt-1 text-base font-semibold text-zinc-900 group-hover:text-purple-900">
+          <h3 className="mt-1 text-base font-semibold text-foreground group-hover:text-purple-900">
             {job.sourceReference}
           </h3>
         </div>
@@ -86,7 +88,7 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
       {/* Preview Metrics Chips */}
       {p && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-zinc-600">
+          <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-muted-foreground">
             Total: {p.totalRows}
           </span>
           {p.additions > 0 && (
@@ -109,7 +111,7 @@ export function ImportJobCard({ job }: ImportJobCardProps) {
       )}
 
       {/* Actors & Dates */}
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs text-zinc-500 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs text-muted-foreground sm:grid-cols-3">
         <div className="flex items-center gap-1.5">
           <User className="h-3.5 w-3.5 text-zinc-400" />
           <span className="truncate">By: {job.requesterName}</span>

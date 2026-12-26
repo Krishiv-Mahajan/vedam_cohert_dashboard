@@ -103,18 +103,8 @@ export function DiagnosticAssessmentDesk({
         const studentName = (
           d.member.profile?.display_name || ""
         ).toLowerCase();
-        const studentEmail = (
-          d.member.profile?.primary_email || ""
-        ).toLowerCase();
-        const githubUser = (
-          d.member.profile?.github_username || ""
-        ).toLowerCase();
 
-        if (
-          !studentName.includes(q) &&
-          !studentEmail.includes(q) &&
-          !githubUser.includes(q)
-        ) {
+        if (!studentName.includes(q)) {
           return false;
         }
       }
@@ -154,17 +144,12 @@ export function DiagnosticAssessmentDesk({
   return (
     <div className="space-y-6">
       {/* Top Banner & Context */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-6 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-card sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800">
-              W13
-            </span>
-            <h2 className="text-lg font-bold text-gray-900">
-              Onboarding Diagnostic Assessment Desk
-            </h2>
-          </div>
-          <p className="text-xs text-gray-500">
+          <h2 className="text-lg font-bold text-foreground">
+            Onboarding Diagnostic Assessment Desk
+          </h2>
+          <p className="text-xs text-muted-foreground">
             Review student onboarding diagnostic practicals, evaluate technical
             evidence, and assign readiness pathways for{" "}
             <strong>
@@ -184,15 +169,15 @@ export function DiagnosticAssessmentDesk({
       {/* Summary Metric Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {/* Total Attempts */}
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
-          <div className="flex items-center justify-between text-gray-500">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
+          <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Total Attempts</span>
             <GraduationCap className="h-4 w-4" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-gray-900">
+          <p className="mt-2 text-2xl font-bold text-foreground">
             {summary.total}
           </p>
-          <span className="text-[10px] text-gray-400">
+          <span className="text-[10px] text-muted-foreground">
             Across all onboarding members
           </span>
         </div>
@@ -200,10 +185,10 @@ export function DiagnosticAssessmentDesk({
         {/* Pending Assessment (Highlight) */}
         <div
           onClick={() => setSelectedStatus("pending")}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-2xs transition-all ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-card transition-all ${
             selectedStatus === "pending"
               ? "border-amber-400 bg-amber-50/60 ring-2 ring-amber-300"
-              : "border-gray-200 bg-white hover:border-amber-300"
+              : "border-border bg-card hover:border-amber-300"
           }`}
         >
           <div className="flex items-center justify-between text-amber-700">
@@ -221,10 +206,10 @@ export function DiagnosticAssessmentDesk({
         {/* Assessed */}
         <div
           onClick={() => setSelectedStatus("assessed")}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-2xs transition-all ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-card transition-all ${
             selectedStatus === "assessed"
               ? "border-emerald-400 bg-emerald-50/60 ring-2 ring-emerald-300"
-              : "border-gray-200 bg-white hover:border-emerald-300"
+              : "border-border bg-card hover:border-emerald-300"
           }`}
         >
           <div className="flex items-center justify-between text-emerald-700">
@@ -243,10 +228,10 @@ export function DiagnosticAssessmentDesk({
             setSelectedPathway("foundation");
             setSelectedStatus("all");
           }}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-2xs transition-all ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-card transition-all ${
             selectedPathway === "foundation"
               ? "border-blue-400 bg-blue-50/60 ring-2 ring-blue-300"
-              : "border-gray-200 bg-white hover:border-blue-300"
+              : "border-border bg-card hover:border-blue-300"
           }`}
         >
           <div className="flex items-center justify-between text-blue-700">
@@ -267,10 +252,10 @@ export function DiagnosticAssessmentDesk({
             setSelectedPathway("accelerated");
             setSelectedStatus("all");
           }}
-          className={`cursor-pointer rounded-2xl border p-4 shadow-2xs transition-all ${
+          className={`cursor-pointer rounded-2xl border p-4 shadow-card transition-all ${
             selectedPathway === "accelerated"
               ? "border-purple-400 bg-purple-50/60 ring-2 ring-purple-300"
-              : "border-gray-200 bg-white hover:border-purple-300"
+              : "border-border bg-card hover:border-purple-300"
           }`}
         >
           <div className="flex items-center justify-between text-purple-700">
@@ -287,23 +272,23 @@ export function DiagnosticAssessmentDesk({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-card">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Search Box */}
           <div className="relative max-w-md flex-1">
-            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student by name, email, or GitHub handle..."
-              className="w-full rounded-xl border border-gray-200 bg-white py-2 pr-8 pl-9 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-hidden"
+              placeholder="Search student by name..."
+              className="w-full rounded-xl border border-border bg-card py-2 pr-8 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground hover:text-muted-foreground"
               >
                 ×
               </button>
@@ -319,8 +304,8 @@ export function DiagnosticAssessmentDesk({
                 onClick={() => setSelectedStatus("pending")}
                 className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                   selectedStatus === "pending"
-                    ? "bg-white text-gray-900 shadow-2xs"
-                    : "text-gray-500 hover:text-gray-900"
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Pending ({summary.pending})
@@ -330,8 +315,8 @@ export function DiagnosticAssessmentDesk({
                 onClick={() => setSelectedStatus("assessed")}
                 className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                   selectedStatus === "assessed"
-                    ? "bg-white text-gray-900 shadow-2xs"
-                    : "text-gray-500 hover:text-gray-900"
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Assessed ({summary.assessed})
@@ -341,8 +326,8 @@ export function DiagnosticAssessmentDesk({
                 onClick={() => setSelectedStatus("draft")}
                 className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                   selectedStatus === "draft"
-                    ? "bg-white text-gray-900 shadow-2xs"
-                    : "text-gray-500 hover:text-gray-900"
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Drafts ({summary.draft})
@@ -352,8 +337,8 @@ export function DiagnosticAssessmentDesk({
                 onClick={() => setSelectedStatus("all")}
                 className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                   selectedStatus === "all"
-                    ? "bg-white text-gray-900 shadow-2xs"
-                    : "text-gray-500 hover:text-gray-900"
+                    ? "bg-card text-foreground shadow-card"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 All ({summary.total})
@@ -361,8 +346,8 @@ export function DiagnosticAssessmentDesk({
             </div>
 
             {/* Pathway Filter Dropdown */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-xs">
-              <Filter className="h-3.5 w-3.5 text-gray-400" />
+            <div className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs">
+              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
               <select
                 value={selectedPathway}
                 onChange={(e) =>
@@ -370,7 +355,7 @@ export function DiagnosticAssessmentDesk({
                     e.target.value as "all" | "foundation" | "accelerated",
                   )
                 }
-                className="bg-transparent text-xs font-medium text-gray-700 focus:outline-hidden"
+                className="bg-transparent text-xs font-medium text-foreground focus:outline-hidden"
               >
                 <option value="all">All Pathways</option>
                 <option value="foundation">Foundation Only</option>
@@ -381,7 +366,7 @@ export function DiagnosticAssessmentDesk({
         </div>
 
         {/* Result Count and Active Filters */}
-        <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-[11px] text-gray-500">
+        <div className="flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
           <span>
             Showing <strong>{filteredDiagnostics.length}</strong> of{" "}
             <strong>{items.length}</strong> attempts
@@ -425,7 +410,7 @@ export function DiagnosticAssessmentDesk({
                   setSelectedStatus("all");
                   setSelectedPathway("all");
                 }}
-                className="rounded-xl bg-purple-700 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-purple-800"
+                className="rounded-xl bg-purple-700 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-purple-800"
               >
                 Clear Filters
               </button>
@@ -433,16 +418,11 @@ export function DiagnosticAssessmentDesk({
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-card">
           <div className="divide-y divide-gray-100">
             {filteredDiagnostics.map((diagnostic) => {
               const studentName =
-                diagnostic.member.profile?.display_name ||
-                diagnostic.member.profile?.primary_email.split("@")[0] ||
-                "Student";
-              const studentEmail =
-                diagnostic.member.profile?.primary_email || "No email";
-              const githubUser = diagnostic.member.profile?.github_username;
+                diagnostic.member.profile?.display_name || "Student";
 
               const isPending = diagnostic.status === "submitted";
               const isAssessed = diagnostic.status === "assessed";
@@ -471,7 +451,7 @@ export function DiagnosticAssessmentDesk({
                   className={`flex cursor-pointer flex-col justify-between gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:p-5 ${
                     isPending
                       ? "bg-amber-50/20 hover:bg-amber-50/50"
-                      : "hover:bg-gray-50/80"
+                      : "hover:bg-muted/80"
                   }`}
                 >
                   {/* Student & Submission Details */}
@@ -481,10 +461,10 @@ export function DiagnosticAssessmentDesk({
                     </div>
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-bold text-gray-900">
+                        <span className="truncate text-sm font-bold text-foreground">
                           {studentName}
                         </span>
-                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">
+                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                           Attempt #{diagnostic.attempt_number}
                         </span>
                         {isSelf && (
@@ -493,11 +473,11 @@ export function DiagnosticAssessmentDesk({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 truncate text-xs text-gray-500">
-                        <span>{studentEmail}</span>
-                        {githubUser && <span>· @{githubUser}</span>}
-                        {submissionDate && (
-                          <span>· Submitted {submissionDate}</span>
+                      <div className="flex items-center gap-2 truncate text-xs text-muted-foreground">
+                        {submissionDate ? (
+                          <span>Submitted {submissionDate}</span>
+                        ) : (
+                          <span>Not submitted yet</span>
                         )}
                       </div>
                     </div>
@@ -520,7 +500,7 @@ export function DiagnosticAssessmentDesk({
                         </span>
                       )}
                       {diagnostic.status === "draft" && (
-                        <span className="rounded-full border border-gray-200 bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                        <span className="rounded-full border border-border bg-gray-100 px-2.5 py-1 text-xs font-semibold text-muted-foreground">
                           Draft
                         </span>
                       )}
@@ -549,12 +529,12 @@ export function DiagnosticAssessmentDesk({
                             e.stopPropagation();
                             setSelectedDiagnostic(diagnostic);
                           }}
-                          className="rounded-xl bg-purple-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-purple-800"
+                          className="rounded-xl bg-purple-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-card transition-colors hover:bg-purple-800"
                         >
                           Review &amp; Assess
                         </button>
                       ) : (
-                        <span className="flex items-center text-xs font-medium text-gray-500 group-hover:text-gray-900">
+                        <span className="flex items-center text-xs font-medium text-muted-foreground group-hover:text-foreground">
                           View
                           <ChevronRight className="ml-0.5 h-4 w-4" />
                         </span>

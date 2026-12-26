@@ -101,10 +101,10 @@ export function PolicyDetailView({
   return (
     <div className="space-y-6">
       {/* Top Breadcrumb & Policy Title Card */}
-      <div className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs text-gray-500">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Link
                 href="/settings/policies"
                 className="flex items-center gap-1 hover:text-purple-700"
@@ -118,10 +118,10 @@ export function PolicyDetailView({
               </span>
             </div>
 
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">
               {policy.title}
             </h1>
-            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-gray-600">
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
               {policy.description ||
                 "Policy rules, rubric weights, and lifecycle boundaries."}
             </p>
@@ -145,14 +145,14 @@ export function PolicyDetailView({
 
         {/* Associated Decision Notice */}
         {associatedDecisions.length > 0 && (
-          <div className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
-            <span className="font-medium text-gray-700">
+          <div className="mt-4 flex items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
               Authoritative Resolutions:
             </span>
             <span className="font-mono text-purple-700">
               {associatedDecisions.join(", ")}
             </span>
-            <span className="text-gray-400">
+            <span className="text-muted-foreground">
               (This policy is authorized to resolve these Feature Book launch
               decisions)
             </span>
@@ -161,19 +161,21 @@ export function PolicyDetailView({
       </div>
 
       {/* Version Selector Pill Bar */}
-      <div className="rounded-2xl border border-gray-200/80 bg-white p-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+      <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-purple-700" />
-            <h2 className="text-sm font-bold text-gray-900">Version History</h2>
-            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+            <h2 className="text-sm font-bold text-foreground">
+              Version History
+            </h2>
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-muted-foreground">
               {versions.length} {versions.length === 1 ? "version" : "versions"}
             </span>
           </div>
         </div>
 
         {versions.length === 0 ? (
-          <p className="mt-3 text-xs text-gray-500 italic">
+          <p className="mt-3 text-xs text-muted-foreground italic">
             No versions have been drafted for this policy yet.
           </p>
         ) : (
@@ -187,7 +189,7 @@ export function PolicyDetailView({
                   className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs transition-all ${
                     isSelected
                       ? "border-2 border-purple-600 bg-purple-50/70 font-bold text-purple-950 shadow-xs"
-                      : "border border-gray-200 bg-gray-50/50 text-gray-700 hover:bg-gray-100"
+                      : "border border-border bg-muted/50 text-foreground hover:bg-gray-100"
                   }`}
                 >
                   <span className="font-mono">v{v.version_number}</span>
@@ -202,21 +204,21 @@ export function PolicyDetailView({
       {/* Selected Version Detail Card */}
       {selectedVersion ? (
         <div className="space-y-6">
-          <div className="space-y-6 rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
+          <div className="space-y-6 rounded-2xl border border-border/80 bg-card p-6 shadow-xs">
             {/* Version Header & Lifecycle Badges */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 text-purple-700">
                   <Shield className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-mono text-lg font-bold text-gray-900">
+                    <h2 className="font-mono text-lg font-bold text-foreground">
                       Version {selectedVersion.version_number}
                     </h2>
                     <PolicyStatusBadge status={selectedVersion.status} />
                   </div>
-                  <p className="mt-0.5 text-xs text-gray-500">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     ID: <span className="font-mono">{selectedVersion.id}</span>
                   </p>
                 </div>
@@ -321,12 +323,12 @@ export function PolicyDetailView({
             )}
 
             {selectedVersion.status === "superseded" && (
-              <div className="rounded-xl border border-gray-200 bg-gray-50/80 p-4 text-xs text-gray-700">
+              <div className="rounded-xl border border-border bg-muted/80 p-4 text-xs text-foreground">
                 <div className="flex items-start gap-2.5">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div>
                     <p className="font-semibold">Superseded Version</p>
-                    <p className="mt-0.5 leading-relaxed text-gray-600">
+                    <p className="mt-0.5 leading-relaxed text-muted-foreground">
                       This version was previously approved but has been
                       superseded by a newer version. It remains preserved for
                       immutable audit and historical reference.
@@ -353,55 +355,55 @@ export function PolicyDetailView({
 
             {/* Metadata Grid */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3.5">
-                <span className="text-[11px] font-medium text-gray-500">
+              <div className="rounded-xl border border-border bg-muted/60 p-3.5">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Drafter
                 </span>
-                <p className="mt-1 text-xs font-semibold text-gray-900">
+                <p className="mt-1 text-xs font-semibold text-foreground">
                   {selectedVersion.drafter_name || (
-                    <span className="font-mono text-gray-500">
+                    <span className="font-mono text-muted-foreground">
                       {selectedVersion.drafted_by.slice(0, 8)}…
                     </span>
                   )}
                 </p>
-                <span className="text-[10px] text-gray-400">
+                <span className="text-[10px] text-muted-foreground">
                   {new Date(selectedVersion.created_at).toLocaleDateString()}
                 </span>
               </div>
 
-              <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3.5">
-                <span className="text-[11px] font-medium text-gray-500">
+              <div className="rounded-xl border border-border bg-muted/60 p-3.5">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Approver
                 </span>
-                <p className="mt-1 text-xs font-semibold text-gray-900">
+                <p className="mt-1 text-xs font-semibold text-foreground">
                   {selectedVersion.approver_name || (
-                    <span className="text-gray-400 italic">None</span>
+                    <span className="text-muted-foreground italic">None</span>
                   )}
                 </p>
                 {selectedVersion.approved_at && (
-                  <span className="text-[10px] text-gray-400">
+                  <span className="text-[10px] text-muted-foreground">
                     {new Date(selectedVersion.approved_at).toLocaleDateString()}
                   </span>
                 )}
               </div>
 
-              <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3.5">
-                <span className="text-[11px] font-medium text-gray-500">
+              <div className="rounded-xl border border-border bg-muted/60 p-3.5">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Effective From
                 </span>
-                <p className="mt-1 text-xs font-semibold text-gray-900">
+                <p className="mt-1 text-xs font-semibold text-foreground">
                   {selectedVersion.effective_from ? (
                     new Date(
                       selectedVersion.effective_from,
                     ).toLocaleDateString()
                   ) : (
-                    <span className="text-gray-400 italic">
+                    <span className="text-muted-foreground italic">
                       Pending approval
                     </span>
                   )}
                 </p>
                 {selectedVersion.effective_from && (
-                  <span className="text-[10px] text-gray-400">
+                  <span className="text-[10px] text-muted-foreground">
                     {new Date(
                       selectedVersion.effective_from,
                     ).toLocaleTimeString()}
@@ -409,11 +411,11 @@ export function PolicyDetailView({
                 )}
               </div>
 
-              <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-3.5">
-                <span className="text-[11px] font-medium text-gray-500">
+              <div className="rounded-xl border border-border bg-muted/60 p-3.5">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Effective To
                 </span>
-                <p className="mt-1 text-xs font-semibold text-gray-900">
+                <p className="mt-1 text-xs font-semibold text-foreground">
                   {selectedVersion.effective_to ? (
                     new Date(selectedVersion.effective_to).toLocaleDateString()
                   ) : (
@@ -427,12 +429,12 @@ export function PolicyDetailView({
 
             {/* Public Summary */}
             <div>
-              <h3 className="text-xs font-bold tracking-wide text-gray-900 uppercase">
+              <h3 className="text-xs font-bold tracking-wide text-foreground uppercase">
                 Public Summary
               </h3>
-              <p className="mt-1.5 rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 text-xs leading-relaxed text-gray-700">
+              <p className="mt-1.5 rounded-xl border border-border bg-muted/70 p-3.5 text-xs leading-relaxed text-foreground">
                 {selectedVersion.public_summary || (
-                  <span className="text-gray-400 italic">
+                  <span className="text-muted-foreground italic">
                     No public summary provided for this version.
                   </span>
                 )}
@@ -510,7 +512,7 @@ export function PolicyDetailView({
 
             {/* Machine-Readable Configuration Viewer */}
             <div>
-              <h3 className="mb-2 text-xs font-bold tracking-wide text-gray-900 uppercase">
+              <h3 className="mb-2 text-xs font-bold tracking-wide text-foreground uppercase">
                 Machine-Readable Policy Configuration
               </h3>
               <JsonPayloadViewer
@@ -521,14 +523,14 @@ export function PolicyDetailView({
           </div>
 
           {/* Comments & Audit Trail */}
-          <div className="space-y-4 rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+          <div className="space-y-4 rounded-2xl border border-border/80 bg-card p-6 shadow-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-purple-700" />
-                <h3 className="text-sm font-bold text-gray-900">
+                <h3 className="text-sm font-bold text-foreground">
                   Review &amp; Discussion Comments
                 </h3>
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-muted-foreground">
                   {selectedVersion.comments.length}
                 </span>
               </div>
@@ -536,7 +538,7 @@ export function PolicyDetailView({
 
             {/* Comments List */}
             {selectedVersion.comments.length === 0 ? (
-              <p className="py-2 text-xs text-gray-500 italic">
+              <p className="py-2 text-xs text-muted-foreground italic">
                 No comments or review notes recorded for this version yet.
               </p>
             ) : (
@@ -544,21 +546,21 @@ export function PolicyDetailView({
                 {selectedVersion.comments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="rounded-xl border border-gray-100 bg-gray-50/50 p-3.5 text-xs"
+                    className="rounded-xl border border-border bg-muted/50 p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-gray-900">
+                      <span className="font-semibold text-foreground">
                         {comment.author_name || (
-                          <span className="font-mono text-gray-500">
+                          <span className="font-mono text-muted-foreground">
                             {comment.author_id.slice(0, 8)}…
                           </span>
                         )}
                       </span>
-                      <span className="text-[11px] text-gray-400">
+                      <span className="text-[11px] text-muted-foreground">
                         {new Date(comment.created_at).toLocaleString()}
                       </span>
                     </div>
-                    <p className="mt-1.5 leading-relaxed whitespace-pre-wrap text-gray-700">
+                    <p className="mt-1.5 leading-relaxed whitespace-pre-wrap text-foreground">
                       {comment.body}
                     </p>
                   </div>
@@ -570,11 +572,11 @@ export function PolicyDetailView({
             {isGovernance && (
               <form
                 onSubmit={handleAddComment}
-                className="space-y-3 border-t border-gray-100 pt-3"
+                className="space-y-3 border-t border-border pt-3"
               >
                 <label
                   htmlFor="new-comment-body"
-                  className="block text-xs font-semibold text-gray-800"
+                  className="block text-xs font-semibold text-foreground"
                 >
                   Add Review Note / Governance Comment
                 </label>
@@ -586,7 +588,7 @@ export function PolicyDetailView({
                   onChange={(e) => setCommentBody(e.target.value)}
                   disabled={isPending}
                   placeholder="Record review feedback, council discussion notes, or justification..."
-                  className="block w-full rounded-xl border border-gray-200 bg-white p-3 text-xs text-gray-900 shadow-xs focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-hidden"
+                  className="block w-full rounded-xl border border-border bg-card p-3 text-xs text-foreground shadow-xs focus:border-purple-600 focus:ring-1 focus:ring-purple-600 focus:outline-hidden"
                 />
                 {commentError && (
                   <p className="text-xs text-destructive">{commentError}</p>
@@ -641,11 +643,11 @@ export function PolicyDetailView({
           />
         </div>
       ) : (
-        <div className="rounded-2xl border border-gray-200/80 bg-white p-12 text-center shadow-xs">
-          <p className="text-sm font-semibold text-gray-700">
+        <div className="rounded-2xl border border-border/80 bg-card p-12 text-center shadow-xs">
+          <p className="text-sm font-semibold text-foreground">
             No version selected
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Select a version above to inspect its parameters, configuration, and
             review history.
           </p>

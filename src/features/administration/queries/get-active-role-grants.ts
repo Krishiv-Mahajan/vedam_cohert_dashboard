@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessRolesAdmin } from "../utils/admin-authorization";
+import { enrichRoleGrantScopeLabels } from "../utils/role-scope-labels";
 import type {
   RoleGrantsPaginatedResult,
   RoleGrantItem,
@@ -115,10 +116,19 @@ export async function getActiveRoleGrants(
     };
   }
 
-  const total = count ?? 0;
+  const seenGrantKeys = new Set<string>();
+  const dedupedRows = data.filter((row) => {
+    const key = `${row.user_id}:${row.role}:${row.scope_type}:${row.scope_id ?? "global"}`;
+    if (seenGrantKeys.has(key)) return false;
+    seenGrantKeys.add(key);
+    return true;
+  });
+
+  const total =
+    dedupedRows.length < data.length ? dedupedRows.length : (count ?? 0);
   const totalPages = Math.ceil(total / limit);
 
-  const items: RoleGrantItem[] = data.map((row) => ({
+  const mappedItems: RoleGrantItem[] = dedupedRows.map((row) => ({
     ...row,
     grantee: Array.isArray(row.grantee) ? row.grantee[0] : row.grantee,
     requester: Array.isArray(row.requester) ? row.requester[0] : row.requester,
@@ -126,6 +136,8 @@ export async function getActiveRoleGrants(
     revoker: null,
     isExpired: false,
   }));
+
+  const items = await enrichRoleGrantScopeLabels(supabase, mappedItems);
 
   return {
     items,

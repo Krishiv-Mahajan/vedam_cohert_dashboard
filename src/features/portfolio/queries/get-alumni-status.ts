@@ -175,14 +175,14 @@ export async function getAlumniStatus(
         redemptionWindowDays:
           typeof config.redemption_window_days === "number"
             ? config.redemption_window_days
-            : 90,
+            : null,
         benefits: Array.isArray(config.benefits)
-          ? (config.benefits as string[])
-          : ["community_access", "alumni_directory"],
+          ? config.benefits.filter((b): b is string => typeof b === "string")
+          : [],
         vcRetention:
-          typeof config.vc_retention === "string"
+          typeof config.vc_retention === "string" && config.vc_retention.trim()
             ? config.vc_retention
-            : "Earned balances are preserved; VC remains in wallet for published redemption window.",
+            : null,
       };
     }
   }
@@ -230,8 +230,14 @@ export async function getAlumniStatus(
         effective_to: string | null;
       }>) || [];
 
+    const nowIso = new Date().toISOString();
     const activeVersion = versions
-      .filter((v) => v.status === "approved" || v.status === "superseded")
+      .filter(
+        (v) =>
+          v.status === "approved" &&
+          v.effective_from <= nowIso &&
+          (!v.effective_to || v.effective_to > nowIso),
+      )
       .sort((a, b) => b.version_number - a.version_number)[0];
 
     if (activeVersion) {
@@ -246,14 +252,14 @@ export async function getAlumniStatus(
         redemptionWindowDays:
           typeof cfg.redemption_window_days === "number"
             ? cfg.redemption_window_days
-            : 90,
+            : null,
         benefits: Array.isArray(cfg.benefits)
-          ? (cfg.benefits as string[])
-          : ["community_access", "alumni_directory"],
+          ? cfg.benefits.filter((b): b is string => typeof b === "string")
+          : [],
         vcRetention:
-          typeof cfg.vc_retention === "string"
+          typeof cfg.vc_retention === "string" && cfg.vc_retention.trim()
             ? cfg.vc_retention
-            : "Earned balances are preserved; VC remains in wallet for published redemption window.",
+            : null,
         publicSummary: activeVersion.public_summary,
         isD12Resolved,
       };
@@ -318,16 +324,19 @@ export async function getAlumniStatus(
     };
   }
 
-  // 6. Check if user holds a pod_mentor role
+  // 6. Check if user holds a currently valid, active pod mentor role grant
+  const grantNow = new Date().toISOString();
   const { data: mentorGrants } = await supabase
     .from("role_grants")
-    .select("id")
+    .select("id, valid_from, valid_until")
     .eq("user_id", userId)
     .eq("role", "mentor")
     .eq("status", "active")
-    .limit(1);
+    .lte("valid_from", grantNow);
 
-  const hasMentorRole = (mentorGrants?.length ?? 0) > 0;
+  const hasMentorRole = (mentorGrants || []).some(
+    (grant) => !grant.valid_until || grant.valid_until > grantNow,
+  );
 
   return {
     isGraduated,

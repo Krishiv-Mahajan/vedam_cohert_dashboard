@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessRolesAdmin } from "../utils/admin-authorization";
+import { enrichRoleGrantScopeLabels } from "../utils/role-scope-labels";
 import type {
   RoleGrantsPaginatedResult,
   RoleGrantItem,
@@ -122,7 +123,7 @@ export async function getRoleGrantHistory(
   const totalPages = Math.ceil(total / limit);
   const nowMs = Date.now();
 
-  const items: RoleGrantItem[] = data.map((row) => {
+  const mappedItems: RoleGrantItem[] = data.map((row) => {
     const isExpired =
       row.status === "active" &&
       Boolean(row.valid_until && new Date(row.valid_until).getTime() <= nowMs);
@@ -138,6 +139,8 @@ export async function getRoleGrantHistory(
       isExpired,
     };
   });
+
+  const items = await enrichRoleGrantScopeLabels(supabase, mappedItems);
 
   return {
     items,

@@ -1,13 +1,10 @@
 import React from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getImportJobDetail,
-  ImportDetailView,
-  canAccessImportsAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getImportJobDetail } from "@/features/administration/queries/get-import-job-detail";
+import { ImportDetailView } from "@/features/administration/components/import-detail-view";
+import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 
 interface ImportDetailPageProps {
   params: Promise<{ id: string }>;
@@ -35,17 +32,12 @@ export default async function ImportDetailPage({
   params,
 }: ImportDetailPageProps) {
   const { id } = await params;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessImportsAdmin(authResult)) {
     redirect("/access-denied");
   }

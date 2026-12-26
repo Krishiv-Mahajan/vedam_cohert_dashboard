@@ -1,4 +1,5 @@
 import type { AuditEventItem } from "../types/audit";
+import { sanitizeCSVValue } from "./reporting-export";
 
 const SENSITIVE_KEY_REGEX =
   /(token|secret|password|hash|authorization|cookie|jwt|credential|private_key|api_key|bearer)/i;
@@ -160,15 +161,6 @@ export function formatAuditEventsAsCSV(events: AuditEventItem[]): string {
     "Metadata",
   ];
 
-  const escapeCSV = (val: unknown): string => {
-    if (val === null || val === undefined) return "";
-    const str = typeof val === "object" ? JSON.stringify(val) : String(val);
-    if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
   const rows = events.map((e) => [
     e.id,
     e.occurredAt,
@@ -187,6 +179,6 @@ export function formatAuditEventsAsCSV(events: AuditEventItem[]): string {
 
   return [
     headers.join(","),
-    ...rows.map((r) => r.map(escapeCSV).join(",")),
+    ...rows.map((r) => r.map(sanitizeCSVValue).join(",")),
   ].join("\n");
 }

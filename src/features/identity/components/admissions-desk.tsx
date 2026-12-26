@@ -121,10 +121,11 @@ export function AdmissionsDesk({
   return (
     <div className="space-y-6" data-cohort-id={cohortId}>
       {/* Header Info */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50/50 px-4 py-2.5 text-xs text-gray-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-xs text-muted-foreground">
         <div>
           Admissions Desk for{" "}
-          <strong className="text-gray-900">{cohortCode}</strong> · {cohortName}
+          <strong className="text-foreground">{cohortCode}</strong> ·{" "}
+          {cohortName}
         </div>
         <div>
           Eligible Intake:{" "}
@@ -137,18 +138,18 @@ export function AdmissionsDesk({
       {/* Top Metrics Row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {/* Total Applications */}
-        <div className="rounded-xl border border-gray-100 bg-white p-3.5 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
+        <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <Users className="h-4 w-4 text-purple-600" />
             Total
           </div>
-          <div className="mt-1.5 text-xl font-bold text-gray-900">
+          <div className="mt-1.5 text-xl font-bold text-foreground">
             {totalApps}
           </div>
         </div>
 
         {/* Pending Action */}
-        <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5 shadow-2xs">
+        <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5 shadow-card">
           <div className="flex items-center gap-2 text-xs font-medium text-amber-700">
             <Clock className="h-4 w-4 text-amber-600" />
             Pending Action
@@ -159,7 +160,7 @@ export function AdmissionsDesk({
         </div>
 
         {/* Needs Information */}
-        <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 shadow-2xs">
+        <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 shadow-card">
           <div className="flex items-center gap-2 text-xs font-medium text-blue-700">
             <HelpCircle className="h-4 w-4 text-blue-600" />
             Needs Info
@@ -170,7 +171,7 @@ export function AdmissionsDesk({
         </div>
 
         {/* Accepted */}
-        <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5 shadow-2xs">
+        <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3.5 shadow-card">
           <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             Accepted
@@ -181,7 +182,7 @@ export function AdmissionsDesk({
         </div>
 
         {/* Declined */}
-        <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-3.5 shadow-2xs">
+        <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-3.5 shadow-card">
           <div className="flex items-center gap-2 text-xs font-medium text-rose-700">
             <XCircle className="h-4 w-4 text-rose-600" />
             Declined
@@ -192,28 +193,28 @@ export function AdmissionsDesk({
         </div>
 
         {/* Flagged / Ineligible */}
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5 shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-gray-600">
+        <div className="rounded-xl border border-border bg-muted p-3.5 shadow-card">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <AlertTriangle className="h-4 w-4 text-amber-600" />
             Flagged
           </div>
-          <div className="mt-1.5 text-xl font-bold text-gray-900">
+          <div className="mt-1.5 text-xl font-bold text-foreground">
             {flaggedCount}
           </div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-card">
         {/* Search Input */}
         <div className="relative min-w-[260px] flex-1">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by applicant, institution, or programme..."
-            className="w-full rounded-xl border border-gray-200 py-2 pr-4 pl-9 text-xs text-gray-900 placeholder:text-gray-400 focus:border-purple-500 focus:outline-hidden"
+            className="w-full rounded-xl border border-border py-2 pr-4 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:border-purple-500 focus:outline-hidden"
           />
         </div>
 
@@ -223,7 +224,7 @@ export function AdmissionsDesk({
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-purple-500 focus:outline-hidden"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-foreground focus:border-purple-500 focus:outline-hidden"
             aria-label="Filter by status"
           >
             <option value="all">All Statuses</option>
@@ -241,7 +242,7 @@ export function AdmissionsDesk({
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-purple-500 focus:outline-hidden"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-foreground focus:border-purple-500 focus:outline-hidden"
             aria-label="Filter by academic year"
           >
             <option value="all">All Academic Years</option>
@@ -259,7 +260,7 @@ export function AdmissionsDesk({
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
               onlyConflicts
                 ? "border-rose-300 bg-rose-50 font-semibold text-rose-700"
-                : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                : "border-border bg-card text-foreground hover:bg-muted"
             }`}
           >
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -279,7 +280,7 @@ export function AdmissionsDesk({
           }
         />
       ) : (
-        <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+        <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-border bg-card shadow-card">
           {filteredApps.map((app) => {
             const isSelf = currentUserId === app.applicant_id;
             const isActionable =
@@ -290,7 +291,7 @@ export function AdmissionsDesk({
             return (
               <div
                 key={app.id}
-                className="flex flex-col gap-3 p-4 transition-colors hover:bg-gray-50/70 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/70 sm:flex-row sm:items-center sm:justify-between"
               >
                 {/* Left: Applicant Information */}
                 <div className="flex items-start gap-3.5">
@@ -309,11 +310,11 @@ export function AdmissionsDesk({
 
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-gray-900">
+                      <span className="font-bold text-foreground">
                         {app.applicant_name}
                       </span>
                       {app.applicant_display_name && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-muted-foreground">
                           (@{app.applicant_display_name})
                         </span>
                       )}
@@ -324,7 +325,7 @@ export function AdmissionsDesk({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Building className="h-3 w-3" />
                         {app.institution_name || "Unknown Institution"}
@@ -378,7 +379,7 @@ export function AdmissionsDesk({
                             : app.status === "under_review"
                               ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
                               : app.status === "draft"
-                                ? "bg-gray-100 text-gray-700 ring-1 ring-gray-200"
+                                ? "bg-gray-100 text-foreground ring-1 ring-gray-200"
                                 : "bg-purple-50 text-purple-700 ring-1 ring-purple-200"
                     }`}
                   >
@@ -401,12 +402,12 @@ export function AdmissionsDesk({
                   <button
                     type="button"
                     onClick={() => setReviewingApp(app)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs hover:border-purple-300 hover:bg-purple-50 hover:text-purple-700"
+                    className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-card hover:border-purple-300 hover:bg-purple-50 hover:text-purple-700"
                   >
                     <span>
                       {isActionable ? "Review & Decide" : "View Record"}
                     </span>
-                    <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
+                    <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                   </button>
                 </div>
               </div>

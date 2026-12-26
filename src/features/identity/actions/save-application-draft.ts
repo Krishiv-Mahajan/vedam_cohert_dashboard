@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getApplicationRosterEntry } from "../queries/get-application-roster-entry";
 import {
   validateDraftInput,
   type SaveDraftInput,
@@ -73,6 +74,28 @@ export async function saveApplicationDraft(
       cohort_id,
       id: providedId,
     } = validation.data;
+
+    const roster = await getApplicationRosterEntry(supabase, user.email);
+    if (
+      !roster.entry ||
+      (roster.entry.cohort_id && roster.entry.cohort_id !== cohort_id)
+    ) {
+      return {
+        success: false,
+        error: roster.error
+          ? "Unable to verify your admissions roster entry. Please try again."
+          : "Your signed-in account is not on the active roster for this cohort.",
+      };
+    }
+    if (academic_year !== roster.entry.academic_year) {
+      return {
+        success: false,
+        fieldErrors: {
+          academic_year: "Use the academic year on your roster entry.",
+        },
+        error: "Academic year must match your admissions roster entry.",
+      };
+    }
 
     // 4. Check for existing application for (applicant_id, cohort_id)
     const { data: existingApps, error: fetchError } = await supabase

@@ -52,8 +52,8 @@ export function RoleGrantStatusBadge({
       );
     case "revoked":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-gray-600/20 ring-inset">
-          <ShieldOff className="h-3 w-3 text-gray-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-foreground ring-1 ring-gray-600/20 ring-inset">
+          <ShieldOff className="h-3 w-3 text-muted-foreground" />
           Revoked
         </span>
       );

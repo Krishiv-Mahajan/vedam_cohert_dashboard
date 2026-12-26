@@ -49,8 +49,8 @@ const STATUS_CONFIGS: Record<PolicyVersionStatus, StatusConfig> = {
     label: "Superseded",
     icon: Archive,
     badgeClasses:
-      "bg-gray-100 text-gray-700 ring-gray-600/20 ring-1 ring-inset",
-    iconClasses: "text-gray-500",
+      "bg-gray-100 text-foreground ring-gray-600/20 ring-1 ring-inset",
+    iconClasses: "text-muted-foreground",
   },
   withdrawn: {
     label: "Withdrawn",
@@ -67,8 +67,9 @@ export function PolicyStatusBadge({
   const config = STATUS_CONFIGS[status] ?? {
     label: status,
     icon: Clock,
-    badgeClasses: "bg-gray-50 text-gray-600 ring-gray-500/20 ring-1 ring-inset",
-    iconClasses: "text-gray-400",
+    badgeClasses:
+      "bg-muted text-muted-foreground ring-gray-500/20 ring-1 ring-inset",
+    iconClasses: "text-muted-foreground",
   };
 
   const Icon = config.icon;

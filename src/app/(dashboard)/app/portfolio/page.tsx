@@ -3,17 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  PortfolioEditor,
-  getMyPortfolio,
-  getPortfolioCandidates,
-} from "@/features/portfolio";
+import { PortfolioEditor } from "@/features/portfolio/components/portfolio-editor";
+import { getMyPortfolio } from "@/features/portfolio/queries/get-my-portfolio";
+import { getPortfolioCandidates } from "@/features/portfolio/queries/get-portfolio-candidates";
 
 export const metadata: Metadata = {
-  title: "Portfolio (S16 / F25) | Vedam Cohort Dashboard",
+  title: "Portfolio | Vedam School of Technology",
   description:
     "Assemble your own evidence into a portfolio. Private until you choose otherwise.",
 };
@@ -23,16 +20,11 @@ export default async function PortfolioPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/portfolio");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -67,13 +59,13 @@ export default async function PortfolioPage({
   const noticeText = Array.isArray(notice) ? notice[0] : notice;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Portfolio (S16 · F25)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Portfolio
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Your Portfolio
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">

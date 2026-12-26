@@ -115,6 +115,28 @@ async function runTests() {
     }
   }
 
+  // Both reads must start before waiting for either response.
+  {
+    const client = createMockSupabaseClient({});
+    const started: string[] = [];
+    const from = client.from.bind(client);
+    const observed = new Proxy(client, {
+      get(target, key) {
+        if (key !== "from") return Reflect.get(target, key);
+        return (table: "cohort_memberships" | "role_grants") => {
+          started.push(table);
+          return from(table);
+        };
+      },
+    });
+    const pending = getUserAuthorization(observed, "user-1");
+    assert(
+      started.includes("cohort_memberships") && started.includes("role_grants"),
+      "Membership and role queries start together",
+    );
+    assert(!(await pending).isAuthorized, "Empty access results deny access");
+  }
+
   // Test 1: Authorized Student Login (Active Cohort Membership)
   {
     const client = createMockSupabaseClient({

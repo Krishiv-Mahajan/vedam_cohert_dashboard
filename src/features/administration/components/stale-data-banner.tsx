@@ -18,8 +18,16 @@ const DOMAIN_LABELS: Record<SourceDomain, string> = {
 };
 
 export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
-  const hasErrors = Object.values(metadata.sourceAvailability).some(
-    (status) => status === "error" || status === "unavailable",
+  const hasErrors = (
+    Object.entries(metadata.sourceAvailability) as [
+      SourceDomain,
+      ReportingMetadata["sourceAvailability"][SourceDomain],
+    ][]
+  ).some(
+    ([domain, status]) =>
+      status === "error" ||
+      (status === "unavailable" &&
+        !(domain === "calendar" && metadata.calendarStatus === "no_calendar")),
   );
 
   return (
@@ -28,7 +36,7 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
         "rounded-2xl border p-4 transition-all duration-150 sm:p-5",
         hasErrors
           ? "border-amber-200 bg-amber-50/60 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200"
-          : "border-border/80 bg-card text-foreground shadow-2xs",
+          : "border-border/80 bg-card text-foreground shadow-card",
         className,
       )}
       role="region"
@@ -42,7 +50,14 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Generated:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.generatedAt).toLocaleString()}
+                {new Date(metadata.generatedAt).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </strong>
             </span>
           </div>
@@ -55,7 +70,14 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Freshness:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString()}
+                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString(
+                  "en-IN",
+                  {
+                    timeZone: "Asia/Kolkata",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                )}
               </strong>
             </span>
           </div>
@@ -69,7 +91,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                   : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
               )}
             >
-              Day {metadata.programmeDay ?? "—"} ({metadata.calendarStatus})
+              {metadata.calendarStatus === "no_calendar"
+                ? "Calendar not configured"
+                : metadata.calendarStatus === "unstarted"
+                  ? "Cohort not started"
+                  : `Day ${metadata.programmeDay ?? "—"} (Active)`}
             </span>
           </div>
 
@@ -93,7 +119,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
           {(Object.keys(DOMAIN_LABELS) as SourceDomain[]).map((domain) => {
             const status = metadata.sourceAvailability[domain];
             const isOk = status === "available";
-            const isEmpty = status === "empty";
+            const isEmpty =
+              status === "empty" ||
+              (domain === "calendar" &&
+                status === "unavailable" &&
+                metadata.calendarStatus === "no_calendar");
             return (
               <span
                 key={domain}
@@ -103,7 +133,7 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                   isOk &&
                     "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900/40",
                   isEmpty &&
-                    "bg-zinc-100 text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:ring-zinc-700",
+                    "bg-zinc-100 text-muted-foreground ring-1 ring-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:ring-zinc-700",
                   !isOk &&
                     !isEmpty &&
                     "bg-rose-50 text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:ring-rose-900/40",

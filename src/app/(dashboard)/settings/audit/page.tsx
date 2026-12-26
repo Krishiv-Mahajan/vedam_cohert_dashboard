@@ -2,19 +2,14 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AdminSubNav } from "@/components/layout";
 import { ShieldAlert } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getAuditEvents,
-  AuditInbox,
-  canAccessAuditAdmin,
-  getAdminSubNavCapabilities,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAuditEvents } from "@/features/administration/queries/get-audit-events";
+import { AuditInbox } from "@/features/administration/components/audit-inbox";
+import { canAccessAuditAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Audit Trail & Provenance (F34 / A07) | Vedam School of Technology",
+  title: "Audit Trail & Provenance | Vedam School of Technology",
   description:
     "Immutable append-only business event log. Inspect who changed decisions, balances, stock, or permissions and why.",
 };
@@ -36,18 +31,12 @@ export default async function SettingsAuditPage({
   searchParams,
 }: SettingsAuditPageProps) {
   const resolvedParams = await searchParams;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult, supabase } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessAuditAdmin(authResult)) {
     redirect("/access-denied");
   }
@@ -60,7 +49,6 @@ export default async function SettingsAuditPage({
   );
 
   const canInspect = isGovernance || isPlatformAdmin;
-  const navCapabilities = getAdminSubNavCapabilities(authResult);
 
   // 2. Fetch accessible cohorts for filter dropdown
   const { data: cohortsData } = await supabase
@@ -88,47 +76,45 @@ export default async function SettingsAuditPage({
   });
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content Area */}
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <div className="flex flex-col gap-6">
+      {/* Page Header */}
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Settings · Audit
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Audit Trail
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Immutable record of who changed a decision, balance, stock record, or
+          permission and why.
+        </p>
+      </section>
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Audit Trail Inspection (F34)
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Desk A07: Immutable record of who changed a decision, balance, stock
-            record, or permission and why.
-          </p>
-        </div>
-
-        {/* Access Warning if user lacks auditor role */}
-        {!canInspect ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center shadow-xs">
-            <div className="rounded-full bg-amber-50 p-3 text-amber-700">
-              <ShieldAlert className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-zinc-900">
-              Audit Inspection Restricted
-            </h3>
-            <p className="mt-1 max-w-md text-xs text-zinc-500">
-              You are signed in as an authorized user, but audit trail
-              inspection (Desk A07) requires an active Governance Officer or
-              Platform Administrator grant.
-            </p>
-            <Link
-              href="/welcome"
-              className="mt-6 rounded-lg bg-purple-700 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-800"
-            >
-              Return to Dashboard
-            </Link>
+      {/* Access Warning if user lacks auditor role */}
+      {!canInspect ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card p-12 text-center shadow-card">
+          <div className="rounded-full bg-[#fef3c7] p-3 text-[#92400e]">
+            <ShieldAlert className="h-6 w-6" />
           </div>
-        ) : (
-          <AuditInbox initialData={auditData} cohorts={cohorts} />
-        )}
-      </main>
+          <h3 className="mt-4 text-base font-bold text-zinc-900">
+            Audit Inspection Restricted
+          </h3>
+          <p className="mt-1 max-w-md text-xs text-zinc-500">
+            You are signed in as an authorized user, but audit trail inspection
+            requires an active Governance Officer or Platform Administrator
+            grant.
+          </p>
+          <Link
+            href="/welcome"
+            className="mt-6 rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-[#5c0fb0]"
+          >
+            Return to Dashboard
+          </Link>
+        </div>
+      ) : (
+        <AuditInbox initialData={auditData} cohorts={cohorts} />
+      )}
     </div>
   );
 }

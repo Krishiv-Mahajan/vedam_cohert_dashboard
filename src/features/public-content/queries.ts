@@ -1,4 +1,16 @@
+import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { createClient as createAnonClient } from "@supabase/supabase-js";
+import { getSupabaseEnv } from "@/config/env";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
+
+function createPublicClient() {
+  const { url, anonKey } = getSupabaseEnv();
+  return createAnonClient<Database>(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
 import type {
   PublicTrackSummary,
   PublicPhaseSummary,
@@ -90,16 +102,20 @@ const DEFAULT_PHASES: PublicPhaseSummary[] = [
 /**
  * Fetch public tracks from public.tracks table using anon RLS client.
  */
-export async function getPublicTracks(): Promise<PublicTrackSummary[]> {
-  try {
-    const supabase = await createClient();
+const fetchPublicTracksUncached = unstable_cache(
+  async (): Promise<PublicTrackSummary[]> => {
+    const supabase = createPublicClient();
     const { data, error } = await supabase
       .from("tracks")
       .select("id, code, name, summary, sort_order")
       .eq("is_active", true)
       .order("sort_order", { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (!data || data.length === 0) {
       return DEFAULT_TRACKS;
     }
 
@@ -110,23 +126,32 @@ export async function getPublicTracks(): Promise<PublicTrackSummary[]> {
       summary: t.summary,
       sortOrder: t.sort_order,
     }));
-  } catch {
-    return DEFAULT_TRACKS;
-  }
-}
+  },
+  ["public-tracks"],
+  { revalidate: 60, tags: ["public-content"] },
+);
+
+export const getPublicTracks = cache(
+  async (): Promise<PublicTrackSummary[]> => {
+    try {
+      return await fetchPublicTracksUncached();
+    } catch {
+      return DEFAULT_TRACKS;
+    }
+  },
+);
 
 /**
  * Fetch public programme overview data (P01).
  * Strictly complies with Zero Private Joins (IA03) and D03 Launch Date Gate.
  */
-export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
-  const tracks = await getPublicTracks();
-
-  try {
-    const supabase = await createClient();
+const fetchProgrammeOverviewUncached = unstable_cache(
+  async (): Promise<ProgrammeOverviewData> => {
+    const tracks = getPublicTracks();
+    const supabase = createPublicClient();
 
     // Query published cohorts (status <> 'draft')
-    const { data: cohortData } = await supabase
+    const { data: cohortData, error: cohortError } = await supabase
       .from("cohorts")
       .select(
         "id, name, intake_number, planned_days, planned_sessions, eligible_academic_years, status",
@@ -135,6 +160,10 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
       .order("intake_number", { ascending: true })
       .limit(1)
       .maybeSingle();
+
+    if (cohortError) {
+      throw new Error(cohortError.message);
+    }
 
     if (!cohortData) {
       return {
@@ -146,24 +175,33 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
         hasApprovedCalendar: false,
         calendarStartDate: null,
         phases: DEFAULT_PHASES,
-        tracks,
+        tracks: await tracks,
       };
     }
 
-    // Check for approved calendar version (D03 Launch Date Gate)
-    const { data: calendarData } = await supabase
-      .from("cohort_calendar_versions")
-      .select("id, status, start_date")
-      .eq("cohort_id", cohortData.id)
-      .eq("status", "approved")
-      .maybeSingle();
+    const [
+      { data: calendarData, error: calendarError },
+      { data: phasesData, error: phasesError },
+    ] = await Promise.all([
+      supabase
+        .from("cohort_calendar_versions")
+        .select("id, status, start_date")
+        .eq("cohort_id", cohortData.id)
+        .eq("status", "approved")
+        .maybeSingle(),
+      supabase
+        .from("cohort_phases")
+        .select("id, sequence, name, summary, start_day, end_day")
+        .eq("cohort_id", cohortData.id)
+        .order("sequence", { ascending: true }),
+    ]);
 
-    // Query public phases for this cohort
-    const { data: phasesData } = await supabase
-      .from("cohort_phases")
-      .select("id, sequence, name, summary, start_day, end_day")
-      .eq("cohort_id", cohortData.id)
-      .order("sequence", { ascending: true });
+    if (calendarError) {
+      throw new Error(calendarError.message);
+    }
+    if (phasesError) {
+      throw new Error(phasesError.message);
+    }
 
     const phases: PublicPhaseSummary[] =
       phasesData && phasesData.length > 0
@@ -186,22 +224,32 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
       hasApprovedCalendar: !!calendarData,
       calendarStartDate: calendarData?.start_date ?? null,
       phases,
-      tracks,
+      tracks: await tracks,
     };
-  } catch {
-    return {
-      cohortName: "Vedam Cohort 01",
-      intakeNumber: 1,
-      plannedDays: 180,
-      plannedSessions: 26,
-      eligibleAcademicYears: [1, 2],
-      hasApprovedCalendar: false,
-      calendarStartDate: null,
-      phases: DEFAULT_PHASES,
-      tracks,
-    };
-  }
-}
+  },
+  ["public-programme-overview"],
+  { revalidate: 60, tags: ["public-content"] },
+);
+
+export const getProgrammeOverview = cache(
+  async (): Promise<ProgrammeOverviewData> => {
+    try {
+      return await fetchProgrammeOverviewUncached();
+    } catch {
+      return {
+        cohortName: "Vedam Cohort 01",
+        intakeNumber: 1,
+        plannedDays: 180,
+        plannedSessions: 26,
+        eligibleAcademicYears: [1, 2],
+        hasApprovedCalendar: false,
+        calendarStartDate: null,
+        phases: DEFAULT_PHASES,
+        tracks: await getPublicTracks(),
+      };
+    }
+  },
+);
 
 /**
  * Fetch published public events and sessions (P03).
@@ -212,12 +260,12 @@ export async function getProgrammeOverview(): Promise<ProgrammeOverviewData> {
  * - Cancelled events shown with public Cancelled status badge without leaking internal notes
  * - Zero Private Joins (never joins logistics or attendance)
  */
-export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
-  try {
-    const supabase = await createClient();
+const fetchPublicSessionsUncached = unstable_cache(
+  async (limit?: number): Promise<PublicSessionSummary[]> => {
+    const supabase = createPublicClient();
 
     // Public sessions query under anon RLS
-    const { data: sessions, error: sessionsError } = await supabase
+    const query = supabase
       .from("sessions")
       .select(
         "id, code, sequence, day_number, title, objectives, audience, status, scheduled_start, scheduled_end, location_label, track_id",
@@ -226,27 +274,36 @@ export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
       .neq("status", "draft")
       .order("sequence", { ascending: true });
 
-    if (sessionsError || !sessions || sessions.length === 0) {
+    const { data: sessions, error: sessionsError } = await (limit === undefined
+      ? query
+      : query.limit(limit));
+
+    if (sessionsError) {
+      throw new Error(sessionsError.message);
+    }
+
+    if (!sessions || sessions.length === 0) {
       return [];
     }
 
     const sessionIds = sessions.map((s) => s.id);
 
-    // Fetch speakers for visible public sessions
-    const { data: speakersData } = await supabase
-      .from("session_speakers")
-      .select("id, session_id, display_name, kind, status, public_bio")
-      .in("session_id", sessionIds);
-
-    // Fetch public resources
-    const { data: resourcesData } = await supabase
-      .from("session_resources")
-      .select(
-        "id, session_id, title, url, is_recording, audience, published_at",
-      )
-      .in("session_id", sessionIds)
-      .eq("audience", "public")
-      .not("published_at", "is", null);
+    const [{ data: speakersData }, { data: resourcesData }] = await Promise.all(
+      [
+        supabase
+          .from("session_speakers")
+          .select("id, session_id, display_name, kind, status, public_bio")
+          .in("session_id", sessionIds),
+        supabase
+          .from("session_resources")
+          .select(
+            "id, session_id, title, url, is_recording, audience, published_at",
+          )
+          .in("session_id", sessionIds)
+          .eq("audience", "public")
+          .not("published_at", "is", null),
+      ],
+    );
 
     const speakersBySession = new Map<
       string,
@@ -298,10 +355,20 @@ export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
       speakers: speakersBySession.get(s.id) ?? [],
       resources: resourcesBySession.get(s.id) ?? [],
     }));
-  } catch {
-    return [];
-  }
-}
+  },
+  ["public-sessions"],
+  { revalidate: 60, tags: ["public-content"] },
+);
+
+export const getPublicSessions = cache(
+  async (limit?: number): Promise<PublicSessionSummary[]> => {
+    try {
+      return await fetchPublicSessionsUncached(limit);
+    } catch {
+      return [];
+    }
+  },
+);
 
 /**
  * Fetch consented portfolio items (P04 / M08).
@@ -311,61 +378,63 @@ export async function getPublicSessions(): Promise<PublicSessionSummary[]> {
  * - RLS policy on portfolios: only portfolios where private.has_published_items(id) is true
  * - Never joins raw wallets, private scores, or unconsented profiles
  */
-export async function getConsentedShowcaseItems(): Promise<
-  ConsentedPortfolioItem[]
-> {
-  try {
-    const supabase = await createClient();
+export const getConsentedShowcaseItems = cache(
+  async (): Promise<ConsentedPortfolioItem[]> => {
+    try {
+      const supabase = createPublicClient();
 
-    // Query published portfolio items visible through RLS
-    const { data: items, error: itemsError } = await supabase
-      .from("portfolio_items")
-      .select(
-        "id, portfolio_id, source_type, public_title, public_summary, sort_order",
-      )
-      .order("sort_order", { ascending: true })
-      .limit(12);
+      // Query published portfolio items visible through RLS
+      const { data: items, error: itemsError } = await supabase
+        .from("portfolio_items")
+        .select(
+          "id, portfolio_id, source_type, public_title, public_summary, sort_order",
+        )
+        .order("sort_order", { ascending: true })
+        .limit(12);
 
-    if (itemsError || !items || items.length === 0) {
+      if (itemsError || !items || items.length === 0) {
+        return [];
+      }
+
+      const portfolioIds = Array.from(
+        new Set(items.map((i) => i.portfolio_id)),
+      );
+
+      // Fetch matching consented public portfolios
+      const { data: portfolios } = await supabase
+        .from("portfolios")
+        .select("id, public_slug, public_display_name, headline")
+        .in("id", portfolioIds);
+
+      const portfolioMap = new Map(
+        portfolios?.map((p) => [
+          p.id,
+          {
+            slug: p.public_slug,
+            name: p.public_display_name,
+            headline: p.headline,
+          },
+        ]) ?? [],
+      );
+
+      return items.map((item) => {
+        const author = portfolioMap.get(item.portfolio_id);
+        return {
+          id: item.id,
+          portfolioId: item.portfolio_id,
+          sourceType: item.source_type,
+          publicTitle: item.public_title,
+          publicSummary: item.public_summary,
+          authorDisplayName: author?.name ?? "Anonymous Builder",
+          authorHeadline: author?.headline ?? null,
+          authorSlug: author?.slug ?? null,
+        };
+      });
+    } catch {
       return [];
     }
-
-    const portfolioIds = Array.from(new Set(items.map((i) => i.portfolio_id)));
-
-    // Fetch matching consented public portfolios
-    const { data: portfolios } = await supabase
-      .from("portfolios")
-      .select("id, public_slug, public_display_name, headline")
-      .in("id", portfolioIds);
-
-    const portfolioMap = new Map(
-      portfolios?.map((p) => [
-        p.id,
-        {
-          slug: p.public_slug,
-          name: p.public_display_name,
-          headline: p.headline,
-        },
-      ]) ?? [],
-    );
-
-    return items.map((item) => {
-      const author = portfolioMap.get(item.portfolio_id);
-      return {
-        id: item.id,
-        portfolioId: item.portfolio_id,
-        sourceType: item.source_type,
-        publicTitle: item.public_title,
-        publicSummary: item.public_summary,
-        authorDisplayName: author?.name ?? "Anonymous Builder",
-        authorHeadline: author?.headline ?? null,
-        authorSlug: author?.slug ?? null,
-      };
-    });
-  } catch {
-    return [];
-  }
-}
+  },
+);
 
 /**
  * Fetch consented recognition leaderboard for active public period (M08).
@@ -373,60 +442,89 @@ export async function getConsentedShowcaseItems(): Promise<
  * Identities appear only if public_identity_consent is true.
  */
 export async function getConsentedRecognition(): Promise<ConsentedRecognitionData> {
-  const showcaseItems = await getConsentedShowcaseItems();
+  const [leaderboard, showcaseItems] = await Promise.all([
+    getPublishedLeaderboard(),
+    getConsentedShowcaseItems(),
+  ]);
+  return { ...leaderboard, showcaseItems };
+}
 
-  try {
-    const supabase = await createClient();
+const getPublishedLeaderboard = cache(
+  async (): Promise<Omit<ConsentedRecognitionData, "showcaseItems">> => {
+    try {
+      const supabase = createPublicClient();
 
-    // Fetch latest published recognition period for public audience
-    const { data: periods, error: periodError } = await supabase
-      .from("recognition_periods")
-      .select("id, name, status, audience, starts_at, ends_at")
-      .eq("status", "published")
-      .eq("audience", "public")
-      .order("ends_at", { ascending: false })
-      .limit(1);
+      // Fetch latest published recognition period for public audience
+      const { data: periods, error: periodError } = await supabase
+        .from("recognition_periods")
+        .select("id, name, status, audience, starts_at, ends_at")
+        .eq("status", "published")
+        .eq("audience", "public")
+        .order("ends_at", { ascending: false })
+        .limit(1);
 
-    if (periodError || !periods || periods.length === 0) {
+      if (periodError || !periods || periods.length === 0) {
+        return {
+          periodName: null,
+          entries: [],
+        };
+      }
+
+      const activePeriod = periods[0];
+
+      // Call public RPC recognition_leaderboard
+      const { data: leaderboardData, error: leaderboardError } =
+        await supabase.rpc("recognition_leaderboard", {
+          p_period_id: activePeriod.id,
+        });
+
+      if (leaderboardError || !leaderboardData) {
+        return {
+          periodName: activePeriod.name,
+          entries: [],
+        };
+      }
+
+      const entries: ConsentedLeaderboardEntry[] = leaderboardData.map(
+        (row) => ({
+          rank: Number(row.rank),
+          displayName: row.display_name ?? "Anonymous Builder",
+          xp: Number(row.xp),
+        }),
+      );
+
+      return {
+        periodName: activePeriod.name,
+        entries,
+      };
+    } catch {
       return {
         periodName: null,
         entries: [],
-        showcaseItems,
       };
     }
+  },
+);
 
-    const activePeriod = periods[0];
+/**
+ * Check whether application submissions are currently enabled (F03).
+ * Uses the authenticated-only `get_application_submission_consent` RPC,
+ * returning false for unauthenticated visitors and during the student pilot.
+ */
+export const isPublicApplicationSubmissionOpen = cache(
+  async (): Promise<boolean> => {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.auth.getClaims();
+      if (!data?.claims?.sub) return false;
 
-    // Call public RPC recognition_leaderboard
-    const { data: leaderboardData, error: leaderboardError } =
-      await supabase.rpc("recognition_leaderboard", {
-        p_period_id: activePeriod.id,
-      });
+      const { data: consent, error } = await supabase
+        .rpc("get_application_submission_consent")
+        .maybeSingle();
 
-    if (leaderboardError || !leaderboardData) {
-      return {
-        periodName: activePeriod.name,
-        entries: [],
-        showcaseItems,
-      };
+      return !error && Boolean(consent);
+    } catch {
+      return false;
     }
-
-    const entries: ConsentedLeaderboardEntry[] = leaderboardData.map((row) => ({
-      rank: Number(row.rank),
-      displayName: row.display_name ?? "Anonymous Builder",
-      xp: Number(row.xp),
-    }));
-
-    return {
-      periodName: activePeriod.name,
-      entries,
-      showcaseItems,
-    };
-  } catch {
-    return {
-      periodName: null,
-      entries: [],
-      showcaseItems,
-    };
-  }
-}
+  },
+);

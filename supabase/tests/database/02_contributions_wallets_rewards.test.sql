@@ -67,6 +67,19 @@ insert into public.policy_versions (id, policy_id, version_number, status, confi
   ('11000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 1, 'approved', '{}', '{}',
    '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2', now(), now() - interval '1 hour');
 
+-- The appeals policy itself is created by the migration; approve a version of
+-- it here so the filing window has a value to read. Until a version is approved
+-- the window guard refuses every filing, which is the behaviour it is meant to
+-- have, so this is the fixture the appeal below needs rather than a workaround.
+insert into public.policy_versions (id, policy_id, version_number, status, config, unresolved_keys,
+                                    drafted_by, approved_by, approved_at, effective_from)
+select '11000000-0000-0000-0000-000000000005', p.id, 1, 'approved',
+       '{"filing_window_days": 14}'::jsonb, '{}',
+       '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2',
+       now(), now() - interval '1 hour'
+from public.policies p
+where p.key = 'contribution_appeals';
+
 update public.policy_decisions
 set status = 'resolved', resolved_by_version_id = '11000000-0000-0000-0000-000000000004',
     resolved_by = '00000000-0000-0000-0000-0000000000a1', resolved_at = now()

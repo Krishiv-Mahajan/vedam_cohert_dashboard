@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { proposeFutureBenefit } from "../actions/propose-future-benefit";
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface ProposeBenefitDialogProps {
   onClose: () => void;
@@ -20,6 +23,65 @@ export function ProposeBenefitDialog({
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const submittingRef = useRef(submitting);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    submittingRef.current = submitting;
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusables = dialog
+      ? Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      : [];
+    (focusables[0] ?? dialog)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !submittingRef.current) {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialog) return;
+
+      const items = Array.from(
+        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey) {
+        if (
+          document.activeElement === first ||
+          !dialog.contains(document.activeElement)
+        ) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (
+        document.activeElement === last ||
+        !dialog.contains(document.activeElement)
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus();
+      }
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,16 +120,26 @@ export function ProposeBenefitDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="propose-benefit-dialog-title"
+        tabIndex={-1}
+        className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl focus:outline-hidden"
+      >
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
-              Feature F37 • Step 1
+              Step 1
             </span>
-            <h2 className="mt-2 text-lg font-bold text-gray-900">
+            <h2
+              id="propose-benefit-dialog-title"
+              className="mt-2 text-lg font-bold text-foreground"
+            >
               Propose Future Benefit
             </h2>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               Create a proposed pass or sponsored offer. Future offers start
               disabled until provider rights and capacity are verified.
             </p>
@@ -76,7 +148,8 @@ export function ProposeBenefitDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            aria-label="Close dialog"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             ✕
           </button>
@@ -90,7 +163,7 @@ export function ProposeBenefitDialog({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-700">
+            <label className="text-xs font-semibold text-foreground">
               Benefit Name *
             </label>
             <input
@@ -99,12 +172,12 @@ export function ProposeBenefitDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. FOSS Conference 2027 In-Person Pass"
-              className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700">
+            <label className="text-xs font-semibold text-foreground">
               Description
             </label>
             <textarea
@@ -112,13 +185,13 @@ export function ProposeBenefitDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Include pass benefits, workshop access, and event schedule details..."
-              className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-gray-700">
+              <label className="text-xs font-semibold text-foreground">
                 SKU (Alphanumeric/Dashes) *
               </label>
               <input
@@ -127,12 +200,12 @@ export function ProposeBenefitDialog({
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="BEN-FOSS-2027"
-                className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 font-mono text-xs uppercase focus:border-gray-900 focus:outline-hidden"
+                className="mt-1 w-full rounded-xl border border-border px-3 py-2 font-mono text-xs uppercase focus:border-gray-900 focus:outline-hidden"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-700">
+              <label className="text-xs font-semibold text-foreground">
                 Variant Label *
               </label>
               <input
@@ -141,14 +214,14 @@ export function ProposeBenefitDialog({
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Full Pass"
-                className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+                className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-gray-700">
+              <label className="text-xs font-semibold text-foreground">
                 VC Price (Points) *
               </label>
               <input
@@ -160,22 +233,22 @@ export function ProposeBenefitDialog({
                   setVcPrice(e.target.value ? parseInt(e.target.value, 10) : "")
                 }
                 placeholder="50"
-                className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+                className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-gray-700">
+              <label className="text-xs font-semibold text-foreground">
                 Initial Stock
               </label>
-              <div className="mt-1 flex h-9 items-center rounded-xl bg-gray-100 px-3 font-mono text-xs text-gray-500">
+              <div className="mt-1 flex h-9 items-center rounded-xl bg-gray-100 px-3 font-mono text-xs text-muted-foreground">
                 0 (Set during Step 2)
               </div>
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700">
+            <label className="text-xs font-semibold text-foreground">
               Partnership & Verification Notes
             </label>
             <input
@@ -183,7 +256,7 @@ export function ProposeBenefitDialog({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Proposed via open sponsor agreement"
-              className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
             />
           </div>
 
@@ -192,14 +265,14 @@ export function ProposeBenefitDialog({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-gray-800 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-gray-800 disabled:opacity-50"
             >
               {submitting ? (
                 <>

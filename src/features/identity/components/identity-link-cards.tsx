@@ -5,12 +5,14 @@ interface IdentityLinkCardsProps {
   userEmail: string;
   institutionalIdentity: InstitutionalIdentity | null;
   githubAccount: GitHubAccount | null;
+  isD08Resolved?: boolean;
 }
 
 export function IdentityLinkCards({
   userEmail,
   institutionalIdentity,
   githubAccount,
+  isD08Resolved = false,
 }: IdentityLinkCardsProps) {
   const instStatus = institutionalIdentity?.status;
   const ghStatus = githubAccount?.status;
@@ -18,29 +20,28 @@ export function IdentityLinkCards({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-bold text-gray-900">
+        <h3 className="text-lg font-bold text-foreground">
           Linked Accounts &amp; Identities
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
-          Manage your verified external identities. Feature F02 connects your
-          institutional affiliation and open-source contributions to your cohort
-          record.
+        <p className="mt-1 text-xs text-muted-foreground">
+          Manage your verified external identities to connect your institutional
+          affiliation and open-source contributions to your cohort record.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-5">
         {/* Card 1: Google Authentication (Primary) */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 font-bold text-purple-600">
                 G
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   Google Account
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Primary Authentication Provider
                 </p>
               </div>
@@ -52,24 +53,26 @@ export function IdentityLinkCards({
             </span>
           </div>
 
-          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
-            <span className="font-medium text-gray-500">Logged in as: </span>
-            <strong className="text-gray-900">{userEmail}</strong>
+          <div className="rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
+            <span className="font-medium text-muted-foreground">
+              Logged in as:{" "}
+            </span>
+            <strong className="text-foreground">{userEmail}</strong>
           </div>
         </div>
 
         {/* Card 2: Institutional Affiliation */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 font-bold text-blue-600">
                 🏛️
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   Institutional Identity
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   College or University Single Sign-On
                 </p>
               </div>
@@ -108,22 +111,26 @@ export function IdentityLinkCards({
           </div>
 
           {instStatus === "verified" && institutionalIdentity && (
-            <div className="space-y-1 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1 rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
               <div>
-                <span className="font-medium text-gray-500">Institution: </span>
-                <strong className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Institution:{" "}
+                </span>
+                <strong className="text-foreground">
                   {institutionalIdentity.institution_name ||
                     "Verified University"}
                 </strong>
               </div>
               <div>
-                <span className="font-medium text-gray-500">Email: </span>
-                <span className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Email:{" "}
+                </span>
+                <span className="text-foreground">
                   {institutionalIdentity.email}
                 </span>
               </div>
               {institutionalIdentity.verified_at && (
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[11px] text-muted-foreground">
                   Verified on{" "}
                   {new Date(
                     institutionalIdentity.verified_at,
@@ -171,7 +178,7 @@ export function IdentityLinkCards({
             </div>
           )}
 
-          {!instStatus && (
+          {!instStatus && !isD08Resolved && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Governance Ratification (Decision D08):</strong>{" "}
@@ -192,7 +199,7 @@ export function IdentityLinkCards({
               type="button"
               disabled
               title="Verification disabled pending Decision D08 ratification."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
+              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-border bg-gray-100 px-4 py-2 text-xs font-semibold text-muted-foreground"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -212,7 +219,7 @@ export function IdentityLinkCards({
         </div>
 
         {/* Card 3: GitHub Account Linking */}
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-900 font-bold text-white">
@@ -229,10 +236,10 @@ export function IdentityLinkCards({
                 </svg>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-gray-900">
+                <h4 className="text-sm font-semibold text-foreground">
                   GitHub Profile
                 </h4>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   Open Source Contribution Identity
                 </p>
               </div>
@@ -251,7 +258,7 @@ export function IdentityLinkCards({
               </span>
             )}
             {ghStatus === "unlinked" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-muted-foreground ring-1 ring-gray-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-gray-400" />
                 Unlinked
               </span>
@@ -265,23 +272,25 @@ export function IdentityLinkCards({
           </div>
 
           {ghStatus === "active" && githubAccount && (
-            <div className="space-y-1.5 rounded-lg border border-gray-100 bg-gray-50 p-3 text-xs text-gray-700">
+            <div className="space-y-1.5 rounded-lg border border-border bg-muted p-3 text-xs text-foreground">
               <div>
-                <span className="font-medium text-gray-500">Username: </span>
-                <strong className="text-gray-900">
+                <span className="font-medium text-muted-foreground">
+                  Username:{" "}
+                </span>
+                <strong className="text-foreground">
                   @{githubAccount.login}
                 </strong>
               </div>
               <div>
-                <span className="font-medium text-gray-500">
+                <span className="font-medium text-muted-foreground">
                   Immutable User ID:{" "}
                 </span>
-                <span className="font-mono text-gray-700">
+                <span className="font-mono text-foreground">
                   {githubAccount.github_user_id}
                 </span>
               </div>
               {githubAccount.linked_at && (
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[11px] text-muted-foreground">
                   Linked on{" "}
                   {new Date(githubAccount.linked_at).toLocaleDateString()}
                 </div>
@@ -290,8 +299,8 @@ export function IdentityLinkCards({
               {/* Observed handle rename history */}
               {githubAccount.login_history &&
                 githubAccount.login_history.length > 1 && (
-                  <div className="mt-2 border-t border-gray-200 pt-2 text-[11px] text-gray-500">
-                    <span className="font-medium text-gray-600">
+                  <div className="mt-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                    <span className="font-medium text-muted-foreground">
                       Observed handle history:{" "}
                     </span>
                     {githubAccount.login_history
@@ -312,6 +321,10 @@ export function IdentityLinkCards({
                 records and is held for review. Ordinary learning access remains
                 available.
               </p>
+              <p className="text-[11px] leading-relaxed text-purple-800">
+                You cannot connect another account until this is cleared.
+                Contact the programme team and they will resolve it with you.
+              </p>
               <div className="pt-1 text-[11px] text-purple-700">
                 GitHub User ID: {githubAccount.github_user_id}
               </div>
@@ -319,15 +332,15 @@ export function IdentityLinkCards({
           )}
 
           {ghStatus === "unlinked" && githubAccount && (
-            <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
-              <p className="font-semibold text-gray-800">Account Unlinked</p>
-              <p className="text-[11px] text-gray-500">
+            <div className="space-y-1 rounded-lg border border-border bg-muted p-3 text-xs text-muted-foreground">
+              <p className="font-semibold text-foreground">Account Unlinked</p>
+              <p className="text-[11px] text-muted-foreground">
                 Reason: {githubAccount.unlink_reason || "User requested unlink"}
               </p>
             </div>
           )}
 
-          {!ghStatus && (
+          {!ghStatus && !isD08Resolved && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs leading-relaxed text-amber-800">
                 <strong>Pending Scope Approval (Decision D08):</strong> GitHub
@@ -342,27 +355,50 @@ export function IdentityLinkCards({
             </div>
           )}
 
+          {!ghStatus && isD08Resolved && (
+            <div className="rounded-lg border border-border bg-muted/50 p-3.5 text-xs text-muted-foreground">
+              Not linked yet. Connect your GitHub account once so your immutable
+              GitHub User ID can attribute pull requests and contributions.
+            </div>
+          )}
+
           <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              disabled
-              title="GitHub linking disabled pending Decision D08 ratification."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-400"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="h-3.5 w-3.5"
+            {ghStatus === "active" && (
+              <form
+                action="/api/integrations/github/unlink"
+                method="post"
+                className="mr-2"
               >
-                <path
-                  fillRule="evenodd"
-                  d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Connect GitHub (Gated)
-            </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+                >
+                  Disconnect GitHub
+                </button>
+              </form>
+            )}
+            {(!ghStatus || ghStatus === "unlinked") && (
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- API route that starts the GitHub OAuth handshake: this must be a full page navigation, not a client-side route change
+              <a
+                href="/api/integrations/github/connect"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="h-3.5 w-3.5"
+                  aria-hidden="true"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                Connect GitHub
+              </a>
+            )}
           </div>
         </div>
       </div>

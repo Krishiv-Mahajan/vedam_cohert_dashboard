@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import type { SystemHealthReport } from "../types/system";
@@ -11,7 +12,8 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
   let isDatabaseConnected = false;
   let databaseLatencyMs = 0;
   let isAuthHealthy = false;
-  let storageBucketsStatus: "healthy" | "degraded" | "unavailable" = "healthy";
+  let storageBucketsStatus: "healthy" | "degraded" | "unavailable" =
+    "unavailable";
 
   const supabase = await createClient();
 
@@ -26,9 +28,9 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
       isAuthHealthy: false,
       storageBucketsStatus: "unavailable",
       governanceStatus: {
-        totalDecisions: 12,
-        resolvedCount: 0,
-        openCount: 12,
+        totalDecisions: null,
+        resolvedCount: null,
+        openCount: null,
       },
       timestamp: new Date().toISOString(),
     };
@@ -42,9 +44,9 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
       isAuthHealthy: false,
       storageBucketsStatus: "unavailable",
       governanceStatus: {
-        totalDecisions: 12,
-        resolvedCount: 0,
-        openCount: 12,
+        totalDecisions: null,
+        resolvedCount: null,
+        openCount: null,
       },
       timestamp: new Date().toISOString(),
     };
@@ -67,30 +69,45 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
 
   // 2. Check Auth service reachability
   try {
-    const { error: authError } = await supabase.auth.getSession();
-    isAuthHealthy = !authError;
+    const { data, error: authError } = await supabase.auth.getUser();
+    isAuthHealthy = !authError && !!data.user;
   } catch (err) {
     console.error("[HEALTH_CHECK_AUTH_ERROR]", err);
     isAuthHealthy = false;
   }
 
-  // 3. Check Storage buckets
+  // 3. Check Storage buckets (requires service role to list private buckets under storage.buckets RLS;
+  // falls back to probing the public avatars bucket when SUPABASE_SERVICE_ROLE_KEY is absent)
   try {
-    const { data: buckets, error: storageError } =
-      await supabase.storage.listBuckets();
-    if (storageError) {
-      storageBucketsStatus = "degraded";
-    } else if (buckets && buckets.length > 0) {
-      storageBucketsStatus = "healthy";
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const adminClient = createAdminClient();
+      const { data: buckets, error: storageError } =
+        await adminClient.storage.listBuckets();
+      if (storageError) {
+        storageBucketsStatus = "degraded";
+      } else if (buckets && buckets.length > 0) {
+        storageBucketsStatus = "healthy";
+      }
+    } else {
+      const { data: buckets, error: storageError } =
+        await supabase.storage.listBuckets();
+      if (!storageError && buckets && buckets.length > 0) {
+        storageBucketsStatus = "healthy";
+      } else {
+        const { error: probeError } = await supabase.storage
+          .from("avatars")
+          .list("", { limit: 1 });
+        storageBucketsStatus = probeError ? "degraded" : "healthy";
+      }
     }
   } catch {
     storageBucketsStatus = "unavailable";
   }
 
   // 4. Check Governance decisions D01-D12
-  let totalDecisions = 12;
-  let resolvedCount = 0;
-  let openCount = 12;
+  let totalDecisions: number | null = null;
+  let resolvedCount: number | null = null;
+  let openCount: number | null = null;
 
   try {
     const { data: decisions } = await supabase

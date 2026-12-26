@@ -41,11 +41,20 @@ export type PolicyDecisionCode = (typeof POLICY_DECISION_CODES)[number];
 
 /**
  * Authoritative policy-to-decision associations established in database RPC approve_policy_version.
+ *
+ * This mirrors the case arms of public.approve_policy_version. The screen can
+ * only offer a decision the database will accept, so a missing entry here makes
+ * a decision unapprovable through the product even though the database allows
+ * it. A unit test compares this map with the migrations so the two cannot drift.
  */
 export const AUTHORIZED_DECISION_RESOLUTIONS: Record<string, string[]> = {
   contribution_awards: ["D01", "D06"],
   consent: ["D07"],
   graduate_terms: ["D12"],
+  inventory_planning: ["D02"],
+  reservation_terms: ["D05"],
+  github_access: ["D08"],
+  repository_eligibility: ["D11"],
 };
 
 // ============================================================================
@@ -135,8 +144,12 @@ export interface PolicyActionResult {
 // Zod Validation Schemas
 // ============================================================================
 
+// Accept standard 8-4-4-4-12 hex UUIDs (including non-v4 seed IDs like 10000000-...)
+const UUID_FORMAT_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const createPolicyDraftSchema = z.object({
-  policyId: z.string().uuid("Invalid policy UUID."),
+  policyId: z.string().regex(UUID_FORMAT_REGEX, "Invalid policy UUID."),
   config: z
     .record(z.string(), z.unknown())
     .refine(
@@ -162,7 +175,7 @@ export const createPolicyDraftSchema = z.object({
 });
 
 export const updatePolicyDraftSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   config: z
     .record(z.string(), z.unknown())
     .refine(
@@ -187,7 +200,7 @@ export const updatePolicyDraftSchema = z.object({
 });
 
 export const submitPolicyForReviewSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   notes: z
     .string()
     .max(1000, "Submission notes cannot exceed 1000 characters.")
@@ -196,7 +209,7 @@ export const submitPolicyForReviewSchema = z.object({
 });
 
 export const addPolicyVersionCommentSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   body: z
     .string()
     .trim()
@@ -206,7 +219,7 @@ export const addPolicyVersionCommentSchema = z.object({
 
 export const approvePolicyVersionSchema = z
   .object({
-    versionId: z.string().uuid("Invalid version UUID."),
+    versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
     effectiveFrom: z
       .string()
       .refine((val) => !isNaN(Date.parse(val)), {
@@ -263,7 +276,7 @@ export const approvePolicyVersionSchema = z
   );
 
 export const withdrawPolicyVersionSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   reason: z
     .string()
     .max(1000, "Withdrawal reason cannot exceed 1000 characters.")

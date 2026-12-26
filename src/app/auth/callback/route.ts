@@ -1,15 +1,22 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getUserAuthorization,
-  determineCallbackRedirect,
-} from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { determineCallbackRedirect } from "@/features/identity/utils/redirect";
+
+function resolvePublicOrigin(request: Request, requestUrl: URL): string {
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  if (forwardedHost && process.env.NODE_ENV !== "development") {
+    const forwardedProto = request.headers.get("x-forwarded-proto") ?? "https";
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+  return requestUrl.origin;
+}
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const oauthError = requestUrl.searchParams.get("error");
-  const origin = requestUrl.origin;
+  const origin = resolvePublicOrigin(request, requestUrl);
 
   if (oauthError || !code) {
     return NextResponse.redirect(`${origin}/login?error=not_registered`);
@@ -34,7 +41,17 @@ export async function GET(request: Request) {
 
   // Verify user authorization against cohort memberships and staff role grants
   try {
-    const authResult = await getUserAuthorization(supabase, user.id);
+    let authResult = await getUserAuthorization(supabase, user.id);
+
+    if (!authResult.error && !authResult.isAuthorized) {
+      const { error: provisioningError } = await supabase.rpc(
+        "provision_roster_membership",
+      );
+      if (provisioningError) {
+        return NextResponse.redirect(`${origin}/access-denied`);
+      }
+      authResult = await getUserAuthorization(supabase, user.id);
+    }
 
     if (authResult.error) {
       // Internal database query failure: log safely and redirect without exposing internal details
@@ -54,8 +71,8 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.redirect(`${origin}${destination}`);
-  } catch (err) {
-    console.error("[AUTH_CALLBACK_UNHANDLED_ERROR]", err);
+  } catch {
+    console.error("[AUTH_CALLBACK_UNHANDLED_ERROR]");
     return NextResponse.redirect(`${origin}/login?error=not_registered`);
   }
 }

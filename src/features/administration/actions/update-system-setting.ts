@@ -8,6 +8,7 @@ import {
   type UpdateSystemSettingInput,
 } from "../types/system";
 import { testSystemIntegration } from "./test-system-integration";
+import { validateSystemConfiguration } from "../utils/system-configuration";
 
 export interface UpdateSystemSettingResult {
   success: boolean;
@@ -80,7 +81,11 @@ export async function updateSystemSetting(
       };
     }
 
-    // 4. Pre-flight integration test if requested
+    const configuration = validateSystemConfiguration(key, value);
+    if (!configuration.success)
+      return { success: false, error: configuration.message };
+
+    // 4. Optional schema diagnostics, after mandatory validation
     if (runTestBeforeSave) {
       const testOutcome = await testSystemIntegration(key, value);
       if (!testOutcome.success) {
@@ -96,18 +101,14 @@ export async function updateSystemSetting(
     }
 
     // 5. Apply update under caller JWT and RLS
-    const { error: updateError } = await supabase
-      .from("system_settings")
-      .update({
-        value: value as unknown as NonNullable<import("@/types/database").Json>,
-        description: description ?? null,
-        updated_by: user.id,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("key", key);
+    const { error: updateError } = await supabase.rpc("update_system_setting", {
+      p_key: key,
+      p_value: value as NonNullable<import("@/types/database").Json>,
+      p_description: description ?? undefined,
+    });
 
     if (updateError) {
-      console.error("[UPDATE_SYSTEM_SETTING_ERROR]", updateError.message);
+      console.error("[UPDATE_SYSTEM_SETTING_ERROR]", updateError.code);
       if (
         updateError.message.includes("system_settings_no_secrets_check") ||
         updateError.message.includes("system_settings_value_no_secrets_check")
@@ -120,7 +121,8 @@ export async function updateSystemSetting(
       }
       return {
         success: false,
-        error: `Database error updating setting: ${updateError.message}`,
+        error:
+          "The setting could not be updated. It may be unavailable or the configuration is invalid.",
       };
     }
 
@@ -133,7 +135,7 @@ export async function updateSystemSetting(
       testResult: runTestBeforeSave
         ? {
             success: true,
-            message: "Integration pre-flight verified successfully.",
+            message: "Configuration schema validated successfully.",
           }
         : undefined,
     };

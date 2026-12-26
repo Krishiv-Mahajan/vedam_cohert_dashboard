@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   GraduationCap,
@@ -20,8 +21,15 @@ import { QueueAgingVisualization } from "./queue-aging-visualization";
 import { BlockerHealthBreakdown } from "./blocker-health-breakdown";
 import { MilestonesSummaryTable } from "./milestones-summary-table";
 import { MentorWorkloadBreakdown } from "./mentor-workload-breakdown";
-import { MetricCatalogDialog } from "./metric-catalog-dialog";
-import { ProgrammeHealthExportDialog } from "./programme-health-export-dialog";
+
+const MetricCatalogDialog = dynamic(() =>
+  import("./metric-catalog-dialog").then((m) => m.MetricCatalogDialog),
+);
+const ProgrammeHealthExportDialog = dynamic(() =>
+  import("./programme-health-export-dialog").then(
+    (m) => m.ProgrammeHealthExportDialog,
+  ),
+);
 
 interface ProgrammeHealthViewProps {
   report: ProgrammeHealthReport;
@@ -65,7 +73,7 @@ export function ProgrammeHealthView({
               </h1>
               <p className="text-xs text-muted-foreground">
                 Operational dashboard for cohort progress, queue aging, mentor
-                load, and blocker friction (F29 / W01 / A03).
+                load, and blocker friction.
               </p>
             </div>
           </div>

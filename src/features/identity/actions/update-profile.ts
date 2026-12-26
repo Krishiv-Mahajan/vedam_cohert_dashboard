@@ -65,7 +65,6 @@ export async function updateProfile(
         display_name,
         bio,
         avatar_url,
-        updated_at: new Date().toISOString(),
       })
       .eq("id", user.id)
       .select(

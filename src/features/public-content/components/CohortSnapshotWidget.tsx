@@ -101,8 +101,8 @@ export function CohortSnapshotWidget({
               size="lg"
               className="w-full gap-2 font-bold shadow-xs hover:shadow-card sm:w-auto"
             >
-              <Link href="/apply">
-                Apply to Cohort
+              <Link href="/login">
+                Login
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
@@ -185,8 +185,8 @@ export function CohortSnapshotWidget({
 
         <div className="mt-5 border-t border-border/40 pt-3">
           <Button asChild size="sm" className="w-full gap-1.5 font-semibold">
-            <Link href="/apply">
-              Apply to Cohort
+            <Link href="/login">
+              Login
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </Button>

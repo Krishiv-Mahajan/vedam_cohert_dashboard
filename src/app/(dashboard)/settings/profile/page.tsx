@@ -1,117 +1,195 @@
 import React from "react";
 import type { Metadata } from "next";
-import { AdminSubNav } from "@/components/layout";
-import { createClient } from "@/lib/supabase/server";
-import {
-  getCanonicalIdentityProfile,
-  getLinkedIdentities,
-  getNotificationPreferences,
-  getUserSessions,
-  getUserAuthorization,
-  IdentitySummaryCard,
-  ProfileForm,
-  IdentityLinkCards,
-  NotificationPreferencesForm,
-  ActiveSessionsCard,
-} from "@/features/identity";
-import { getAdminSubNavCapabilities } from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getCanonicalIdentityProfile } from "@/features/identity/queries/get-user-profile";
+import { getLinkedIdentities } from "@/features/identity/queries/get-linked-identities";
+import { getNotificationPreferences } from "@/features/identity/queries/get-notification-preferences";
+import { getUserSessions } from "@/features/identity/queries/get-user-sessions";
+import { IdentitySummaryCard } from "@/features/identity/components/identity-summary-card";
+import { ProfileForm } from "@/features/identity/components/profile-form";
+import { IdentityLinkCards } from "@/features/identity/components/identity-link-cards";
+import { NotificationPreferencesForm } from "@/features/identity/components/notification-preferences-form";
+import { ActiveSessionsCard } from "@/features/identity/components/active-sessions-card";
 
 export const metadata: Metadata = {
-  title: "Account Settings & Preferences (X02) | Vedam School of Technology",
+  title: "Account Settings & Preferences | Vedam School of Technology",
   description:
     "Manage your member profile, notification preferences, linked identities, and active sessions.",
 };
 
-export default async function ProfileSettingsPage() {
-  const supabase = await createClient();
+const GITHUB_NOTICES: Record<
+  string,
+  { tone: "success" | "warning" | "error"; message: string }
+> = {
+  connected: {
+    tone: "success",
+    message:
+      "GitHub connected. Your pull requests can now be attributed to you.",
+  },
+  unlinked: {
+    tone: "success",
+    message:
+      "GitHub disconnected. Contributions already attributed to that account stay attributed.",
+  },
+  not_linked: {
+    tone: "warning",
+    message: "No GitHub account is linked to your profile.",
+  },
+  already_linked: {
+    tone: "warning",
+    message: "A GitHub account is already linked to your profile.",
+  },
+  pending_approval: {
+    tone: "warning",
+    message:
+      "GitHub sign-in worked, but account linking is still waiting on governance approval (decision D08). Nothing was saved; try again once it is approved.",
+  },
+  duplicate: {
+    tone: "error",
+    message:
+      "That GitHub account is already linked to another member record. Contact the programme team if that is wrong.",
+  },
+  denied: {
+    tone: "warning",
+    message: "GitHub sign-in was cancelled, so nothing was linked.",
+  },
+  state_mismatch: {
+    tone: "error",
+    message:
+      "That sign-in attempt did not come from this browser session. Start again from this page.",
+  },
+  not_configured: {
+    tone: "warning",
+    message:
+      "GitHub sign-in is not configured on this deployment yet. Nothing was linked.",
+  },
+  exchange_failed: {
+    tone: "error",
+    message:
+      "GitHub did not accept the sign-in just now. Try again in a moment.",
+  },
+  identity_failed: {
+    tone: "error",
+    message:
+      "GitHub did not tell us which account signed in. Try again in a moment.",
+  },
+  failed: {
+    tone: "error",
+    message: "Could not link your GitHub account. Try again in a moment.",
+  },
+};
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+interface ProfileSettingsPageProps {
+  searchParams: Promise<{ github?: string }>;
+}
 
-  if (!user) {
-    return null;
-  }
-
-  // 1. Fetch canonical identity profile & personal details
-  const { data: identityProfile, error: profileError } =
-    await getCanonicalIdentityProfile(user.id);
+export default async function ProfileSettingsPage({
+  searchParams,
+}: ProfileSettingsPageProps) {
+  const { github } = await searchParams;
+  const identity = await getDashboardIdentity();
+  if (!identity || !identity.authResult.isAuthorized) return null;
+  const { user } = identity;
+  const [
+    { data: identityProfile, error: profileError },
+    {
+      institutionalIdentity,
+      githubAccount,
+      isD08Resolved,
+      error: identityError,
+    },
+    { preferences, isD09Resolved },
+    { currentSession, providerNotice },
+  ] = await Promise.all([
+    getCanonicalIdentityProfile(user.id),
+    getLinkedIdentities(user.id),
+    getNotificationPreferences(user.id),
+    getUserSessions(),
+  ]);
+  const isGitHubActive = githubAccount?.status === "active";
+  const rawNotice = github ? GITHUB_NOTICES[github] : undefined;
+  const githubNotice =
+    rawNotice &&
+    !(
+      (github === "connected" || github === "already_linked") &&
+      !isGitHubActive
+    ) &&
+    !((github === "unlinked" || github === "not_linked") && isGitHubActive)
+      ? rawNotice
+      : undefined;
   const profile = identityProfile?.profile ?? null;
 
-  // 2. Fetch linked institutional and GitHub identities
-  const {
-    institutionalIdentity,
-    githubAccount,
-    error: identityError,
-  } = await getLinkedIdentities(user.id);
-
-  // 3. Fetch notification preferences & Decision D09 status
-  const { preferences, isD09Resolved } = await getNotificationPreferences(
-    user.id,
-  );
-
-  // 4. Fetch session metadata & provider capabilities
-  const { currentSession, providerNotice } = await getUserSessions();
-
-  // 5. Evaluate authorization for secondary navigation
-  const authResult = await getUserAuthorization(supabase, user.id);
-  const navCapabilities = getAdminSubNavCapabilities(authResult);
-
   return (
-    <div className="py-6 sm:py-8">
-      {/* Main Content */}
-      <main className="mx-auto max-w-5xl space-y-6 px-4 sm:px-6 lg:px-8">
-        <AdminSubNav className="mb-6" capabilities={navCapabilities} />
+    <div className="flex flex-col gap-6">
+      {/* Page Header */}
+      <section className="flex flex-col gap-1">
+        <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Settings · Profile
+        </span>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Your profile &amp; settings
+        </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Manage your personal details, linked identities, notifications, and
+          active sessions.
+        </p>
+      </section>
 
-        {/* Title */}
-        <div className="mb-6">
-          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Account &amp; System Settings
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Manage personal profile, notifications, session security, and
-            technical infrastructure.
-          </p>
+      {/* Global query errors if any */}
+      {(profileError || identityError) && (
+        <div className="rounded-2xl border border-[#fdece8] bg-[#fdece8] p-4 text-xs font-medium text-[#991b1b]">
+          {profileError || identityError}
         </div>
+      )}
 
-        {/* Global query errors if any */}
-        {(profileError || identityError) && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
-            {profileError || identityError}
-          </div>
-        )}
+      {githubNotice && (
+        <div
+          role="status"
+          className={
+            githubNotice.tone === "success"
+              ? "rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800"
+              : githubNotice.tone === "warning"
+                ? "rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800"
+                : "rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800"
+          }
+        >
+          {githubNotice.message}
+        </div>
+      )}
 
-        {/* Canonical Identity & Additive Role Summary */}
-        <IdentitySummaryCard identityProfile={identityProfile} />
+      {/* Canonical Identity & Additive Role Summary */}
+      <IdentitySummaryCard identityProfile={identityProfile} />
 
-        {/* Section 1: Profile & Identities */}
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
-          {/* Left Column: Editable Profile Form */}
+      {/* Section 1: Profile & Identities */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-6">
           <ProfileForm
             profile={profile}
             contactDetails={identityProfile?.contactDetails ?? null}
           />
+        </div>
 
-          {/* Right Column: Linked Identities & D08 Status */}
+        <div className="lg:col-span-6">
           <IdentityLinkCards
             userEmail={user.email || ""}
             institutionalIdentity={institutionalIdentity}
             githubAccount={githubAccount}
+            isD08Resolved={isD08Resolved}
           />
         </div>
+      </div>
 
-        {/* Section 2: Notification Channels & Preferences */}
-        <NotificationPreferencesForm
-          initialPreferences={preferences}
-          isD09Resolved={isD09Resolved}
-        />
+      {/* Section 2: Notification Channels & Preferences */}
+      <NotificationPreferencesForm
+        initialPreferences={preferences}
+        isD09Resolved={isD09Resolved}
+      />
 
-        {/* Section 3: Active Sessions & Device Security */}
-        <ActiveSessionsCard
-          currentSession={currentSession}
-          providerNotice={providerNotice}
-        />
-      </main>
+      {/* Section 3: Active Sessions & Device Security */}
+      <ActiveSessionsCard
+        currentSession={currentSession}
+        providerNotice={providerNotice}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -27,6 +27,26 @@ interface ApprovePolicyVersionDialogProps {
   currentUserId: string;
 }
 
+function toLocalDateTimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function validateEffectiveDateValue(value: string): string | null {
+  if (!value.trim()) {
+    return "Please enter a valid effective date and time.";
+  }
+  const parsedDate = new Date(value);
+  if (isNaN(parsedDate.getTime())) {
+    return "Please enter a valid effective date and time.";
+  }
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  if (parsedDate < fiveMinutesAgo) {
+    return "Non-retroactivity constraint: policies cannot take effect in the past. Effective date must be now or in the future.";
+  }
+  return null;
+}
+
 export function ApprovePolicyVersionDialog({
   isOpen,
   onClose,
@@ -48,13 +68,17 @@ export function ApprovePolicyVersionDialog({
     authorizedDecisionCodes.includes(d.code),
   );
 
-  // Form state
-  const defaultEffectiveDate = new Date().toISOString().slice(0, 16); // YYYY-MM-DDTHH:mm
+  // Form state (datetime-local expects local wall-clock YYYY-MM-DDTHH:mm, not UTC)
+  const defaultEffectiveDate = toLocalDateTimeInputValue(new Date());
   const [effectiveDate, setEffectiveDate] = useState(defaultEffectiveDate);
   const [selectedDecisions, setSelectedDecisions] = useState<string[]>([]);
   const [resolutionNotes, setResolutionNotes] = useState("");
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [effectiveDateError, setEffectiveDateError] = useState<string | null>(
+    null,
+  );
+  const effectiveDateInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
 
@@ -64,25 +88,34 @@ export function ApprovePolicyVersionDialog({
     );
   };
 
+  const handleEffectiveDateChange = (value: string) => {
+    setEffectiveDate(value);
+    const validationError = validateEffectiveDateValue(value);
+    setEffectiveDateError(validationError);
+    if (!validationError && errorMessage) {
+      setErrorMessage(null);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSeparationOfDutiesBlocked) return;
     setErrorMessage(null);
 
-    const parsedDate = new Date(effectiveDate);
-    if (isNaN(parsedDate.getTime())) {
-      setErrorMessage("Please enter a valid effective date and time.");
+    const dateError = validateEffectiveDateValue(effectiveDate);
+    if (dateError) {
+      setEffectiveDateError(dateError);
+      setErrorMessage(dateError);
+      effectiveDateInputRef.current?.focus();
+      effectiveDateInputRef.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
       return;
     }
 
-    // Check non-retroactivity: effective date must not be in the past (> 5 mins ago)
-    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-    if (parsedDate < fiveMinutesAgo) {
-      setErrorMessage(
-        "Non-retroactivity constraint: policies cannot take effect retroactively. Effective date must be now or in the future.",
-      );
-      return;
-    }
+    setEffectiveDateError(null);
+    const parsedDate = new Date(effectiveDate);
 
     startTransition(async () => {
       const result = await approvePolicyVersion({
@@ -93,8 +126,14 @@ export function ApprovePolicyVersionDialog({
       });
 
       if (!result.success) {
+        const fieldDateError = result.fieldErrors?.effectiveFrom?.[0] ?? null;
+        if (fieldDateError) {
+          setEffectiveDateError(fieldDateError);
+          effectiveDateInputRef.current?.focus();
+        }
         setErrorMessage(
           result.error ??
+            fieldDateError ??
             "Failed to approve policy version. Please check the requirements.",
         );
       } else {
@@ -214,15 +253,34 @@ export function ApprovePolicyVersionDialog({
             </p>
             <div className="relative mt-1.5">
               <input
+                ref={effectiveDateInputRef}
                 id="effective-date"
                 type="datetime-local"
                 value={effectiveDate}
-                onChange={(e) => setEffectiveDate(e.target.value)}
+                onChange={(e) => handleEffectiveDateChange(e.target.value)}
                 disabled={isPending || isSeparationOfDutiesBlocked}
-                className="block w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-foreground shadow-xs focus:border-primary focus:ring-1 focus:ring-primary focus:outline-hidden"
+                aria-invalid={Boolean(effectiveDateError)}
+                aria-describedby={
+                  effectiveDateError ? "effective-date-error" : undefined
+                }
+                className={`block w-full rounded-xl border bg-background px-3.5 py-2.5 text-xs text-foreground shadow-xs focus:ring-1 focus:outline-hidden ${
+                  effectiveDateError
+                    ? "border-destructive focus:border-destructive focus:ring-destructive"
+                    : "border-border focus:border-primary focus:ring-primary"
+                }`}
                 required
               />
             </div>
+            {effectiveDateError && (
+              <p
+                id="effective-date-error"
+                role="alert"
+                className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-destructive"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{effectiveDateError}</span>
+              </p>
+            )}
           </div>
 
           {/* Decision Resolution Options */}
@@ -247,7 +305,7 @@ export function ApprovePolicyVersionDialog({
                       className={`flex items-start gap-3 rounded-xl border p-3 text-xs transition-colors ${
                         isChecked
                           ? "border-emerald-300 bg-emerald-50/50"
-                          : "border-gray-200 bg-gray-50/40"
+                          : "border-border bg-muted/40"
                       }`}
                     >
                       <input
@@ -260,18 +318,18 @@ export function ApprovePolicyVersionDialog({
                           isSeparationOfDutiesBlocked ||
                           isAlreadyResolved
                         }
-                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                        className="mt-0.5 h-4 w-4 rounded border-border text-emerald-600 focus:ring-emerald-500"
                       />
                       <label
                         htmlFor={`decision-${decision.code}`}
                         className="flex-1 cursor-pointer"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-gray-900">
+                          <span className="font-mono font-bold text-foreground">
                             {decision.code}: {decision.title}
                           </span>
                           {isAlreadyResolved ? (
-                            <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] text-gray-700">
+                            <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] text-foreground">
                               Already Resolved
                             </span>
                           ) : (
@@ -280,7 +338,7 @@ export function ApprovePolicyVersionDialog({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] text-gray-600">
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
                           {decision.description}
                         </p>
                       </label>
@@ -319,8 +377,8 @@ export function ApprovePolicyVersionDialog({
           )}
 
           {/* Notice on Immutability */}
-          <div className="flex items-start gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-[11px] text-gray-600">
-            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-muted p-3 text-[11px] text-muted-foreground">
+            <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p>
               Once approved, this policy version becomes immutable. If an
               earlier version of this policy is currently active, its end date

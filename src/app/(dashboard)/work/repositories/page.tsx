@@ -3,17 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GitBranch } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-// Direct query import keeps the dependency surface minimal across module boundaries.
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  RepositoryGovernanceWorkspace,
-  getRepositoriesGovernance,
-} from "@/features/contributions";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { ErrorState } from "@/components/shared";
+import { RepositoryGovernanceWorkspace } from "@/features/contributions/components/repository-governance-workspace";
+import { resolveStaffGovernanceAccess } from "@/features/contributions/queries/resolve-governance-access";
 
 export const metadata: Metadata = {
-  title: "Repository Governance (W05 / F11) | Vedam Cohort Dashboard",
+  title: "Repository Governance | Vedam School of Technology",
   description:
     "Manage repository eligibility classifications, review revocation history, and curate issues for the Learner Issue Bank.",
 };
@@ -30,16 +26,11 @@ export const metadata: Metadata = {
  * Module 07 (Anuruddha) and is intentionally excluded here.
  */
 export default async function StaffRepositoryGovernancePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/repositories");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (
@@ -52,29 +43,28 @@ export default async function StaffRepositoryGovernancePage() {
     );
   }
 
-  const governanceData = await getRepositoriesGovernance(auth.activeRoles);
+  // A member without a governance grant is sent to the shared access-denied
+  // page, like every other staff route, instead of being shown a page that
+  // looks like a broken workspace.
+  const access = await resolveStaffGovernanceAccess({
+    supabase,
+    activeRoles: auth.activeRoles,
+  });
 
-  if (!governanceData.permissions.canAccessW05) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Staff repository governance access required"
-          message="This workspace (W05) requires an active technical_lead, verification_lead, or track_lead role grant."
-          actionHref="/app/issues"
-          actionLabel="Go to Learner Issue Bank"
-        />
-      </main>
-    );
+  if (access.kind === "redirect") {
+    redirect(access.to);
   }
+
+  const governanceData = access.data;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Repository Governance (W05 · F11)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Work · Repository Governance
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Repository &amp; Issue Governance
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
@@ -91,7 +81,7 @@ export default async function StaffRepositoryGovernancePage() {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
           >
             <GitBranch className="size-3.5" aria-hidden="true" />
-            Learner Issue Bank (S08)
+            Learner Issue Bank
           </Link>
           <Link
             href="/welcome"

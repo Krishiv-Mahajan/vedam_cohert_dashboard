@@ -16,6 +16,41 @@ export {
   getRepositoryClassificationStates,
 } from "./queries/get-repository-classifications";
 
+// My Contributions (F12 / S09)
+export {
+  CLAIM_STATUS_LABELS,
+  CLAIM_STATUS_TONES,
+  buildTimeline,
+  describeClaimStatus,
+  describePullRequestState,
+  getClaimStatusTone,
+  isClaimOpen,
+  resolvePullRequestDisplay,
+  sortTimeline,
+  type ClaimStatusTone,
+  type ClaimTimelineEntry,
+  type ClaimTimelineEventInput,
+  type ClaimPullRequestState,
+  type ContributionClaimStatus,
+  type MyClaim,
+  type MyClaimPullRequest,
+} from "./types/claims";
+export { getMyClaims, type MyClaimsResult } from "./queries/get-my-claims";
+export { ContributionList } from "./components/contribution-list";
+
+// Recorded pull requests (F12 / S09)
+export {
+  mapRecordedPullRequest,
+  pickClaimStatus,
+  type RecordedPullRequest,
+  type RecordedPullRequestRowInput,
+} from "./types/recorded-pull-requests";
+export {
+  getMyRecordedPullRequests,
+  type MyRecordedPullRequestsResult,
+} from "./queries/get-my-recorded-pull-requests";
+export { RecordedPullRequestList } from "./components/recorded-pull-request-list";
+
 // Server Actions
 export {
   claimIssueAction,
@@ -45,3 +80,36 @@ export { ClassifyRepositoryDialog } from "./components/classify-repository-dialo
 export { CuratedIssueFormDialog } from "./components/curated-issue-form-dialog";
 export { IssueBankWorkspace } from "./components/issue-bank-workspace";
 export { RepositoryGovernanceWorkspace } from "./components/repository-governance-workspace";
+
+// Pull Request Ingestion (F12)
+export {
+  PULL_REQUEST_URL_MAX_LENGTH,
+  GITHUB_FAILURE_MESSAGES,
+  GITHUB_FAILURE_STATUS,
+  GitHubIngestionError,
+  ingestPullRequestInputSchema,
+  type GitHubIngestionFailure,
+  type GitHubPullRequestRef,
+  type IngestPullRequestInput,
+  type PullRequestState,
+  type ResolvedPullRequest,
+} from "./types/pull-requests";
+export { parsePullRequestUrl } from "./integrations/github/parse-pr-url";
+export {
+  mapPullRequestState,
+  toResolvedPullRequest,
+  type GitHubPullRequestPayload,
+} from "./integrations/github/map-pull-request";
+export {
+  buildPullRequestUpsert,
+  buildRepositoryUpsert,
+} from "./integrations/github/build-upsert-payload";
+
+// Access gates (single source of truth for pages and navigation)
+export {
+  canAccessIssueBank,
+  canAccessMyContributions,
+  canClaimIssues,
+  isActivelyEnrolled,
+  isIssueCurator,
+} from "./types/access";

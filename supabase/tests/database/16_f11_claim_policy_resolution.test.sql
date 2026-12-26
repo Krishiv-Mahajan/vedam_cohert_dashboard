@@ -19,7 +19,8 @@ insert into public.cohorts (id, code, name, intake_number, status, eligible_acad
 
 insert into public.policies (id, key, title) values
   ('16000000-0000-0000-0000-000000001650', 'consent', 'Consent Policy Test Fixture'),
-  ('16000000-0000-0000-0000-000000001651', 'issue_claims', 'Issue Claims Policy Test Fixture');
+  ('16000000-0000-0000-0000-000000001651', 'issue_claims', 'Issue Claims Policy Test Fixture')
+on conflict (key) do update set id = excluded.id, title = excluded.title;
 
 insert into public.policy_versions (
   id, policy_id, version_number, status, config, unresolved_keys, effective_from, effective_to, drafted_by, approved_by, approved_at

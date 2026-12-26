@@ -24,7 +24,7 @@ export function CohortCard({ cohort }: CohortCardProps) {
       : "No eligibility set";
 
   return (
-    <div className="group relative rounded-xl border border-gray-200 bg-white p-5 shadow-xs transition-all hover:border-purple-200 hover:shadow-md">
+    <div className="group relative rounded-xl border border-border bg-card p-5 shadow-xs transition-all hover:border-purple-200 hover:shadow-md">
       {/* Top Header: Code, Name, Status */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -33,11 +33,11 @@ export function CohortCard({ cohort }: CohortCardProps) {
               {cohort.code}
             </span>
             <span className="text-gray-300">•</span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               Intake {cohort.intakeNumber}
             </span>
           </div>
-          <h3 className="mt-1 text-base font-semibold text-gray-900 group-hover:text-purple-900">
+          <h3 className="mt-1 text-base font-semibold text-foreground group-hover:text-purple-900">
             {cohort.name}
           </h3>
         </div>
@@ -45,21 +45,21 @@ export function CohortCard({ cohort }: CohortCardProps) {
       </div>
 
       {cohort.summary && (
-        <p className="mt-2 line-clamp-2 text-xs text-gray-600">
+        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
           {cohort.summary}
         </p>
       )}
 
       {/* Grid of Key Properties */}
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-3">
         {/* Academic Years */}
         <div className="flex items-start gap-2">
-          <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+          <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <div>
-            <div className="text-[11px] font-medium text-gray-500">
+            <div className="text-[11px] font-medium text-muted-foreground">
               Eligibility
             </div>
-            <div className="text-xs font-medium text-gray-900">
+            <div className="text-xs font-medium text-foreground">
               {eligibleYearsText}
             </div>
           </div>
@@ -67,12 +67,12 @@ export function CohortCard({ cohort }: CohortCardProps) {
 
         {/* Programme Plan */}
         <div className="flex items-start gap-2">
-          <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+          <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <div>
-            <div className="text-[11px] font-medium text-gray-500">
+            <div className="text-[11px] font-medium text-muted-foreground">
               Programme Plan
             </div>
-            <div className="text-xs font-medium text-gray-900">
+            <div className="text-xs font-medium text-foreground">
               {cohort.plannedDays} days • {cohort.plannedSessions} sessions
             </div>
           </div>
@@ -80,12 +80,12 @@ export function CohortCard({ cohort }: CohortCardProps) {
 
         {/* Track Offerings */}
         <div className="flex items-start gap-2">
-          <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+          <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <div>
-            <div className="text-[11px] font-medium text-gray-500">
+            <div className="text-[11px] font-medium text-muted-foreground">
               Tracks &amp; Capacity
             </div>
-            <div className="text-xs font-medium text-gray-900">
+            <div className="text-xs font-medium text-foreground">
               {cohort.tracksCount} tracks ({cohort.totalCapacity} seats)
             </div>
           </div>
@@ -93,18 +93,18 @@ export function CohortCard({ cohort }: CohortCardProps) {
       </div>
 
       {/* Calendar & Launch Gate Status */}
-      <div className="mt-4 rounded-lg bg-gray-50/80 p-3 text-xs">
+      <div className="mt-4 rounded-lg bg-muted/80 p-3 text-xs">
         {cohort.approvedCalendar ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-gray-700">
+            <div className="flex items-center gap-1.5 text-foreground">
               <Calendar className="h-3.5 w-3.5 text-emerald-600" />
               <span>
                 Starts:{" "}
-                <strong className="font-semibold text-gray-900">
+                <strong className="font-semibold text-foreground">
                   {cohort.approvedCalendar.startDate}
                 </strong>
               </span>
-              <span className="text-gray-400">
+              <span className="text-muted-foreground">
                 ({cohort.approvedCalendar.timezone})
               </span>
             </div>
@@ -118,8 +118,8 @@ export function CohortCard({ cohort }: CohortCardProps) {
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-gray-500">
-              <Calendar className="h-3.5 w-3.5 text-gray-400" />
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
               No approved calendar yet (Draft only)
             </span>
 
@@ -134,8 +134,8 @@ export function CohortCard({ cohort }: CohortCardProps) {
       </div>
 
       {/* Footer / Manage CTA */}
-      <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
-        <span className="text-[11px] text-gray-400">
+      <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+        <span className="text-[11px] text-muted-foreground">
           Created:{" "}
           {new Date(cohort.createdAt).toLocaleDateString("en-IN", {
             timeZone: "Asia/Kolkata",

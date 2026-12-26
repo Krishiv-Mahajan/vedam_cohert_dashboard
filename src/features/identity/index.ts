@@ -14,6 +14,7 @@ export {
   determineCallbackRedirect,
   type CallbackDecisionParams,
 } from "./utils/redirect";
+export { getApplicationRosterEntry } from "./queries/get-application-roster-entry";
 export { getActiveCohorts } from "./queries/get-active-cohorts";
 export { getApplicantApplication } from "./queries/get-applicant-application";
 export { saveApplicationDraft } from "./actions/save-application-draft";

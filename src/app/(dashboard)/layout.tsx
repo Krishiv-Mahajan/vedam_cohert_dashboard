@@ -1,10 +1,9 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import {
   DashboardHeader,
-  PublicFooter,
+  DashboardRail,
   resolveNavigation,
   toClientNavigation,
 } from "@/components/layout";
@@ -25,20 +24,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-
-  // 1. Server-side authentication verification
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    redirect("/login");
-  }
-
-  // 2. Server-side authorization verification
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const identity = await getDashboardIdentity();
+  if (!identity) redirect("/login");
+  const { user, authResult, supabase } = identity;
 
   if (authResult.error) {
     // Database query failure: redirect safely without exposing internal details
@@ -59,8 +47,21 @@ export default async function DashboardLayout({
   // Derive granular, scope-aware navigation model from user authorization
   const navigationModel = toClientNavigation(resolveNavigation(authResult));
 
+  // Query live unread notification count for header bell
+  const { count: unreadCount } = await supabase
+    .from("notification_recipients")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .is("read_at", null);
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="flex min-h-screen flex-col bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <DashboardHeader
         user={{
           email: user.email,
@@ -70,9 +71,18 @@ export default async function DashboardLayout({
         isStaff={authResult.isStaff}
         isStudent={authResult.isStudent}
         roleDescription={navigationModel.roleBadge.label}
+        unreadNotificationCount={unreadCount ?? 0}
       />
-      <div className="flex-1">{children}</div>
-      <PublicFooter />
+      <div className="flex flex-1">
+        <DashboardRail navigationModel={navigationModel} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 focus:outline-none"
+        >
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

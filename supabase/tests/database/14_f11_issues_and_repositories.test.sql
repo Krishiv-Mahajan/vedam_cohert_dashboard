@@ -106,7 +106,8 @@ reset role;
 
 -- Seed isolated approved issue_claims policy for test transaction only
 insert into public.policies (id, key, title) values
-  ('10000000-0000-0000-0000-000000001151', 'issue_claims', 'Issue Claim Duration Policy (Test Fixture)');
+  ('10000000-0000-0000-0000-000000001151', 'issue_claims', 'Issue Claim Duration Policy (Test Fixture)')
+on conflict (key) do update set id = excluded.id, title = excluded.title;
 
 insert into public.policy_versions (
   id, policy_id, version_number, status, config, effective_from, drafted_by, approved_by, approved_at

@@ -153,7 +153,7 @@ export function RoleGrantsInbox({
       </div>
 
       {/* Tabs and Refresh Header */}
-      <div className="flex flex-col gap-4 border-b border-gray-200 pb-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2">
           {TABS.map((tab) => {
@@ -167,11 +167,11 @@ export function RoleGrantsInbox({
                 className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                   isActive
                     ? "bg-purple-900 text-white shadow-xs"
-                    : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                    : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${isActive ? "text-purple-200" : "text-gray-400"}`}
+                  className={`h-4 w-4 ${isActive ? "text-purple-200" : "text-muted-foreground"}`}
                 />
                 <span>{tab.label}</span>
               </button>
@@ -196,11 +196,11 @@ export function RoleGrantsInbox({
             type="button"
             onClick={handleRefresh}
             disabled={isNavigating}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
             title="Refresh list"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-gray-500 ${isNavigating ? "animate-spin" : ""}`}
+              className={`h-3.5 w-3.5 text-muted-foreground ${isNavigating ? "animate-spin" : ""}`}
             />
             <span>Refresh</span>
           </button>
@@ -208,8 +208,8 @@ export function RoleGrantsInbox({
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 text-xs shadow-2xs">
-        <div className="flex items-center gap-1.5 font-medium text-gray-500">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 text-xs shadow-card">
+        <div className="flex items-center gap-1.5 font-medium text-muted-foreground">
           <Filter className="h-3.5 w-3.5" />
           <span>Filters:</span>
         </div>
@@ -220,7 +220,7 @@ export function RoleGrantsInbox({
             value={selectedRole ?? ""}
             onChange={handleRoleChange}
             aria-label="Filter by Role"
-            className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
+            className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
           >
             <option value="">All Staff Roles</option>
             {APP_ROLES.map((r) => (
@@ -237,7 +237,7 @@ export function RoleGrantsInbox({
             value={selectedScopeType ?? ""}
             onChange={handleScopeTypeChange}
             aria-label="Filter by Scope Type"
-            className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 capitalize focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
+            className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground capitalize focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
           >
             <option value="">All Scope Types</option>
             {GRANT_SCOPE_TYPES.map((st) => (
@@ -255,7 +255,7 @@ export function RoleGrantsInbox({
               value={selectedStatus ?? "all"}
               onChange={handleStatusChange}
               aria-label="Filter by Status"
-              className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs text-gray-800 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
+              className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600 sm:w-44"
             >
               {HISTORY_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -304,12 +304,12 @@ export function RoleGrantsInbox({
 
       {/* Pagination Controls */}
       {result.totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-gray-200 pt-4 text-xs text-gray-600">
+        <div className="flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
           <div>
             Showing page{" "}
-            <span className="font-semibold text-gray-900">{result.page}</span>{" "}
+            <span className="font-semibold text-foreground">{result.page}</span>{" "}
             of{" "}
-            <span className="font-semibold text-gray-900">
+            <span className="font-semibold text-foreground">
               {result.totalPages}
             </span>{" "}
             ({result.total} total grants)
@@ -319,7 +319,7 @@ export function RoleGrantsInbox({
               type="button"
               onClick={() => handlePageChange(result.page - 1)}
               disabled={result.page <= 1 || isNavigating}
-              className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-medium hover:bg-gray-50 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 font-medium hover:bg-muted disabled:opacity-50"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Previous
@@ -328,7 +328,7 @@ export function RoleGrantsInbox({
               type="button"
               onClick={() => handlePageChange(result.page + 1)}
               disabled={result.page >= result.totalPages || isNavigating}
-              className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-medium hover:bg-gray-50 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 font-medium hover:bg-muted disabled:opacity-50"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />

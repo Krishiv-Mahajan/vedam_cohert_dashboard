@@ -49,10 +49,10 @@ export function AuditTimelineTable({
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold text-zinc-500 uppercase">
+            <thead className="border-b border-border bg-muted text-[11px] font-semibold text-muted-foreground uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Timestamp (UTC)
@@ -87,7 +87,7 @@ export function AuditTimelineTable({
                     className="cursor-pointer transition-colors hover:bg-purple-50/40"
                   >
                     {/* Timestamp */}
-                    <td className="px-4 py-3 font-mono whitespace-nowrap text-zinc-600">
+                    <td className="px-4 py-3 font-mono whitespace-nowrap text-muted-foreground">
                       <div className="flex items-center gap-1.5">
                         <Clock className="h-3 w-3 text-zinc-400" />
                         <span>
@@ -110,12 +110,12 @@ export function AuditTimelineTable({
 
                     {/* Target Entity */}
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 font-medium text-zinc-900">
+                      <div className="flex items-center gap-1.5 font-medium text-foreground">
                         <span className="font-mono text-purple-700">
                           {event.entityTable}
                         </span>
                         {event.entityKey && (
-                          <span className="font-mono text-zinc-500">
+                          <span className="font-mono text-muted-foreground">
                             ({event.entityKey})
                           </span>
                         )}
@@ -141,14 +141,14 @@ export function AuditTimelineTable({
                         <span className="font-medium text-zinc-800">
                           {event.actorName ?? "System"}
                         </span>
-                        <span className="py-0.2 rounded-sm bg-zinc-100 px-1 text-[10px] text-zinc-600">
+                        <span className="py-0.2 rounded-sm bg-zinc-100 px-1 text-[10px] text-muted-foreground">
                           {event.actorRole}
                         </span>
                       </div>
                     </td>
 
                     {/* Reason */}
-                    <td className="max-w-xs truncate px-4 py-3 text-zinc-600">
+                    <td className="max-w-xs truncate px-4 py-3 text-muted-foreground">
                       {event.reason ? (
                         <span className="truncate" title={event.reason}>
                           {event.reason}
@@ -181,17 +181,17 @@ export function AuditTimelineTable({
         </div>
 
         {/* Pagination Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-zinc-50 px-4 py-3 text-xs text-zinc-600">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted px-4 py-3 text-xs text-muted-foreground">
           <div>
             Showing{" "}
-            <span className="font-medium text-zinc-900">
+            <span className="font-medium text-foreground">
               {events.length > 0 ? (page - 1) * pageSize + 1 : 0}
             </span>{" "}
             to{" "}
-            <span className="font-medium text-zinc-900">
+            <span className="font-medium text-foreground">
               {Math.min(page * pageSize, totalCount)}
             </span>{" "}
-            of <span className="font-medium text-zinc-900">{totalCount}</span>{" "}
+            of <span className="font-medium text-foreground">{totalCount}</span>{" "}
             events
           </div>
 
@@ -199,7 +199,7 @@ export function AuditTimelineTable({
             <button
               onClick={() => onPageChange(page - 1)}
               disabled={page <= 1 || isLoading}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               <span>Previous</span>
@@ -210,7 +210,7 @@ export function AuditTimelineTable({
             <button
               onClick={() => onPageChange(page + 1)}
               disabled={page >= totalPages || isLoading}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted disabled:opacity-40"
             >
               <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" />

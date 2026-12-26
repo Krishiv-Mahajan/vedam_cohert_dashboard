@@ -76,7 +76,7 @@ export function ProgrammeHealthFilterBar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-2xs sm:p-5",
+        "flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-4 shadow-card sm:p-5",
         className,
       )}
       role="search"
@@ -111,7 +111,7 @@ export function ProgrammeHealthFilterBar({
             disabled={!canChangeCohort || isPending}
             value={selectedCohortId}
             onChange={(e) => handleFilterChange({ cohortId: e.target.value })}
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-card transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
             aria-label="Select cohort"
           >
             {cohorts.map((cohort) => (
@@ -145,7 +145,7 @@ export function ProgrammeHealthFilterBar({
                 trackId: e.target.value === "" ? null : e.target.value,
               })
             }
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-card transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
             aria-label="Select track"
           >
             {!isTrackLead && (
@@ -178,7 +178,7 @@ export function ProgrammeHealthFilterBar({
                   e.target.value === "" ? null : Number(e.target.value),
               })
             }
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
+            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-medium text-foreground shadow-card transition-colors focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70"
             aria-label="Select reporting window"
           >
             <option value="">Cohort-to-Date (All Time)</option>

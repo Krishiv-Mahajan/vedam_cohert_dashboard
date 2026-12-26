@@ -88,7 +88,7 @@ export async function addPolicyVersionComment(
       };
     }
 
-    revalidatePath("/admin/policies");
+    revalidatePath("/settings/policies", "layout");
 
     return {
       success: true,

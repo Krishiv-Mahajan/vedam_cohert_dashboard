@@ -3,28 +3,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import { RecognitionBoard, getRecognitionBoard } from "@/features/recognition";
+import { RecognitionBoard } from "@/features/recognition/components/recognition-board";
+import { getRecognitionBoard } from "@/features/recognition/queries/get-recognition";
 
 export const metadata: Metadata = {
-  title: "Recognition (S16 / F26) | Vedam Cohort Dashboard",
+  title: "Recognition | Vedam School of Technology",
   description:
     "See verified contribution XP, your own counted contributions, and where you stand in the current recognition period.",
 };
 
 export default async function RecognitionPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/recognition");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -51,13 +46,13 @@ export default async function RecognitionPage() {
   const { period, entries, own, error } = await getRecognitionBoard();
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Recognition (S16 · F26)
+          <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Recognition
           </p>
-          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Verified Contributions
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">

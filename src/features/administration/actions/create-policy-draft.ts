@@ -124,7 +124,7 @@ export async function createPolicyDraft(
       };
     }
 
-    revalidatePath("/admin/policies");
+    revalidatePath("/settings/policies", "layout");
     revalidatePath("/policies");
 
     return {

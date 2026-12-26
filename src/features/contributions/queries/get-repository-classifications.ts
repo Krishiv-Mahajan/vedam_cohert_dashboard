@@ -2,12 +2,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import {
   CLASSIFICATION_STATE_BATCH_SIZE,
+  INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
   REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE,
   REPOSITORY_HISTORY_MAX_PAGE_SIZE,
   chunkArray,
   getClassificationLifecycleStatus,
   getPeriodState,
   parseEffectivePeriod,
+  resolveEffectivePeriodCursorAnchor,
   takeBounded,
   type RepositoryCategory,
   type RepositoryClassificationHistoryPage,
@@ -166,6 +168,12 @@ export async function getRepositoryClassificationStates(
  *   newly appended classifications shifting row offsets). Because
  *   `repository_classifications_no_overlap` forbids overlapping non-empty
  *   ranges per repository, `effective_period` is strictly unique per repo.
+ *   Open-ended inclusive-lower cursors (`[t,)`) are anchored at `["t","t"]`
+ *   so closing an active period never shifts it across `<` / `>=`.
+ *   Pagination metadata (`totalCount`, `offset`, `nextOffset`,
+ *   `remainingOlderCount`) is derived authoritatively from repository-scoped
+ *   exact DB counts (`>= cursorAnchor` and `< cursorAnchor`); any caller-supplied
+ *   `offset` is ignored when a cursor is provided.
  * - Standard `offset` pagination when `beforeEffectivePeriod` is omitted.
  */
 export async function getRepositoryClassificationHistory(
@@ -181,57 +189,87 @@ export async function getRepositoryClassificationHistory(
   data: RepositoryClassificationHistoryPage | null;
   error: DbError | null;
 }> {
+  const rawLimit =
+    typeof params.limit === "number" && Number.isFinite(params.limit)
+      ? params.limit
+      : REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE;
+  const rawOffset =
+    typeof params.offset === "number" && Number.isFinite(params.offset)
+      ? params.offset
+      : 0;
   const safeLimit = Math.min(
-    Math.max(
-      Math.trunc(params.limit ?? REPOSITORY_HISTORY_DEFAULT_PAGE_SIZE),
-      1,
-    ),
+    Math.max(Math.trunc(rawLimit), 1),
     REPOSITORY_HISTORY_MAX_PAGE_SIZE,
   );
-  const safeOffset = Math.max(Math.trunc(params.offset ?? 0), 0);
+  const safeOffset = Math.max(Math.trunc(rawOffset), 0);
   const cursorPeriod = params.beforeEffectivePeriod?.trim() || null;
   const nowMs = params.nowMs ?? Date.now();
+  const cursorAnchor = cursorPeriod
+    ? resolveEffectivePeriodCursorAnchor(cursorPeriod)
+    : null;
 
-  if (cursorPeriod && parseEffectivePeriod(cursorPeriod).start === null) {
+  if (cursorPeriod && !cursorAnchor) {
     return {
       data: null,
       error: {
         code: "22P02",
-        message: "Invalid effective period pagination cursor.",
+        message: INVALID_EFFECTIVE_PERIOD_CURSOR_MESSAGE,
       },
     };
   }
 
-  let query = supabase
-    .from("repository_classifications")
-    .select(
-      "id, repository_id, category, effective_period, reason, end_reason, is_revocation, policy_version_id, created_at",
-      { count: "exact" },
-    )
-    .eq("repository_id", params.repositoryId);
+  const buildPageQuery = () =>
+    supabase
+      .from("repository_classifications")
+      .select(
+        "id, repository_id, category, effective_period, reason, end_reason, is_revocation, policy_version_id, created_at",
+        { count: "exact" },
+      )
+      .eq("repository_id", params.repositoryId);
 
-  if (cursorPeriod) {
-    query = query
-      .lt("effective_period", cursorPeriod)
-      .order("effective_period", { ascending: false })
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(0, safeLimit);
-  } else {
-    query = query
-      .order("effective_period", { ascending: false })
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(safeOffset, safeOffset + safeLimit);
+  const pagePromise = cursorAnchor
+    ? buildPageQuery()
+        .lt("effective_period", cursorAnchor)
+        .order("effective_period", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(0, safeLimit)
+    : buildPageQuery()
+        .order("effective_period", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(safeOffset, safeOffset + safeLimit);
+
+  const precedingPromise = cursorAnchor
+    ? supabase
+        .from("repository_classifications")
+        .select("id", { count: "exact", head: true })
+        .eq("repository_id", params.repositoryId)
+        .gte("effective_period", cursorAnchor)
+    : Promise.resolve(null);
+
+  const [pageRes, precedingRes] = await Promise.all([
+    pagePromise,
+    precedingPromise,
+  ]);
+
+  const queryError = pageRes.error ?? precedingRes?.error ?? null;
+  if (queryError) {
+    return { data: null, error: queryError };
   }
 
-  const { data, error, count } = await query;
-
-  if (error) {
-    return { data: null, error };
+  const precedingCount = cursorAnchor ? precedingRes?.count : safeOffset;
+  if (typeof pageRes.count !== "number" || typeof precedingCount !== "number") {
+    return {
+      data: null,
+      error: {
+        code: "XX000",
+        message: "Exact classification history pagination count unavailable.",
+      },
+    };
   }
 
-  const bounded = takeBounded(data, safeLimit);
+  const bounded = takeBounded(pageRes.data, safeLimit);
   const items: RepositoryClassificationRecord[] = bounded.items.map((row) =>
     buildClassificationRecord({
       id: row.id,
@@ -247,14 +285,20 @@ export async function getRepositoryClassificationHistory(
     }),
   );
 
-  // When using keyset cursor pagination, `count` is the exact number of rows
-  // strictly older than the cursor (`safeOffset` holds the caller's loaded count).
-  const matchedCount = typeof count === "number" ? count : items.length;
+  // In cursor mode, `matchedCount` is the exact count strictly older than
+  // `cursorAnchor` and `precedingCount` is the exact count at or newer than it.
+  // In offset mode, `matchedCount` is the full repository history count and
+  // `resolvedOffset` is `safeOffset`.
+  const matchedCount = pageRes.count;
+  const resolvedOffset = precedingCount;
   const remainingOlderCount = Math.max(
-    matchedCount - (cursorPeriod ? 0 : safeOffset) - items.length,
+    matchedCount - (cursorAnchor ? 0 : resolvedOffset) - items.length,
     0,
   );
-  const totalCount = cursorPeriod ? safeOffset + matchedCount : matchedCount;
+  const totalCount = cursorAnchor
+    ? resolvedOffset + matchedCount
+    : matchedCount;
+  const nextOffset = bounded.hasMore ? resolvedOffset + items.length : null;
   const lastItem = items[items.length - 1] ?? null;
 
   return {
@@ -263,10 +307,10 @@ export async function getRepositoryClassificationHistory(
       items,
       totalCount,
       remainingOlderCount,
-      offset: safeOffset,
+      offset: resolvedOffset,
       limit: safeLimit,
       hasMore: bounded.hasMore,
-      nextOffset: bounded.hasMore ? safeOffset + items.length : null,
+      nextOffset,
       nextBeforeEffectivePeriod:
         bounded.hasMore && lastItem ? lastItem.rawEffectivePeriod : null,
     },

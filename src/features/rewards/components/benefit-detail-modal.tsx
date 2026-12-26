@@ -16,26 +16,26 @@ export function BenefitDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 ring-1 ring-purple-200">
               Future Benefit Policy & Terms
             </span>
-            <h2 className="mt-2 text-lg font-bold text-gray-900">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               {benefit.name}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground"
           >
             ✕
           </button>
         </div>
 
-        <div className="mt-5 space-y-4 text-xs text-gray-600">
+        <div className="mt-5 space-y-4 text-xs text-muted-foreground">
           {/* Provider confirmation provenance */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-emerald-900">
             <h4 className="flex items-center gap-1.5 font-bold">
@@ -53,44 +53,46 @@ export function BenefitDetailModal({
 
           {/* Terms snapshot */}
           {terms ? (
-            <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
-              <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                <span className="font-semibold text-gray-900">
+            <div className="space-y-3 rounded-xl border border-border bg-muted/70 p-4">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <span className="font-semibold text-foreground">
                   Approved Terms Version
                 </span>
-                <span className="font-mono text-gray-700">
+                <span className="font-mono text-foreground">
                   v{terms.versionNumber}
                 </span>
               </div>
 
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Hold Duration:
                 </span>
-                <p className="mt-0.5 text-gray-700">{terms.holdDuration}</p>
+                <p className="mt-0.5 text-foreground">{terms.holdDuration}</p>
               </div>
 
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Collection & Transfer Window:
                 </span>
-                <p className="mt-0.5 text-gray-700">{terms.collectionWindow}</p>
+                <p className="mt-0.5 text-foreground">
+                  {terms.collectionWindow}
+                </p>
               </div>
 
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Cancellation Policy:
                 </span>
-                <p className="mt-0.5 text-gray-700">
+                <p className="mt-0.5 text-foreground">
                   {terms.cancellationTerms}
                 </p>
               </div>
 
               <div>
-                <span className="font-semibold text-gray-900">
+                <span className="font-semibold text-foreground">
                   Exchange & Substitution Rules:
                 </span>
-                <p className="mt-0.5 text-gray-700">{terms.exchangeRules}</p>
+                <p className="mt-0.5 text-foreground">{terms.exchangeRules}</p>
               </div>
             </div>
           ) : (
@@ -101,7 +103,7 @@ export function BenefitDetailModal({
           )}
 
           {/* Feature Book Rule Reminders */}
-          <div className="space-y-1.5 text-[11px] text-gray-500">
+          <div className="space-y-1.5 text-[11px] text-muted-foreground">
             <p>• Core learning cannot be gated behind VC.</p>
             <p>
               • Cancellation restores original VC automatically. Replacements
@@ -118,7 +120,7 @@ export function BenefitDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50"
+            className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted"
           >
             Close
           </button>

@@ -110,7 +110,6 @@ export async function revokeRoleGrant(
 
     // 4. Revalidate cache
     revalidatePath("/settings/roles");
-    revalidatePath("/admin/roles");
 
     return {
       success: true,

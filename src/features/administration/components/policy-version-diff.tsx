@@ -86,9 +86,9 @@ export function PolicyVersionDiff({
 
   if (candidateBaselines.length === 0) {
     return (
-      <div className="rounded-xl border border-gray-200/80 bg-gray-50/50 p-6 text-center text-xs text-gray-500">
-        <GitCompare className="mx-auto mb-2 h-6 w-6 text-gray-400" />
-        <p className="font-semibold text-gray-700">
+      <div className="rounded-xl border border-border/80 bg-muted/50 p-6 text-center text-xs text-muted-foreground">
+        <GitCompare className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+        <p className="font-semibold text-foreground">
           No baseline version to compare
         </p>
         <p className="mt-1">
@@ -101,18 +101,18 @@ export function PolicyVersionDiff({
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-gray-200/80 bg-white p-5 shadow-xs">
+    <div className="space-y-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs">
       {/* Header & Baseline Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50 text-purple-700">
             <GitCompare className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-gray-900">
+            <h3 className="text-sm font-bold text-foreground">
               Policy Version Comparison
             </h3>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-muted-foreground">
               Compare{" "}
               <span className="font-mono font-semibold">
                 v{targetVersion.version_number}
@@ -126,7 +126,7 @@ export function PolicyVersionDiff({
         <div className="flex items-center gap-2">
           <label
             htmlFor="diff-baseline-select"
-            className="text-xs font-medium text-gray-600"
+            className="text-xs font-medium text-muted-foreground"
           >
             Baseline:
           </label>
@@ -134,7 +134,7 @@ export function PolicyVersionDiff({
             id="diff-baseline-select"
             value={selectedBaseId}
             onChange={(e) => setSelectedBaseId(e.target.value)}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 font-mono text-xs text-gray-800 shadow-2xs focus:border-purple-600 focus:outline-hidden"
+            className="rounded-lg border border-border bg-card px-3 py-1.5 font-mono text-xs text-foreground shadow-card focus:border-purple-600 focus:outline-hidden"
           >
             {candidateBaselines.map((v) => (
               <option key={v.id} value={v.id}>
@@ -150,9 +150,9 @@ export function PolicyVersionDiff({
       </div>
 
       {/* Summary Metrics & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50/80 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/80 p-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-gray-700">Changes:</span>
+          <span className="font-medium text-foreground">Changes:</span>
           {diffResult.summary.addedCount > 0 && (
             <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800">
               <Plus className="h-3 w-3" />
@@ -171,7 +171,7 @@ export function PolicyVersionDiff({
               {diffResult.summary.removedCount} removed
             </span>
           )}
-          <span className="inline-flex items-center gap-1 rounded-md bg-gray-200/80 px-2 py-0.5 font-mono text-[11px] text-gray-700">
+          <span className="inline-flex items-center gap-1 rounded-md bg-gray-200/80 px-2 py-0.5 font-mono text-[11px] text-foreground">
             {diffResult.summary.unchangedCount} unchanged
           </span>
         </div>
@@ -179,9 +179,9 @@ export function PolicyVersionDiff({
         <button
           type="button"
           onClick={() => setShowOnlyChanges(!showOnlyChanges)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-100"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-gray-100"
         >
-          <Filter className="h-3 w-3 text-gray-500" />
+          <Filter className="h-3 w-3 text-muted-foreground" />
           <span>
             {showOnlyChanges ? "Show All Fields" : "Show Changes Only"}
           </span>
@@ -247,9 +247,9 @@ export function PolicyVersionDiff({
 
       {/* Diff Table / List */}
       {!diffResult.hasChanges && filteredEntries.length === 0 ? (
-        <div className="rounded-lg border border-gray-100 bg-gray-50/40 p-6 text-center text-xs text-gray-500">
+        <div className="rounded-lg border border-border bg-muted/40 p-6 text-center text-xs text-muted-foreground">
           <Check className="mx-auto mb-1.5 h-5 w-5 text-emerald-600" />
-          <p className="font-semibold text-gray-700">
+          <p className="font-semibold text-foreground">
             Configurations are identical
           </p>
           <p className="mt-0.5">
@@ -258,9 +258,9 @@ export function PolicyVersionDiff({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-gray-200 bg-gray-50/90 text-[11px] font-semibold text-gray-600 uppercase">
+            <thead className="border-b border-border bg-muted/90 text-[11px] font-semibold text-muted-foreground uppercase">
               <tr>
                 <th className="px-3.5 py-2.5">Config Path</th>
                 <th className="px-3.5 py-2.5">Status</th>
@@ -272,10 +272,10 @@ export function PolicyVersionDiff({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 bg-white font-mono">
+            <tbody className="divide-y divide-gray-100 bg-card font-mono">
               {filteredEntries.map((entry: ConfigDiffEntry) => {
-                let badgeClass = "bg-gray-100 text-gray-700";
-                let rowBg = "hover:bg-gray-50/50";
+                let badgeClass = "bg-gray-100 text-foreground";
+                let rowBg = "hover:bg-muted/50";
 
                 if (entry.type === "added") {
                   badgeClass = "bg-emerald-100 text-emerald-800";
@@ -290,7 +290,7 @@ export function PolicyVersionDiff({
 
                 return (
                   <tr key={entry.path} className={rowBg}>
-                    <td className="px-3.5 py-2 font-semibold break-all text-gray-900">
+                    <td className="px-3.5 py-2 font-semibold break-all text-foreground">
                       {entry.path}
                     </td>
                     <td className="px-3.5 py-2 font-sans">
@@ -300,9 +300,9 @@ export function PolicyVersionDiff({
                         {entry.type}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2 break-all text-gray-600">
+                    <td className="px-3.5 py-2 break-all text-muted-foreground">
                       {entry.type === "added" ? (
-                        <span className="font-sans text-gray-400 italic">
+                        <span className="font-sans text-muted-foreground italic">
                           —
                         </span>
                       ) : (
@@ -318,9 +318,9 @@ export function PolicyVersionDiff({
                         </span>
                       )}
                     </td>
-                    <td className="px-3.5 py-2 break-all text-gray-900">
+                    <td className="px-3.5 py-2 break-all text-foreground">
                       {entry.type === "removed" ? (
-                        <span className="font-sans text-gray-400 italic">
+                        <span className="font-sans text-muted-foreground italic">
                           —
                         </span>
                       ) : (

@@ -92,12 +92,20 @@ export async function getAdminImportJobs(params?: {
       let previewStats: ImportPreviewStats | null = null;
       if (job.preview && typeof job.preview === "object") {
         const rawP = job.preview as Record<string, unknown>;
+        const additions = Number(rawP.additions ?? rawP.create ?? 0);
+        const updates = Number(rawP.updates ?? rawP.update ?? 0);
+        const skips = Number(rawP.skips ?? rawP.skip ?? 0);
+        const conflicts = Number(rawP.conflicts ?? rawP.conflict ?? 0);
         previewStats = {
-          totalRows: Number(rawP.totalRows ?? rawP.rows_count ?? 0),
-          additions: Number(rawP.additions ?? 0),
-          updates: Number(rawP.updates ?? 0),
-          skips: Number(rawP.skips ?? 0),
-          conflicts: Number(rawP.conflicts ?? 0),
+          totalRows: Number(
+            rawP.totalRows ??
+              rawP.rows_count ??
+              additions + updates + skips + conflicts,
+          ),
+          additions,
+          updates,
+          skips,
+          conflicts,
           errors: Array.isArray(rawP.errors)
             ? (rawP.errors as string[])
             : undefined,

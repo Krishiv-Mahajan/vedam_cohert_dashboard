@@ -4,24 +4,24 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  User,
   ShieldCheck,
   GraduationCap,
   Scale,
   FileSpreadsheet,
   History,
   Settings,
+  Newspaper,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const adminDesks = [
-  { href: "/settings/profile", label: "Personal Profile", icon: User },
   { href: "/settings/roles", label: "Roles & Access", icon: ShieldCheck },
   { href: "/settings/cohorts", label: "Cohorts & Tracks", icon: GraduationCap },
   { href: "/settings/policies", label: "Policies & Governance", icon: Scale },
   { href: "/settings/imports", label: "Data Imports", icon: FileSpreadsheet },
   { href: "/settings/audit", label: "Audit Trail", icon: History },
   { href: "/settings/system", label: "System", icon: Settings },
+  { href: "/admin/content", label: "Content", icon: Newspaper },
 ];
 
 export interface AdminSubNavCapabilities {
@@ -31,6 +31,7 @@ export interface AdminSubNavCapabilities {
   canImports?: boolean;
   canAudit?: boolean;
   canSystem?: boolean;
+  canContent?: boolean;
 }
 
 interface AdminSubNavProps {
@@ -42,7 +43,6 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
   const pathname = usePathname();
 
   const visibleDesks = adminDesks.filter((desk) => {
-    if (desk.href === "/settings/profile") return true;
     if (!capabilities) return true;
     if (desk.href === "/settings/roles") return Boolean(capabilities.canRoles);
     if (desk.href === "/settings/cohorts")
@@ -54,6 +54,7 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
     if (desk.href === "/settings/audit") return Boolean(capabilities.canAudit);
     if (desk.href === "/settings/system")
       return Boolean(capabilities.canSystem);
+    if (desk.href === "/admin/content") return Boolean(capabilities.canContent);
     return false;
   });
 
@@ -65,7 +66,7 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
     <nav
       aria-label="Administrative Desks"
       className={cn(
-        "flex scrollbar-none items-center gap-1.5 overflow-x-auto border-b border-border/80 pt-1 pb-3",
+        "flex scrollbar-none items-center gap-2 overflow-x-auto border-b border-border pt-1 pb-3",
         className,
       )}
     >
@@ -81,10 +82,10 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
             key={desk.href}
             href={desk.href}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-150",
+              "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-120",
               isActive
-                ? "border-primary/30 bg-primary/10 font-bold text-primary shadow-2xs"
-                : "border-transparent text-muted-foreground hover:border-border/60 hover:bg-muted/80 hover:text-foreground",
+                ? "border-[#d9c7f0] bg-[#f5ebff] font-semibold text-[#530e99]"
+                : "border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground",
             )}
             aria-current={isActive ? "page" : undefined}
           >

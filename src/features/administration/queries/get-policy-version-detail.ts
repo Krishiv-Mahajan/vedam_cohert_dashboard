@@ -172,7 +172,7 @@ export async function getPolicyVersionDetail(
         .eq("user_id", user.id)
         .eq("status", "active")
         .is("revoked_at", null)
-        .eq("role", "governance")
+        .in("role", ["governance", "platform_admin"])
         .or(`valid_until.is.null,valid_until.gt.${nowIso}`);
 
       if (!roleError && roleGrants && roleGrants.length > 0) {
@@ -182,7 +182,7 @@ export async function getPolicyVersionDetail(
           if (grant.valid_until && new Date(grant.valid_until) <= now) {
             return false;
           }
-          return grant.role === "governance";
+          return grant.role === "governance" || grant.role === "platform_admin";
         });
       }
     }

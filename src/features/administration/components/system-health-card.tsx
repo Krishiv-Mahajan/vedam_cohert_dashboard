@@ -23,101 +23,158 @@ export function SystemHealthCard({ health }: SystemHealthCardProps) {
     governanceStatus,
   } = health;
 
+  const isStorageHealthy =
+    storageBucketsStatus.toLowerCase() === "available" ||
+    storageBucketsStatus.toLowerCase() === "healthy" ||
+    storageBucketsStatus.toLowerCase() === "connected";
+
   return (
-    <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs sm:p-6">
-      <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+    <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-2.5">
-          <Activity className="h-5 w-5 text-purple-600" />
-          <h3 className="text-sm font-bold text-gray-900 sm:text-base">
-            System Infrastructure &amp; Health Monitor (A08)
-          </h3>
+          <div className="flex size-9 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
+            <Activity className="size-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
+              Infrastructure &amp; services
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Live database, auth, storage, and governance gates
+            </p>
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#166534]" />
           Systems Live
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Metric 1: Database Latency */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
-              Database Core
-            </span>
-            <Database className="h-4 w-4 text-purple-600" />
+      <div className="divide-y divide-border">
+        {/* Database Core */}
+        <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
+              <Database className="size-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                Database Core
+              </p>
+              <p className="text-xs text-muted-foreground">
+                PostgreSQL 17 connection pool
+                {isDatabaseConnected ? ` · ${databaseLatencyMs}ms` : ""}
+              </p>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-gray-900">
-              {isDatabaseConnected ? `${databaseLatencyMs}ms` : "Offline"}
-            </span>
-            {isDatabaseConnected && (
-              <span className="text-2xs font-semibold text-emerald-600">
-                Connected
-              </span>
-            )}
-          </div>
-          <p className="text-2xs mt-1 text-gray-400">
-            PostgreSQL 17 connection pool
-          </p>
+          <span
+            className={
+              isDatabaseConnected
+                ? "rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]"
+                : "rounded-full bg-[#fdece8] px-3 py-1 text-xs font-semibold text-[#991b1b]"
+            }
+          >
+            {isDatabaseConnected ? "Connected" : "Offline"}
+          </span>
         </div>
 
-        {/* Metric 2: Auth Provider */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
-              Auth Service
-            </span>
-            <ShieldCheck className="h-4 w-4 text-blue-600" />
+        {/* Auth Service */}
+        <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
+              <ShieldCheck className="size-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                Auth Service
+              </p>
+              <p className="text-xs text-muted-foreground">
+                GoTrue / OAuth token issuing
+              </p>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-gray-900">
-              {isAuthHealthy ? "Operational" : "Degraded"}
-            </span>
-          </div>
-          <p className="text-2xs mt-1 text-gray-400">
-            GoTrue / OAuth token issuing
-          </p>
+          <span
+            className={
+              isAuthHealthy
+                ? "rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534]"
+                : "rounded-full bg-[#fdece8] px-3 py-1 text-xs font-semibold text-[#991b1b]"
+            }
+          >
+            {isAuthHealthy ? "Operational" : "Degraded"}
+          </span>
         </div>
 
-        {/* Metric 3: Storage Buckets */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
-              Storage Buckets
-            </span>
-            <HardDrive className="h-4 w-4 text-amber-600" />
+        {/* Storage Buckets */}
+        <div
+          className={
+            isStorageHealthy
+              ? "flex items-center justify-between gap-4 py-4"
+              : "-mx-2 flex items-center justify-between gap-4 rounded-xl bg-[#fdece8] px-3 py-4"
+          }
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className={
+                isStorageHealthy
+                  ? "flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]"
+                  : "flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-[#991b1b]"
+              }
+            >
+              <HardDrive className="size-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p
+                className={
+                  isStorageHealthy
+                    ? "text-sm font-semibold text-foreground"
+                    : "text-sm font-semibold text-[#991b1b]"
+                }
+              >
+                Storage Buckets
+              </p>
+              <p
+                className={
+                  isStorageHealthy
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-[#991b1b]/80"
+                }
+              >
+                Public evidence &amp; avatar stores
+              </p>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-gray-900 capitalize">
-              {storageBucketsStatus}
-            </span>
-          </div>
-          <p className="text-2xs mt-1 text-gray-400">
-            Public evidence &amp; avatar stores
-          </p>
+          <span
+            className={
+              isStorageHealthy
+                ? "rounded-full bg-[#e3f6e8] px-3 py-1 text-xs font-semibold text-[#166534] capitalize"
+                : "rounded-full bg-card px-3 py-1 text-xs font-semibold text-[#991b1b] capitalize"
+            }
+          >
+            {storageBucketsStatus}
+          </span>
         </div>
 
-        {/* Metric 4: Governance Gate Status */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-gray-500">
-              Policy Decisions
-            </span>
-            <Scale className="h-4 w-4 text-indigo-600" />
+        {/* Policy Decisions */}
+        <div className="flex items-center justify-between gap-4 pt-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f5ebff] text-[#530e99]">
+              <Scale className="size-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                Policy Decisions
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {governanceStatus.openCount === null
+                  ? "Governance status unavailable"
+                  : `${governanceStatus.openCount} governance holds active`}
+              </p>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-xl font-bold text-gray-900">
-              {governanceStatus.resolvedCount} /{" "}
-              {governanceStatus.totalDecisions}
-            </span>
-            <span className="text-2xs font-semibold text-purple-600">
-              Resolved
-            </span>
-          </div>
-          <p className="text-2xs mt-1 text-gray-400">
-            {governanceStatus.openCount} governance holds active
-          </p>
+          <span className="rounded-full bg-[#f5ebff] px-3 py-1 text-xs font-semibold text-[#530e99] tabular-nums">
+            {governanceStatus.resolvedCount ?? "?"} /{" "}
+            {governanceStatus.totalDecisions ?? "?"} Resolved
+          </span>
         </div>
       </div>
     </div>

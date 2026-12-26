@@ -44,18 +44,15 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: Do NOT use supabase.auth.getSession() as it is not server-validated.
-  // Use supabase.auth.getUser() to validate the JWT against the Supabase Auth server
-  // and trigger session refresh if expired.
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
+  // Verify the JWT and refresh cookies. With asymmetric keys, a cached
+  // signing key avoids an Auth round trip. The dashboard still calls getUser()
+  // for current account state before checking database permissions.
+  const { data, error: claimsError } = await supabase.auth.getClaims();
 
   const pathname = request.nextUrl.pathname;
 
   // If session is missing or invalid on a protected route, redirect to /login
-  if ((userError || !user) && isProtectedPath(pathname)) {
+  if ((claimsError || !data?.claims.sub) && isProtectedPath(pathname)) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.search = "";

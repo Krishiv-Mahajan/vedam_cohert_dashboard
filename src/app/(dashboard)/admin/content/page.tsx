@@ -1,0 +1,51 @@
+import React from "react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { canAccessContentPublishing } from "@/features/administration/utils/admin-authorization";
+import { getContentPublishingData } from "@/features/public-content/content-publishing-queries";
+import { ContentPublishingWorkspace } from "@/features/public-content/components/content-publishing-workspace";
+
+export const metadata: Metadata = {
+  title: "Content Publishing Desk | Vedam School of Technology",
+  description:
+    "Manage public, cohort, and internal content publishing, traceable versioning, and audience separation.",
+};
+
+export default async function ContentPublishingPage() {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
+    redirect("/login?returnTo=/admin/content");
+  }
+  const { authResult } = identity;
+  const isAuthorized =
+    authResult.isAuthorized && canAccessContentPublishing(authResult);
+
+  if (!isAuthorized) {
+    redirect("/access-denied");
+  }
+
+  // 2. Fetch content items under session client RLS
+  const { data, error } = await getContentPublishingData();
+
+  if (error || !data) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center text-xs text-destructive">
+          <p className="font-bold">Unable to load Content Publishing data</p>
+          <p className="mt-1">
+            {error || "Failed to initialize publishing desk."}
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  const userRoles = (authResult.activeRoles || []).map((r) => r.role);
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <ContentPublishingWorkspace initialData={data} userRoles={userRoles} />
+    </main>
+  );
+}

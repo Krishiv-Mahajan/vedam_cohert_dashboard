@@ -19,7 +19,7 @@ export function IdentitySummaryCard({
   const isStaff = staffRoles.length > 0;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-2xs sm:p-7">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7">
       {/* Header: Person & Additive Role Badge */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">

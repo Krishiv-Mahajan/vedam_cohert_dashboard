@@ -1,8 +1,15 @@
+import { evaluatorRoles } from "@/features/projects/assessments/assessment-fields";
 import type { UserAuthorizationResult } from "@/features/identity/queries/get-user-authorization";
 import {
+  canAccessProgrammeHealth,
+  canDispatchNotifications,
   getAdditiveCapabilities,
   type AdditiveCapabilities,
 } from "@/features/administration/utils/admin-authorization";
+import {
+  canAccessIssueBank,
+  canAccessMyContributions,
+} from "@/features/contributions/types/access";
 
 export interface NavItem {
   href: string;
@@ -84,7 +91,7 @@ function formatFallbackRole(role: string): string {
  * Resolves the structured sections rendered inside the Mobile Navigation Drawer (DashboardHeader).
  *
  * Verifies the mobile UI contract:
- * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Rewards, Alumni, Settings).
+ * 1. baselineLinks: Top section containing student baseline links (Overview, Onboarding, Issue Bank, My Contributions, Rewards, Alumni, Settings).
  * 2. hasAdministrationSection: Boolean flag controlling the presence of the Administration header and divider.
  * 3. administrationLinks: Grouped administrative desk links (Approvals, Cohorts, System, Policies, Imports, Roles, Audit).
  */
@@ -118,10 +125,74 @@ export function resolveNavigation(
   const activeRoles = auth.activeRoles || [];
 
   // 1. Primary Navigation Construction (Student Baseline First)
-  const primaryItems: NavItem[] = [{ href: "/welcome", label: "Overview" }];
+  // For enrolled students, Overview directs to the Student Home workspace (/app).
+  // Pure staff or unenrolled users direct to /welcome.
+  const overviewHref = caps.isEnrolledStudent ? "/app" : "/welcome";
+  const primaryItems: NavItem[] = [{ href: overviewHref, label: "Dashboard" }];
 
   if (caps.isEnrolledStudent) {
-    primaryItems.push({ href: "/onboarding", label: "Onboarding" });
+    primaryItems.push({ href: "/app/roadmap", label: "Roadmap" });
+    primaryItems.push({ href: "/app/missions", label: "Missions" });
+    primaryItems.push({ href: "/app/sessions", label: "Sessions" });
+    primaryItems.push({
+      href: "/onboarding",
+      label: "Onboarding & Diagnostics",
+    });
+    primaryItems.push({ href: "/app/pod", label: "My Pod" });
+  }
+
+  if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/app/projects", label: "Projects" });
+    primaryItems.push({ href: "/app/assessments", label: "Assessments" });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role }) => role === "technical_lead" || role === "verification_lead",
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/projects",
+      label: "Project verification",
+    });
+  }
+
+  if (
+    activeRoles.some(({ role }) =>
+      evaluatorRoles.some((candidate) => candidate === role),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments/review",
+      label: "Assigned assessments",
+    });
+  }
+
+  if (
+    activeRoles.some(
+      ({ role, scope_type }) =>
+        (role === "curriculum_lead" || role === "governance") &&
+        (scope_type === "cohort" || scope_type === "global"),
+    )
+  ) {
+    primaryItems.push({
+      href: "/work/assessments",
+      label: "Assessment rubrics",
+    });
+  }
+
+  // The navigation offers exactly what the pages allow: the issue bank to
+  // actively enrolled students and issue curators, my contributions to actively
+  // enrolled students only. Both call the same gate functions the pages call.
+  if (canAccessIssueBank(auth)) {
+    primaryItems.push({ href: "/app/issues", label: "Issue Bank" });
+  }
+
+  if (canAccessMyContributions(auth)) {
+    primaryItems.push({
+      href: "/app/contributions",
+      label: "My Contributions",
+    });
   }
 
   if (caps.canAccessRewards) {
@@ -132,6 +203,17 @@ export function resolveNavigation(
     primaryItems.push({ href: "/alumni", label: "Alumni" });
   }
 
+  if (caps.isEnrolledStudent) {
+    primaryItems.push({ href: "/support", label: "Support" });
+  }
+
+  if (auth.isAuthorized) {
+    primaryItems.push({
+      href: "/notifications",
+      label: "Notifications",
+    });
+  }
+
   primaryItems.push({
     href: "/settings/profile",
     label: "My Settings",
@@ -139,6 +221,15 @@ export function resolveNavigation(
 
   // 2. Grouped Administration Desks
   const adminWorkspaceItems: NavItem[] = [];
+
+  if (canDispatchNotifications(auth)) {
+    adminWorkspaceItems.push({
+      href: "/admin/notifications",
+      label: "Announcements",
+      description:
+        "Compose and dispatch in-app notifications to cohort, track, pod, or staff audiences",
+    });
+  }
 
   if (caps.hasApprovalsAccess) {
     adminWorkspaceItems.push({
@@ -157,11 +248,112 @@ export function resolveNavigation(
     });
   }
 
+  if (caps.canManagePlacements) {
+    adminWorkspaceItems.push({
+      href: "/work/placements",
+      label: "Placements",
+      description:
+        "Manage track placements, pod formation, and mentor assignments",
+    });
+  }
+
+  if (caps.canAccessMentor || caps.canManagePlacements) {
+    adminWorkspaceItems.push({
+      href: "/work/pod-blockers",
+      label: "Pod Blockers",
+      description:
+        "Triage, resolve, and escalate learner blockers in supervised pods",
+    });
+  }
+
+  if (caps.canManageSupport) {
+    adminWorkspaceItems.push({
+      href: "/work/support",
+      label: "Support Desk",
+      description:
+        "Review confidential support cases and grant deadline accommodations",
+    });
+  }
+
+  if (canAccessProgrammeHealth(auth)) {
+    adminWorkspaceItems.push({
+      href: "/reporting",
+      label: "Programme Health",
+      description:
+        "Cohort learning progress, review queue aging, mentor capacity, and blocker health",
+    });
+  }
+
   if (caps.hasGlobalAdmin) {
     adminWorkspaceItems.push({
       href: "/settings/roles",
       label: "Admin Desks",
       description: "Roles, governance policies, data imports, and system audit",
+    });
+  }
+
+  if (caps.canReviews) {
+    adminWorkspaceItems.push({
+      href: "/work/reviews",
+      label: "Mentor Reviews",
+      description:
+        "Review learning mission submissions from your assigned pods",
+    });
+  }
+
+  const canVerifyContributions = activeRoles.some(
+    (r) => r.role === "verification_lead" || r.role === "governance",
+  );
+  if (canVerifyContributions) {
+    adminWorkspaceItems.push({
+      href: "/work/contributions",
+      label: "Contribution Queue",
+      description:
+        "Verify merged pull request claims, assign scorers, and approve awards",
+    });
+  }
+
+  const canGovernRepositories = activeRoles.some(
+    (r) =>
+      r.role === "platform_admin" ||
+      r.role === "governance" ||
+      r.role === "technical_lead" ||
+      r.role === "verification_lead" ||
+      r.role === "track_lead",
+  );
+  if (canGovernRepositories) {
+    adminWorkspaceItems.push({
+      href: "/work/repositories",
+      label: "Repository Governance",
+      description:
+        "Manage repository eligibility classifications and curate Issue Bank items",
+    });
+  }
+
+  if (caps.canCurriculum) {
+    adminWorkspaceItems.push({
+      href: "/work/curriculum",
+      label: "Curriculum Editor",
+      description:
+        "Manage 180-day missions, track syllabus, and workload budgets",
+    });
+  }
+
+  if (caps.canSessionsOps) {
+    adminWorkspaceItems.push({
+      href: "/work/sessions",
+      label: "Session Ops",
+      description:
+        "Speaker liaison, session delivery logistics, and backup practicals",
+    });
+  }
+
+  if (caps.canContent) {
+    adminWorkspaceItems.push({
+      href: "/admin/content",
+      label: "Content Publishing",
+      description:
+        "Draft, preview, publish, and withdraw public announcements and cohort resources",
     });
   }
 

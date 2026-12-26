@@ -32,14 +32,14 @@ export function CancelBenefitOfferForm({
       </summary>
       <form action={submit} className="mt-2 grid min-w-52 gap-2">
         <input type="hidden" name="itemId" value={itemId} />
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-muted-foreground">
           Stop new bookings for {itemName}. Reconcile existing reservations
           individually.
         </p>
         <label className="grid gap-1 text-xs font-medium">
           Provider cancellation reason
           <textarea
-            className="rounded-md border border-gray-300 p-2"
+            className="rounded-md border border-border p-2"
             name="reason"
             required
             minLength={5}

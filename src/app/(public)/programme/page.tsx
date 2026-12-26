@@ -4,7 +4,7 @@ import { ArrowRight, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   getProgrammeOverview,
-  getPublicTracks,
+  isPublicApplicationSubmissionOpen,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -12,14 +12,17 @@ import {
 } from "@/features/public-content/components";
 
 export const metadata = {
-  title: "Public Syllabus & Tracks | Vedam Cohort Dashboard",
+  title: "Public Syllabus & Tracks | Vedam School of Technology",
   description:
     "Explore the 4 specialized engineering tracks, phase progression, and curriculum roadmap for the 180-day Vedam Cohort.",
 };
 
 export default async function ProgrammeSyllabusPage() {
-  const overview = await getProgrammeOverview();
-  const tracks = await getPublicTracks();
+  const [overview, applicationsOpen] = await Promise.all([
+    getProgrammeOverview(),
+    isPublicApplicationSubmissionOpen(),
+  ]);
+  const { tracks } = overview;
 
   return (
     <div className="flex flex-col">
@@ -48,7 +51,9 @@ export default async function ProgrammeSyllabusPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild size="sm">
-                <Link href="/apply">Apply to Cohort</Link>
+                <Link href={applicationsOpen ? "/apply" : "/login"}>
+                  {applicationsOpen ? "Apply to Cohort" : "Login"}
+                </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href="/events">View Public Sessions</Link>
@@ -72,7 +77,7 @@ export default async function ProgrammeSyllabusPage() {
             </p>
           </div>
 
-          <TrackCardGrid tracks={tracks} columns={4} />
+          <TrackCardGrid tracks={tracks} columns={4} showDetailsLink={false} />
         </div>
       </section>
 
@@ -147,8 +152,8 @@ export default async function ProgrammeSyllabusPage() {
 
           <div className="mt-14 text-center">
             <Button asChild size="lg" className="gap-2 font-semibold">
-              <Link href="/apply">
-                Start Your Application
+              <Link href={applicationsOpen ? "/apply" : "/login"}>
+                {applicationsOpen ? "Start Your Application" : "Login"}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>

@@ -80,7 +80,7 @@ export function AuditExportDialog({
           setError(null);
           setSuccessMessage(null);
         }}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-white px-3.5 py-2 text-xs font-semibold text-purple-800 shadow-2xs transition-colors hover:bg-purple-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-card px-3.5 py-2 text-xs font-semibold text-purple-800 shadow-card transition-colors hover:bg-purple-50"
       >
         <Download className="h-3.5 w-3.5 text-purple-700" />
         <span>Export Audit Scope</span>
@@ -88,18 +88,18 @@ export function AuditExportDialog({
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="h-5 w-5 text-purple-700" />
-                <h3 className="text-base font-bold text-zinc-900">
+                <h3 className="text-base font-bold text-foreground">
                   Export Authorized Audit Scope
                 </h3>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-muted-foreground"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -121,7 +121,7 @@ export function AuditExportDialog({
             )}
 
             {/* Explanatory Context */}
-            <div className="mt-4 space-y-2 text-xs text-zinc-600">
+            <div className="mt-4 space-y-2 text-xs text-muted-foreground">
               <p>
                 Under governance standards (A07), audit exports obey the exact
                 same scope enforcement as the screen. Personal credentials,
@@ -168,7 +168,7 @@ export function AuditExportDialog({
                 <select
                   value={limit}
                   onChange={(e) => setLimit(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs text-zinc-900 focus:border-purple-600 focus:outline-hidden"
+                  className="mt-1 w-full rounded-lg border border-border px-3 py-2 text-xs text-foreground focus:border-purple-600 focus:outline-hidden"
                 >
                   <option value={100}>Top 100 Events</option>
                   <option value={250}>Top 250 Events</option>
@@ -184,7 +184,7 @@ export function AuditExportDialog({
                 type="button"
                 onClick={() => setIsOpen(false)}
                 disabled={isExporting}
-                className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
               >
                 Cancel
               </button>

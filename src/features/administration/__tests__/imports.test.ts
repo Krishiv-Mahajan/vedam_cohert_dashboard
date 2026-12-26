@@ -1,7 +1,7 @@
+import { computeChecksum } from "../utils/import-checksum";
 import {
   parseCSV,
   parseJSON,
-  computeChecksum,
   validateAndPreviewImport,
 } from "../utils/import-parser";
 import {

@@ -218,7 +218,7 @@ export function ApprovalRequestDetailView({
             <div className="flex items-center gap-2">
               <Package className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-100">
-                Inventory Exception Parameters (W09 Desk)
+                Inventory Exception Parameters
               </h2>
             </div>
             <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">

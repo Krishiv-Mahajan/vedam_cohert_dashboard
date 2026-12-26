@@ -52,7 +52,8 @@ insert into public.cohorts (id, code, name, intake_number, status, eligible_acad
 
 insert into public.policies (id, key, title) values
   ('21000000-0000-0000-0000-000000002150', 'consent', 'Consent Concurrency Fixture'),
-  ('21000000-0000-0000-0000-000000002151', 'issue_claims', 'Issue Claims Concurrency Fixture');
+  ('21000000-0000-0000-0000-000000002151', 'issue_claims', 'Issue Claims Concurrency Fixture')
+on conflict (key) do update set id = excluded.id, title = excluded.title;
 
 insert into public.policy_versions (
   id, policy_id, version_number, status, config, effective_from, drafted_by, approved_by, approved_at

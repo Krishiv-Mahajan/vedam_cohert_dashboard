@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
 import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import { getSystemSettings } from "../queries/get-system-settings";
+import { formatSystemSettingsAsCSV } from "../utils/system-settings-export";
 
 export interface SystemSettingsExportResult {
   success: boolean;
@@ -73,7 +74,6 @@ export async function exportSystemSettings(
       const exportPayload = {
         exportedAt: new Date().toISOString(),
         exportedBy: user.id,
-        environment: "production",
         totalSettings: settings.length,
         settings: settings.map((s) => ({
           key: s.key,
@@ -93,27 +93,7 @@ export async function exportSystemSettings(
         count: settings.length,
       };
     } else {
-      // CSV format
-      const headers = [
-        "Key",
-        "Description",
-        "Value (JSON)",
-        "Last Updated",
-        "Updated By",
-        "Revisions",
-      ];
-      const rows = settings.map((s) => [
-        `"${s.key}"`,
-        `"${(s.description || "").replace(/"/g, '""')}"`,
-        `"${JSON.stringify(s.value).replace(/"/g, '""')}"`,
-        `"${s.updatedAt}"`,
-        `"${(s.updatedByName || "").replace(/"/g, '""')}"`,
-        s.revisionCount ?? 0,
-      ]);
-
-      const csvData = [headers.join(","), ...rows.map((r) => r.join(","))].join(
-        "\n",
-      );
+      const csvData = formatSystemSettingsAsCSV(settings);
 
       return {
         success: true,

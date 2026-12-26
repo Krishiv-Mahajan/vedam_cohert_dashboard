@@ -65,24 +65,26 @@ export function ProviderFailureDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
               Provider Failure Reconcile
             </span>
-            <h2 className="mt-2 text-lg font-bold text-gray-900">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               {isFulfilled
                 ? "Review benefit refund"
                 : "Review benefit hold release"}
             </h2>
-            <p className="text-xs text-gray-500">{reservation.itemName}</p>
+            <p className="text-xs text-muted-foreground">
+              {reservation.itemName}
+            </p>
             {reservation.userName && (
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-muted-foreground">
                 Member {reservation.userName}
               </p>
             )}
-            <div className="text-xs text-gray-600">
+            <div className="text-xs text-muted-foreground">
               <BenefitReservationReference reservation={reservation} />
             </div>
           </div>
@@ -90,7 +92,7 @@ export function ProviderFailureDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-gray-100 hover:text-muted-foreground disabled:opacity-50"
           >
             ✕
           </button>
@@ -117,7 +119,7 @@ export function ProviderFailureDialog({
 
         <form onSubmit={handleRefund} className="mt-5 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-700">
+            <label className="text-xs font-semibold text-foreground">
               Provider Failure Reason & Provenance *
             </label>
             <textarea
@@ -128,7 +130,7 @@ export function ProviderFailureDialog({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Organizer cancelled the workshop / registration codes revoked by sponsor..."
-              className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
+              className="mt-1 w-full rounded-xl border border-border px-3 py-2 text-xs focus:border-gray-900 focus:outline-hidden"
             />
           </div>
 
@@ -137,14 +139,14 @@ export function ProviderFailureDialog({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-2xs transition-colors hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-rose-700 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-card transition-colors hover:bg-rose-700 disabled:opacity-50"
             >
               {submitting ? (
                 <>

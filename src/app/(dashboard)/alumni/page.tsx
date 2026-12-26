@@ -1,30 +1,23 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import { getAlumniStatus, AlumniDashboard } from "@/features/portfolio";
-import { canAccessAlumni } from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAlumniStatus } from "@/features/portfolio/queries/get-alumni-status";
+import { AlumniDashboard } from "@/features/portfolio/components/alumni-dashboard";
+import { canAccessAlumni } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Alumni & Continuing Community (F35) | Vedam School of Technology",
+  title: "Alumni & Continuing Community | Vedam School of Technology",
   description:
     "Review your graduation credential, historic portfolio, lifetime XP, and published alumni terms.",
 };
 
 export default async function AlumniPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
-
-  // Enforce learner / alumni eligibility: requires student cohort membership
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { user, authResult } = identity;
   if (!canAccessAlumni(authResult)) {
     redirect("/access-denied");
   }

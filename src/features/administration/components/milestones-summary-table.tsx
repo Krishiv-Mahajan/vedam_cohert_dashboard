@@ -39,7 +39,7 @@ export function MilestonesSummaryTable({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/80 bg-card p-5 shadow-2xs",
+        "rounded-2xl border border-border/80 bg-card p-5 shadow-card",
         className,
       )}
       role="region"
@@ -73,7 +73,7 @@ export function MilestonesSummaryTable({
               placeholder="Search missions..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-8 w-44 rounded-lg border border-input bg-background pr-3 pl-8 text-xs shadow-2xs focus-visible:outline-2 focus-visible:outline-primary sm:w-56"
+              className="h-8 w-44 rounded-lg border border-input bg-background pr-3 pl-8 text-xs shadow-card focus-visible:outline-2 focus-visible:outline-primary sm:w-56"
               aria-label="Filter missions by code or title"
             />
           </div>
@@ -85,7 +85,7 @@ export function MilestonesSummaryTable({
               className={cn(
                 "rounded-md px-2.5 py-1 font-semibold transition-colors",
                 kindFilter === "all"
-                  ? "bg-card text-foreground shadow-2xs"
+                  ? "bg-card text-foreground shadow-card"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -97,7 +97,7 @@ export function MilestonesSummaryTable({
               className={cn(
                 "rounded-md px-2.5 py-1 font-semibold transition-colors",
                 kindFilter === "common"
-                  ? "bg-card text-foreground shadow-2xs"
+                  ? "bg-card text-foreground shadow-card"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -109,7 +109,7 @@ export function MilestonesSummaryTable({
               className={cn(
                 "rounded-md px-2.5 py-1 font-semibold transition-colors",
                 kindFilter === "track"
-                  ? "bg-card text-foreground shadow-2xs"
+                  ? "bg-card text-foreground shadow-card"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >

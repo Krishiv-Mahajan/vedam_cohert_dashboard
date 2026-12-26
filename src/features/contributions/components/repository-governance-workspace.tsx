@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -19,6 +20,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { getRepositoryClassificationHistoryAction } from "../actions/get-repository-classification-history";
+import {
+  createHistoryRequestGuard,
+  type HistoryRequestGuard,
+} from "../utils/history-request-guard";
 import {
   GOVERNANCE_ISSUE_LIMIT,
   GOVERNANCE_REPOSITORY_LIMIT,
@@ -117,6 +122,12 @@ export function RepositoryGovernanceWorkspace({
     Record<string, RepoHistoryViewState>
   >({});
   const [banner, setBanner] = useState<string | null>(null);
+  // Monotonic per-repository request tokens: only the latest history request
+  // for a repository may write state, so a slow stale response can never
+  // overwrite newer state (Issue #19).
+  const historyRequestGuardRef = useRef<HistoryRequestGuard>(
+    createHistoryRequestGuard(),
+  );
 
   const { permissions } = initialData;
 
@@ -163,6 +174,8 @@ export function RepositoryGovernanceWorkspace({
     append: boolean,
     beforeEffectivePeriod: string | null = null,
   ) => {
+    const requestToken = historyRequestGuardRef.current.begin(repositoryId);
+
     setHistoryByRepo((prev) => {
       const existing = prev[repositoryId];
       return {
@@ -189,6 +202,12 @@ export function RepositoryGovernanceWorkspace({
       offset,
       beforeEffectivePeriod,
     });
+
+    // Drop stale responses: a newer request for this repository now owns the
+    // state, so this response must not overwrite it (Issue #19).
+    if (!historyRequestGuardRef.current.isCurrent(repositoryId, requestToken)) {
+      return;
+    }
 
     if (result.ok) {
       setHistoryByRepo((prev) => {
@@ -345,6 +364,15 @@ export function RepositoryGovernanceWorkspace({
           </button>
         </div>
 
+        {activeTab === "repositories" && (
+          <Button asChild type="button" size="sm" variant="outline">
+            <Link href="/settings/imports/github">
+              <GitBranch className="mr-1.5 size-3.5" />
+              Import GitHub Repositories
+            </Link>
+          </Button>
+        )}
+
         {activeTab === "issues" &&
           canCurateAny &&
           curatableRepositories.length > 0 && (
@@ -368,11 +396,20 @@ export function RepositoryGovernanceWorkspace({
           className="space-y-4"
         >
           {initialData.repositories.length === 0 ? (
-            <EmptyState
-              icon={GitBranch}
-              title="No registered repositories yet"
-              description="W05 governs eligibility and curated issues for already-registered repositories. Repositories appear here once ingested through the approved GitHub integration workflow (F33 / D08)."
-            />
+            <div className="space-y-4">
+              <EmptyState
+                icon={GitBranch}
+                title="No registered repositories yet"
+                description="W05 governs eligibility and curated issues for already-registered repositories. Repositories appear here once ingested through the approved GitHub integration workflow (F33 / D08)."
+              />
+              <div className="flex justify-center">
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/settings/imports/github">
+                    Go to GitHub Repository Imports
+                  </Link>
+                </Button>
+              </div>
+            </div>
           ) : (
             initialData.repositories.map((repo) => {
               const isExpanded = expandedRepoId === repo.id;
@@ -831,6 +868,9 @@ export function RepositoryGovernanceWorkspace({
             if (expandedRepoId === updatedRepoId) {
               void loadRepoHistoryPage(updatedRepoId, 0, false);
             } else {
+              // Invalidate any in-flight history request so its pre-update
+              // response cannot repopulate the cache we are clearing here.
+              historyRequestGuardRef.current.begin(updatedRepoId);
               setHistoryByRepo((prev) => {
                 const next = { ...prev };
                 delete next[updatedRepoId];
