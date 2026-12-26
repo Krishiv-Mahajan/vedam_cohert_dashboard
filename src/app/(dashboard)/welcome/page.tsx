@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { getStudentOnboarding } from "@/features/identity/queries/get-student-onboarding";
+import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 import { resolveNavigation } from "@/components/layout";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
@@ -245,16 +246,20 @@ export default async function HomePage() {
             meta: STAFF_PLAIN_COPY[item.href],
           }))
           .filter((item) => item.meta?.group === "settings"),
-        {
-          href: "/settings/imports",
-          label: "Import rosters & curriculum",
-          meta: {
-            group: "settings" as const,
-            label: "Import rosters & curriculum",
-            description:
-              "Upload CSV or JSON files for student rosters, days, and missions",
-          },
-        },
+        ...(canAccessImportsAdmin(authResult)
+          ? [
+              {
+                href: "/settings/imports",
+                label: "Import rosters & curriculum",
+                meta: {
+                  group: "settings" as const,
+                  label: "Import rosters & curriculum",
+                  description:
+                    "Upload CSV or JSON files for student rosters, days, and missions",
+                },
+              },
+            ]
+          : []),
       ].filter(
         (item, idx, arr) => arr.findIndex((x) => x.href === item.href) === idx,
       ),
