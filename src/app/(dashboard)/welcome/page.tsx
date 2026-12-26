@@ -602,7 +602,7 @@ export default async function HomePage() {
         </div>
 
         {/* Right Column (4 cols): Status & Account Summary */}
-        <div className="flex flex-col gap-6 lg:col-span-4">
+        <div className="flex flex-col gap-6 lg:sticky lg:top-[100px] lg:col-span-4">
           {authResult.isStudent ? (
             <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-card">
               <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
