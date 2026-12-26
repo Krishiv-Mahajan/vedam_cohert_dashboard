@@ -69,6 +69,22 @@ export function RecordedPullRequestList({
                   Merged {formatDate(pullRequest.mergedAt)}
                 </p>
               ) : null}
+
+              {!pullRequest.claimStatus ? (
+                <p
+                  className={cn(
+                    "mt-2 text-xs",
+                    pullRequest.eligibilityPreview.expectedAward === "zero"
+                      ? "font-medium text-amber-800"
+                      : "text-emerald-800",
+                  )}
+                >
+                  {pullRequest.eligibilityPreview.expectedAward === "zero"
+                    ? "Expected award: 0 XP / 0 VC — "
+                    : ""}
+                  {pullRequest.eligibilityPreview.reason}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-col items-end gap-2">
@@ -93,6 +109,7 @@ export function RecordedPullRequestList({
                   repositoryName={pullRequest.repositoryName}
                   pullRequestNumber={pullRequest.number}
                   pullRequestState={pullRequest.state}
+                  eligibilityPreview={pullRequest.eligibilityPreview}
                 />
               ) : null}
 
