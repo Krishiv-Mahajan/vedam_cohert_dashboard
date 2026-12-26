@@ -192,7 +192,10 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
               Requested By
             </span>
             <div className="text-xs font-medium text-foreground">
-              {job.requesterName}
+              {job.requesterName}{" "}
+              <span className="font-mono text-[11px] text-muted-foreground">
+                #{job.requestedBy.slice(0, 8)}
+              </span>
             </div>
             <div className="text-[11px] text-zinc-400">
               {new Date(job.createdAt).toLocaleString()}
@@ -205,7 +208,16 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
               Approved By
             </span>
             <div className="text-xs font-medium text-foreground">
-              {job.approverName ?? (
+              {job.approverName ? (
+                <>
+                  {job.approverName}{" "}
+                  {job.approvedBy && (
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      #{job.approvedBy.slice(0, 8)}
+                    </span>
+                  )}
+                </>
+              ) : (
                 <span className="text-zinc-400 italic">Pending approval</span>
               )}
             </div>
