@@ -1,19 +1,30 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolveActiveConsentPolicy } from "../queries/get-my-portfolio";
 import {
+  portfolioConsentSchema,
   portfolioItemSchema,
   portfolioProfileSchema,
-  PORTFOLIO_TITLE_MAX,
+  withdrawPortfolioConsentSchema,
+  PORTFOLIO_DISPLAY_NAME_MAX,
   PORTFOLIO_SUMMARY_MAX,
+  PORTFOLIO_TITLE_MAX,
 } from "../types/portfolio";
 
 const PORTFOLIO_PATH = "/app/portfolio";
 
 function back(message: string): never {
   redirect(`${PORTFOLIO_PATH}?notice=${encodeURIComponent(message)}`);
+}
+
+function revalidatePublicPortfolioSurfaces() {
+  revalidateTag("public-content", { expire: 0 });
+  revalidatePath(PORTFOLIO_PATH);
+  revalidatePath("/showcase");
+  revalidatePath("/");
 }
 
 async function requireUser() {
@@ -60,12 +71,14 @@ export async function savePortfolioProfileAction(formData: FormData) {
   const { supabase, userId } = await requireUser();
 
   const parsed = portfolioProfileSchema.safeParse({
+    publicDisplayName: String(formData.get("publicDisplayName") ?? ""),
+    publicSlug: String(formData.get("publicSlug") ?? ""),
     headline: String(formData.get("headline") ?? ""),
     summary: String(formData.get("summary") ?? ""),
   });
 
   if (!parsed.success) {
-    back(parsed.error.issues[0]?.message ?? "Check the headline and summary.");
+    back(parsed.error.issues[0]?.message ?? "Check your portfolio details.");
   }
 
   const portfolioId = await ensurePortfolio(supabase, userId);
@@ -73,6 +86,14 @@ export async function savePortfolioProfileAction(formData: FormData) {
   const { error } = await supabase
     .from("portfolios")
     .update({
+      public_display_name: parsed.data.publicDisplayName?.trim()
+        ? parsed.data.publicDisplayName
+            .trim()
+            .slice(0, PORTFOLIO_DISPLAY_NAME_MAX)
+        : null,
+      public_slug: parsed.data.publicSlug?.trim()
+        ? parsed.data.publicSlug.trim()
+        : null,
       headline: parsed.data.headline?.trim()
         ? parsed.data.headline.trim()
         : null,
@@ -81,10 +102,13 @@ export async function savePortfolioProfileAction(formData: FormData) {
     .eq("id", portfolioId);
 
   if (error) {
-    back("Could not save the headline and summary.");
+    if (error.code === "23505") {
+      back("That public slug is already taken. Choose another one.");
+    }
+    back("Could not save your portfolio details.");
   }
 
-  revalidatePath(PORTFOLIO_PATH);
+  revalidatePublicPortfolioSurfaces();
   back("Portfolio details saved.");
 }
 
@@ -157,7 +181,7 @@ export async function addPortfolioItemAction(formData: FormData) {
   }
 
   revalidatePath(PORTFOLIO_PATH);
-  back("Item added.");
+  back("Item added. It stays private until you give publication consent.");
 }
 
 export async function updatePortfolioItemAction(formData: FormData) {
@@ -179,6 +203,13 @@ export async function updatePortfolioItemAction(formData: FormData) {
     back("Keep the summary under 5000 characters.");
   }
 
+  const { data: activePub } = await supabase
+    .from("portfolio_publications")
+    .select("id")
+    .eq("portfolio_item_id", itemId)
+    .in("status", ["pending_approval", "published"])
+    .maybeSingle();
+
   const { error } = await supabase
     .from("portfolio_items")
     .update({
@@ -191,8 +222,90 @@ export async function updatePortfolioItemAction(formData: FormData) {
     back("Could not save that item.");
   }
 
-  revalidatePath(PORTFOLIO_PATH);
+  revalidatePublicPortfolioSurfaces();
+  if (activePub) {
+    back(
+      "Item updated. Any active publication or review request was withdrawn — give fresh consent to publish the revised wording.",
+    );
+  }
   back("Item updated.");
+}
+
+export async function givePortfolioConsentAction(formData: FormData) {
+  const { supabase } = await requireUser();
+
+  const parsed = portfolioConsentSchema.safeParse({
+    itemId: String(formData.get("itemId") ?? ""),
+    consentConfirmed: String(formData.get("consentConfirmed") ?? ""),
+  });
+
+  if (!parsed.success) {
+    back(
+      parsed.error.issues[0]?.message ??
+        "Confirm publication consent before submitting.",
+    );
+  }
+
+  const consentPolicy = await resolveActiveConsentPolicy(supabase);
+  if (!consentPolicy.available || !consentPolicy.policyVersionId) {
+    back(
+      consentPolicy.reason ??
+        "Publication consent is unavailable until the consent policy is approved.",
+    );
+  }
+
+  const { error } = await supabase.from("portfolio_publications").insert({
+    portfolio_item_id: parsed.data.itemId,
+    status: "pending_approval",
+    consent_policy_version_id: consentPolicy.policyVersionId,
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      back("This item already has an active publication or review request.");
+    }
+    if (error.message.includes("D07")) {
+      back("Publication consent opens once Governance resolves decision D07.");
+    }
+    back("Could not record publication consent for that item.");
+  }
+
+  revalidatePublicPortfolioSurfaces();
+  back(
+    "Publication consent recorded. The item is pending independent publisher approval before appearing publicly.",
+  );
+}
+
+export async function withdrawPortfolioConsentAction(formData: FormData) {
+  const { supabase } = await requireUser();
+
+  const parsed = withdrawPortfolioConsentSchema.safeParse({
+    publicationId: String(formData.get("publicationId") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+  });
+
+  if (!parsed.success) {
+    back(parsed.error.issues[0]?.message ?? "Could not withdraw consent.");
+  }
+
+  const reason =
+    parsed.data.reason && parsed.data.reason.length > 0
+      ? parsed.data.reason
+      : "Consent withdrawn by owner";
+
+  const { error } = await supabase.rpc("end_portfolio_publication", {
+    p_publication_id: parsed.data.publicationId,
+    p_reason: reason,
+  });
+
+  if (error) {
+    back("Could not withdraw publication consent right now.");
+  }
+
+  revalidatePublicPortfolioSurfaces();
+  back(
+    "Consent withdrawn. The item has been removed from public surfaces while keeping your private history.",
+  );
 }
 
 export async function removePortfolioItemAction(formData: FormData) {
@@ -203,16 +316,42 @@ export async function removePortfolioItemAction(formData: FormData) {
     back("That item could not be found.");
   }
 
+  const { data: activePub } = await supabase
+    .from("portfolio_publications")
+    .select("id")
+    .eq("portfolio_item_id", itemId)
+    .in("status", ["pending_approval", "published"])
+    .maybeSingle();
+
+  if (activePub?.id) {
+    const { error: withdrawError } = await supabase.rpc(
+      "end_portfolio_publication",
+      {
+        p_publication_id: activePub.id,
+        p_reason: "Item removed by owner",
+      },
+    );
+    if (withdrawError) {
+      back("Could not withdraw the active publication before removing.");
+    }
+  }
+
   const { error } = await supabase
     .from("portfolio_items")
     .delete()
     .eq("id", itemId);
 
+  revalidatePublicPortfolioSurfaces();
+
   if (error) {
+    if (error.code === "23503") {
+      back(
+        "Item unpublished from public surfaces. Its private record is kept for publication history.",
+      );
+    }
     back("Could not remove that item.");
   }
 
-  revalidatePath(PORTFOLIO_PATH);
   back("Item removed.");
 }
 
@@ -263,6 +402,6 @@ export async function movePortfolioItemAction(formData: FormData) {
     .update({ sort_order: item.sort_order })
     .eq("id", other.id);
 
-  revalidatePath(PORTFOLIO_PATH);
+  revalidatePublicPortfolioSurfaces();
   back("Order updated.");
 }

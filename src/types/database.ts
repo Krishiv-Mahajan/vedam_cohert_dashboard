@@ -7482,6 +7482,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      approve_recognition_period: {
+        Args: { p_period_id: string };
+        Returns: undefined;
+      };
       assess_diagnostic_attempt: {
         Args: {
           p_attempt_id: string;
@@ -7637,6 +7641,16 @@ export type Database = {
         Args: { p_adjustment_id: string; p_approve: boolean; p_notes?: string };
         Returns: undefined;
       };
+      draft_recognition_period: {
+        Args: {
+          p_audience: Database["public"]["Enums"]["recognition_audience"];
+          p_cohort_id?: string;
+          p_ends_at: string;
+          p_name: string;
+          p_starts_at: string;
+        };
+        Returns: string;
+      };
       end_claim_reviewer_assignment: {
         Args: { p_assignment_id: string; p_reason: string };
         Returns: undefined;
@@ -7789,6 +7803,10 @@ export type Database = {
       };
       publish_mission_version: {
         Args: { p_version_id: string };
+        Returns: undefined;
+      };
+      publish_recognition_period: {
+        Args: { p_period_id: string };
         Returns: undefined;
       };
       recognition_leaderboard: {
@@ -8072,6 +8090,10 @@ export type Database = {
       };
       withdraw_content: {
         Args: { p_item_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      withdraw_recognition_period: {
+        Args: { p_period_id: string; p_reason?: string };
         Returns: undefined;
       };
     };
