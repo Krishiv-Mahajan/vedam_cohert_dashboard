@@ -67,8 +67,8 @@ export default async function StudentDashboardPage() {
   }
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] pb-12">
+    <div className="min-h-[calc(100vh-4rem)] pb-12">
       <StudentDashboardWorkspace overview={overview} />
-    </main>
+    </div>
   );
 }

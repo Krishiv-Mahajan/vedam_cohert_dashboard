@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   FileText,
   AlertTriangle,
+  Download,
 } from "lucide-react";
 import { createImportJob } from "../actions/create-import-job";
 import type { CreateImportJobInput } from "../types/imports";
@@ -32,6 +33,297 @@ interface CreateImportDialogProps {
   canCreate: boolean;
   canImportRoster?: boolean;
 }
+
+interface FieldDoc {
+  name: string;
+  required: boolean;
+  type: string;
+  allowed?: string;
+  example: string;
+}
+
+const IMPORT_TYPE_LABELS: Record<string, string> = {
+  admissions_roster: "Approved student roster",
+  cohort_days: "180-day cohort schedule",
+  phases: "Curriculum phases",
+  sessions: "Session schedule",
+  missions: "Daily missions",
+  speakers: "Session speakers",
+  inventory_plan: "Gift and merchandise plan",
+  budget: "Budget plan",
+};
+
+const FIELD_REFERENCE: Record<string, FieldDoc[]> = {
+  admissions_roster: [
+    {
+      name: "email",
+      required: true,
+      type: "email",
+      example: "student01@example.test",
+    },
+    {
+      name: "academic_year",
+      required: true,
+      type: "number",
+      allowed: "1, 2, 3, 4",
+      example: "1",
+    },
+  ],
+  cohort_days: [
+    {
+      name: "day_number",
+      required: true,
+      type: "number",
+      allowed: "1–180",
+      example: "1",
+    },
+    {
+      name: "title",
+      required: true,
+      type: "text",
+      example: "Day 1: Orientation",
+    },
+    {
+      name: "planned_minutes",
+      required: false,
+      type: "number",
+      allowed: "0–1440 (default 120)",
+      example: "120",
+    },
+    { name: "phase_sequence", required: false, type: "number", example: "1" },
+    {
+      name: "notes",
+      required: false,
+      type: "text",
+      example: "Welcome ceremony",
+    },
+  ],
+  phases: [
+    {
+      name: "sequence",
+      required: true,
+      type: "number",
+      allowed: "1+",
+      example: "1",
+    },
+    { name: "name", required: true, type: "text", example: "Foundations" },
+    {
+      name: "start_day",
+      required: true,
+      type: "number",
+      allowed: "1–180",
+      example: "1",
+    },
+    {
+      name: "end_day",
+      required: true,
+      type: "number",
+      allowed: "start_day–180",
+      example: "30",
+    },
+    { name: "summary", required: false, type: "text", example: "Core setup" },
+  ],
+  sessions: [
+    {
+      name: "code",
+      required: true,
+      type: "text",
+      allowed: "S01–S999",
+      example: "S01",
+    },
+    {
+      name: "sequence",
+      required: true,
+      type: "number",
+      allowed: "1+",
+      example: "1",
+    },
+    {
+      name: "day_number",
+      required: true,
+      type: "number",
+      allowed: "1–180",
+      example: "1",
+    },
+    { name: "title", required: true, type: "text", example: "Opening Keynote" },
+    {
+      name: "audience",
+      required: false,
+      type: "choice",
+      allowed: "cohort, public, track",
+      example: "cohort",
+    },
+    {
+      name: "status",
+      required: false,
+      type: "choice",
+      allowed: "draft",
+      example: "draft",
+    },
+    {
+      name: "objectives",
+      required: false,
+      type: "text",
+      example: "Align on expectations",
+    },
+  ],
+  missions: [
+    {
+      name: "code",
+      required: true,
+      type: "text",
+      allowed: "letters, numbers, - or _",
+      example: "M01",
+    },
+    {
+      name: "day_number",
+      required: true,
+      type: "number",
+      allowed: "1–180",
+      example: "1",
+    },
+    {
+      name: "title",
+      required: true,
+      type: "text",
+      example: "Set up local Git and SSH",
+    },
+    {
+      name: "kind",
+      required: false,
+      type: "choice",
+      allowed: "required, elective, catch_up",
+      example: "required",
+    },
+    {
+      name: "difficulty",
+      required: false,
+      type: "choice",
+      allowed: "foundation, standard, stretch",
+      example: "foundation",
+    },
+    {
+      name: "estimated_minutes",
+      required: false,
+      type: "number",
+      allowed: "0–1440",
+      example: "45",
+    },
+    {
+      name: "objective",
+      required: false,
+      type: "text",
+      example: "Verify local git setup",
+    },
+    {
+      name: "evidence_requirements",
+      required: false,
+      type: "text",
+      example: "Commit hash and screenshot",
+    },
+  ],
+  speakers: [
+    {
+      name: "session_code",
+      required: true,
+      type: "text",
+      allowed: "S01–S999",
+      example: "S01",
+    },
+    {
+      name: "display_name",
+      required: true,
+      type: "text",
+      example: "Ada Lovelace",
+    },
+    {
+      name: "kind",
+      required: true,
+      type: "choice",
+      allowed: "internal, external",
+      example: "external",
+    },
+    {
+      name: "status",
+      required: false,
+      type: "choice",
+      allowed: "proposed",
+      example: "proposed",
+    },
+    {
+      name: "is_backup",
+      required: false,
+      type: "boolean",
+      allowed: "true, false",
+      example: "false",
+    },
+    {
+      name: "public_bio",
+      required: false,
+      type: "text",
+      example: "Systems engineer",
+    },
+  ],
+  inventory_plan: [
+    { name: "sku", required: true, type: "text", example: "BAG-PRO-99" },
+    {
+      name: "proposed_quantity",
+      required: true,
+      type: "number",
+      allowed: "0+",
+      example: "50",
+    },
+    {
+      name: "proposed_unit_cost",
+      required: false,
+      type: "number",
+      allowed: "0+",
+      example: "25.50",
+    },
+    {
+      name: "notes",
+      required: false,
+      type: "text",
+      example: "Welcome gift proposal",
+    },
+  ],
+  budget: [
+    { name: "line_key", required: true, type: "text", example: "SPK-DAY01" },
+    {
+      name: "category",
+      required: true,
+      type: "choice",
+      allowed: "speakers, merchandise, events, tooling, other",
+      example: "speakers",
+    },
+    {
+      name: "description",
+      required: true,
+      type: "text",
+      example: "Opening keynote travel estimate",
+    },
+    {
+      name: "currency",
+      required: true,
+      type: "text",
+      allowed: "3-letter code",
+      example: "INR",
+    },
+    {
+      name: "proposed_amount",
+      required: true,
+      type: "text/number",
+      example: "25000.00",
+    },
+    { name: "planned_quantity", required: false, type: "number", example: "1" },
+    {
+      name: "notes",
+      required: false,
+      type: "text",
+      example: "Planning estimate only",
+    },
+  ],
+};
 
 const TEMPLATES: Record<string, { csv: string; json: string }> = {
   admissions_roster: {
@@ -126,6 +418,25 @@ export function CreateImportDialog({
   const [previewResult, setPreviewResult] = useState<ParseImportResult | null>(
     null,
   );
+
+  const handleDownloadTemplate = (targetFormat: "csv" | "json") => {
+    const t = TEMPLATES[importType];
+    if (!t) return;
+    const content = targetFormat === "json" ? t.json : t.csv;
+    const mime =
+      targetFormat === "json"
+        ? "application/json;charset=utf-8"
+        : "text/csv;charset=utf-8";
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${importType}_template.${targetFormat}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const handleInsertTemplate = () => {
     const t = TEMPLATES[importType];
@@ -345,26 +656,26 @@ export function CreateImportDialog({
                   >
                     {canImportRoster && (
                       <option value="admissions_roster">
-                        Approved Student Roster
+                        {IMPORT_TYPE_LABELS.admissions_roster}
                       </option>
                     )}
-                    <option value="cohort_days">Cohort 180-Day Plan</option>
-                    <option value="phases">Curriculum Phases</option>
+                    <option value="cohort_days">
+                      {IMPORT_TYPE_LABELS.cohort_days}
+                    </option>
+                    <option value="phases">{IMPORT_TYPE_LABELS.phases}</option>
                     <option value="sessions">
-                      Session Schedule (S01, S02...)
+                      {IMPORT_TYPE_LABELS.sessions}
                     </option>
                     <option value="missions">
-                      Missions (Draft Curriculum Tasks)
+                      {IMPORT_TYPE_LABELS.missions}
                     </option>
                     <option value="speakers">
-                      Session Speakers (Proposed Only)
+                      {IMPORT_TYPE_LABELS.speakers}
                     </option>
                     <option value="inventory_plan">
-                      Gift & Merchandise Proposals (inventory_plan)
+                      {IMPORT_TYPE_LABELS.inventory_plan}
                     </option>
-                    <option value="budget">
-                      Budget Proposals (Draft Only)
-                    </option>
+                    <option value="budget">{IMPORT_TYPE_LABELS.budget}</option>
                   </select>
                 </div>
               </div>
@@ -376,14 +687,14 @@ export function CreateImportDialog({
                     htmlFor={`${fieldId}-source`}
                     className="block text-xs font-semibold text-zinc-700 uppercase"
                   >
-                    Source Reference (Filename / Google Sheet URL) *
+                    What this import is (for the audit trail) *
                   </label>
                   <input
                     id={`${fieldId}-source`}
                     type="text"
                     value={sourceReference}
                     onChange={(e) => setSourceReference(e.target.value)}
-                    placeholder="e.g., C01_Curriculum_Master_v2.csv"
+                    placeholder={`e.g., C01_${importType}.${format}`}
                     className="mt-1 block w-full rounded-lg border border-border px-3 py-2 text-sm text-foreground focus:border-purple-600 focus:outline-hidden"
                   />
                 </div>
@@ -395,7 +706,15 @@ export function CreateImportDialog({
                   <div className="mt-1 flex rounded-lg border border-border p-0.5">
                     <button
                       type="button"
-                      onClick={() => setFormat("csv")}
+                      onClick={() => {
+                        setFormat("csv");
+                        setPreviewResult(null);
+                        if (sourceReference.endsWith(".json")) {
+                          setSourceReference(
+                            sourceReference.replace(/\.json$/, ".csv"),
+                          );
+                        }
+                      }}
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "csv"
                           ? "bg-purple-700 text-white"
@@ -406,7 +725,15 @@ export function CreateImportDialog({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFormat("json")}
+                      onClick={() => {
+                        setFormat("json");
+                        setPreviewResult(null);
+                        if (sourceReference.endsWith(".csv")) {
+                          setSourceReference(
+                            sourceReference.replace(/\.csv$/, ".json"),
+                          );
+                        }
+                      }}
                       className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                         format === "json"
                           ? "bg-purple-700 text-white"
@@ -421,27 +748,51 @@ export function CreateImportDialog({
 
               {/* Raw Data Input & Template Action */}
               <div>
-                <div className="mb-1 flex items-center justify-between">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor={`${fieldId}-content`}
                     className="block text-xs font-semibold text-zinc-700 uppercase"
                   >
                     Content ({format.toUpperCase()}) *
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleInsertTemplate}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-purple-700 hover:text-purple-900"
-                  >
-                    <FileText className="h-3 w-3" />
-                    <span>Insert sample template</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadTemplate("csv")}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span>Download CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadTemplate("json")}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span>Download JSON</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInsertTemplate}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-purple-700 hover:text-purple-900"
+                    >
+                      <FileText className="h-3 w-3" />
+                      <span>Insert sample</span>
+                    </button>
+                  </div>
                 </div>
                 <label className="mb-2 block text-xs text-muted-foreground">
-                  Upload a CSV exported from Google Sheets or Excel
+                  {format === "json"
+                    ? "Upload a .json file"
+                    : "Upload a .csv file exported from Google Sheets or Excel"}
                   <input
                     type="file"
-                    accept=".csv,.json,text/csv,application/json"
+                    accept={
+                      format === "json"
+                        ? ".json,application/json"
+                        : ".csv,text/csv"
+                    }
                     className="mt-1 block w-full text-xs"
                     onChange={async (event) => {
                       const file = event.target.files?.[0];
@@ -468,7 +819,7 @@ export function CreateImportDialog({
                 </label>
                 <textarea
                   id={`${fieldId}-content`}
-                  rows={8}
+                  rows={7}
                   value={rawContent}
                   onChange={(e) => {
                     setRawContent(e.target.value);
@@ -484,12 +835,67 @@ export function CreateImportDialog({
                 />
               </div>
 
+              {/* Field Reference for Selected Type */}
+              {FIELD_REFERENCE[importType] && (
+                <div className="rounded-lg border border-border bg-muted/40 p-3">
+                  <p className="mb-2 text-xs font-semibold text-foreground">
+                    Fields for {IMPORT_TYPE_LABELS[importType]}
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-border text-muted-foreground">
+                          <th className="pr-3 pb-1 font-semibold">Field</th>
+                          <th className="pr-3 pb-1 font-semibold">Required</th>
+                          <th className="pr-3 pb-1 font-semibold">Type</th>
+                          <th className="pr-3 pb-1 font-semibold">Allowed</th>
+                          <th className="pb-1 font-semibold">Example</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {FIELD_REFERENCE[importType].map((field) => (
+                          <tr key={field.name}>
+                            <td className="py-1 pr-3 font-mono font-semibold text-foreground">
+                              {field.name}
+                            </td>
+                            <td className="py-1 pr-3">
+                              {field.required ? (
+                                <span className="font-semibold text-rose-700">
+                                  Required
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  Optional
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1 pr-3 text-muted-foreground">
+                              {field.type}
+                            </td>
+                            <td className="py-1 pr-3 text-muted-foreground">
+                              {field.allowed ?? "Any text"}
+                            </td>
+                            <td className="py-1 font-mono text-muted-foreground">
+                              {field.example}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* Dry-run action and preview summary */}
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
                   onClick={handleDryRunPreview}
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted"
+                  className={
+                    previewResult?.success
+                      ? "rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-muted"
+                      : "rounded-lg bg-purple-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-purple-800"
+                  }
                 >
                   Run Dry-Run Preview
                 </button>
@@ -499,14 +905,14 @@ export function CreateImportDialog({
                     {previewResult.success ? (
                       <span className="flex items-center gap-1 font-medium text-emerald-700">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                        {previewResult.preview.totalRows} valid rows ( +
+                        {previewResult.preview.totalRows} valid rows (+
                         {previewResult.preview.additions} new, ~
                         {previewResult.preview.updates} updates)
                       </span>
                     ) : (
                       <span className="flex items-center gap-1 font-medium text-rose-700">
                         <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
-                        {previewResult.preview.conflicts} conflict(s)
+                        {previewResult.preview.conflicts} issue(s) found
                       </span>
                     )}
                   </div>
@@ -514,11 +920,57 @@ export function CreateImportDialog({
               </div>
 
               {previewResult &&
+                previewResult.success &&
+                previewResult.rows.length > 0 && (
+                  <div className="max-h-52 overflow-auto rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                    <p className="mb-2 text-xs font-semibold text-emerald-900">
+                      Preview of rows that will be staged (showing{" "}
+                      {Math.min(previewResult.rows.length, 20)} of{" "}
+                      {previewResult.rows.length})
+                    </p>
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b border-emerald-200 text-emerald-900">
+                          <th className="pr-3 pb-1 font-semibold">Row</th>
+                          <th className="pr-3 pb-1 font-semibold">Action</th>
+                          <th className="pr-3 pb-1 font-semibold">Key</th>
+                          <th className="pb-1 font-semibold">Fields</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-100">
+                        {previewResult.rows.slice(0, 20).map((row) => (
+                          <tr key={row.rowNumber}>
+                            <td className="py-1 pr-3 font-mono">
+                              {row.rowNumber}
+                            </td>
+                            <td className="py-1 pr-3 capitalize">
+                              {row.action}
+                            </td>
+                            <td className="py-1 pr-3 font-mono font-semibold">
+                              {row.sourceKey}
+                            </td>
+                            <td className="py-1 text-muted-foreground">
+                              {Object.entries(row.payload)
+                                .filter(
+                                  ([, v]) => v !== undefined && v !== null,
+                                )
+                                .slice(0, 4)
+                                .map(([k, v]) => `${k}: ${String(v)}`)
+                                .join(" · ")}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+              {previewResult &&
                 !previewResult.success &&
                 previewResult.errors.length > 0 && (
                   <div className="max-h-36 overflow-y-auto rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                     <p className="mb-1.5 font-semibold text-rose-900">
-                      Validation Conflicts:
+                      Please fix these issues before submitting:
                     </p>
                     <ul className="list-disc space-y-1 pl-4">
                       {previewResult.errors.map((errMsg, idx) => (
@@ -529,35 +981,41 @@ export function CreateImportDialog({
                 )}
 
               {/* Form Footer */}
-              <div className="flex items-center justify-end gap-3 border-t border-zinc-100 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  disabled={isSubmitting}
-                  className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    isSubmitting ||
-                    (previewResult !== null && !previewResult.success)
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-purple-700 px-4 py-2 text-xs font-medium text-white hover:bg-purple-800 disabled:opacity-50"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Staging & Validating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-3.5 w-3.5" />
-                      <span>Stage & Validate Draft</span>
-                    </>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+                <p className="text-[11px] text-muted-foreground">
+                  {previewResult?.success
+                    ? "Reviewed by Governance or Curriculum Lead (usually within 1–2 working days)."
+                    : "Run a dry-run preview first to check your rows."}
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    disabled={isSubmitting}
+                    className="rounded-lg border border-border px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-muted"
+                  >
+                    Cancel
+                  </button>
+                  {previewResult?.success && (
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-purple-700 px-4 py-2 text-xs font-medium text-white hover:bg-purple-800 disabled:opacity-50"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Submitting...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>Submit for approval</span>
+                        </>
+                      )}
+                    </button>
                   )}
-                </button>
+                </div>
               </div>
             </form>
           </div>
