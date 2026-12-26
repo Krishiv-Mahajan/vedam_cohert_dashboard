@@ -30,6 +30,7 @@ function assert(condition: boolean, message: string) {
 
 const baseRow: RecordedPullRequestRowInput = {
   id: "0f000000-0000-0000-0000-000000000001",
+  repository_id: "0f000000-0000-0000-0000-000000000099",
   number: 412,
   title: "Add the stock reconciliation view",
   html_url: "https://github.com/example/repo/pull/412",
@@ -49,6 +50,34 @@ function testRecordedPullRequestWithoutClaim() {
   assert(
     row.repositoryName === "example/repo",
     "the repository full name is carried onto the row",
+  );
+  assert(
+    row.eligibilityPreview.expectedAward === "zero",
+    "unclassified repository defaults to expectedAward zero",
+  );
+
+  const verifiedBeforeMerge = mapRecordedPullRequest(baseRow, [
+    {
+      repositoryId: baseRow.repository_id,
+      category: "verified",
+      effectivePeriod: "[2026-11-01T00:00:00+00:00,)",
+    },
+  ]);
+  assert(
+    verifiedBeforeMerge.eligibilityPreview.expectedAward === "eligible",
+    "PR merged after repository became verified is marked eligible",
+  );
+
+  const verifiedAfterMerge = mapRecordedPullRequest(baseRow, [
+    {
+      repositoryId: baseRow.repository_id,
+      category: "verified",
+      effectivePeriod: "[2026-12-15T00:00:00+00:00,)",
+    },
+  ]);
+  assert(
+    verifiedAfterMerge.eligibilityPreview.expectedAward === "zero",
+    "PR merged before repository became verified shows expectedAward zero",
   );
   assert(
     row.mergedAt === "2026-12-01T10:00:00+00:00",

@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { FileCheck2, X } from "lucide-react";
 import { fileContributionClaimAction } from "../actions/file-contribution-claim";
 import type { ClaimPullRequestState } from "../types/claims";
+import type { EligibilityPreview } from "../types/recorded-pull-requests";
 
 interface FileClaimButtonProps {
   pullRequestId: string;
   repositoryName: string;
   pullRequestNumber: number;
   pullRequestState: ClaimPullRequestState;
+  eligibilityPreview?: EligibilityPreview;
 }
 
 export function FileClaimButton({
@@ -18,6 +20,7 @@ export function FileClaimButton({
   repositoryName,
   pullRequestNumber,
   pullRequestState,
+  eligibilityPreview,
 }: FileClaimButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -132,6 +135,23 @@ export function FileClaimButton({
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
+
+            {eligibilityPreview && (
+              <div
+                className={
+                  eligibilityPreview.expectedAward === "zero"
+                    ? "mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                    : "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+                }
+              >
+                <p className="font-semibold">
+                  {eligibilityPreview.expectedAward === "zero"
+                    ? "Expected award: 0 XP / 0 VC"
+                    : "Eligible for verification"}
+                </p>
+                <p className="mt-0.5">{eligibilityPreview.reason}</p>
+              </div>
+            )}
 
             {error && (
               <div
