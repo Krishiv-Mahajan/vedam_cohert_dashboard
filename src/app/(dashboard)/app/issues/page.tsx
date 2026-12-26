@@ -10,7 +10,10 @@ import {
   canAccessIssueBank,
   canClaimIssues,
 } from "@/features/contributions/types/access";
-import { deriveW05Permissions } from "@/features/contributions/types/issues";
+import {
+  deriveW05Permissions,
+  parseIssueStatusFilter,
+} from "@/features/contributions/types/issues";
 import { getCuratedIssues } from "@/features/contributions/queries/get-curated-issues";
 
 export const metadata: Metadata = {
@@ -19,7 +22,11 @@ export const metadata: Metadata = {
     "Discover scoped open-source contribution opportunities, verify repository eligibility dates, and coordinate local issue claims.",
 };
 
-export default async function LearnerIssueBankPage() {
+export default async function LearnerIssueBankPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const identity = await getDashboardIdentity();
   if (!identity) {
     redirect("/login?returnTo=/app/issues");
@@ -55,6 +62,9 @@ export default async function LearnerIssueBankPage() {
   // curator who is only browsing.
   const hasActiveMembership = canClaimIssues(auth);
   const w05Perms = deriveW05Permissions(auth.activeRoles);
+
+  const params = await searchParams;
+  const initialStatusFilter = parseIssueStatusFilter(params.status);
 
   const issueBankData = await getCuratedIssues(
     callerMembershipIds,
@@ -98,7 +108,10 @@ export default async function LearnerIssueBankPage() {
         </div>
       </div>
 
-      <IssueBankWorkspace initialData={issueBankData} />
+      <IssueBankWorkspace
+        initialData={issueBankData}
+        initialStatusFilter={initialStatusFilter}
+      />
     </main>
   );
 }
