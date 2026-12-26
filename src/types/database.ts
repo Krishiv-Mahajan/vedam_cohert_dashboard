@@ -7455,6 +7455,16 @@ export type Database = {
         Returns: string;
       };
       approve_offer_terms: { Args: { p_terms_id: string }; Returns: undefined };
+      draft_offer_terms: {
+        Args: {
+          p_cancellation: string;
+          p_collection: string;
+          p_exchange: string;
+          p_hold_hours: number;
+          p_id: string;
+        };
+        Returns: string;
+      };
       approve_policy_version: {
         Args: {
           p_effective_from: string;

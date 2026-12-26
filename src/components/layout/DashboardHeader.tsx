@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -43,13 +43,30 @@ export function DashboardHeader({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const searchContainerRef = useRef<HTMLFormElement>(null);
 
   // Close the mobile drawer after a route change.
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
     setMobileMenuOpen(false);
+    setSearchOpen(false);
   }
+
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   const primaryItems = navigationModel
     ? navigationModel.primaryItems
@@ -75,15 +92,42 @@ export function DashboardHeader({
 
   const initials = getInitials(user?.displayName, user?.email);
 
+  const searchableItems = [
+    ...primaryItems,
+    ...adminWorkspaceItems,
+    ...(adminWorkspaceItems.length > 0
+      ? [
+          { href: "/settings/imports", label: "Roster & Programme Imports" },
+          { href: "/settings/policies", label: "Policies & Governance" },
+          { href: "/settings/audit", label: "Audit Trail" },
+          { href: "/settings/system", label: "System State" },
+        ]
+      : []),
+  ].filter(
+    (item, idx, arr) => arr.findIndex((i) => i.href === item.href) === idx,
+  );
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredSearchItems = normalizedQuery
+    ? searchableItems.filter(
+        (item) =>
+          item.label.toLowerCase().includes(normalizedQuery) ||
+          item.href.toLowerCase().includes(normalizedQuery),
+      )
+    : searchableItems.slice(0, 8);
+
+  function navigateToItem(href: string) {
+    setSearchQuery("");
+    setSearchOpen(false);
+    router.push(href);
+  }
+
   function handleQuickSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return;
-    const allItems = [...primaryItems, ...adminWorkspaceItems];
-    const match = allItems.find((item) => item.label.toLowerCase().includes(q));
-    if (match) {
-      setSearchQuery("");
-      router.push(match.href);
+    const target =
+      filteredSearchItems[highlightedIndex] ?? filteredSearchItems[0];
+    if (target) {
+      navigateToItem(target.href);
     }
   }
 
@@ -125,8 +169,9 @@ export function DashboardHeader({
         {/* Right: Search, Public Site, Notifications, User Pill & Sign Out */}
         <div className="flex items-center gap-3 sm:gap-4">
           <form
+            ref={searchContainerRef}
             onSubmit={handleQuickSearch}
-            className="relative hidden w-[250px] items-center lg:flex"
+            className="relative hidden w-[260px] items-center lg:flex"
           >
             <Search
               className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
@@ -134,18 +179,84 @@ export function DashboardHeader({
             />
             <input
               type="search"
+              role="combobox"
+              aria-expanded={searchOpen}
+              aria-controls="vedam-nav-jump-listbox"
+              aria-autocomplete="list"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Jump to workspace..."
-              aria-label="Jump to workspace"
-              list="vedam-nav-jump-list"
+              onFocus={() => {
+                setSearchOpen(true);
+                setHighlightedIndex(0);
+              }}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchOpen(true);
+                setHighlightedIndex(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSearchOpen(true);
+                  setHighlightedIndex((prev) =>
+                    filteredSearchItems.length === 0
+                      ? 0
+                      : (prev + 1) % filteredSearchItems.length,
+                  );
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSearchOpen(true);
+                  setHighlightedIndex((prev) =>
+                    filteredSearchItems.length === 0
+                      ? 0
+                      : (prev - 1 + filteredSearchItems.length) %
+                        filteredSearchItems.length,
+                  );
+                } else if (e.key === "Escape") {
+                  setSearchOpen(false);
+                }
+              }}
+              placeholder="Jump to page..."
+              aria-label="Jump to page"
               className="h-[40px] w-full rounded-full border border-border bg-card pr-4 pl-10 text-sm text-foreground placeholder:text-muted-foreground focus:border-[#8a18ff] focus:ring-1 focus:ring-[#8a18ff] focus:outline-none"
             />
-            <datalist id="vedam-nav-jump-list">
-              {[...primaryItems, ...adminWorkspaceItems].map((item) => (
-                <option key={item.href} value={item.label} />
-              ))}
-            </datalist>
+            {searchOpen && (
+              <ul
+                id="vedam-nav-jump-listbox"
+                role="listbox"
+                className="absolute top-[46px] left-0 z-50 max-h-72 w-full overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-lg"
+              >
+                {filteredSearchItems.length === 0 ? (
+                  <li className="px-3 py-2 text-xs text-muted-foreground">
+                    No matching pages
+                  </li>
+                ) : (
+                  filteredSearchItems.map((item, idx) => (
+                    <li
+                      key={item.href}
+                      role="option"
+                      aria-selected={idx === highlightedIndex}
+                    >
+                      <button
+                        type="button"
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        onClick={() => navigateToItem(item.href)}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors",
+                          idx === highlightedIndex
+                            ? "bg-[#f5ebff] font-semibold text-[#530e99]"
+                            : "text-foreground hover:bg-muted",
+                        )}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                          {item.href}
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
           </form>
 
           <Link

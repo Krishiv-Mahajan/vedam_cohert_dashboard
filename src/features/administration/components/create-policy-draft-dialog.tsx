@@ -2,7 +2,15 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FilePlus, X, AlertCircle, Loader2, Code, Info } from "lucide-react";
+import {
+  FilePlus,
+  X,
+  AlertCircle,
+  Loader2,
+  Code,
+  Info,
+  Download,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createPolicyDraft } from "../actions/create-policy-draft";
 import { POLICY_DRAFT_TEMPLATES } from "../utils/policy-draft-templates";
@@ -14,6 +22,130 @@ interface CreatePolicyDraftDialogProps {
   policies: PolicyItem[];
   defaultPolicyId?: string;
 }
+
+const POLICY_FIELD_NOTES: Record<
+  string,
+  Array<{ path: string; type: string; description: string }>
+> = {
+  contribution_awards: [
+    {
+      path: "tiers.B1.xp / B2 / B3 / B4",
+      type: "number",
+      description: "XP awarded per tier",
+    },
+    {
+      path: "tiers.B1.vc / B2 / B3 / B4",
+      type: "number",
+      description: "VC credits awarded per tier",
+    },
+    {
+      path: "first_merge_bonus.vc",
+      type: "number",
+      description: "Bonus VC for first merged PR",
+    },
+    {
+      path: "first_merge_bonus.coauthors_eligible",
+      type: "boolean",
+      description: "Whether co-authors get the bonus",
+    },
+  ],
+  consent: [
+    {
+      path: "consent.mode / withdrawal",
+      type: "text",
+      description: "How portfolio consent and withdrawal work",
+    },
+    {
+      path: "retention.private_evidence_months_after_programme",
+      type: "number",
+      description: "Months to keep private evidence",
+    },
+    {
+      path: "retention.export_expiry_days",
+      type: "number",
+      description: "Days before data export links expire",
+    },
+    {
+      path: "confidential_access",
+      type: "text",
+      description: "Who may view confidential records",
+    },
+  ],
+  graduate_terms: [
+    {
+      path: "benefit_eligibility_months",
+      type: "number",
+      description: "Months graduates remain eligible",
+    },
+    {
+      path: "redemption_window_days",
+      type: "number",
+      description: "Days to redeem approved benefits",
+    },
+    {
+      path: "early_exit",
+      type: "object",
+      description: "Rules when leaving the cohort early",
+    },
+    {
+      path: "directory_opt_in",
+      type: "boolean",
+      description: "Whether alumni directory is opt-in",
+    },
+  ],
+  inventory_planning: [
+    {
+      path: "planning_stock.redeemable_after_qc",
+      type: "boolean",
+      description: "Require quality check before stock is redeemable",
+    },
+  ],
+  reservation_terms: [
+    {
+      path: "collection_window_days",
+      type: "number",
+      description: "Days a student has to collect a reserved reward",
+    },
+  ],
+  github_access: [
+    {
+      path: "connect_mode",
+      type: "text",
+      description: "GitHub OAuth / App connection mode",
+    },
+    {
+      path: "token_handling",
+      type: "text",
+      description: "How GitHub tokens are stored and refreshed",
+    },
+  ],
+  repository_eligibility: [
+    {
+      path: "eligibility_judged_at",
+      type: "text",
+      description: "Timestamp used to judge repo eligibility (e.g. merge_time)",
+    },
+  ],
+  quality_rubric: [
+    {
+      path: "criteria",
+      type: "array/object",
+      description: "Scoring criteria for contribution reviews",
+    },
+    {
+      path: "pass_threshold",
+      type: "number",
+      description: "Minimum score required to pass",
+    },
+  ],
+  issue_claims: [
+    {
+      path: "claim_days",
+      type: "number",
+      description: "Days before an inactive issue claim expires",
+    },
+  ],
+};
 
 export function CreatePolicyDraftDialog({
   isOpen,
@@ -36,8 +168,31 @@ export function CreatePolicyDraftDialog({
 
   if (!isOpen) return null;
 
+  const selectedPolicy = policies.find((p) => p.id === policyId);
+  const selectedFieldNotes = selectedPolicy
+    ? (POLICY_FIELD_NOTES[selectedPolicy.key] ?? [])
+    : [];
+
+  const handleDownloadTemplate = () => {
+    if (!selectedPolicy) return;
+    const template = Object.hasOwn(POLICY_DRAFT_TEMPLATES, selectedPolicy.key)
+      ? POLICY_DRAFT_TEMPLATES[selectedPolicy.key]
+      : undefined;
+    const content = JSON.stringify(template?.config ?? {}, null, 2);
+    const blob = new Blob([content], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${selectedPolicy.key}_policy_template.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleInsertTemplate = () => {
-    const selectedPolicy = policies.find((p) => p.id === policyId);
     if (!selectedPolicy) return;
 
     const template = Object.hasOwn(POLICY_DRAFT_TEMPLATES, selectedPolicy.key)
@@ -73,7 +228,7 @@ export function CreatePolicyDraftDialog({
     } catch {
       setFieldErrors({
         config: [
-          "Invalid JSON syntax in configuration. Please check your JSON formatting.",
+          "Check your JSON formatting — keys and text values need double quotes, with no trailing comma.",
         ],
       });
       return;
@@ -127,9 +282,9 @@ export function CreatePolicyDraftDialog({
       />
 
       {/* Modal Container */}
-      <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl sm:p-8">
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border pb-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4 sm:px-8">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-purple-100 bg-purple-50 text-purple-700">
               <FilePlus className="h-5 w-5" />
@@ -158,19 +313,22 @@ export function CreatePolicyDraftDialog({
           </button>
         </div>
 
-        {/* General Error Alert */}
-        {generalError && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-xs text-destructive"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="flex-1 font-medium">{generalError}</div>
-          </div>
-        )}
-
         {/* Form */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form
+          id="create-policy-draft-form"
+          onSubmit={handleSubmit}
+          className="flex-1 space-y-4 overflow-y-auto px-6 py-5 sm:px-8"
+        >
+          {/* General Error Alert */}
+          {generalError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-xs text-destructive"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="flex-1 font-medium">{generalError}</div>
+            </div>
+          )}
           {/* Policy Selector */}
           <div>
             <label
@@ -201,22 +359,31 @@ export function CreatePolicyDraftDialog({
 
           {/* Configuration JSON */}
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="config-editor"
                 className="block text-xs font-semibold text-foreground"
               >
-                Machine-Readable Configuration (JSON){" "}
-                <span className="text-destructive">*</span>
+                Configuration (JSON) <span className="text-destructive">*</span>
               </label>
-              <button
-                type="button"
-                onClick={handleInsertTemplate}
-                className="flex items-center gap-1 text-[11px] font-medium text-purple-700 hover:text-purple-800"
-              >
-                <Code className="h-3 w-3" />
-                <span>Load Sample Template</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>Download JSON</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInsertTemplate}
+                  className="flex items-center gap-1 text-[11px] font-medium text-purple-700 hover:text-purple-800"
+                >
+                  <Code className="h-3 w-3" />
+                  <span>Load Sample Template</span>
+                </button>
+              </div>
             </div>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
               Define rule thresholds, rubric weights, or terms as a valid JSON
@@ -224,7 +391,7 @@ export function CreatePolicyDraftDialog({
             </p>
             <textarea
               id="config-editor"
-              rows={8}
+              rows={7}
               value={configText}
               onChange={(e) => setConfigText(e.target.value)}
               disabled={isPending}
@@ -236,6 +403,27 @@ export function CreatePolicyDraftDialog({
               <p className="mt-1 text-xs text-destructive">
                 {fieldErrors.config.join(", ")}
               </p>
+            )}
+
+            {selectedFieldNotes.length > 0 && (
+              <div className="mt-2 rounded-xl border border-border bg-muted/40 p-3">
+                <p className="mb-1.5 text-[11px] font-semibold text-foreground">
+                  Fields for {selectedPolicy?.title}
+                </p>
+                <div className="space-y-1 text-[11px]">
+                  {selectedFieldNotes.map((f) => (
+                    <div key={f.path} className="flex flex-wrap gap-x-2">
+                      <code className="font-mono font-semibold text-foreground">
+                        {f.path}
+                      </code>
+                      <span className="text-muted-foreground">({f.type})</span>
+                      <span className="text-muted-foreground">
+                        — {f.description}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
 
@@ -312,35 +500,36 @@ export function CreatePolicyDraftDialog({
               permitted to self-approve this draft.
             </p>
           </div>
-
-          {/* Modal Actions */}
-          <div className="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isPending}
-              className="bg-primary font-semibold hover:bg-primary/90"
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  <span>Drafting...</span>
-                </>
-              ) : (
-                <span>Create Draft Version</span>
-              )}
-            </Button>
-          </div>
         </form>
+
+        {/* Pinned Modal Actions */}
+        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border bg-card px-6 py-4 sm:px-8">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            disabled={isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="create-policy-draft-form"
+            size="sm"
+            disabled={isPending}
+            className="bg-primary font-semibold hover:bg-primary/90"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <span>Drafting...</span>
+              </>
+            ) : (
+              <span>Create Draft Version</span>
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );

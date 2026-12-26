@@ -77,7 +77,7 @@ export function AlumniDashboard({
         <div className="relative z-10 max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-purple-300/30 bg-purple-500/20 px-3.5 py-1 text-xs font-semibold text-purple-200 backdrop-blur-md">
             <GraduationCap className="h-3.5 w-3.5 text-purple-300" />
-            <span>Alumni &amp; Continuing Community (F35 / S16)</span>
+            <span>Alumni &amp; Continuing Community</span>
             {userEmail && (
               <span className="text-2xs font-mono text-purple-300/80">
                 · {userEmail}
@@ -461,16 +461,15 @@ export function AlumniDashboard({
               Mentor Powers Require an Independent Assessed Role Grant
             </h3>
             <p className="text-xs leading-relaxed text-amber-900">
-              In accordance with Feature Book <strong>F35</strong> rules and
-              boundaries:{" "}
+              In accordance with cohort graduation rules and boundaries:{" "}
               <em>
                 &ldquo;Graduation never automatically creates a mentor
                 account.&rdquo;
               </em>{" "}
               Alumni who wish to supervise pods, host office hours, or evaluate
               milestone submissions must be independently recommended and
-              assessed under the F31 role grant framework with two-person
-              separation of duties.
+              assessed under the role grant framework with two-person separation
+              of duties.
             </p>
             <div className="pt-2">
               {hasMentorRole ? (

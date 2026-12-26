@@ -70,13 +70,14 @@ export async function createGitHubRepositoryImport(
   }
 
   const auth = await getUserAuthorization(supabase, user.id);
-  const isVerificationLead = auth.activeRoles.some(
-    (grant) => grant.role === "verification_lead",
+  const canStageGitHubImport = auth.activeRoles.some(
+    (grant) =>
+      grant.role === "verification_lead" ||
+      (grant.role === "platform_admin" && grant.scope_type === "global"),
   );
 
-  // Staging is a verification lead's job. An imports administrator approves the
-  // job afterwards, so the two roles stay separate for this import type.
-  if (!isVerificationLead) {
+  // Staging is a verification lead's (or global platform admin's) job.
+  if (!canStageGitHubImport) {
     return {
       status: "error",
       message:

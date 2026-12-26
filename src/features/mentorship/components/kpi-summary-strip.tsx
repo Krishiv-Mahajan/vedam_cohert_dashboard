@@ -83,9 +83,6 @@ export function KpiSummaryStrip({ kpis }: KpiSummaryStripProps) {
           <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
             Active Pods
           </p>
-          <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
-            F08 / W02
-          </span>
         </div>
         <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
           {kpis.activePodsCount}

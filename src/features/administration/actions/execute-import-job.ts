@@ -3,8 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserAuthorization } from "@/features/identity";
-import { canAccessImportsAdmin } from "../utils/admin-authorization";
-import type { ImportActionResult } from "../types/imports";
+import {
+  canAccessImportsAdmin,
+  canManageBudgetImports,
+} from "../utils/admin-authorization";
+import {
+  isSupportedExecutableImportType,
+  type ImportActionResult,
+} from "../types/imports";
 
 export async function executeImportJob(
   jobId: string,
@@ -27,7 +33,7 @@ export async function executeImportJob(
     // 1. Fetch job to verify status and cohort scope
     const { data: job, error: jobError } = await supabase
       .from("import_jobs")
-      .select("id, status, cohort_id")
+      .select("id, import_type, status, cohort_id")
       .eq("id", jobId)
       .maybeSingle();
 
@@ -36,11 +42,27 @@ export async function executeImportJob(
     }
 
     const authResult = await getUserAuthorization(supabase, user.id);
-    if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
+    if (job.import_type === "budget") {
+      if (!canManageBudgetImports(authResult, job.cohort_id)) {
+        return {
+          success: false,
+          error:
+            "Permission denied: Finance lead or governance access for this cohort is required to execute budget imports.",
+        };
+      }
+    } else if (!canAccessImportsAdmin(authResult, job.cohort_id ?? undefined)) {
       return {
         success: false,
         error:
           "Permission denied: You do not have authorization to execute import jobs.",
+      };
+    }
+
+    if (!isSupportedExecutableImportType(job.import_type)) {
+      return {
+        success: false,
+        error:
+          "This import type is not supported by the current import executor.",
       };
     }
 
@@ -58,9 +80,17 @@ export async function executeImportJob(
 
     if (rpcError) {
       console.error("[EXECUTE_IMPORT_JOB_ERROR]", rpcError);
+      const rawMessage = rpcError.message || "";
+      if (rawMessage.includes("Unsupported import type")) {
+        return {
+          success: false,
+          error:
+            "This import type is not supported by the current import executor.",
+        };
+      }
       return {
         success: false,
-        error: rpcError.message || "Failed to execute import job",
+        error: rawMessage || "Failed to execute import job",
       };
     }
 
@@ -68,6 +98,9 @@ export async function executeImportJob(
     revalidatePath(`/settings/imports/${jobId}`);
     if (job.cohort_id) {
       revalidatePath(`/settings/cohorts/${job.cohort_id}`);
+    }
+    if (job.import_type === "budget") {
+      revalidatePath("/rewards/procurement", "layout");
     }
 
     return {

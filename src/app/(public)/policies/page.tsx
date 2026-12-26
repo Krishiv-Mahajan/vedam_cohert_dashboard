@@ -6,7 +6,7 @@ import { PublicPoliciesWorkspace } from "@/features/public-content/components/pu
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Policies & Governance (P05) | Vedam School of Technology",
+  title: "Policies & Governance | Vedam School of Technology",
   description:
     "Approved governance policies, contribution quality rubrics, separation of duties, and verified FAQs for the Vedam Cohort.",
 };

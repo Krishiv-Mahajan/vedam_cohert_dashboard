@@ -141,9 +141,7 @@ export async function getCohortDiagnostics(
           profiles (
             id,
             display_name,
-            primary_email,
-            avatar_url,
-            github_username
+            avatar_url
           )
         )
       `,
@@ -243,9 +241,7 @@ export async function getCohortDiagnostics(
         ? {
             id: profileData.id,
             display_name: profileData.display_name,
-            primary_email: profileData.primary_email,
             avatar_url: profileData.avatar_url,
-            github_username: profileData.github_username,
           }
         : null;
 
@@ -253,13 +249,8 @@ export async function getCohortDiagnostics(
       if (searchQuery) {
         const matchesName =
           profile?.display_name?.toLowerCase().includes(searchQuery) ?? false;
-        const matchesEmail =
-          profile?.primary_email.toLowerCase().includes(searchQuery) ?? false;
-        const matchesGithub =
-          profile?.github_username?.toLowerCase().includes(searchQuery) ??
-          false;
 
-        if (!matchesName && !matchesEmail && !matchesGithub) {
+        if (!matchesName) {
           continue;
         }
       }

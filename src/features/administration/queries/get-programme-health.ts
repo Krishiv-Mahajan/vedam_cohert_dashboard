@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { canAccessProgrammeHealth } from "../utils/admin-authorization";
 import type {
   ProgrammeHealthFilter,

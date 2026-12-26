@@ -284,9 +284,7 @@ export interface StaffDiagnosticItem {
     profile: {
       id: string;
       display_name: string | null;
-      primary_email: string;
       avatar_url: string | null;
-      github_username: string | null;
     } | null;
   };
   current_pathway?: {

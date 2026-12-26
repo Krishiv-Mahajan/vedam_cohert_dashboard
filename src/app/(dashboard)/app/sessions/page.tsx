@@ -1,31 +1,23 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState, EmptyState } from "@/components/shared";
-import {
-  StudentSessionsWorkspace,
-  getStudentSessionsIndex,
-} from "@/features/learning";
+import { StudentSessionsWorkspace } from "@/features/learning/components/student-sessions-workspace";
+import { getStudentSessionsIndex } from "@/features/learning/queries/get-student-sessions-index";
 
 export const metadata: Metadata = {
-  title: "Session Calendar (S04 / F05) | Vedam School of Technology",
+  title: "Session Calendar | Vedam School of Technology",
   description:
     "Follow your 26 cohort masterclasses, systems workshops, and asynchronous learning materials.",
 };
 
 export default async function SessionsCalendarPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/sessions");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (

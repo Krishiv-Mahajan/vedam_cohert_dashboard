@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { SignOutButton } from "@/features/identity/components/sign-out-button";
 
 export const metadata: Metadata = {

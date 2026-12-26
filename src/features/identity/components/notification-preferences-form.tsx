@@ -74,7 +74,7 @@ export function NotificationPreferencesForm({
         <div>
           <h3 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <Bell className="h-5 w-5 text-purple-600" />
-            <span>Notification Channels &amp; Preferences (F27 / F36)</span>
+            <span>Notification Channels &amp; Preferences</span>
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             Customize which events deliver in-app feed alerts and email

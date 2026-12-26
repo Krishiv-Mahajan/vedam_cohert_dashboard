@@ -4,8 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { canAccessImportsAdmin } from "@/features/administration/utils/admin-authorization";
 import { getGitHubImportJobs } from "@/features/administration/queries/get-github-import-jobs";
 import { GitHubImportForm } from "@/features/administration/components/github-import-form";
@@ -13,33 +12,30 @@ import { GitHubImportJobActions } from "@/features/administration/components/git
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 
 export const metadata: Metadata = {
-  title: "GitHub Repository Import (F33) | Vedam Cohort Dashboard",
+  title: "GitHub Repository Import | Vedam School of Technology",
   description:
     "Stage, approve and run a GitHub repository import for a cohort, with a preview of what will be created and what conflicts.",
 };
 
 export default async function GitHubImportPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/settings/imports/github");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
-  const isVerificationLead = auth.activeRoles.some(
-    (grant) => grant.role === "verification_lead",
+  const { user, authResult: auth } = identity;
+  const canStageGitHubImport = auth.activeRoles.some(
+    (grant) =>
+      grant.role === "verification_lead" ||
+      (grant.role === "platform_admin" && grant.scope_type === "global"),
   );
   const isImportsAdmin = canAccessImportsAdmin(auth);
 
-  if (!isVerificationLead && !isImportsAdmin) {
+  if (!canStageGitHubImport && !isImportsAdmin) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="GitHub imports are staff only"
-          message="Staging a GitHub repository import needs a verification lead grant; approving one needs an imports administrator."
+          message="Staging a GitHub repository import needs a verification lead or platform admin grant; approving one needs an imports administrator."
         />
       </main>
     );
@@ -69,13 +65,13 @@ export default async function GitHubImportPage() {
       </div>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-        {isVerificationLead ? (
+        {canStageGitHubImport ? (
           <GitHubImportForm cohorts={cohorts} />
         ) : (
           <p className="text-sm text-muted-foreground">
-            Staging a GitHub import is limited to a verification lead for the
-            cohort. As an imports administrator you can approve a staged import
-            and read its result below.
+            Staging a GitHub import is limited to a verification lead or
+            platform admin. As an imports administrator you can approve a staged
+            import and read its result below.
           </p>
         )}
       </section>
@@ -120,7 +116,7 @@ export default async function GitHubImportPage() {
                     jobId={job.id}
                     status={job.status}
                     canApprove={isImportsAdmin && job.requestedBy !== user.id}
-                    canRun={isVerificationLead || isImportsAdmin}
+                    canRun={canStageGitHubImport || isImportsAdmin}
                   />
                 </div>
               </li>

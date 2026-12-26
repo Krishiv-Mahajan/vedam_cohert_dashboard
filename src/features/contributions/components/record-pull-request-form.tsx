@@ -66,6 +66,21 @@ export function RecordPullRequestForm() {
         against GitHub, then tracked here until a reviewer verifies it.
       </p>
 
+      <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+        <p className="font-semibold text-foreground">
+          Eligibility &amp; award rules
+        </p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <li>Private repositories cannot be recorded as PR evidence.</li>
+          <li>
+            Only PRs merged on or after a repository&apos;s Verified effective
+            start timestamp can earn XP/VC. PRs merged earlier (or in
+            practice/listed repos) have an expected award of{" "}
+            <strong className="text-foreground">0 XP / 0 VC</strong>.
+          </li>
+        </ul>
+      </div>
+
       <form
         onSubmit={handleSubmit}
         className="mt-4 flex flex-col gap-3 sm:flex-row"

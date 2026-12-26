@@ -1,7 +1,6 @@
 import React from "react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import { getAdminSubNavCapabilities } from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAdminSubNavCapabilities } from "@/features/administration/utils/admin-authorization";
 import { SettingsSidebar } from "@/components/layout/SettingsSidebar";
 
 export default async function SettingsLayout({
@@ -9,16 +8,9 @@ export default async function SettingsLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const authResult = user
-    ? await getUserAuthorization(supabase, user.id)
-    : null;
-  const capabilities = authResult
-    ? getAdminSubNavCapabilities(authResult)
+  const identity = await getDashboardIdentity();
+  const capabilities = identity
+    ? getAdminSubNavCapabilities(identity.authResult)
     : undefined;
 
   return (

@@ -90,7 +90,7 @@ export function PublishBenefitDialog({
         <div className="flex items-start justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
-              Feature F37 • Step 3 & 4
+              Step 3 & 4
             </span>
             <h2 className="mt-2 text-lg font-bold text-foreground">
               {rollover

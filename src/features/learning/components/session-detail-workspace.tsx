@@ -125,7 +125,7 @@ export function SessionDetailWorkspace({
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-900">
               <h4 className="mb-1 flex items-center gap-1.5 font-bold text-amber-950">
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
-                Internal Backup Practical Activated (SOP F05 / R02)
+                Internal Backup Practical Activated
               </h4>
               <p>
                 The scheduled external speaker was cancelled. In accordance with
@@ -295,11 +295,10 @@ export function SessionDetailWorkspace({
                       Recording Unavailable (Consent Pending or Protected)
                     </strong>
                     <p className="leading-relaxed">
-                      Per Vedam Privacy Rule <strong>F22</strong>, session
-                      recordings require explicit speaker recording consent
-                      before publication to students. If consent is ratified or
-                      alternative practical materials are uploaded, they will
-                      appear here.
+                      Per Vedam privacy rules, session recordings require
+                      explicit speaker recording consent before publication to
+                      students. If consent is ratified or alternative practical
+                      materials are uploaded, they will appear here.
                     </p>
                   </div>
                 </div>
@@ -395,15 +394,15 @@ export function SessionDetailWorkspace({
           <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-600">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <ShieldCheck className="h-4 w-4 text-indigo-600" />
-              Session Attendance &amp; Privacy (F05 / F22)
+              Session Attendance &amp; Privacy
             </div>
             <p>
               • Attendance and session participation count toward syllabus
               progress only.
             </p>
             <p>
-              • Per core invariant <strong>IA04</strong>, attending workshops or
-              watching recordings never writes contribution XP or spendable VC.
+              • Attending workshops or watching recordings never writes
+              contribution XP or spendable VC.
             </p>
           </div>
         </div>

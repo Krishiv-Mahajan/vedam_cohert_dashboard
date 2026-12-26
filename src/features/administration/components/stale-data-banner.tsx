@@ -18,8 +18,16 @@ const DOMAIN_LABELS: Record<SourceDomain, string> = {
 };
 
 export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
-  const hasErrors = Object.values(metadata.sourceAvailability).some(
-    (status) => status === "error" || status === "unavailable",
+  const hasErrors = (
+    Object.entries(metadata.sourceAvailability) as [
+      SourceDomain,
+      ReportingMetadata["sourceAvailability"][SourceDomain],
+    ][]
+  ).some(
+    ([domain, status]) =>
+      status === "error" ||
+      (status === "unavailable" &&
+        !(domain === "calendar" && metadata.calendarStatus === "no_calendar")),
   );
 
   return (
@@ -42,7 +50,14 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Generated:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.generatedAt).toLocaleString()}
+                {new Date(metadata.generatedAt).toLocaleString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
               </strong>
             </span>
           </div>
@@ -55,7 +70,14 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
             <span>
               Freshness:{" "}
               <strong className="font-semibold text-foreground">
-                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString()}
+                {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString(
+                  "en-IN",
+                  {
+                    timeZone: "Asia/Kolkata",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  },
+                )}
               </strong>
             </span>
           </div>
@@ -69,7 +91,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                   : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
               )}
             >
-              Day {metadata.programmeDay ?? "—"} ({metadata.calendarStatus})
+              {metadata.calendarStatus === "no_calendar"
+                ? "Calendar not configured"
+                : metadata.calendarStatus === "unstarted"
+                  ? "Cohort not started"
+                  : `Day ${metadata.programmeDay ?? "—"} (Active)`}
             </span>
           </div>
 
@@ -93,7 +119,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
           {(Object.keys(DOMAIN_LABELS) as SourceDomain[]).map((domain) => {
             const status = metadata.sourceAvailability[domain];
             const isOk = status === "available";
-            const isEmpty = status === "empty";
+            const isEmpty =
+              status === "empty" ||
+              (domain === "calendar" &&
+                status === "unavailable" &&
+                metadata.calendarStatus === "no_calendar");
             return (
               <span
                 key={domain}

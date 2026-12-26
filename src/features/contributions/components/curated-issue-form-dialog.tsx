@@ -357,7 +357,7 @@ export function CuratedIssueFormDialog({
                 className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground"
               >
                 {allowedTrackIds === null && (
-                  <option value="">Any track</option>
+                  <option value="">General / No specific track</option>
                 )}
                 {selectableTracks.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -365,6 +365,12 @@ export function CuratedIssueFormDialog({
                   </option>
                 ))}
               </select>
+              {allowedTrackIds === null && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Leave as General for cross-track issues; students can filter
+                  them under General / Untracked.
+                </p>
+              )}
             </div>
 
             <div>

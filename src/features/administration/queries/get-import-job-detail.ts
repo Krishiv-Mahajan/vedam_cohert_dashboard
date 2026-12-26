@@ -150,14 +150,18 @@ export async function getImportJobDetail(
     let previewStats: ImportPreviewStats | null = null;
     if (row.preview && typeof row.preview === "object") {
       const rawP = row.preview as Record<string, unknown>;
+      const additions = Number(rawP.additions ?? rawP.create ?? 0);
+      const updates = Number(rawP.updates ?? rawP.update ?? 0);
+      const skips = Number(rawP.skips ?? rawP.skip ?? 0);
+      const conflicts = Number(rawP.conflicts ?? rawP.conflict ?? 0);
       previewStats = {
         totalRows: Number(
           rawP.totalRows ?? rawP.rows_count ?? stagedRows.length,
         ),
-        additions: Number(rawP.additions ?? 0),
-        updates: Number(rawP.updates ?? 0),
-        skips: Number(rawP.skips ?? 0),
-        conflicts: Number(rawP.conflicts ?? 0),
+        additions,
+        updates,
+        skips,
+        conflicts,
         errors: Array.isArray(rawP.errors)
           ? (rawP.errors as string[])
           : undefined,

@@ -149,12 +149,7 @@ export function DiagnosticReviewDialog({
     }
   };
 
-  const studentName =
-    diagnostic.member.profile?.display_name ||
-    diagnostic.member.profile?.primary_email.split("@")[0] ||
-    "Student";
-  const studentEmail = diagnostic.member.profile?.primary_email || "No email";
-  const githubUser = diagnostic.member.profile?.github_username;
+  const studentName = diagnostic.member.profile?.display_name || "Student";
 
   const formattedSubmissionDate = diagnostic.submitted_at
     ? new Date(diagnostic.submitted_at).toLocaleDateString("en-IN", {
@@ -227,8 +222,7 @@ export function DiagnosticReviewDialog({
                 )}
               </div>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {studentEmail} {githubUser ? `· @${githubUser}` : ""} · Cohort{" "}
-                {cohortCode}
+                Attempt #{diagnostic.attempt_number} · Cohort {cohortCode}
               </p>
             </div>
           </div>
@@ -561,7 +555,7 @@ export function DiagnosticReviewDialog({
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold tracking-wider text-purple-900 uppercase">
-                    Staff Diagnostic Assessment (W13)
+                    Staff Diagnostic Assessment
                   </h3>
                   <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700">
                     Cohort {cohortCode}
@@ -732,7 +726,7 @@ export function DiagnosticReviewDialog({
                       <div className="flex items-center justify-between border-b border-border pb-2">
                         <span className="text-muted-foreground">Student:</span>
                         <span className="font-bold text-foreground">
-                          {studentName} ({studentEmail})
+                          {studentName}
                         </span>
                       </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useSyncExternalStore, useMemo } from "react";
+import React, { useSyncExternalStore, useMemo, useState } from "react";
 import {
   ONBOARDING_SETUP_ITEMS,
   type SetupChecklistItem,
@@ -41,6 +41,8 @@ export function OnboardingChecklist() {
     }
   }, [rawStored]);
 
+  const [lastSavedId, setLastSavedId] = useState<string | null>(null);
+
   // Save to localStorage when changed
   const toggleItem = (id: string) => {
     const next = completedIds.includes(id)
@@ -49,6 +51,7 @@ export function OnboardingChecklist() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event("storage"));
+      setLastSavedId(id);
     } catch (e) {
       console.warn("Could not save checklist to localStorage", e);
     }
@@ -100,17 +103,22 @@ export function OnboardingChecklist() {
                   : "border-border bg-card hover:border-border"
               }`}
             >
-              <div className="flex items-start gap-3">
-                <input
-                  id={`item-${item.id}`}
-                  type="checkbox"
-                  checked={isDone}
-                  onChange={() => toggleItem(item.id)}
-                  className="mt-1 h-4 w-4 cursor-pointer rounded-sm border-border text-purple-600 focus:ring-purple-500"
-                />
+              <div className="flex items-start gap-2">
+                <label
+                  htmlFor={`item-${item.id}`}
+                  className="-m-1.5 flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 hover:bg-muted/60"
+                >
+                  <input
+                    id={`item-${item.id}`}
+                    type="checkbox"
+                    checked={isDone}
+                    onChange={() => toggleItem(item.id)}
+                    className="h-6 w-6 cursor-pointer rounded border-border text-purple-600 focus:ring-purple-500"
+                  />
+                </label>
 
                 <div className="flex-1 space-y-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor={`item-${item.id}`}
                       className={`cursor-pointer text-sm font-semibold ${
@@ -122,9 +130,19 @@ export function OnboardingChecklist() {
                       {item.title}
                     </label>
 
-                    <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                      {item.category}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {lastSavedId === item.id && (
+                        <span
+                          role="status"
+                          className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                        >
+                          Saved
+                        </span>
+                      )}
+                      <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                        {item.category}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="text-xs leading-relaxed text-muted-foreground">

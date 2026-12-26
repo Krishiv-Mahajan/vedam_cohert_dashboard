@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
 import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
@@ -14,8 +13,7 @@ import { IssueAwardForm } from "@/features/contributions/components/issue-award-
 import { CorrectAwardForm } from "@/features/contributions/components/correct-award-form";
 
 export const metadata: Metadata = {
-  title:
-    "Scoring and award case (W07 / F13 · F14 · F15) | Vedam Cohort Dashboard",
+  title: "Scoring and award case | Vedam School of Technology",
 };
 
 /**
@@ -30,16 +28,11 @@ export default async function VerificationClaimPage({
   params: Promise<{ claimId: string }>;
 }) {
   const { claimId } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect(`/login?returnTo=/work/contributions/${claimId}`);
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -58,14 +51,7 @@ export default async function VerificationClaimPage({
   );
 
   if (!isVerifier) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Verification staff only"
-          message="A claim's verification case is for verification staff. Your account does not hold that grant, so this case is not yours to read."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const result = await getVerificationClaim(claimId);

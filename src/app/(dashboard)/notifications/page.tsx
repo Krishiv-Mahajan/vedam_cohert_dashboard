@@ -1,32 +1,23 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import {
-  getNotificationsInbox,
-  NotificationsInbox,
-} from "@/features/notifications";
+import { getNotificationsInbox } from "@/features/notifications/queries/get-notifications-inbox";
+import { NotificationsInbox } from "@/features/notifications/components/notifications-inbox";
 
 export const metadata: Metadata = {
-  title: "Notifications (X01) | Vedam School of Technology",
+  title: "Notifications | Vedam School of Technology",
   description:
     "View your in-app notifications for missions, pod updates, rewards, and cohort announcements.",
 };
 
 export default async function NotificationsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/notifications");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth, supabase } = identity;
   if (!auth.isAuthorized) {
     return (
       <AccessDeniedState

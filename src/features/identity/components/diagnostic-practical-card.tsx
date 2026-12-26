@@ -170,7 +170,7 @@ export function DiagnosticPracticalCard({
               <h3 className="text-lg font-bold text-foreground">
                 {attemptNumber > 1
                   ? `Diagnostic Practical Reattempt #${attemptNumber}`
-                  : "Initial Diagnostic Practical (F04)"}
+                  : "Initial Diagnostic Practical"}
               </h3>
 
               <span

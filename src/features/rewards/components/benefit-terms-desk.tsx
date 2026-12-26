@@ -24,6 +24,7 @@ export function BenefitTermsDesk({
   const draft = useRef<{ id: string; intent: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
   const eligible = benefits.filter(
     (benefit) =>
       benefit.status === "proposed" ||
@@ -183,34 +184,57 @@ export function BenefitTermsDesk({
               {canApprove &&
                 term.status === "draft" &&
                 term.draftedById !== viewerId &&
-                eligible.some(
-                  (benefit) => benefit.id === term.benefitItemId,
-                ) && (
+                eligible.some((benefit) => benefit.id === term.benefitItemId) &&
+                (confirmApproveId === term.id ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-xs font-medium text-foreground">
+                      Approve v{term.versionNumber} as independent reviewer?
+                    </span>
+                    <Button
+                      size="sm"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirmApproveId(null);
+                        void save(
+                          {
+                            action: "approve",
+                            id: term.id,
+                            expected: {
+                              item_id: term.benefitItemId,
+                              version: term.versionNumber,
+                              hold: term.holdDuration,
+                              collection: term.collectionWindow,
+                              cancellation: term.cancellationTerms,
+                              exchange: term.exchangeRules,
+                            },
+                          },
+                          "Terms approved.",
+                        );
+                      }}
+                    >
+                      Confirm approval
+                    </Button>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setConfirmApproveId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
                   <Button
                     size="sm"
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      void save(
-                        {
-                          action: "approve",
-                          id: term.id,
-                          expected: {
-                            item_id: term.benefitItemId,
-                            version: term.versionNumber,
-                            hold: term.holdDuration,
-                            collection: term.collectionWindow,
-                            cancellation: term.cancellationTerms,
-                            exchange: term.exchangeRules,
-                          },
-                        },
-                        "Terms approved.",
-                      )
-                    }
+                    onClick={() => setConfirmApproveId(term.id)}
                   >
                     Approve displayed terms
                   </Button>
-                )}
+                ))}
             </li>
           ))}
         </ul>

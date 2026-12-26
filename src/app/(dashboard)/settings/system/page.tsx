@@ -1,35 +1,25 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getSystemSettings,
-  getSystemHealth,
-  SystemSettingsView,
-  canAccessSystemAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getSystemSettings } from "@/features/administration/queries/get-system-settings";
+import { getSystemHealth } from "@/features/administration/queries/get-system-health";
+import { SystemSettingsView } from "@/features/administration/components/system-settings-view";
+import { canAccessSystemAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title:
-    "System Settings & Configuration (F36 / A08) | Vedam School of Technology",
+  title: "System Settings & Configuration | Vedam School of Technology",
   description:
     "Review technical infrastructure configuration, integration parameters, and live system health.",
 };
 
 export default async function SettingsSystemPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult } = identity;
 
-  // 1. Evaluate user authorization & roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessSystemAdmin(authResult)) {
     redirect("/access-denied");
   }

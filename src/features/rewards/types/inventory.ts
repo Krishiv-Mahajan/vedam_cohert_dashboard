@@ -70,6 +70,20 @@ export const inventoryInput = z.discriminatedUnion("op", [
     notes,
     reviewed: z.literal(true),
   }),
+  z.strictObject({
+    op: z.literal("draft_terms"),
+    termsId: id,
+    holdHours: z.number().int().min(1).max(596523),
+    collection: notes,
+    cancellation: notes,
+    exchange: notes,
+    reviewed: z.literal(true),
+  }),
+  z.strictObject({
+    op: z.literal("approve_terms"),
+    termsId: id,
+    reviewed: z.literal(true),
+  }),
 ]);
 export type InventoryInput = z.infer<typeof inventoryInput>;
 export type InventoryResult =

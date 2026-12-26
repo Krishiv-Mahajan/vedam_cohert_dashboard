@@ -25,7 +25,8 @@ export async function submitInventory(
     const access = inventoryAccess(await getUserAuthorization(db, user.id));
     if (
       !access.manage ||
-      ((v.op === "delivery" || v.op === "check") && !access.receive)
+      ((v.op === "delivery" || v.op === "check") && !access.receive) ||
+      (v.op === "approve_terms" && !access.approveTerms)
     )
       return {
         ok: false,
@@ -89,6 +90,18 @@ export async function submitInventory(
             p_receipt_id: v.receiptId,
             p_confirm: v.confirm,
             p_notes: v.notes,
+          });
+        case "draft_terms":
+          return db.rpc("draft_offer_terms", {
+            p_id: v.termsId,
+            p_hold_hours: v.holdHours,
+            p_collection: v.collection,
+            p_cancellation: v.cancellation,
+            p_exchange: v.exchange,
+          });
+        case "approve_terms":
+          return db.rpc("approve_offer_terms", {
+            p_terms_id: v.termsId,
           });
       }
     })();

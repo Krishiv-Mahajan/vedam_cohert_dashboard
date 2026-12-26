@@ -10,10 +10,28 @@ export const IMPORT_TYPES = [
   "cohort_days",
   "phases",
   "sessions",
+  "missions",
+  "speakers",
   "inventory_plan",
+  "budget",
   "admissions_roster",
 ] as const satisfies readonly ImportType[];
 export type SupportedImportType = (typeof IMPORT_TYPES)[number];
+
+/**
+ * All import types handled by `public.execute_import_job` (includes
+ * `github_repositories`, which has its own staging flow).
+ */
+export const EXECUTABLE_IMPORT_TYPES = [
+  ...IMPORT_TYPES,
+  "github_repositories",
+] as const satisfies readonly ImportType[];
+
+export function isSupportedExecutableImportType(
+  value: string,
+): value is ImportType {
+  return (EXECUTABLE_IMPORT_TYPES as readonly string[]).includes(value);
+}
 
 export const IMPORT_STATUSES: readonly ImportStatus[] = [
   "draft",
@@ -222,6 +240,97 @@ export const sessionsRowSchema = z.strictObject({
 
 export type SessionsRowInput = z.infer<typeof sessionsRowSchema>;
 
+export const missionsRowSchema = z.strictObject({
+  code: z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/,
+      "Code must be 1-40 alphanumeric characters (hyphens/underscores allowed)",
+    ),
+  day_number: z.coerce
+    .number()
+    .int("Day number must be an integer")
+    .min(1, "Day number must be at least 1")
+    .max(180, "Day number cannot exceed 180"),
+  track_code: z.string().trim().max(50).optional().nullable(),
+  session_code: z
+    .string()
+    .trim()
+    .regex(
+      /^S[0-9]{2,3}$/,
+      "Session code must follow session format (e.g., S01 or S101)",
+    )
+    .optional()
+    .nullable(),
+  kind: z.enum(["required", "elective", "catch_up"]).default("required"),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(300, "Title cannot exceed 300 characters"),
+  objective: z
+    .string()
+    .trim()
+    .max(4000, "Objective cannot exceed 4000 characters")
+    .optional()
+    .nullable(),
+  evidence_requirements: z
+    .string()
+    .trim()
+    .max(4000, "Evidence requirements cannot exceed 4000 characters")
+    .optional()
+    .nullable(),
+  difficulty: z.enum(["foundation", "standard", "stretch"]).default("standard"),
+  estimated_minutes: z.coerce
+    .number()
+    .int("Estimated minutes must be an integer")
+    .min(0, "Estimated minutes cannot be negative")
+    .max(1440, "Estimated minutes cannot exceed 24 hours")
+    .optional()
+    .nullable(),
+  due_day_number: z.coerce
+    .number()
+    .int("Due day number must be an integer")
+    .min(1, "Due day number must be at least 1")
+    .max(180, "Due day number cannot exceed 180")
+    .optional()
+    .nullable(),
+});
+
+export type MissionsRowInput = z.infer<typeof missionsRowSchema>;
+
+export const speakersRowSchema = z.strictObject({
+  session_code: z
+    .string()
+    .trim()
+    .regex(
+      /^S[0-9]{2,3}$/,
+      "Session code must follow session format (e.g., S01 or S101)",
+    ),
+  display_name: z
+    .string()
+    .trim()
+    .min(1, "Display name is required")
+    .max(200, "Display name cannot exceed 200 characters"),
+  kind: z.enum(["internal", "external"]),
+  status: z.literal("proposed").default("proposed"),
+  public_bio: z
+    .string()
+    .trim()
+    .max(2000, "Public bio cannot exceed 2000 characters")
+    .optional()
+    .nullable(),
+  is_backup: z
+    .union([
+      z.boolean(),
+      z.enum(["true", "false"]).transform((v) => v === "true"),
+    ])
+    .default(false),
+});
+
+export type SpeakersRowInput = z.infer<typeof speakersRowSchema>;
+
 export const inventoryPlanRowSchema = z.strictObject({
   sku: z
     .string()
@@ -251,6 +360,11 @@ export const inventoryPlanRowSchema = z.strictObject({
 });
 
 export type InventoryPlanRowInput = z.infer<typeof inventoryPlanRowSchema>;
+
+export {
+  budgetImportRowSchema as budgetRowSchema,
+  type BudgetImportRow as BudgetRowInput,
+} from "@/features/rewards/procurement/budget-import-contract";
 
 // Generic schema for creating an import job
 export const createImportJobSchema = z.strictObject({

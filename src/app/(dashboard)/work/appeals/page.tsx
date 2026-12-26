@@ -4,29 +4,23 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Scale } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { EmptyState, ErrorState } from "@/components/shared";
 import { getMyPanelAppeals } from "@/features/contributions/queries/get-my-panel-appeals";
 import { AppealPanelCard } from "@/features/contributions/components/appeal-panel-card";
 
 export const metadata: Metadata = {
-  title: "Appeal Panel (F16) | Vedam Cohort Dashboard",
+  title: "Appeal Panel | Vedam School of Technology",
   description:
     "Appeals assigned to you as an appeals panelist, with their grounds and the decision.",
 };
 
 export default async function AppealPanelPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/appeals");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -44,14 +38,7 @@ export default async function AppealPanelPage() {
   );
 
   if (!isPanelist) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Appeals panel only"
-          message="This workspace lists the appeals assigned to an appeals panelist. Members file and follow their own appeal on their contributions page."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const { appeals, error } = await getMyPanelAppeals();
@@ -61,7 +48,7 @@ export default async function AppealPanelPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Appeal panel (F16)
+            Appeal panel
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Assigned appeals

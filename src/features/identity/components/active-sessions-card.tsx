@@ -83,7 +83,7 @@ export function ActiveSessionsCard({
         <div>
           <h3 className="flex items-center gap-2 text-lg font-bold text-foreground">
             <Shield className="h-5 w-5 text-purple-600" />
-            <span>Active Sessions &amp; Device Access (F36 / X02)</span>
+            <span>Active Sessions &amp; Device Access</span>
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             Review your current authenticated session and manage security

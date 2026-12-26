@@ -122,7 +122,7 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
   return (
     <div className="space-y-6">
       {/* Settings Subnav Tabs */}
-      <div className="flex border-b border-border">
+      <div className="flex flex-wrap border-b border-border">
         <Link
           href="/settings/cohorts"
           className="border-b-2 border-transparent px-4 py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-border hover:text-zinc-700"
@@ -165,9 +165,9 @@ export function AuditInbox({ initialData, cohorts }: AuditInboxProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-foreground">
+            <h2 className="text-xl font-bold text-foreground">
               Audit Trail &amp; Provenance Inspection
-            </h1>
+            </h2>
             <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
               Desk A07
             </span>

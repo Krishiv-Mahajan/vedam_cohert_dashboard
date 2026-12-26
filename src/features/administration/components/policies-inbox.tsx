@@ -211,13 +211,13 @@ export function PoliciesInbox({
       {/* Main Container */}
       <div className="rounded-2xl border border-border/80 bg-card shadow-xs">
         {/* Navigation Tabs and Action Bar */}
-        <div className="flex flex-col gap-4 border-b border-border/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-col gap-3 border-b border-border/80 p-4 sm:px-6 xl:flex-row xl:items-center xl:justify-between">
           {/* Tabs */}
-          <nav className="flex items-center gap-1 rounded-xl bg-gray-100/80 p-1 text-xs font-medium">
+          <nav className="flex flex-wrap items-center gap-1 self-start rounded-xl bg-gray-100/80 p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => handleTabChange("catalogue")}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 whitespace-nowrap transition-colors ${
                 activeTab === "catalogue"
                   ? "bg-card font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -233,7 +233,7 @@ export function PoliciesInbox({
             <button
               type="button"
               onClick={() => handleTabChange("versions")}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 whitespace-nowrap transition-colors ${
                 activeTab === "versions"
                   ? "bg-card font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -249,7 +249,7 @@ export function PoliciesInbox({
             <button
               type="button"
               onClick={() => handleTabChange("decisions")}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 whitespace-nowrap transition-colors ${
                 activeTab === "decisions"
                   ? "bg-card font-semibold text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -266,14 +266,14 @@ export function PoliciesInbox({
           </nav>
 
           {/* Action Button: Create Draft */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/policies"
               target="_blank"
-              className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-purple-700 sm:inline-flex"
+              className="hidden items-center gap-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground hover:text-purple-700 sm:inline-flex"
             >
               <span>Public Policies Surface</span>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </Link>
 
             {isGovernance && missingPolicyTypes && (
@@ -332,7 +332,7 @@ export function PoliciesInbox({
                 description="There are currently no policy categories configured in public.policies."
               />
             ) : (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {policies.map((policy) => (
                   <PolicyCard
                     key={policy.id}

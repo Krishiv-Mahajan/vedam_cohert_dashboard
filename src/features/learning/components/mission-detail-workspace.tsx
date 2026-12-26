@@ -702,16 +702,16 @@ export function MissionDetailWorkspace({
           <div className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs leading-relaxed text-slate-600">
             <div className="flex items-center gap-1.5 font-semibold text-slate-800">
               <ShieldCheck className="h-4 w-4 text-indigo-600" />
-              Evaluation Integrity (F07 / IA04)
+              Evaluation Integrity
             </div>
             <p>
               • Mission acceptance reflects learning progression and syllabus
               completion only.
             </p>
             <p>
-              • In accordance with core invariant <strong>IA04</strong>,
-              learning mission approval never writes contribution XP or
-              redeemable VC to your wallet.
+              • Learning progress and contribution rewards are kept strictly
+              separate; learning mission approval never writes contribution XP
+              or redeemable VC to your wallet.
             </p>
           </div>
         </div>

@@ -111,7 +111,7 @@ export function StudentSessionsWorkspace({
           </div>
 
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Cohort Session Calendar (S04)
+            Cohort Session Calendar
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {cohortName} · 26 Structured Masterclasses, Systems Workshops, and

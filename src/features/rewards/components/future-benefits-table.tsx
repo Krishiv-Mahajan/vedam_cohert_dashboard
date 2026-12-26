@@ -13,6 +13,7 @@ import { PublishBenefitDialog } from "./publish-benefit-dialog";
 interface FutureBenefitsTableProps {
   benefits: FutureBenefitItem[];
   approvedTerms: BenefitOfferTerms[];
+  allTerms?: BenefitOfferTerms[];
   isD05Resolved: boolean;
   canManage: boolean;
   onRefresh?: () => void;
@@ -21,6 +22,7 @@ interface FutureBenefitsTableProps {
 export function FutureBenefitsTable({
   benefits,
   approvedTerms,
+  allTerms = [],
   isD05Resolved,
   canManage,
   onRefresh,
@@ -157,13 +159,39 @@ export function FutureBenefitsTable({
                       {/* Terms */}
                       <td className="px-4 py-4">
                         {item.terms ? (
-                          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
-                            v{item.terms.versionNumber}
+                          <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800">
+                            v{item.terms.versionNumber} (Linked)
                           </span>
                         ) : (
-                          <span className="text-muted-foreground">
-                            Not Linked
-                          </span>
+                          (() => {
+                            const scopedApproved = approvedTerms.find(
+                              (t) => t.benefitItemId === item.id,
+                            );
+                            if (scopedApproved) {
+                              return (
+                                <span className="rounded-md bg-sky-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-sky-800">
+                                  v{scopedApproved.versionNumber} (Approved)
+                                </span>
+                              );
+                            }
+                            const scopedDraft = allTerms.find(
+                              (t) =>
+                                t.benefitItemId === item.id &&
+                                t.status === "draft",
+                            );
+                            if (scopedDraft) {
+                              return (
+                                <span className="rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-800">
+                                  v{scopedDraft.versionNumber} (Draft)
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="text-muted-foreground">
+                                Not Linked
+                              </span>
+                            );
+                          })()
                         )}
                       </td>
 

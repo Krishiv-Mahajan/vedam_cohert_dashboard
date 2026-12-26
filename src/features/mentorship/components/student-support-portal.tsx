@@ -137,14 +137,9 @@ export function StudentSupportPortal({ data }: StudentSupportPortalProps) {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Confidential Support &amp; Accommodations
-            </h1>
-            <span className="rounded-md bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700">
-              X03
-            </span>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Confidential Support &amp; Accommodations
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
             Request confidential welfare support or a mission deadline
             accommodation. Your details are strictly isolated from peers,

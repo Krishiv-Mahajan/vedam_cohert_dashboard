@@ -36,6 +36,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   track_pod: "Track & Pod",
   rewards: "Rewards",
   announcement: "Announcement",
+  "support.case": "Support",
+  "operations.approval": "Approvals",
 };
 
 const CATEGORY_BADGE_STYLES: Record<string, string> = {
@@ -43,6 +45,8 @@ const CATEGORY_BADGE_STYLES: Record<string, string> = {
   track_pod: "border-emerald-200 bg-emerald-50 text-emerald-700",
   rewards: "border-amber-200 bg-amber-50 text-amber-700",
   announcement: "border-purple-200 bg-purple-50 text-purple-700",
+  "support.case": "border-rose-200 bg-rose-50 text-rose-700",
+  "operations.approval": "border-indigo-200 bg-indigo-50 text-indigo-700",
 };
 
 function getCategoryLabel(category: string): string {

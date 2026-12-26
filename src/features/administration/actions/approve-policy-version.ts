@@ -57,14 +57,16 @@ export async function approvePolicyVersion(
     const isGovernance =
       authResult.isAuthorized &&
       (authResult.activeRoles || []).some(
-        (r) => r.role === "governance" && r.scope_type === "global",
+        (r) =>
+          (r.role === "governance" || r.role === "platform_admin") &&
+          r.scope_type === "global",
       );
 
     if (!isGovernance) {
       return {
         success: false,
         error:
-          "Unauthorized: only governance officers can approve policy versions.",
+          "Unauthorized: only governance or platform admin officers can approve policy versions.",
       };
     }
 

@@ -19,8 +19,21 @@ export function inventoryAccess(auth: UserAuthorizationResult) {
       );
   const receive = global.some((r) => r.role === "rewards_custodian");
   return {
-    manage: receive || global.some((r) => r.role === "finance_lead"),
+    manage:
+      receive ||
+      global.some(
+        (r) =>
+          r.role === "finance_lead" ||
+          r.role === "governance" ||
+          r.role === "platform_admin",
+      ),
     receive,
+    approveTerms: global.some(
+      (r) =>
+        r.role === "finance_lead" ||
+        r.role === "governance" ||
+        r.role === "platform_admin",
+    ),
   };
 }
 

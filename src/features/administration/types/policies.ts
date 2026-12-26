@@ -144,8 +144,12 @@ export interface PolicyActionResult {
 // Zod Validation Schemas
 // ============================================================================
 
+// Accept standard 8-4-4-4-12 hex UUIDs (including non-v4 seed IDs like 10000000-...)
+const UUID_FORMAT_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const createPolicyDraftSchema = z.object({
-  policyId: z.string().uuid("Invalid policy UUID."),
+  policyId: z.string().regex(UUID_FORMAT_REGEX, "Invalid policy UUID."),
   config: z
     .record(z.string(), z.unknown())
     .refine(
@@ -171,7 +175,7 @@ export const createPolicyDraftSchema = z.object({
 });
 
 export const updatePolicyDraftSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   config: z
     .record(z.string(), z.unknown())
     .refine(
@@ -196,7 +200,7 @@ export const updatePolicyDraftSchema = z.object({
 });
 
 export const submitPolicyForReviewSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   notes: z
     .string()
     .max(1000, "Submission notes cannot exceed 1000 characters.")
@@ -205,7 +209,7 @@ export const submitPolicyForReviewSchema = z.object({
 });
 
 export const addPolicyVersionCommentSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   body: z
     .string()
     .trim()
@@ -215,7 +219,7 @@ export const addPolicyVersionCommentSchema = z.object({
 
 export const approvePolicyVersionSchema = z
   .object({
-    versionId: z.string().uuid("Invalid version UUID."),
+    versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
     effectiveFrom: z
       .string()
       .refine((val) => !isNaN(Date.parse(val)), {
@@ -272,7 +276,7 @@ export const approvePolicyVersionSchema = z
   );
 
 export const withdrawPolicyVersionSchema = z.object({
-  versionId: z.string().uuid("Invalid version UUID."),
+  versionId: z.string().regex(UUID_FORMAT_REGEX, "Invalid version UUID."),
   reason: z
     .string()
     .max(1000, "Withdrawal reason cannot exceed 1000 characters.")

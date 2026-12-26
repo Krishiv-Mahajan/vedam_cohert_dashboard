@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import {
   ShieldPlus,
   AlertCircle,
@@ -14,6 +14,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { requestRoleGrant } from "../actions/request-role-grant";
 import { searchGrantMembers } from "../queries/search-grant-members";
+import {
+  searchGrantScopeTargets,
+  type ScopeTargetOption,
+} from "../queries/search-grant-scope-targets";
 import {
   APP_ROLES,
   GRANT_SCOPE_TYPES,
@@ -51,10 +55,39 @@ export function RequestRoleGrantDialog({
   const [isSenior, setIsSenior] = useState<boolean>(false);
   const [scopeType, setScopeType] = useState<GrantScopeType>("cohort");
   const [scopeId, setScopeId] = useState<string>("");
+  const [scopeTargets, setScopeTargets] = useState<ScopeTargetOption[]>([]);
+  const [loadedScopeKey, setLoadedScopeKey] = useState<string>("");
   const [validUntil, setValidUntil] = useState<string>("");
   const [reason, setReason] = useState<string>("");
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isLoadingTargets =
+    isOpen && scopeType !== "global" && loadedScopeKey !== scopeType;
+
+  useEffect(() => {
+    if (!isOpen || scopeType === "global") {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const options = await searchGrantScopeTargets(scopeType);
+        if (!cancelled) {
+          setScopeTargets(options);
+          setLoadedScopeKey(scopeType);
+        }
+      } catch {
+        if (!cancelled) {
+          setScopeTargets([]);
+          setLoadedScopeKey(scopeType);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, scopeType]);
 
   if (!isOpen) return null;
 
@@ -97,8 +130,10 @@ export function RequestRoleGrantDialog({
 
   const handleScopeTypeChange = (newScopeType: GrantScopeType) => {
     setScopeType(newScopeType);
+    setScopeId("");
     if (newScopeType === "global") {
-      setScopeId("");
+      setScopeTargets([]);
+      setLoadedScopeKey("");
     }
   };
 
@@ -276,7 +311,7 @@ export function RequestRoleGrantDialog({
                         className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-muted"
                       >
                         <span className="font-medium text-foreground">
-                          {m.full_name}
+                          {m.full_name || m.display_name || "Unnamed member"}
                         </span>
                         <span className="font-mono text-[10px] text-muted-foreground">
                           {m.id.slice(0, 8)}...
@@ -285,6 +320,15 @@ export function RequestRoleGrantDialog({
                     ))}
                   </div>
                 )}
+
+                {memberSearchQuery.trim().length >= 2 &&
+                  !isSearching &&
+                  searchResults.length === 0 && (
+                    <div className="text-[11px] text-muted-foreground">
+                      No matching members found. You can enter a member UUID
+                      below.
+                    </div>
+                  )}
 
                 <div className="text-[11px] text-muted-foreground">
                   Or enter grantee UUID directly:
@@ -378,24 +422,53 @@ export function RequestRoleGrantDialog({
                 htmlFor="request-scope-id"
                 className="block font-medium text-foreground"
               >
-                Scope Target UUID{" "}
+                Scope Target{" "}
                 {scopeType !== "global" && (
                   <span className="text-red-500">*</span>
                 )}
               </label>
-              <input
-                id="request-scope-id"
-                type="text"
-                value={scopeId}
-                onChange={(e) => setScopeId(e.target.value)}
-                disabled={scopeType === "global"}
-                placeholder={
-                  scopeType === "global"
-                    ? "Global scope has no target ID"
-                    : "e.g. Cohort, Track, or Pod UUID"
-                }
-                className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600 disabled:bg-gray-100 disabled:text-muted-foreground"
-              />
+              {scopeType === "global" ? (
+                <input
+                  id="request-scope-id"
+                  type="text"
+                  value=""
+                  disabled
+                  placeholder="Global scope has no target ID"
+                  className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-muted-foreground disabled:bg-gray-100"
+                />
+              ) : scopeTargets.length > 0 ? (
+                <select
+                  id="request-scope-id"
+                  value={scopeId}
+                  onChange={(e) => setScopeId(e.target.value)}
+                  disabled={isLoadingTargets}
+                  className="mt-1 w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                >
+                  <option value="">
+                    {isLoadingTargets
+                      ? "Loading targets..."
+                      : `Select ${scopeType}...`}
+                  </option>
+                  {scopeTargets.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="request-scope-id"
+                  type="text"
+                  value={scopeId}
+                  onChange={(e) => setScopeId(e.target.value)}
+                  placeholder={
+                    isLoadingTargets
+                      ? "Loading targets..."
+                      : "Enter target UUID"
+                  }
+                  className="mt-1 w-full rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-foreground placeholder-gray-400 focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                />
+              )}
             </div>
           </div>
 

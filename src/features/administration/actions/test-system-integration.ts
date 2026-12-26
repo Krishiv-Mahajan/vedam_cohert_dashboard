@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
+import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
 import { canAccessSystemAdmin } from "../utils/admin-authorization";
 import { inspectSystemConfiguration } from "../utils/system-configuration";
 import type { IntegrationTestResult } from "../types/system";

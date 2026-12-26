@@ -3,36 +3,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GitPullRequest } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
-import {
-  ContributionList,
-  RecordedPullRequestList,
-  canAccessMyContributions,
-  getMyClaims,
-} from "@/features/contributions";
+import { ContributionList } from "@/features/contributions/components/contribution-list";
+import { RecordedPullRequestList } from "@/features/contributions/components/recorded-pull-request-list";
+import { canAccessMyContributions } from "@/features/contributions/types/access";
+import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
 import { getMyRecordedPullRequests } from "@/features/contributions/queries/get-my-recorded-pull-requests";
 import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-claim-decisions";
 import { AppealDecisionCard } from "@/features/contributions/components/appeal-decision-card";
 
 export const metadata: Metadata = {
-  title: "My Contributions (S09 / F12) | Vedam Cohort Dashboard",
+  title: "My Contributions | Vedam School of Technology",
   description:
     "Track your own contribution claims, their verification status, and the pull request behind each one.",
 };
 
 export default async function MyContributionsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/contributions");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -50,7 +42,7 @@ export default async function MyContributionsPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <AccessDeniedState
           title="Active enrolment required"
-          message="My Contributions (S09) is for actively enrolled students and shows only your own claims. Staff review claims in the verification workspace."
+          message="My Contributions is for actively enrolled students and shows only your own claims. Staff review claims in the verification workspace."
         />
       </main>
     );
@@ -79,13 +71,22 @@ export default async function MyContributionsPage() {
           </p>
         </div>
 
-        <Link
-          href="/welcome"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Dashboard
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/app/contributions/pull-requests"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-card transition-colors hover:bg-primary/90"
+          >
+            <GitPullRequest className="size-3.5" aria-hidden="true" />
+            Record a Pull Request
+          </Link>
+          <Link
+            href="/welcome"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Dashboard
+          </Link>
+        </div>
       </div>
 
       {error ? (

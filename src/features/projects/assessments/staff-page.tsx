@@ -159,8 +159,27 @@ export async function StaffAssessmentsPage({
   const unavailable = params.assessment !== undefined && !rubric;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <h1 className="font-heading text-2xl font-bold">Assessment rubrics</h1>
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Assessments · Rubrics &amp; Review
+          </span>
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Assessment Rubrics
+          </h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
+            Author milestone, capstone, and technical defense rubrics, publish
+            them to cohorts, and route submissions to evaluators.
+          </p>
+        </div>
+        <Link
+          href="/work/assessments/review"
+          className="inline-flex items-center rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-muted"
+        >
+          Assigned Assessments Queue
+        </Link>
+      </section>
       {membership.error || catalogue?.error || selected?.error ? (
         <p role="alert">
           Rubrics could not be loaded. Reload the page to try again.
@@ -169,9 +188,12 @@ export async function StaffAssessmentsPage({
         <div className="grid items-start gap-6 md:grid-cols-[1fr_2fr]">
           <nav
             aria-label="Cohort rubrics"
-            className="space-y-3 rounded-lg border border-border p-5"
+            className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-card"
           >
-            <Link href="/work/assessments" className="text-primary underline">
+            <Link
+              href="/work/assessments"
+              className="inline-flex items-center text-sm font-semibold text-primary underline"
+            >
               New rubric
             </Link>
             <ul className="space-y-2">
@@ -179,19 +201,19 @@ export async function StaffAssessmentsPage({
                 <li key={item.id}>
                   <Link
                     href={`/work/assessments?assessment=${item.id}`}
-                    className="text-primary underline"
+                    className="text-sm font-medium text-primary underline"
                     aria-current={rubric?.id === item.id ? "page" : undefined}
                   >
                     {item.title}
                   </Link>
-                  <p className="text-sm text-muted-foreground capitalize">
+                  <p className="text-xs text-muted-foreground capitalize">
                     {item.status}
                   </p>
                 </li>
               ))}
             </ul>
           </nav>
-          <section className="space-y-4 rounded-lg border border-border p-5">
+          <section className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-card">
             {unavailable ? (
               <p role="status">This assessment is unavailable.</p>
             ) : rubric && rubric.status !== "draft" ? (

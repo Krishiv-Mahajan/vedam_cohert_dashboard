@@ -2,11 +2,9 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import {
-  getStudentSessionDetail,
-  SessionDetailWorkspace,
-} from "@/features/learning";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getStudentSessionDetail } from "@/features/learning/queries/get-student-session-detail";
+import { SessionDetailWorkspace } from "@/features/learning/components/session-detail-workspace";
 import { EmptyState } from "@/components/shared";
 
 interface SessionDetailPageProps {
@@ -16,7 +14,7 @@ interface SessionDetailPageProps {
 }
 
 export const metadata: Metadata = {
-  title: "Session Brief & Resources (S05) | Vedam School of Technology",
+  title: "Session Brief & Resources | Vedam School of Technology",
   description:
     "View cohort session objectives, public speaker bios, workshop templates, and asynchronous recordings.",
 };
@@ -25,15 +23,11 @@ export default async function SessionDetailPage({
   params,
 }: SessionDetailPageProps) {
   const { sessionId } = await params;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect(`/login?returnTo=/app/sessions/${sessionId}`);
   }
+  const { user, supabase } = identity;
 
   const { data, error } = await getStudentSessionDetail(
     supabase,

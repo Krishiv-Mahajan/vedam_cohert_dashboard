@@ -1,31 +1,22 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import { AccessDeniedState } from "@/components/shared";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { getCurriculumEditorData } from "@/features/learning/queries/get-curriculum-editor-data";
 import { CurriculumEditorWorkspace } from "@/features/learning/components/curriculum-editor-workspace";
 
 export const metadata: Metadata = {
-  title: "Curriculum & Workload Editor (W04) | Vedam School of Technology",
+  title: "Curriculum & Workload Editor | Vedam School of Technology",
   description:
     "180-day curriculum management, weekly workload calibration, and non-destructive mission version publishing.",
 };
 
 export default async function CurriculumEditorPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/curriculum");
   }
-
-  // 1. RBAC authorization check (CUR, TRL, GOV, SYS)
-  const authResult = await getUserAuthorization(supabase, user.id);
+  const { authResult } = identity;
   const activeRoles = authResult.activeRoles || [];
   const isGlobalAdmin = activeRoles.some(
     (r) =>
@@ -45,15 +36,7 @@ export default async function CurriculumEditorPage() {
     (isGlobalAdmin || isCurriculumLead || isTrackLead);
 
   if (!isAuthorized) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <AccessDeniedState
-          message="You do not hold an active Curriculum Lead, Track Lead, or Governance role required to access the Curriculum & Workload Editor."
-          actionHref="/welcome"
-          actionLabel="Go to Dashboard"
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   // 2. Fetch editor data under session client RLS

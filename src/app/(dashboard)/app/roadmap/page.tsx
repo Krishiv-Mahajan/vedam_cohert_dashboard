@@ -1,28 +1,24 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
-import { RoadmapWorkspace, getStudentRoadmap } from "@/features/learning";
+import { RoadmapWorkspace } from "@/features/learning/components/roadmap-workspace";
+import { getStudentRoadmap } from "@/features/learning/queries/get-student-roadmap";
+import { getLearningDiagnostics } from "@/features/learning/queries/get-learning-diagnostics";
 
 export const metadata: Metadata = {
-  title: "180-Day Curriculum Roadmap (S02 / F05) | Vedam Cohort",
+  title: "180-Day Curriculum Roadmap | Vedam Cohort",
   description:
     "Explore the complete 180-day software cohort timeline, 4 curriculum phases, scheduled workshop sessions, and primary track missions.",
 };
 
 export default async function StudentRoadmapPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/app/roadmap");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { user, authResult: auth, supabase } = identity;
 
   if (auth.error) {
     return (
@@ -73,9 +69,14 @@ export default async function StudentRoadmapPage() {
     );
   }
 
+  const { data: diagnostics } = await getLearningDiagnostics(
+    supabase,
+    roadmap.membershipId,
+  );
+
   return (
     <main className="min-h-[calc(100vh-4rem)] pb-12">
-      <RoadmapWorkspace roadmap={roadmap} />
+      <RoadmapWorkspace roadmap={roadmap} diagnostics={diagnostics} />
     </main>
   );
 }

@@ -7,7 +7,9 @@ import { getUserAuthorization } from "@/features/identity";
 import { canAccessSessionsOps } from "@/features/administration/utils/admin-authorization";
 import type {
   ActivateBackupPracticalInput,
+  CreateSessionInput,
   RescheduleSessionInput,
+  SessionOpsItem,
   UpdateSessionLogisticsInput,
   UpdateSpeakerLogisticsInput,
 } from "../types/session-ops";
@@ -425,5 +427,191 @@ export async function rescheduleSessionAction(
   } catch (err) {
     console.error("[rescheduleSessionAction Error]", err);
     return { success: false, error: "Failed to reschedule session." };
+  }
+}
+
+/**
+ * Server Action: Create a new cohort session in draft, proposed, or scheduled state.
+ *
+ * Security:
+ * - Restricted to OPS, GOV, SYS, or curriculum_lead.
+ * - Enforced in Postgres via `sessions: session staff manage` RLS policy.
+ */
+export async function createSessionAction(
+  input: CreateSessionInput,
+): Promise<ActionResult<{ session: SessionOpsItem }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, error: "Authentication required." };
+    }
+
+    const auth = await getUserAuthorization(supabase, user.id);
+    if (!auth.isAuthorized || !canAccessSessionsOps(auth)) {
+      return {
+        success: false,
+        error:
+          "Unauthorized: Event Operations or Governance role required to create sessions.",
+      };
+    }
+
+    const code = input.code.trim().toUpperCase();
+    if (!/^S[0-9]{2,3}$/.test(code)) {
+      return {
+        success: false,
+        error: "Session code must match S01–S999 (e.g. S01).",
+      };
+    }
+
+    const title = input.title.trim();
+    if (title.length < 1 || title.length > 300) {
+      return {
+        success: false,
+        error: "Session title must be between 1 and 300 characters.",
+      };
+    }
+
+    if (
+      !Number.isInteger(input.dayNumber) ||
+      input.dayNumber < 1 ||
+      input.dayNumber > 180
+    ) {
+      return {
+        success: false,
+        error: "Day number must be an integer between 1 and 180.",
+      };
+    }
+
+    let scheduledStartIso: string | null = null;
+    let scheduledEndIso: string | null = null;
+    if (input.scheduledStart || input.scheduledEnd) {
+      if (!input.scheduledStart || !input.scheduledEnd) {
+        return {
+          success: false,
+          error: "Both start and end times are required when scheduling.",
+        };
+      }
+      const start = new Date(input.scheduledStart);
+      const end = new Date(input.scheduledEnd);
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+        return {
+          success: false,
+          error: "Scheduled end time must be after scheduled start time.",
+        };
+      }
+      scheduledStartIso = start.toISOString();
+      scheduledEndIso = end.toISOString();
+    }
+
+    if (
+      input.status === "scheduled" &&
+      (!scheduledStartIso || !scheduledEndIso)
+    ) {
+      return {
+        success: false,
+        error: "Scheduled status requires both start and end times.",
+      };
+    }
+
+    const { data: maxSeqRow } = await supabase
+      .from("sessions")
+      .select("sequence")
+      .eq("cohort_id", input.cohortId)
+      .order("sequence", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const nextSequence = (maxSeqRow?.sequence ?? 0) + 1;
+    const publishedAt =
+      input.status === "draft" ? null : new Date().toISOString();
+
+    const { data: inserted, error: insertError } = await supabase
+      .from("sessions")
+      .insert({
+        cohort_id: input.cohortId,
+        code,
+        sequence: nextSequence,
+        day_number: input.dayNumber,
+        title,
+        objectives: input.objectives?.trim() || null,
+        audience: input.audience,
+        status: input.status,
+        location_label: input.locationLabel?.trim() || null,
+        scheduled_start: scheduledStartIso,
+        scheduled_end: scheduledEndIso,
+        published_at: publishedAt,
+        created_by: user.id,
+      })
+      .select(
+        "id, code, sequence, day_number, title, objectives, audience, status, scheduled_start, scheduled_end, location_label, async_alternative_url",
+      )
+      .single();
+
+    if (insertError || !inserted) {
+      return {
+        success: false,
+        error: insertError?.message || "Failed to create session.",
+      };
+    }
+
+    revalidatePath("/work/sessions");
+    revalidatePath("/app/sessions");
+    revalidatePath("/events");
+    revalidatePath("/app");
+
+    const durationMinutes =
+      inserted.scheduled_start && inserted.scheduled_end
+        ? Math.max(
+            0,
+            Math.round(
+              (new Date(inserted.scheduled_end).getTime() -
+                new Date(inserted.scheduled_start).getTime()) /
+                60000,
+            ),
+          )
+        : 0;
+
+    const sessionItem: SessionOpsItem = {
+      id: inserted.id,
+      cohortId: input.cohortId,
+      code: inserted.code,
+      sequence: inserted.sequence,
+      dayNumber: inserted.day_number,
+      title: inserted.title,
+      objectives: inserted.objectives,
+      status: inserted.status,
+      scheduledStart: inserted.scheduled_start,
+      scheduledEnd: inserted.scheduled_end,
+      durationMinutes,
+      locationLabel: inserted.location_label,
+      asyncAlternativeUrl: inserted.async_alternative_url,
+      hasRecordingConsent: false,
+      recordingUrl: null,
+      changeReason: null,
+      trackId: null,
+      trackName: null,
+      trackCode: null,
+      speakers: [],
+      logistics: null,
+      resources: [],
+      attendanceCount: 0,
+      readinessChecklist: {
+        objectivesReady: Boolean(inserted.objectives),
+        locationReady: Boolean(inserted.location_label),
+        speakerConfirmed: false,
+        logisticsReady: false,
+        recordingConsentReady: false,
+        isBackupPracticalActive: false,
+      },
+    };
+
+    return { success: true, data: { session: sessionItem } };
+  } catch (err) {
+    console.error("[createSessionAction Error]", err);
+    return { success: false, error: "Failed to create session." };
   }
 }

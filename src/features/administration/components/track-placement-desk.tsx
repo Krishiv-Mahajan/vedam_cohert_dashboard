@@ -227,7 +227,7 @@ export function TrackPlacementDesk({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-foreground">
-                  Track Selection &amp; Pod Placement Desk (F08 / W02)
+                  Track Selection &amp; Pod Placement Desk
                 </h3>
                 <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
                   {deskData.cohortCode}
@@ -539,7 +539,7 @@ export function TrackPlacementDesk({
               <thead className="border-b border-border bg-muted/80 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                 <tr>
                   <th className="px-4 py-3">Student Name</th>
-                  <th className="px-3 py-3">Diagnostic (F04)</th>
+                  <th className="px-3 py-3">Diagnostic</th>
                   <th className="px-3 py-3">Trials &amp; Preferences</th>
                   <th className="px-3 py-3">Current Track</th>
                   <th className="px-3 py-3">Placement Status</th>

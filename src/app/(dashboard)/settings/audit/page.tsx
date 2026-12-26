@@ -3,16 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity";
-import {
-  getAuditEvents,
-  AuditInbox,
-  canAccessAuditAdmin,
-} from "@/features/administration";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { getAuditEvents } from "@/features/administration/queries/get-audit-events";
+import { AuditInbox } from "@/features/administration/components/audit-inbox";
+import { canAccessAuditAdmin } from "@/features/administration/utils/admin-authorization";
 
 export const metadata: Metadata = {
-  title: "Audit Trail & Provenance (F34 / A07) | Vedam School of Technology",
+  title: "Audit Trail & Provenance | Vedam School of Technology",
   description:
     "Immutable append-only business event log. Inspect who changed decisions, balances, stock, or permissions and why.",
 };
@@ -34,18 +31,12 @@ export default async function SettingsAuditPage({
   searchParams,
 }: SettingsAuditPageProps) {
   const resolvedParams = await searchParams;
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login");
   }
+  const { authResult, supabase } = identity;
 
-  // 1. Evaluate user authorization & staff roles
-  const authResult = await getUserAuthorization(supabase, user.id);
   if (!canAccessAuditAdmin(authResult)) {
     redirect("/access-denied");
   }
@@ -111,8 +102,8 @@ export default async function SettingsAuditPage({
           </h3>
           <p className="mt-1 max-w-md text-xs text-zinc-500">
             You are signed in as an authorized user, but audit trail inspection
-            (Desk A07) requires an active Governance Officer or Platform
-            Administrator grant.
+            requires an active Governance Officer or Platform Administrator
+            grant.
           </p>
           <Link
             href="/welcome"

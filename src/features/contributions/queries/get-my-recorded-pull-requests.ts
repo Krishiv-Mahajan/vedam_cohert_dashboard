@@ -3,6 +3,7 @@ import {
   mapRecordedPullRequest,
   type RecordedPullRequest,
   type RecordedPullRequestRowInput,
+  type RepositoryClassificationWindow,
 } from "../types/recorded-pull-requests";
 
 export interface MyRecordedPullRequestsResult {
@@ -12,22 +13,12 @@ export interface MyRecordedPullRequestsResult {
 
 /**
  * The pull requests recorded against the member (F12 / S09).
- *
- * This reads `pull_requests`, not `contribution_claims`: recording a pull
- * request and filing a claim are two steps, and a member who has recorded a
- * pull request but not claimed it had no page showing it. The select policy
- * "pull requests: authors read own" limits the rows to the caller through
- * their linked GitHub account, and the claim embed is filtered by the claim
- * policies in the same way, so no filter here is doing security work.
  */
 export async function getMyRecordedPullRequests(
   userId?: string,
 ): Promise<MyRecordedPullRequestsResult> {
   const supabase = await createClient();
 
-  // The page has already resolved the caller, so it passes the id in and this
-  // query does not repeat the auth round trip. Called without one, it resolves
-  // the caller itself.
   let callerId = userId ?? null;
 
   if (!callerId) {
@@ -47,6 +38,7 @@ export async function getMyRecordedPullRequests(
     .select(
       `
       id,
+      repository_id,
       number,
       title,
       html_url,
@@ -67,6 +59,32 @@ export async function getMyRecordedPullRequests(
   }
 
   const rows = (data ?? []) as unknown as RecordedPullRequestRowInput[];
+  const repoIds = Array.from(
+    new Set(rows.map((r) => r.repository_id).filter(Boolean)),
+  );
 
-  return { pullRequests: rows.map(mapRecordedPullRequest), error: null };
+  const byRepo = new Map<string, RepositoryClassificationWindow[]>();
+  if (repoIds.length > 0) {
+    const { data: classifications } = await supabase
+      .from("repository_classifications")
+      .select("repository_id, category, effective_period")
+      .in("repository_id", repoIds);
+
+    for (const c of classifications ?? []) {
+      const list = byRepo.get(c.repository_id) ?? [];
+      list.push({
+        repositoryId: c.repository_id,
+        category: c.category,
+        effectivePeriod: String(c.effective_period),
+      });
+      byRepo.set(c.repository_id, list);
+    }
+  }
+
+  return {
+    pullRequests: rows.map((row) =>
+      mapRecordedPullRequest(row, byRepo.get(row.repository_id) ?? []),
+    ),
+    error: null,
+  };
 }

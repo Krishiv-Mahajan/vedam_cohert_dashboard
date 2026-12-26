@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getUserAuthorization } from "@/features/identity/queries/get-user-authorization";
-import { AccessDeniedState, ErrorState } from "@/components/shared";
+import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
+import { ErrorState } from "@/components/shared";
 import { getVerificationQueue } from "@/features/contributions/queries/get-verification-queue";
 import {
   QUEUE_BUCKET_LABELS,
@@ -13,7 +12,7 @@ import {
 } from "@/features/contributions/types/verification";
 
 export const metadata: Metadata = {
-  title: "Verification queue (W06 / F13) | Vedam Cohort Dashboard",
+  title: "Verification queue | Vedam School of Technology",
   description:
     "Verify contribution claims: evidence checks, reviewer assignment and the review queue.",
 };
@@ -35,16 +34,11 @@ const BUCKET_ORDER: QueueBucket[] = [
  * use, and every read below runs under row level security.
  */
 export default async function VerificationQueuePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const identity = await getDashboardIdentity();
+  if (!identity) {
     redirect("/login?returnTo=/work/contributions");
   }
-
-  const auth = await getUserAuthorization(supabase, user.id);
+  const { authResult: auth } = identity;
 
   if (auth.error) {
     return (
@@ -63,14 +57,7 @@ export default async function VerificationQueuePage() {
   );
 
   if (!isVerifier) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <AccessDeniedState
-          title="Verification staff only"
-          message="This queue lists contribution claims for verification staff. Your account does not hold that grant, so there is nothing here to review."
-        />
-      </main>
-    );
+    redirect("/access-denied");
   }
 
   const queue = await getVerificationQueue();
@@ -88,12 +75,19 @@ export default async function VerificationQueuePage() {
     items: queue.items.filter((item) => item.bucket === bucket),
   })).filter((group) => group.items.length > 0);
 
+  const canGovernRepositories = auth.activeRoles.some(
+    (grant) =>
+      grant.role === "technical_lead" ||
+      grant.role === "verification_lead" ||
+      grant.role === "track_lead",
+  );
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-            Verification queue (W06 · F13)
+            Verification queue
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Contribution verification
@@ -103,13 +97,15 @@ export default async function VerificationQueuePage() {
             limited to the cohorts you hold a verification grant for.
           </p>
         </div>
-        <Link
-          href="/work/repositories"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Repository governance
-        </Link>
+        {canGovernRepositories && (
+          <Link
+            href="/work/repositories"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Repository governance
+          </Link>
+        )}
       </div>
 
       {queue.items.length === 0 ? (
