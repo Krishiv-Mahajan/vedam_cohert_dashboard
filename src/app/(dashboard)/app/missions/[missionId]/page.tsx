@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { getStudentMissionDetail } from "@/features/learning/queries/get-student-mission-detail";
@@ -38,12 +39,12 @@ export default async function MissionPage({ params }: MissionPageProps) {
         title="No Active Cohort Membership"
         description="You do not have an active cohort membership to view or submit this curriculum mission."
         action={
-          <a
+          <Link
             href="/welcome"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
           >
             Go to Overview
-          </a>
+          </Link>
         }
       />
     );
