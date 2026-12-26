@@ -91,7 +91,11 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
                   : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
               )}
             >
-              Day {metadata.programmeDay ?? "—"} ({metadata.calendarStatus})
+              {metadata.calendarStatus === "no_calendar"
+                ? "Calendar not configured"
+                : metadata.calendarStatus === "unstarted"
+                  ? "Cohort not started"
+                  : `Day ${metadata.programmeDay ?? "—"} (Active)`}
             </span>
           </div>
 
