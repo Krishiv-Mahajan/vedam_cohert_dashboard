@@ -1046,3 +1046,19 @@ export function flattenZodErrors(error: z.ZodError): Record<string, string[]> {
   }
   return fieldErrors;
 }
+
+export const ISSUE_TRACK_UNTRACKED = "untracked";
+
+export function matchesTrackFilter(
+  issueTrackId: string | null,
+  trackFilter: string,
+): boolean {
+  if (trackFilter === "all") return true;
+  if (trackFilter === ISSUE_TRACK_UNTRACKED) return issueTrackId === null;
+  return issueTrackId === trackFilter;
+}
+
+export function getIssueTrackBadgeLabel(trackName: string | null): string {
+  const trimmed = trackName?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : "General (no track)";
+}

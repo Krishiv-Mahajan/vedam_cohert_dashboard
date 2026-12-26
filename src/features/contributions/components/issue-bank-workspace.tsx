@@ -21,9 +21,12 @@ import { cn } from "@/lib/utils";
 import { releaseIssueClaimAction } from "../actions/release-issue-claim";
 import {
   ISSUE_BANK_LIMIT,
+  ISSUE_TRACK_UNTRACKED,
   MISSION_DIFFICULTIES,
   REPOSITORY_CATEGORIES,
+  getIssueTrackBadgeLabel,
   getRepositoryEligibilityMeta,
+  matchesTrackFilter,
   safeGitHubUrl,
   type CuratedIssueItem,
   type IssueBankData,
@@ -163,7 +166,7 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
           `${issue.title} ${issue.repository.fullName} #${issue.githubIssueNumber} ${issue.scopeNotes ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (trackFilter !== "all" && issue.trackId !== trackFilter) return false;
+      if (!matchesTrackFilter(issue.trackId, trackFilter)) return false;
       if (difficultyFilter !== "all" && issue.difficulty !== difficultyFilter) {
         return false;
       }
@@ -435,6 +438,9 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
               >
                 <option value="all">All tracks</option>
+                <option value={ISSUE_TRACK_UNTRACKED}>
+                  General / Untracked
+                </option>
                 {initialData.tracks.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -604,11 +610,16 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
                     <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
-                      {issue.trackName && (
-                        <span className="rounded-md bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">
-                          {issue.trackName}
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          "rounded-md px-2 py-0.5 font-medium",
+                          issue.trackName
+                            ? "bg-secondary text-secondary-foreground"
+                            : "border border-dashed border-border bg-background text-muted-foreground",
+                        )}
+                      >
+                        {getIssueTrackBadgeLabel(issue.trackName)}
+                      </span>
                       {issue.difficulty && (
                         <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground capitalize">
                           {issue.difficulty}
