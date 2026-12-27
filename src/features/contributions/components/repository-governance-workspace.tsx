@@ -815,6 +815,14 @@ export function RepositoryGovernanceWorkspace({
                                   issue.activeClaim.expiresAt,
                                 )}
                               </span>
+                            ) : issue.claimState === "completed_mine" ||
+                              issue.claimState === "completed_other" ? (
+                              <span className="font-semibold text-emerald-800">
+                                Completed
+                                {issue.completedClaim?.endedAt
+                                  ? ` (${formatEligibilityDate(issue.completedClaim.endedAt)})`
+                                  : ""}
+                              </span>
                             ) : (
                               <span className="text-muted-foreground">
                                 Unclaimed
