@@ -17,6 +17,11 @@ import { parseLinkedIssueNumber } from "../integrations/github/linked-issue-pars
 import { readRateLimit } from "../integrations/github/rate-limit";
 import {
   RECENT_RESULT_TTL_MINUTES,
+  buildRateLimitedQuota,
+  computeFixedQuotaWindow,
+  formatQuotaResetTimeIst,
+  formatRateLimitMessage,
+  formatRetryDuration,
   isRecentResult,
   submissionLimitReached,
   submissionWindowStart,
@@ -659,6 +664,64 @@ function testPublicRepositoryRule() {
   );
 }
 
+function testRateLimitQuotaDetails() {
+  const now = new Date("2026-12-20T18:15:00.000Z");
+  const window = computeFixedQuotaWindow(now, 60);
+
+  assert(
+    window.windowStart === "2026-12-20T18:00:00.000Z" &&
+      window.resetAt === "2026-12-20T19:00:00.000Z" &&
+      window.retryAfterSeconds === 2700,
+    "Test 11a: computeFixedQuotaWindow aligns to the UTC hour and computes retry seconds",
+  );
+
+  const fromDbRow = buildRateLimitedQuota({
+    now,
+    windowStartIso: "2026-12-20T18:00:00.000Z",
+    used: 10,
+    limit: 10,
+  });
+  assert(
+    fromDbRow.remaining === 0 &&
+      fromDbRow.limit === 10 &&
+      fromDbRow.resetAt === "2026-12-20T19:00:00.000Z" &&
+      fromDbRow.retryAfterSeconds === 2700,
+    "Test 11b: buildRateLimitedQuota returns DB-backed remaining count and reset time",
+  );
+
+  const fallback = buildRateLimitedQuota({
+    now,
+    windowStartIso: "2026-12-20T16:00:00.000Z",
+    used: 3,
+    limit: 10,
+  });
+  assert(
+    fallback.remaining === 0 && fallback.resetAt === "2026-12-20T19:00:00.000Z",
+    "Test 11c: stale DB window falls back to the current aligned window with 0 remaining",
+  );
+
+  assert(
+    formatRetryDuration(30) === "under a minute" &&
+      formatRetryDuration(60) === "1 minute" &&
+      formatRetryDuration(125) === "3 minutes",
+    "Test 11d: formatRetryDuration formats human-readable wait durations",
+  );
+
+  const ist = formatQuotaResetTimeIst("2026-12-20T19:00:00.000Z");
+  assert(
+    ist.includes("IST") && ist.includes("12:30"),
+    `Test 11e: formatQuotaResetTimeIst converts UTC to IST (${ist})`,
+  );
+
+  const message = formatRateLimitMessage(fromDbRow);
+  assert(
+    message.includes("0 of 10 remaining") &&
+      message.includes("IST") &&
+      message.includes("45 minutes"),
+    "Test 11f: formatRateLimitMessage states both remaining count and retry time",
+  );
+}
+
 function main() {
   testUrlParsing();
   testStateMapping();
@@ -670,6 +733,7 @@ function main() {
   testAppJwt();
   testLinkedIssueAndRateLimit();
   testPublicRepositoryRule();
+  testRateLimitQuotaDetails();
 
   console.log(
     `\n=== F12 PR INGESTION UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

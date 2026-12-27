@@ -8,6 +8,7 @@ import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
 import { ContributionList } from "@/features/contributions/components/contribution-list";
 import { RecordedPullRequestList } from "@/features/contributions/components/recorded-pull-request-list";
 import { canAccessMyContributions } from "@/features/contributions/types/access";
+import { CONTRIBUTION_TIME_ZONE_LABEL } from "@/features/contributions/types/claims";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
 import { getMyRecordedPullRequests } from "@/features/contributions/queries/get-my-recorded-pull-requests";
 import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-claim-decisions";
@@ -74,7 +75,7 @@ export default async function MyContributionsPage() {
               href="/app/issues?status=my_claims"
               className="font-semibold text-primary underline"
             >
-              My active Issue Bank claims
+              My Issue Bank claims
             </Link>
             .
           </p>
@@ -98,6 +99,10 @@ export default async function MyContributionsPage() {
         </div>
       </div>
 
+      <p className="mb-4 text-xs text-muted-foreground">
+        {CONTRIBUTION_TIME_ZONE_LABEL}
+      </p>
+
       {error ? (
         <ErrorState title="Unable to load your contributions" message={error} />
       ) : claims.length === 0 ? (
@@ -106,8 +111,8 @@ export default async function MyContributionsPage() {
           title="No pull request claims filed yet"
           description={
             pullRequests.length > 0
-              ? "Your recorded pull requests are listed below. Filing a claim on one starts verification. Active Issue Bank work-intent claims are shown separately on the Issue Bank."
-              : "When you record a pull request and file a claim on it, it appears here with its verification status. Active Issue Bank work-intent claims are shown separately on the Issue Bank."
+              ? "Your recorded pull requests are listed below. Filing a claim on one starts verification. Issue Bank work-intent claims are shown separately on the Issue Bank."
+              : "When you record a pull request and file a claim on it, it appears here with its verification status. Issue Bank work-intent claims are shown separately on the Issue Bank."
           }
         />
       ) : (

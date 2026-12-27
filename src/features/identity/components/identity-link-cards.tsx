@@ -378,6 +378,7 @@ export function IdentityLinkCards({
               </form>
             )}
             {(!ghStatus || ghStatus === "unlinked") && (
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- API route that starts the GitHub OAuth handshake: this must be a full page navigation, not a client-side route change
               <a
                 href="/api/integrations/github/connect"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-800"

@@ -445,7 +445,12 @@ export function getRepositoryEligibilityMeta(
 }
 
 export type DerivedClaimState =
-  "unclaimed" | "active_mine" | "active_other" | "stale_reclaimable";
+  | "unclaimed"
+  | "active_mine"
+  | "active_other"
+  | "stale_reclaimable"
+  | "completed_mine"
+  | "completed_other";
 
 export interface IssueClaimSummary {
   id: string;
@@ -460,21 +465,62 @@ export interface IssueClaimSummary {
 }
 
 /**
+ * Selects the current active claim (if any) and the most recently ended
+ * completed claim for an issue.
+ */
+export function selectCurrentIssueClaims<
+  T extends {
+    status: IssueClaimStatus;
+    claimedAt: string;
+    endedAt: string | null;
+  },
+>(claims: T[]): { activeClaim: T | null; completedClaim: T | null } {
+  const activeClaim = claims.find((claim) => claim.status === "active") ?? null;
+  const completedClaims = claims
+    .filter((claim) => claim.status === "completed")
+    .sort((left, right) => {
+      const leftMs =
+        parseTimestampMs(left.endedAt ?? left.claimedAt) ??
+        Date.parse(left.endedAt ?? left.claimedAt) ??
+        0;
+      const rightMs =
+        parseTimestampMs(right.endedAt ?? right.claimedAt) ??
+        Date.parse(right.endedAt ?? right.claimedAt) ??
+        0;
+      return rightMs - leftMs;
+    });
+
+  return {
+    activeClaim,
+    completedClaim: completedClaims[0] ?? null,
+  };
+}
+
+/**
  * Evaluates local claim coordination state for an issue (R11.3).
  * An active claim whose expiresAt <= now is visibly flagged as stale and reclaimable.
+ * A completed claim keeps the issue marked finished so it does not read as available.
  */
 export function deriveIssueClaimState(
-  activeClaim: Pick<
-    IssueClaimSummary,
-    "status" | "expiresAt" | "isOwnClaim"
-  > | null,
+  claim: Pick<IssueClaimSummary, "status" | "expiresAt" | "isOwnClaim"> | null,
   nowMs: number = Date.now(),
 ): { state: DerivedClaimState; isExpiredActive: boolean } {
-  if (!activeClaim || activeClaim.status !== "active") {
+  if (!claim) {
     return { state: "unclaimed", isExpiredActive: false };
   }
 
-  const expiresMs = parseTimestampMs(activeClaim.expiresAt);
+  if (claim.status === "completed") {
+    return {
+      state: claim.isOwnClaim ? "completed_mine" : "completed_other",
+      isExpiredActive: false,
+    };
+  }
+
+  if (claim.status !== "active") {
+    return { state: "unclaimed", isExpiredActive: false };
+  }
+
+  const expiresMs = parseTimestampMs(claim.expiresAt);
   const isExpiredActive = expiresMs !== null && expiresMs <= nowMs;
 
   if (isExpiredActive) {
@@ -482,9 +528,21 @@ export function deriveIssueClaimState(
   }
 
   return {
-    state: activeClaim.isOwnClaim ? "active_mine" : "active_other",
+    state: claim.isOwnClaim ? "active_mine" : "active_other",
     isExpiredActive: false,
   };
+}
+
+export function isIssueAvailableToClaim(issue: {
+  status: CuratedIssueStatus;
+  claimState: DerivedClaimState;
+  repository: Pick<CuratedIssueItem["repository"], "isArchived" | "isDeleted">;
+}): boolean {
+  if (issue.status !== "open") return false;
+  if (issue.repository.isArchived || issue.repository.isDeleted) return false;
+  return (
+    issue.claimState === "unclaimed" || issue.claimState === "stale_reclaimable"
+  );
 }
 
 // ============================================================================
@@ -575,6 +633,7 @@ export interface CuratedIssueItem {
     eligibilityEffectiveFrom: string | null;
   };
   activeClaim: IssueClaimSummary | null;
+  completedClaim?: IssueClaimSummary | null;
   claimState: DerivedClaimState;
 }
 
@@ -1045,6 +1104,22 @@ export function flattenZodErrors(error: z.ZodError): Record<string, string[]> {
     fieldErrors[key].push(issue.message);
   }
   return fieldErrors;
+}
+
+export const ISSUE_TRACK_UNTRACKED = "untracked";
+
+export function matchesTrackFilter(
+  issueTrackId: string | null,
+  trackFilter: string,
+): boolean {
+  if (trackFilter === "all") return true;
+  if (trackFilter === ISSUE_TRACK_UNTRACKED) return issueTrackId === null;
+  return issueTrackId === trackFilter;
+}
+
+export function getIssueTrackBadgeLabel(trackName: string | null): string {
+  const trimmed = trackName?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : "General (no track)";
 }
 
 export const CLAIM_AVAILABILITY_FILTERS = [

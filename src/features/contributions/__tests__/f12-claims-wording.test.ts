@@ -65,20 +65,44 @@ check(
     assert.match(source, /Pull Request Claims/);
     assert.match(source, /No pull request claims filed yet/);
     assert.match(source, /\/app\/issues\?status=my_claims/);
+    assert.match(source, /My Issue Bank claims/);
+    assert.doesNotMatch(source, /My active Issue Bank claims/);
+    assert.doesNotMatch(source, /Active Issue Bank work-intent claims/);
   },
 );
 
 check(
-  "/welcome labels Open PR claims and links to active Issue Bank claims",
+  "/welcome labels eligible PR claims and links to Issue Bank claims",
   () => {
     const source = fs.readFileSync(
       path.join(repoRoot, "src/app/(dashboard)/welcome/page.tsx"),
       "utf8",
     );
-    assert.match(source, /Open PR claims/);
-    assert.match(source, /Pull request claims/);
+    assert.match(source, /Eligible PR claims/);
+    assert.match(source, /Open eligible PR claims/);
+    assert.match(source, /summarizeClaimCounts\(claims\)/);
+    assert.match(source, /\{totalClaims\}/);
     assert.match(source, /\/app\/issues\?status=my_claims/);
+    assert.match(source, /View my claims/);
     assert.doesNotMatch(source, />Open claims</);
+    assert.doesNotMatch(source, /View active claims/);
+  },
+);
+
+check(
+  "Issue Bank my_claims filter includes active and completed claims with matching label",
+  () => {
+    const source = fs.readFileSync(
+      path.join(
+        repoRoot,
+        "src/features/contributions/components/issue-bank-workspace.tsx",
+      ),
+      "utf8",
+    );
+    assert.match(source, /issue\.claimState !== "active_mine"/);
+    assert.match(source, /issue\.claimState !== "completed_mine"/);
+    assert.match(source, /My claims \(active &amp; completed\)/);
+    assert.doesNotMatch(source, />My active claims</);
   },
 );
 

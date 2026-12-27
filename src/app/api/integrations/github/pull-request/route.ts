@@ -9,6 +9,7 @@ import {
 import { recordPullRequest } from "@/features/contributions/integrations/github/record-pull-request";
 import { ATTRIBUTION_MESSAGES } from "@/features/contributions/integrations/github/attribution";
 import { parsePullRequestUrl } from "@/features/contributions/integrations/github/parse-pr-url";
+import { formatRateLimitMessage } from "@/features/contributions/integrations/github/shared-quota";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -162,15 +163,25 @@ export async function POST(request: Request) {
         {
           ok: false,
           code: "rate_limited",
-          message:
-            "You have submitted a lot of pull requests in the last hour. Try again later.",
+          message: formatRateLimitMessage(outcome.quota),
+          remaining: outcome.quota.remaining,
+          limit: outcome.quota.limit,
+          resetAt: outcome.quota.resetAt,
+          retryAfterSeconds: outcome.quota.retryAfterSeconds,
         },
-        { status: 429 },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(outcome.quota.retryAfterSeconds),
+          },
+        },
       );
     }
 
     return NextResponse.json({
       ok: true,
+      kind: outcome.kind,
+      alreadyRecorded: outcome.kind === "cached",
       pullRequestId: outcome.pullRequestId,
       repositoryId: outcome.repositoryId,
       number: outcome.resolved.number,

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   CLAIM_STATUS_LABELS,
   asSafeHttpsUrl,
@@ -5,14 +7,25 @@ import {
   buildTimeline,
   describeClaimStatus,
   describePullRequestState,
+  formatClaimSubmissionLine,
+  formatContributionDate,
   getClaimStatusTone,
+  isAwardEligibleClaim,
   isClaimOpen,
   mapClaimRow,
+  parseClaimIssueContext,
   resolvePullRequestDisplay,
   sortTimeline,
+  summarizeClaimCounts,
   type ClaimRowInput,
   type ContributionClaimStatus,
 } from "../types/claims";
+import {
+  LINKED_ISSUE_URL_ERROR,
+  parseFileContributionClaimInput,
+  parseLinkedGitHubIssueUrl,
+} from "../utils/claim-submission";
+import { isAlreadyRecordedResponse } from "../types/pull-requests";
 
 let passed = 0;
 let failed = 0;
@@ -345,6 +358,336 @@ function testLinkSafety() {
   );
 }
 
+function testAwardEligibilityAndCounts() {
+  const baseRow: ClaimRowInput = {
+    id: "claim-elig",
+    status: "tracking",
+    submitted_at: null,
+    created_at: "2026-12-26T22:19:24.999Z",
+    safe_explanation: null,
+    pull_request_id: "pr-292",
+    curated_issues: null,
+    pull_requests: {
+      repository_id: "repo-krkn",
+      number: 292,
+      title: "test: improve coverage",
+      html_url: "https://github.com/krkn-chaos/krkn-lib/pull/292",
+      state: "open",
+      merged_at: null,
+    },
+    claim_status_events: null,
+  };
+
+  const unclassifiedOpen = mapClaimRow(baseRow, []);
+  assert(
+    unclassifiedOpen.expectedAward === "zero",
+    "Test 7a: open PR in unclassified repo maps to zero expected award",
+  );
+
+  const mergedBeforeVerified = mapClaimRow(
+    {
+      ...baseRow,
+      status: "submitted",
+      pull_requests: {
+        repository_id: "repo-logmorph",
+        number: 13,
+        title: "old merged PR",
+        html_url: "https://github.com/Krishiv-Mahajan/LogMorph/pull/13",
+        state: "merged",
+        merged_at: "2026-09-17T07:49:46Z",
+      },
+    },
+    [
+      {
+        repositoryId: "repo-logmorph",
+        category: "verified",
+        effectivePeriod: '["2026-12-24 14:20:56+00",)',
+      },
+    ],
+  );
+  assert(
+    mergedBeforeVerified.expectedAward === "zero",
+    "Test 7b: PR merged before repository became verified maps to zero expected award",
+  );
+
+  const verifiedOpen = mapClaimRow(baseRow, [
+    {
+      repositoryId: "repo-krkn",
+      category: "verified",
+      effectivePeriod: '["2026-12-24 14:12:11+00",)',
+    },
+  ]);
+  assert(
+    verifiedOpen.expectedAward === "eligible",
+    "Test 7c: open PR in verified repo maps to eligible expected award",
+  );
+
+  const verifiedMerged = mapClaimRow(
+    {
+      ...baseRow,
+      status: "submitted",
+      pull_requests: {
+        repository_id: "repo-vedam",
+        number: 303,
+        title: "merged PR after verified",
+        html_url:
+          "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/303",
+        state: "merged",
+        merged_at: "2026-12-26T22:28:45Z",
+      },
+    },
+    [
+      {
+        repositoryId: "repo-vedam",
+        category: "verified",
+        effectivePeriod: '["2026-12-24 14:12:11+00",)',
+      },
+    ],
+  );
+  assert(
+    verifiedMerged.expectedAward === "eligible",
+    "Test 7d: PR merged while verified maps to eligible expected award",
+  );
+
+  const unknownEligibility = mapClaimRow(baseRow);
+  assert(
+    unknownEligibility.expectedAward === null,
+    "Test 7e: omitted classification windows leave expectedAward null",
+  );
+
+  assert(
+    !isAwardEligibleClaim({ status: "tracking", expectedAward: "zero" }) &&
+      !isAwardEligibleClaim({ status: "submitted", expectedAward: "zero" }) &&
+      isAwardEligibleClaim({ status: "approved", expectedAward: "zero" }) &&
+      isAwardEligibleClaim({ status: "tracking", expectedAward: "eligible" }) &&
+      isAwardEligibleClaim({ status: "tracking", expectedAward: null }),
+    "Test 7f: isAwardEligibleClaim excludes unapproved zero-award claims",
+  );
+
+  const counts = summarizeClaimCounts([
+    { status: "tracking", expectedAward: "zero" },
+    { status: "submitted", expectedAward: "zero" },
+    { status: "tracking", expectedAward: "eligible" },
+    { status: "in_review", expectedAward: null },
+    { status: "approved", expectedAward: "eligible" },
+    { status: "declined", expectedAward: "eligible" },
+    { status: "withdrawn", expectedAward: "eligible" },
+  ]);
+  assert(
+    counts.total === 5 && counts.approved === 1 && counts.active === 2,
+    "Test 7g: summarizeClaimCounts excludes zero-award claims from total and active",
+  );
+
+  const empty = summarizeClaimCounts([]);
+  assert(
+    empty.total === 0 && empty.approved === 0 && empty.active === 0,
+    "Test 7h: summarizeClaimCounts returns zeroes for empty input",
+  );
+}
+
+function testSubmissionNotes() {
+  const withSummary = parseClaimIssueContext(
+    "Issue: https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/issues/300\n\nAdd track filter option",
+  );
+  assert(
+    withSummary.linkedIssueUrl ===
+      "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/issues/300" &&
+      withSummary.summary === "Add track filter option",
+    "Test 8a: parseClaimIssueContext splits https issue URL and summary",
+  );
+
+  const urlOnly = parseClaimIssueContext(
+    "Issue: https://example.com/issues/12",
+  );
+  assert(
+    urlOnly.linkedIssueUrl === "https://example.com/issues/12" &&
+      urlOnly.summary === null,
+    "Test 8b: parseClaimIssueContext handles URL-only issue context",
+  );
+
+  const unsafe = parseClaimIssueContext(
+    "Issue: javascript:alert(1)\n\nDetails stay readable",
+  );
+  assert(
+    unsafe.linkedIssueUrl === null &&
+      unsafe.summary === "Issue: javascript:alert(1)\n\nDetails stay readable",
+    "Test 8c: unsafe issue link is kept as plain text, not returned as a URL",
+  );
+
+  const plainText = parseClaimIssueContext("  Fixed pagination bug  ");
+  assert(
+    plainText.linkedIssueUrl === null &&
+      plainText.summary === "Fixed pagination bug",
+    "Test 8d: plain text without Issue prefix stays in summary",
+  );
+
+  const empty = parseClaimIssueContext("   ");
+  assert(
+    empty.linkedIssueUrl === null && empty.summary === null,
+    "Test 8e: blank issue context returns nulls",
+  );
+
+  const mappedWithNotes = mapClaimRow({
+    id: "claim-notes",
+    status: "submitted",
+    submitted_at: "2026-12-26T23:12:26Z",
+    created_at: "2026-12-26T23:12:26Z",
+    safe_explanation: null,
+    issue_context:
+      "Issue: https://github.com/org/repo/issues/1\n\nBrief summary",
+    test_notes: "  Verified locally  ",
+    attribution_notes: "   ",
+    pull_request_id: "pr-1",
+    curated_issues: null,
+    pull_requests: null,
+    claim_status_events: null,
+  });
+  assert(
+    mappedWithNotes.submittedIssueUrl ===
+      "https://github.com/org/repo/issues/1" &&
+      mappedWithNotes.issueContextSummary === "Brief summary" &&
+      mappedWithNotes.testNotes === "Verified locally" &&
+      mappedWithNotes.attributionNotes === null,
+    "Test 8f: mapClaimRow maps and trims submitted notes",
+  );
+
+  const mappedWithoutNotes = mapClaimRow({
+    id: "claim-no-notes",
+    status: "tracking",
+    submitted_at: null,
+    created_at: "2026-12-26T22:16:11Z",
+    safe_explanation: null,
+    pull_request_id: "pr-2",
+    curated_issues: null,
+    pull_requests: null,
+    claim_status_events: null,
+  });
+  assert(
+    mappedWithoutNotes.submittedIssueUrl === null &&
+      mappedWithoutNotes.issueContextSummary === null &&
+      mappedWithoutNotes.testNotes === null &&
+      mappedWithoutNotes.attributionNotes === null,
+    "Test 8g: omitted submission notes default to null",
+  );
+}
+
+function testLinkedIssueUrlValidation() {
+  const validUuid = "10000000-0000-4000-8000-000000000001";
+
+  const invalidUrls = [
+    "",
+    "not-a-url",
+    "https://example.com/org/repo/issues/1",
+    "https://gitlab.com/org/repo/issues/1",
+    "https://github.com.evil.test/org/repo/issues/1",
+    "http://github.com/org/repo/issues/1",
+    "javascript:alert(1)",
+    "https://user:pass@github.com/org/repo/issues/1",
+    "https://github.com/org/repo",
+    "https://github.com/org/repo/issues/0",
+    "https://github.com/org/repo/pull/12/files",
+  ];
+
+  assert(
+    invalidUrls.every(
+      (candidate) => parseLinkedGitHubIssueUrl(candidate) === null,
+    ),
+    "Test 9a: non-GitHub URLs, non-URLs, http, javascript, credentials, and invalid paths are rejected",
+  );
+
+  const nonGithubAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "https://example.com/org/repo/issues/1",
+    issueContext: "Summary text",
+  });
+  assert(
+    !nonGithubAction.ok && nonGithubAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9b: parseFileContributionClaimInput refuses non-GitHub URLs",
+  );
+
+  const nonUrlAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "not-a-url",
+    issueContext: "Summary text",
+  });
+  assert(
+    !nonUrlAction.ok && nonUrlAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9c: parseFileContributionClaimInput refuses non-URLs",
+  );
+
+  const gluedInvalidAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueContext: "Issue: https://example.com/org/repo/issues/1\n\nSummary",
+  });
+  assert(
+    !gluedInvalidAction.ok &&
+      gluedInvalidAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9d: glued legacy issueContext with non-GitHub URL is refused server-side",
+  );
+
+  const validIssue = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "https://github.com/org/repo/issues/12",
+    issueContext: "Fixes the broken export",
+  });
+  const roundTripped = validIssue.ok
+    ? parseClaimIssueContext(validIssue.data.issueContext)
+    : null;
+  assert(
+    validIssue.ok &&
+      validIssue.data.issueContext ===
+        "Issue: https://github.com/org/repo/issues/12\n\nFixes the broken export" &&
+      roundTripped?.linkedIssueUrl ===
+        "https://github.com/org/repo/issues/12" &&
+      roundTripped?.summary === "Fixes the broken export",
+    "Test 9e: valid GitHub issue URL preserves storage format and round-trips through parseClaimIssueContext",
+  );
+
+  assert(
+    parseLinkedGitHubIssueUrl(
+      "https://www.github.com/org/repo/pull/42#discussion_r1",
+    ) === "https://www.github.com/org/repo/pull/42#discussion_r1",
+    "Test 9f: valid GitHub pull request URL with fragment is accepted",
+  );
+}
+
+function testSubmissionLineAndDates() {
+  assert(
+    formatClaimSubmissionLine(null) === "Not submitted yet",
+    "Test 10a: an unsubmitted claim omits the Submitted prefix",
+  );
+  assert(
+    formatClaimSubmissionLine("2026-12-20T20:00:00Z") ===
+      "Submitted 21 Dec 2026",
+    "Test 10b: submitted date formats in Asia/Kolkata across UTC midnight",
+  );
+  assert(
+    formatContributionDate("2026-12-20T18:29:59Z") === "20 Dec 2026" &&
+      formatContributionDate("2026-12-20T18:30:00Z") === "21 Dec 2026",
+    "Test 10c: formatContributionDate flips at 18:30 UTC (00:00 IST)",
+  );
+  assert(
+    isAlreadyRecordedResponse({ kind: "cached" }) &&
+      isAlreadyRecordedResponse({ alreadyRecorded: true }) &&
+      !isAlreadyRecordedResponse({ kind: "recorded" }) &&
+      !isAlreadyRecordedResponse({}),
+    "Test 10d: isAlreadyRecordedResponse detects cached and alreadyRecorded responses",
+  );
+  assert(
+    formatContributionDate("2026-12-20T19:00:00Z") === "21 Dec 2026",
+    "Test 10e: appeal decision and filing deadline dates format in Asia/Kolkata across UTC midnight",
+  );
+  const appealCardSource = fs.readFileSync(
+    path.join(__dirname, "../components/appeal-decision-card.tsx"),
+    "utf8",
+  );
+  assert(
+    appealCardSource.includes("formatContributionDate") &&
+      !appealCardSource.includes(".toLocaleDateString("),
+    "Test 10f: AppealDecisionCard routes all dates through formatContributionDate instead of toLocaleDateString",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
@@ -352,6 +695,10 @@ function main() {
   testPullRequestDisplay();
   testRowMapping();
   testLinkSafety();
+  testAwardEligibilityAndCounts();
+  testSubmissionNotes();
+  testLinkedIssueUrlValidation();
+  testSubmissionLineAndDates();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

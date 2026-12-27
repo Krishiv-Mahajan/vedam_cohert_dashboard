@@ -26,6 +26,7 @@ import { canAccessImportsAdmin } from "@/features/administration/utils/admin-aut
 import { resolveNavigation } from "@/components/layout";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
+import { summarizeClaimCounts } from "@/features/contributions/types/claims";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -89,13 +90,11 @@ export default async function HomePage() {
   const walletBalance =
     walletResult && walletResult.ok ? walletResult.data.balance : null;
   const claims = claimsResult ? claimsResult.claims : [];
-  const approvedClaims = claims.filter((c) => c.status === "approved").length;
-  const activeClaims = claims.filter(
-    (c) =>
-      c.status !== "approved" &&
-      c.status !== "declined" &&
-      c.status !== "withdrawn",
-  ).length;
+  const {
+    total: totalClaims,
+    approved: approvedClaims,
+    active: activeClaims,
+  } = summarizeClaimCounts(claims);
 
   const workspaceItems = navigationModel.primaryItems.filter(
     (item) => item.href !== "/welcome",
@@ -364,10 +363,10 @@ export default async function HomePage() {
 
           <div className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-6 shadow-card">
             <span className="text-xs font-medium text-muted-foreground">
-              Pull request claims
+              Eligible PR claims
             </span>
             <span className="font-heading text-3xl font-bold text-foreground tabular-nums sm:text-4xl">
-              {claims.length}
+              {totalClaims}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">
               {approvedClaims} approved · {activeClaims} open
@@ -629,7 +628,9 @@ export default async function HomePage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
-                  <span className="text-muted-foreground">Open PR claims</span>
+                  <span className="text-muted-foreground">
+                    Open eligible PR claims
+                  </span>
                   <span className="font-semibold text-foreground tabular-nums">
                     {activeClaims}
                   </span>
@@ -642,7 +643,7 @@ export default async function HomePage() {
                     Issue Bank claims
                   </span>
                   <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                    View active claims
+                    View my claims
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </span>
                 </Link>

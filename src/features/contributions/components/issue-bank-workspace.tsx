@@ -21,9 +21,13 @@ import { cn } from "@/lib/utils";
 import { releaseIssueClaimAction } from "../actions/release-issue-claim";
 import {
   ISSUE_BANK_LIMIT,
+  ISSUE_TRACK_UNTRACKED,
   MISSION_DIFFICULTIES,
   REPOSITORY_CATEGORIES,
+  getIssueTrackBadgeLabel,
   getRepositoryEligibilityMeta,
+  isIssueAvailableToClaim,
+  matchesTrackFilter,
   safeGitHubUrl,
   type ClaimAvailabilityFilter,
   type CuratedIssueItem,
@@ -163,7 +167,7 @@ export function IssueBankWorkspace({
           `${issue.title} ${issue.repository.fullName} #${issue.githubIssueNumber} ${issue.scopeNotes ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (trackFilter !== "all" && issue.trackId !== trackFilter) return false;
+      if (!matchesTrackFilter(issue.trackId, trackFilter)) return false;
       if (difficultyFilter !== "all" && issue.difficulty !== difficultyFilter) {
         return false;
       }
@@ -178,16 +182,14 @@ export function IssueBankWorkspace({
         }
       }
       if (statusFilter === "open_available") {
-        const isClaimableRepo =
-          !issue.repository.isArchived && !issue.repository.isDeleted;
-        const isAvailable =
-          issue.status === "open" &&
-          isClaimableRepo &&
-          (issue.claimState === "unclaimed" ||
-            issue.claimState === "stale_reclaimable");
-        if (!isAvailable) return false;
+        if (!isIssueAvailableToClaim(issue)) return false;
       } else if (statusFilter === "my_claims") {
-        if (issue.claimState !== "active_mine") return false;
+        if (
+          issue.claimState !== "active_mine" &&
+          issue.claimState !== "completed_mine"
+        ) {
+          return false;
+        }
       } else if (statusFilter === "stale_reclaimable") {
         if (issue.claimState !== "stale_reclaimable") return false;
       } else if (statusFilter === "closed_or_stale") {
@@ -435,6 +437,9 @@ export function IssueBankWorkspace({
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
               >
                 <option value="all">All tracks</option>
+                <option value={ISSUE_TRACK_UNTRACKED}>
+                  General / Untracked
+                </option>
                 {initialData.tracks.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -516,7 +521,9 @@ export function IssueBankWorkspace({
               >
                 <option value="open_available">Open &amp; available</option>
                 <option value="all">All statuses</option>
-                <option value="my_claims">My active claims</option>
+                <option value="my_claims">
+                  My claims (active &amp; completed)
+                </option>
                 <option value="stale_reclaimable">Stale (reclaimable)</option>
                 <option value="closed_or_stale">Closed or stale issues</option>
               </select>
@@ -604,11 +611,16 @@ export function IssueBankWorkspace({
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
                     <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
-                      {issue.trackName && (
-                        <span className="rounded-md bg-secondary px-2 py-0.5 font-medium text-secondary-foreground">
-                          {issue.trackName}
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          "rounded-md px-2 py-0.5 font-medium",
+                          issue.trackName
+                            ? "bg-secondary text-secondary-foreground"
+                            : "border border-dashed border-border bg-background text-muted-foreground",
+                        )}
+                      >
+                        {getIssueTrackBadgeLabel(issue.trackName)}
+                      </span>
                       {issue.difficulty && (
                         <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground capitalize">
                           {issue.difficulty}
@@ -693,6 +705,20 @@ function ClaimStatePill({ issue }: { issue: CuratedIssueItem }) {
           Claimed by peer
         </span>
       );
+    case "completed_mine":
+      return (
+        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+          Completed by you
+        </span>
+      );
+    case "completed_other":
+      return (
+        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+          <CheckCircle2 className="size-3.5" aria-hidden="true" />
+          Completed
+        </span>
+      );
     case "stale_reclaimable":
       return (
         <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
@@ -725,14 +751,21 @@ function IssueDetailCard({
   onOpenClaimDialog,
   onReleaseOrComplete,
 }: IssueDetailCardProps) {
+  const [pendingAction, setPendingAction] = useState<{
+    claimId: string;
+    status: "released" | "completed";
+  } | null>(null);
   const eligibility = getRepositoryEligibilityMeta(issue.repository.category);
   const repoBlocked = issue.repository.isArchived || issue.repository.isDeleted;
+  const isCompleted =
+    issue.claimState === "completed_mine" ||
+    issue.claimState === "completed_other";
   const canClaimStatewise =
-    hasActiveMembership &&
-    issue.status === "open" &&
-    !repoBlocked &&
-    (issue.claimState === "unclaimed" ||
-      issue.claimState === "stale_reclaimable");
+    hasActiveMembership && isIssueAvailableToClaim(issue);
+  const activePendingAction =
+    pendingAction && pendingAction.claimId === issue.activeClaim?.id
+      ? pendingAction
+      : null;
 
   const safeIssueUrl = safeGitHubUrl(issue.htmlUrl);
   const pausedCopy =
@@ -812,12 +845,12 @@ function IssueDetailCard({
                 variant="outline"
                 disabled={isUpdatingClaim}
                 onClick={() =>
-                  onReleaseOrComplete(issue.activeClaim!.id, "released")
+                  setPendingAction({
+                    claimId: issue.activeClaim!.id,
+                    status: "released",
+                  })
                 }
               >
-                {isUpdatingClaim && (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                )}
                 Release Claim
               </Button>
               <Button
@@ -825,15 +858,60 @@ function IssueDetailCard({
                 size="sm"
                 disabled={isUpdatingClaim}
                 onClick={() =>
-                  onReleaseOrComplete(issue.activeClaim!.id, "completed")
+                  setPendingAction({
+                    claimId: issue.activeClaim!.id,
+                    status: "completed",
+                  })
                 }
               >
-                {isUpdatingClaim && (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                )}
                 Mark Completed
               </Button>
             </div>
+            {activePendingAction && (
+              <div
+                role="alertdialog"
+                aria-label={
+                  activePendingAction.status === "completed"
+                    ? "Confirm marking claim completed"
+                    : "Confirm releasing claim"
+                }
+                className="mt-2 space-y-2 rounded-lg border border-amber-300 bg-amber-50/90 p-3 text-amber-950"
+              >
+                <p>
+                  {activePendingAction.status === "completed"
+                    ? "Mark this claim completed? This ends your claim and marks the issue as finished in the Issue Bank. This cannot be undone."
+                    : "Release this claim? Other cohort members will be able to claim this issue."}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isUpdatingClaim}
+                    onClick={() => setPendingAction(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isUpdatingClaim}
+                    onClick={() => {
+                      const action = activePendingAction;
+                      setPendingAction(null);
+                      onReleaseOrComplete(action.claimId, action.status);
+                    }}
+                  >
+                    {isUpdatingClaim && (
+                      <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                    )}
+                    {activePendingAction.status === "completed"
+                      ? "Confirm Completed"
+                      : "Confirm Release"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -859,7 +937,34 @@ function IssueDetailCard({
           </p>
         )}
 
-        {!issue.activeClaim && (
+        {issue.completedClaim && issue.claimState === "completed_mine" && (
+          <p className="mt-1.5 text-emerald-900">
+            You marked this local claim completed on{" "}
+            <strong>
+              {formatEligibilityDate(
+                issue.completedClaim.endedAt ?? issue.completedClaim.claimedAt,
+              )}
+            </strong>
+            .
+            {issue.completedClaim.note && (
+              <span> Note: &ldquo;{issue.completedClaim.note}&rdquo;</span>
+            )}
+          </p>
+        )}
+
+        {issue.completedClaim && issue.claimState === "completed_other" && (
+          <p className="mt-1.5 text-emerald-900">
+            Work on this issue was marked completed by a cohort member on{" "}
+            <strong>
+              {formatEligibilityDate(
+                issue.completedClaim.endedAt ?? issue.completedClaim.claimedAt,
+              )}
+            </strong>
+            .
+          </p>
+        )}
+
+        {!issue.activeClaim && !issue.completedClaim && (
           <p className="mt-1.5 text-muted-foreground">
             No active cohort claim on this issue.
           </p>
@@ -942,11 +1047,20 @@ function IssueDetailCard({
           </span>
         )}
 
-        {!repoBlocked && issue.status === "open" && !hasActiveMembership && (
-          <span className="text-xs text-muted-foreground">
-            Active cohort membership required to record a claim.
+        {!repoBlocked && issue.status === "open" && isCompleted && (
+          <span className="text-xs font-medium text-emerald-800">
+            Work on this issue has been marked completed.
           </span>
         )}
+
+        {!repoBlocked &&
+          issue.status === "open" &&
+          !isCompleted &&
+          !hasActiveMembership && (
+            <span className="text-xs text-muted-foreground">
+              Active cohort membership required to record a claim.
+            </span>
+          )}
       </div>
     </article>
   );

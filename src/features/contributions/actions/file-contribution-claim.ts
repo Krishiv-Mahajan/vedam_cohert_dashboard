@@ -1,22 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-
-const optionalNote = z
-  .string()
-  .trim()
-  .max(10000, "Notes must be 10,000 characters or fewer.")
-  .optional()
-  .transform((value) => (value && value.length > 0 ? value : null));
-
-const fileContributionClaimSchema = z.object({
-  pullRequestId: z.uuid("Invalid pull request identifier."),
-  issueContext: optionalNote,
-  testNotes: optionalNote,
-  attributionNotes: optionalNote,
-});
+import { parseFileContributionClaimInput } from "../utils/claim-submission";
 
 export interface FileContributionClaimResult {
   ok: boolean;
@@ -30,6 +16,7 @@ export interface FileContributionClaimResult {
  *
  * Security & PRD invariants:
  * - Resolves the caller and their active cohort membership server-side.
+ * - Validates the linked GitHub issue/PR URL server-side before storing.
  * - Merged pull requests enter as `submitted`; open pull requests enter as
  *   `tracking` (unmerged/closed PRs cannot be submitted for verification).
  * - Database triggers validate GitHub authorship and initialize audit/author rows.
@@ -37,11 +24,11 @@ export interface FileContributionClaimResult {
 export async function fileContributionClaimAction(
   input: unknown,
 ): Promise<FileContributionClaimResult> {
-  const parsed = fileContributionClaimSchema.safeParse(input);
-  if (!parsed.success) {
+  const parsed = parseFileContributionClaimInput(input);
+  if (!parsed.ok) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? "Invalid claim details.",
+      message: parsed.message,
     };
   }
 

@@ -78,14 +78,11 @@ export function FileClaimButton({
       return;
     }
 
-    const combinedContext = issueContext.trim()
-      ? `Issue: ${trimmedIssueLink}\n\n${issueContext.trim()}`
-      : `Issue: ${trimmedIssueLink}`;
-
     startTransition(async () => {
       const result = await fileContributionClaimAction({
         pullRequestId,
-        issueContext: combinedContext,
+        issueUrl: trimmedIssueLink,
+        issueContext: issueContext.trim(),
         testNotes,
         attributionNotes,
       });
