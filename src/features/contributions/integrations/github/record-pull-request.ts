@@ -20,8 +20,9 @@ import { upsertPullRequest } from "./upsert-pull-request";
 
 /**
  * The work behind the ingestion route once the caller is known to be a signed-in
- * authorized member: spend a quota slot, then answer from our own rows or ask
- * GitHub and record the answer.
+ * authorized member: answer from our own rows first (and reject cached non-author
+ * hits) without spending a slot; reserve a quota slot immediately before asking
+ * GitHub so every external read is gated and the shared API budget stays protected.
  *
  * The slot is reserved with the service-role client because the reservation
  * spends a counter shared by the whole programme, which a learner must not be
@@ -67,6 +68,34 @@ export async function recordPullRequest(options: {
     return { kind: "no_linked_account" };
   }
 
+  // A row recorded inside the reuse window answers the paste as it stands, and
+  // is not written back: the window is measured from the GitHub read, so a
+  // cached answer that refreshed `last_synced_at` would keep a stale row inside
+  // the window with no read behind it. The stored linked issue comes back with
+  // it, so a repeated paste reports the same issue a fresh read would.
+  const recent = await findRecentPullRequestRecord(supabase, reference);
+
+  if (recent) {
+    if (!ownsAttribution(recent, actorGithubUserId)) {
+      return {
+        kind: "not_author",
+        authorLogin: recent.resolved.authorLogin,
+      };
+    }
+
+    return {
+      kind: "cached",
+      pullRequestId: recent.pullRequestId,
+      repositoryId: recent.repositoryId,
+      resolved: recent.resolved,
+      linkedIssue: recent.linkedIssue,
+      rateLimit: getLastRateLimit(),
+    };
+  }
+
+  // Reserve a quota slot only when we are about to call GitHub, so a cached
+  // repeat or cached non-author lookup does not spend a slot while every
+  // external read remains protected.
   const { data: slotReserved, error: slotError } = await admin.rpc(
     "reserve_github_ingestion_slot",
     { p_actor: actorId, p_limit: SUBMISSIONS_PER_HOUR },
@@ -105,31 +134,6 @@ export async function recordPullRequest(options: {
         used,
         limit: SUBMISSIONS_PER_HOUR,
       }),
-    };
-  }
-
-  // A row recorded inside the reuse window answers the paste as it stands, and
-  // is not written back: the window is measured from the GitHub read, so a
-  // cached answer that refreshed `last_synced_at` would keep a stale row inside
-  // the window with no read behind it. The stored linked issue comes back with
-  // it, so a repeated paste reports the same issue a fresh read would.
-  const recent = await findRecentPullRequestRecord(supabase, reference);
-
-  if (recent) {
-    if (!ownsAttribution(recent, actorGithubUserId)) {
-      return {
-        kind: "not_author",
-        authorLogin: recent.resolved.authorLogin,
-      };
-    }
-
-    return {
-      kind: "cached",
-      pullRequestId: recent.pullRequestId,
-      repositoryId: recent.repositoryId,
-      resolved: recent.resolved,
-      linkedIssue: recent.linkedIssue,
-      rateLimit: getLastRateLimit(),
     };
   }
 
