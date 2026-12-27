@@ -363,13 +363,13 @@ export default async function HomePage() {
 
           <div className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-6 shadow-card">
             <span className="text-xs font-medium text-muted-foreground">
-              Contributions
+              Eligible PR claims
             </span>
             <span className="font-heading text-3xl font-bold text-foreground tabular-nums sm:text-4xl">
               {totalClaims}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">
-              {approvedClaims} approved · {activeClaims} active
+              {approvedClaims} approved · {activeClaims} open
             </span>
           </div>
 
@@ -628,11 +628,25 @@ export default async function HomePage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-muted px-4 py-3">
-                  <span className="text-muted-foreground">Open claims</span>
+                  <span className="text-muted-foreground">
+                    Open eligible PR claims
+                  </span>
                   <span className="font-semibold text-foreground tabular-nums">
                     {activeClaims}
                   </span>
                 </div>
+                <Link
+                  href="/app/issues?status=my_claims"
+                  className="flex items-center justify-between rounded-xl bg-muted px-4 py-3 transition-colors hover:bg-muted/80"
+                >
+                  <span className="text-muted-foreground">
+                    Issue Bank claims
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                    View my claims
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
               </div>
             </div>
           ) : (

@@ -17,7 +17,7 @@ import { AppealDecisionCard } from "@/features/contributions/components/appeal-d
 export const metadata: Metadata = {
   title: "My Contributions | Vedam School of Technology",
   description:
-    "Track your own contribution claims, their verification status, and the pull request behind each one.",
+    "Track your pull request contribution claims, their verification status, and the pull request behind each one.",
 };
 
 export default async function MyContributionsPage() {
@@ -64,11 +64,20 @@ export default async function MyContributionsPage() {
             My Contributions
           </p>
           <h1 className="mt-1 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Contribution Claims
+            Pull Request Claims
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
-            Every claim you have recorded, with its verification status. A
-            tracked pull request earns nothing until it is merged and verified.
+            Every pull request claim you have filed, with its verification
+            status. A tracked pull request earns nothing until it is merged and
+            verified. Local Issue Bank work-intent claims are tracked separately
+            on{" "}
+            <Link
+              href="/app/issues?status=my_claims"
+              className="font-semibold text-primary underline"
+            >
+              My Issue Bank claims
+            </Link>
+            .
           </p>
         </div>
 
@@ -99,11 +108,11 @@ export default async function MyContributionsPage() {
       ) : claims.length === 0 ? (
         <EmptyState
           icon={GitPullRequest}
-          title="No claims filed yet"
+          title="No pull request claims filed yet"
           description={
             pullRequests.length > 0
-              ? "Your recorded pull requests are listed below. Filing a claim on one starts verification."
-              : "When you record a pull request, it appears here and below with its verification status."
+              ? "Your recorded pull requests are listed below. Filing a claim on one starts verification. Issue Bank work-intent claims are shown separately on the Issue Bank."
+              : "When you record a pull request and file a claim on it, it appears here with its verification status. Issue Bank work-intent claims are shown separately on the Issue Bank."
           }
         />
       ) : (

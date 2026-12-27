@@ -1121,3 +1121,27 @@ export function getIssueTrackBadgeLabel(trackName: string | null): string {
   const trimmed = trackName?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : "General (no track)";
 }
+
+export const CLAIM_AVAILABILITY_FILTERS = [
+  "all",
+  "open_available",
+  "my_claims",
+  "stale_reclaimable",
+  "closed_or_stale",
+] as const;
+
+export type ClaimAvailabilityFilter =
+  (typeof CLAIM_AVAILABILITY_FILTERS)[number];
+
+export function parseIssueStatusFilter(
+  raw: string | string[] | undefined,
+): ClaimAvailabilityFilter {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (
+    value &&
+    (CLAIM_AVAILABILITY_FILTERS as readonly string[]).includes(value)
+  ) {
+    return value as ClaimAvailabilityFilter;
+  }
+  return "open_available";
+}

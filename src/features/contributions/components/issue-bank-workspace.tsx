@@ -29,6 +29,7 @@ import {
   isIssueAvailableToClaim,
   matchesTrackFilter,
   safeGitHubUrl,
+  type ClaimAvailabilityFilter,
   type CuratedIssueItem,
   type IssueBankData,
   type IssueClaimPolicyState,
@@ -41,14 +42,8 @@ import {
 
 interface IssueBankWorkspaceProps {
   initialData: IssueBankData;
+  initialStatusFilter?: ClaimAvailabilityFilter;
 }
-
-type ClaimAvailabilityFilter =
-  | "all"
-  | "open_available"
-  | "my_claims"
-  | "stale_reclaimable"
-  | "closed_or_stale";
 
 function getPolicyPausedCopy(claimPolicy: IssueClaimPolicyState): {
   headline: string;
@@ -132,7 +127,10 @@ const STUDENT_CATEGORY_LABELS: Record<string, string> = {
   listed: "Listed (no rewards yet)",
 };
 
-export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
+export function IssueBankWorkspace({
+  initialData,
+  initialStatusFilter = "open_available",
+}: IssueBankWorkspaceProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState("all");
@@ -140,8 +138,10 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
   const [repoFilter, setRepoFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] =
-    useState<ClaimAvailabilityFilter>("open_available");
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
+    useState<ClaimAvailabilityFilter>(initialStatusFilter);
+  const [filtersExpanded, setFiltersExpanded] = useState(
+    initialStatusFilter !== "open_available",
+  );
 
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(
     initialData.issues[0]?.id ?? null,
@@ -521,7 +521,9 @@ export function IssueBankWorkspace({ initialData }: IssueBankWorkspaceProps) {
               >
                 <option value="open_available">Open &amp; available</option>
                 <option value="all">All statuses</option>
-                <option value="my_claims">My active claims</option>
+                <option value="my_claims">
+                  My claims (active &amp; completed)
+                </option>
                 <option value="stale_reclaimable">Stale (reclaimable)</option>
                 <option value="closed_or_stale">Closed or stale issues</option>
               </select>
