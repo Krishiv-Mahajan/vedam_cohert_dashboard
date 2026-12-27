@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   CLAIM_STATUS_LABELS,
   asSafeHttpsUrl,
@@ -670,6 +672,19 @@ function testSubmissionLineAndDates() {
       !isAlreadyRecordedResponse({ kind: "recorded" }) &&
       !isAlreadyRecordedResponse({}),
     "Test 10d: isAlreadyRecordedResponse detects cached and alreadyRecorded responses",
+  );
+  assert(
+    formatContributionDate("2026-12-20T19:00:00Z") === "21 Dec 2026",
+    "Test 10e: appeal decision and filing deadline dates format in Asia/Kolkata across UTC midnight",
+  );
+  const appealCardSource = fs.readFileSync(
+    path.join(__dirname, "../components/appeal-decision-card.tsx"),
+    "utf8",
+  );
+  assert(
+    appealCardSource.includes("formatContributionDate") &&
+      !appealCardSource.includes(".toLocaleDateString("),
+    "Test 10f: AppealDecisionCard routes all dates through formatContributionDate instead of toLocaleDateString",
   );
 }
 
