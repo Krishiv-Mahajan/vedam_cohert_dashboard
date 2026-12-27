@@ -7606,6 +7606,7 @@ export type Database = {
       decide_appeal: {
         Args: {
           p_appeal_id: string;
+          p_new_tier?: Database["public"]["Enums"]["contribution_tier"];
           p_outcome: Database["public"]["Enums"]["appeal_outcome"];
           p_reason: string;
           p_remedy_summary?: string;

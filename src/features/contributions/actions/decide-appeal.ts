@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  decideAppealFailureMessage,
+  parseDecideAppealFormData,
+} from "../utils/appeal-decision";
 
 export interface DecideAppealState {
   status: "idle" | "decided" | "error";
@@ -12,35 +16,16 @@ export interface DecideAppealState {
 /**
  * Records a panelist's decision on an appeal.
  *
- * Eligibility, independence and the appeal's own state are all checked by the
- * command; this action only carries the words and the outcome.
+ * Eligibility, independence, the appeal's own state, and any award correction
+ * on a changed outcome are all executed atomically by `public.decide_appeal`.
  */
 export async function decideAppeal(
   _previous: DecideAppealState,
   formData: FormData,
 ): Promise<DecideAppealState> {
-  const appealId = String(formData.get("appealId") ?? "").trim();
-  const outcome = String(formData.get("outcome") ?? "").trim();
-  const reason = String(formData.get("reason") ?? "").trim();
-  const remedySummary = String(formData.get("remedySummary") ?? "").trim();
-
-  if (!appealId) {
-    return { status: "error", message: "Choose the appeal you are deciding." };
-  }
-
-  if (outcome !== "upheld" && outcome !== "changed") {
-    return { status: "error", message: "Choose upheld or changed." };
-  }
-
-  if (reason.length === 0) {
-    return { status: "error", message: "Give the reason for the decision." };
-  }
-
-  if (outcome === "changed" && remedySummary.length === 0) {
-    return {
-      status: "error",
-      message: "A changed decision needs a summary of the remedy.",
-    };
+  const parsed = parseDecideAppealFormData(formData);
+  if (!parsed.ok) {
+    return { status: "error", message: parsed.message };
   }
 
   const supabase = await createClient();
@@ -53,24 +38,30 @@ export async function decideAppeal(
   }
 
   const { error } = await supabase.rpc("decide_appeal", {
-    p_appeal_id: appealId,
-    p_outcome: outcome as "upheld" | "changed",
-    p_reason: reason,
-    p_remedy_summary: remedySummary.length > 0 ? remedySummary : undefined,
+    p_appeal_id: parsed.appealId,
+    p_outcome: parsed.outcome,
+    p_reason: parsed.reason,
+    p_remedy_summary: parsed.remedySummary ?? undefined,
+    p_new_tier: parsed.newTier ?? undefined,
   });
 
   if (error) {
     console.error("[DECIDE_APPEAL_ERROR]", error.code);
     return {
       status: "error",
-      message: error.message.includes("only an eligible, independent panelist")
-        ? "You are not an eligible panelist for this appeal."
-        : error.message.includes("not ready for a decision")
-          ? "This appeal is not open for a decision yet."
-          : "Could not record the decision. Try again in a moment.",
+      message: decideAppealFailureMessage(error.message),
     };
   }
 
   revalidatePath("/work/appeals");
-  return { status: "decided", message: "Decision recorded." };
+  revalidatePath("/work/contributions");
+  revalidatePath("/app/contributions");
+  revalidatePath("/rewards/wallet");
+  return {
+    status: "decided",
+    message:
+      parsed.outcome === "changed" && parsed.hasExistingAward
+        ? "Decision and award correction recorded."
+        : "Decision recorded.",
+  };
 }
