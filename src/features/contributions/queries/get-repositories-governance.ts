@@ -8,6 +8,7 @@ import {
   TRACK_LIMIT,
   deriveIssueClaimState,
   deriveW05Permissions,
+  selectCurrentIssueClaims,
   takeBounded,
   type ActiveRoleGrantRef,
   type CuratedIssueItem,
@@ -129,7 +130,7 @@ export async function getRepositoriesGovernanceWithClient(
             .from("issue_claims")
             .select("id, issue_id, status, claimed_at, expires_at, ended_at")
             .in("issue_id", issueIds)
-            .eq("status", "active")
+            .in("status", ["active", "completed"])
         : Promise.resolve(null),
       missingIssueRepoIds.length > 0
         ? supabase
@@ -193,13 +194,13 @@ export async function getRepositoriesGovernanceWithClient(
     }
   }
 
-  const activeClaimByIssue = new Map<string, IssueClaimSummary>();
+  const claimsByIssue = new Map<string, IssueClaimSummary[]>();
   for (const c of claimsRes?.data ?? []) {
     const derived = deriveIssueClaimState(
       { status: c.status, expiresAt: c.expires_at, isOwnClaim: false },
       nowMs,
     );
-    activeClaimByIssue.set(c.issue_id, {
+    const summary: IssueClaimSummary = {
       id: c.id,
       issueId: c.issue_id,
       status: c.status,
@@ -209,15 +210,26 @@ export async function getRepositoriesGovernanceWithClient(
       endedAt: c.ended_at,
       isOwnClaim: false,
       isExpiredActive: derived.isExpiredActive,
-    });
+    };
+    const existing = claimsByIssue.get(c.issue_id);
+    if (existing) {
+      existing.push(summary);
+    } else {
+      claimsByIssue.set(c.issue_id, [summary]);
+    }
   }
 
   const issues: CuratedIssueItem[] = [];
   for (const row of boundedIssues.items) {
     const repo = repoMap.get(row.repository_id);
     if (!repo) continue;
-    const activeClaim = activeClaimByIssue.get(row.id) ?? null;
-    const { state } = deriveIssueClaimState(activeClaim, nowMs);
+    const { activeClaim, completedClaim } = selectCurrentIssueClaims(
+      claimsByIssue.get(row.id) ?? [],
+    );
+    const { state } = deriveIssueClaimState(
+      activeClaim ?? completedClaim,
+      nowMs,
+    );
 
     issues.push({
       id: row.id,
@@ -246,6 +258,7 @@ export async function getRepositoriesGovernanceWithClient(
           repo.currentClassification?.effectiveStart ?? null,
       },
       activeClaim,
+      completedClaim,
       claimState: state,
     });
   }

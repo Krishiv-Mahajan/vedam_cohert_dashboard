@@ -76,6 +76,27 @@ export async function claimIssueAction(
       };
     }
 
+    const { data: completedClaim, error: completedError } = await supabase
+      .from("issue_claims")
+      .select("id")
+      .eq("issue_id", parsed.data.issueId)
+      .eq("status", "completed")
+      .limit(1)
+      .maybeSingle();
+
+    if (completedError) {
+      const mapped = mapContributionDbError(completedError);
+      return { ok: false, ...mapped };
+    }
+
+    if (completedClaim) {
+      return {
+        ok: false,
+        code: "conflict",
+        message: "Work on this issue has already been marked completed.",
+      };
+    }
+
     const { data: claimId, error: rpcError } = await supabase.rpc(
       "claim_issue",
       {
