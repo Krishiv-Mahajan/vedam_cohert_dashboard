@@ -71,8 +71,17 @@ test("Test 1: Global Platform Admin (Admin-only) receives clean primary nav with
     "/work/assessments/review",
     "/work/assessments",
     "/rewards",
+    "/notifications",
     "/settings/profile",
   ]);
+  assert(
+    !primaryHrefs.includes("/app/portfolio"),
+    "Portfolio must not be visible to pure admins",
+  );
+  assert(
+    !primaryHrefs.includes("/app/recognition"),
+    "Recognition must not be visible to pure admins",
+  );
 
   // Administrative desks are grouped distinctly in adminWorkspaceItems
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);
@@ -140,8 +149,11 @@ test("Test 2: Enrolled active student receives learner navigation without admini
     "/app/assessments",
     "/app/issues",
     "/app/contributions",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/support",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -178,6 +190,11 @@ test("Test 3: Paused student status preserves enrolled onboarding capability in 
     primaryHrefs.includes("/onboarding"),
     "Paused student retains onboarding link in primary navigation",
   );
+  assert(
+    primaryHrefs.includes("/app/portfolio") &&
+      primaryHrefs.includes("/app/recognition"),
+    "Paused student retains Portfolio and Recognition links",
+  );
   assert.strictEqual(nav.adminWorkspaceItems.length, 0);
   assert.strictEqual(nav.roleBadge.label, "Student");
 });
@@ -212,8 +229,11 @@ test("Test 4: Graduated alumni receives Alumni portal and rewards without Onboar
     "/welcome",
     "/app/projects",
     "/app/assessments",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/alumni",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -268,8 +288,11 @@ test("Test 5: Student + Admin retains full student navigation AND receives group
       "/app/assessments",
       "/app/issues",
       "/app/contributions",
+      "/app/portfolio",
+      "/app/recognition",
       "/rewards",
       "/support",
+      "/notifications",
       "/settings/profile",
     ],
     "Primary navigation must retain complete student baseline",
@@ -338,8 +361,11 @@ test("Test 6: Student + Mentor retains student navigation and has additive mento
     "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/support",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -397,8 +423,11 @@ test("Test 7: Student + Cohort Lead retains student navigation and receives scop
     "/work/assessments",
     "/app/issues",
     "/app/contributions",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/support",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -469,8 +498,11 @@ test("Test 8: Student + Admin + Mentor represents multiple additive roles cleanl
     "/work/assessments/review",
     "/app/issues",
     "/app/contributions",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/support",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -544,8 +576,11 @@ test("Test 9: All roles combined retains student baseline and reflects all addit
     "/work/assessments",
     "/app/issues",
     "/app/contributions",
+    "/app/portfolio",
+    "/app/recognition",
     "/rewards",
     "/support",
+    "/notifications",
     "/settings/profile",
   ]);
 
@@ -640,6 +675,7 @@ test("Test 11: Scoped Peer Mentor (Non-Student) does not see Rewards or Admin De
   assert.deepStrictEqual(primaryHrefs, [
     "/welcome",
     "/work/assessments/review",
+    "/notifications",
     "/settings/profile",
   ]);
   const adminHrefs = nav.adminWorkspaceItems.map((i) => i.href);

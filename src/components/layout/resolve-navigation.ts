@@ -195,6 +195,11 @@ export function resolveNavigation(
     });
   }
 
+  if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
+    primaryItems.push({ href: "/app/portfolio", label: "Portfolio" });
+    primaryItems.push({ href: "/app/recognition", label: "Recognition" });
+  }
+
   if (caps.canAccessRewards) {
     primaryItems.push({ href: "/rewards", label: "Rewards" });
   }
