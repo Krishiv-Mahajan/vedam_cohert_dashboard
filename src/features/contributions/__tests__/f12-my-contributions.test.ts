@@ -16,6 +16,11 @@ import {
   type ClaimRowInput,
   type ContributionClaimStatus,
 } from "../types/claims";
+import {
+  LINKED_ISSUE_URL_ERROR,
+  parseFileContributionClaimInput,
+  parseLinkedGitHubIssueUrl,
+} from "../utils/claim-submission";
 
 let passed = 0;
 let failed = 0;
@@ -472,6 +477,9 @@ function testAwardEligibilityAndCounts() {
   assert(
     empty.total === 0 && empty.approved === 0 && empty.active === 0,
     "Test 7h: summarizeClaimCounts returns zeroes for empty input",
+  );
+}
+
 function testSubmissionNotes() {
   const withSummary = parseClaimIssueContext(
     "Issue: https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/issues/300\n\nAdd track filter option",
@@ -558,6 +566,86 @@ function testSubmissionNotes() {
   );
 }
 
+function testLinkedIssueUrlValidation() {
+  const validUuid = "10000000-0000-4000-8000-000000000001";
+
+  const invalidUrls = [
+    "",
+    "not-a-url",
+    "https://example.com/org/repo/issues/1",
+    "https://gitlab.com/org/repo/issues/1",
+    "https://github.com.evil.test/org/repo/issues/1",
+    "http://github.com/org/repo/issues/1",
+    "javascript:alert(1)",
+    "https://user:pass@github.com/org/repo/issues/1",
+    "https://github.com/org/repo",
+    "https://github.com/org/repo/issues/0",
+    "https://github.com/org/repo/pull/12/files",
+  ];
+
+  assert(
+    invalidUrls.every(
+      (candidate) => parseLinkedGitHubIssueUrl(candidate) === null,
+    ),
+    "Test 9a: non-GitHub URLs, non-URLs, http, javascript, credentials, and invalid paths are rejected",
+  );
+
+  const nonGithubAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "https://example.com/org/repo/issues/1",
+    issueContext: "Summary text",
+  });
+  assert(
+    !nonGithubAction.ok && nonGithubAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9b: parseFileContributionClaimInput refuses non-GitHub URLs",
+  );
+
+  const nonUrlAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "not-a-url",
+    issueContext: "Summary text",
+  });
+  assert(
+    !nonUrlAction.ok && nonUrlAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9c: parseFileContributionClaimInput refuses non-URLs",
+  );
+
+  const gluedInvalidAction = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueContext: "Issue: https://example.com/org/repo/issues/1\n\nSummary",
+  });
+  assert(
+    !gluedInvalidAction.ok &&
+      gluedInvalidAction.message === LINKED_ISSUE_URL_ERROR,
+    "Test 9d: glued legacy issueContext with non-GitHub URL is refused server-side",
+  );
+
+  const validIssue = parseFileContributionClaimInput({
+    pullRequestId: validUuid,
+    issueUrl: "https://github.com/org/repo/issues/12",
+    issueContext: "Fixes the broken export",
+  });
+  const roundTripped = validIssue.ok
+    ? parseClaimIssueContext(validIssue.data.issueContext)
+    : null;
+  assert(
+    validIssue.ok &&
+      validIssue.data.issueContext ===
+        "Issue: https://github.com/org/repo/issues/12\n\nFixes the broken export" &&
+      roundTripped?.linkedIssueUrl ===
+        "https://github.com/org/repo/issues/12" &&
+      roundTripped?.summary === "Fixes the broken export",
+    "Test 9e: valid GitHub issue URL preserves storage format and round-trips through parseClaimIssueContext",
+  );
+
+  assert(
+    parseLinkedGitHubIssueUrl(
+      "https://www.github.com/org/repo/pull/42#discussion_r1",
+    ) === "https://www.github.com/org/repo/pull/42#discussion_r1",
+    "Test 9f: valid GitHub pull request URL with fragment is accepted",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
@@ -567,6 +655,7 @@ function main() {
   testLinkSafety();
   testAwardEligibilityAndCounts();
   testSubmissionNotes();
+  testLinkedIssueUrlValidation();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

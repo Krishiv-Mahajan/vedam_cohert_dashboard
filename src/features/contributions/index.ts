@@ -40,6 +40,13 @@ export {
   type MyClaim,
   type MyClaimPullRequest,
 } from "./types/claims";
+export {
+  LINKED_ISSUE_URL_ERROR,
+  LINKED_ISSUE_URL_MAX_LENGTH,
+  parseFileContributionClaimInput,
+  parseLinkedGitHubIssueUrl,
+  type ParsedFileContributionClaimInput,
+} from "./utils/claim-submission";
 export { getMyClaims, type MyClaimsResult } from "./queries/get-my-claims";
 export { ContributionList } from "./components/contribution-list";
 
