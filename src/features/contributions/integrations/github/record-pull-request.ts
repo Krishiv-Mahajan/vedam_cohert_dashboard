@@ -11,7 +11,11 @@ import type { LinkedIssueEvidence, LinkedIssueSummary } from "./linked-issue";
 import { getLastRateLimit } from "./client";
 import { findRecentPullRequestRecord } from "./evidence-cache";
 import { resolvePullRequest } from "./resolve-pull-request";
-import { SUBMISSIONS_PER_HOUR } from "./shared-quota";
+import {
+  SUBMISSIONS_PER_HOUR,
+  buildRateLimitedQuota,
+  type SubmissionQuotaStatus,
+} from "./shared-quota";
 import { upsertPullRequest } from "./upsert-pull-request";
 
 /**
@@ -33,7 +37,7 @@ export type RecordPullRequestResult =
       linkedIssue: LinkedIssueSummary | null;
       rateLimit: ReturnType<typeof getLastRateLimit>;
     }
-  | { kind: "rate_limited" }
+  | { kind: "rate_limited"; quota: SubmissionQuotaStatus }
   | { kind: "unavailable" }
   | { kind: "no_linked_account" }
   | { kind: "not_author"; authorLogin: string };
@@ -74,7 +78,34 @@ export async function recordPullRequest(options: {
   }
 
   if (slotReserved !== true) {
-    return { kind: "rate_limited" };
+    let windowStartIso: string | null = null;
+    let used: number | null = null;
+
+    if (typeof admin.from === "function") {
+      try {
+        const { data: latestWindow } = await admin
+          .from("github_ingestion_requests")
+          .select("window_start, requests")
+          .eq("user_id", actorId)
+          .order("window_start", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        windowStartIso = latestWindow?.window_start ?? null;
+        used = latestWindow?.requests ?? null;
+      } catch {
+        // Fall back to the aligned fixed window if reading the counter fails.
+      }
+    }
+
+    return {
+      kind: "rate_limited",
+      quota: buildRateLimitedQuota({
+        windowStartIso,
+        used,
+        limit: SUBMISSIONS_PER_HOUR,
+      }),
+    };
   }
 
   // A row recorded inside the reuse window answers the paste as it stands, and

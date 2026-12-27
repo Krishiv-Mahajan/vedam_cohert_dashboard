@@ -207,8 +207,13 @@ async function testAuthorizedLearner() {
     reference: REF,
   });
   assert(
-    limited.kind === "rate_limited" && limitedLearner.writes.length === 0,
-    "a learner over the hourly limit is turned away before any row is read or written",
+    limited.kind === "rate_limited" &&
+      limited.quota.remaining === 0 &&
+      limited.quota.limit === 10 &&
+      !Number.isNaN(Date.parse(limited.quota.resetAt)) &&
+      limited.quota.retryAfterSeconds >= 1 &&
+      limitedLearner.writes.length === 0,
+    "a learner over the hourly limit is turned away before any row is read or written, with retry time and remaining count",
   );
 
   const brokenLearner = fakeLearner(row(2));

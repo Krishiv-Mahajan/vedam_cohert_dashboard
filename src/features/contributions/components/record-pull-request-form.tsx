@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import {
+  formatQuotaResetTimeIst,
+  formatRetryDuration,
+} from "../integrations/github/shared-quota";
 
 interface IngestResponse {
   ok: boolean;
@@ -11,6 +15,10 @@ interface IngestResponse {
   title?: string;
   state?: string;
   linkedIssue?: { number: number; title: string } | null;
+  remaining?: number;
+  limit?: number;
+  resetAt?: string;
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -40,11 +48,24 @@ export function RecordPullRequestForm() {
         .json()
         .catch(() => null)) as IngestResponse | null;
 
+      const retryHeader = response.headers.get("Retry-After");
+      const headerRetrySeconds =
+        retryHeader !== null && /^\d+$/.test(retryHeader.trim())
+          ? Number(retryHeader.trim())
+          : undefined;
+
       setResult(
-        payload ?? {
-          ok: false,
-          message: "Could not record that pull request. Try again in a moment.",
-        },
+        payload
+          ? {
+              ...payload,
+              retryAfterSeconds:
+                payload.retryAfterSeconds ?? headerRetrySeconds,
+            }
+          : {
+              ok: false,
+              message:
+                "Could not record that pull request. Try again in a moment.",
+            },
       );
     } catch {
       setResult({
@@ -135,6 +156,27 @@ export function RecordPullRequestForm() {
                 </a>
               )}
             </p>
+          ) : result.code === "rate_limited" &&
+            (result.remaining !== undefined ||
+              result.resetAt ||
+              result.retryAfterSeconds !== undefined) ? (
+            <div>
+              <p className="font-semibold">Hourly pull request limit reached</p>
+              <p className="mt-1">
+                {result.remaining !== undefined && result.limit !== undefined
+                  ? `${result.remaining} of ${result.limit} remaining this hour. `
+                  : result.remaining !== undefined
+                    ? `${result.remaining} remaining this hour. `
+                    : ""}
+                {result.resetAt && result.retryAfterSeconds !== undefined
+                  ? `Try again at ${formatQuotaResetTimeIst(result.resetAt)} (in ${formatRetryDuration(result.retryAfterSeconds)}).`
+                  : result.resetAt
+                    ? `Try again at ${formatQuotaResetTimeIst(result.resetAt)}.`
+                    : result.retryAfterSeconds !== undefined
+                      ? `Try again in ${formatRetryDuration(result.retryAfterSeconds)}.`
+                      : null}
+              </p>
+            </div>
           ) : (
             <p>{result.message ?? "Could not record that pull request."}</p>
           )}
