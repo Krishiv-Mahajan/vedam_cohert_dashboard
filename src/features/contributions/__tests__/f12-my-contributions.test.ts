@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
   CLAIM_STATUS_LABELS,
   asSafeHttpsUrl,
@@ -5,6 +7,8 @@ import {
   buildTimeline,
   describeClaimStatus,
   describePullRequestState,
+  formatClaimSubmissionLine,
+  formatContributionDate,
   getClaimStatusTone,
   isAwardEligibleClaim,
   isClaimOpen,
@@ -21,6 +25,7 @@ import {
   parseFileContributionClaimInput,
   parseLinkedGitHubIssueUrl,
 } from "../utils/claim-submission";
+import { isAlreadyRecordedResponse } from "../types/pull-requests";
 
 let passed = 0;
 let failed = 0;
@@ -646,6 +651,43 @@ function testLinkedIssueUrlValidation() {
   );
 }
 
+function testSubmissionLineAndDates() {
+  assert(
+    formatClaimSubmissionLine(null) === "Not submitted yet",
+    "Test 10a: an unsubmitted claim omits the Submitted prefix",
+  );
+  assert(
+    formatClaimSubmissionLine("2026-12-20T20:00:00Z") ===
+      "Submitted 21 Dec 2026",
+    "Test 10b: submitted date formats in Asia/Kolkata across UTC midnight",
+  );
+  assert(
+    formatContributionDate("2026-12-20T18:29:59Z") === "20 Dec 2026" &&
+      formatContributionDate("2026-12-20T18:30:00Z") === "21 Dec 2026",
+    "Test 10c: formatContributionDate flips at 18:30 UTC (00:00 IST)",
+  );
+  assert(
+    isAlreadyRecordedResponse({ kind: "cached" }) &&
+      isAlreadyRecordedResponse({ alreadyRecorded: true }) &&
+      !isAlreadyRecordedResponse({ kind: "recorded" }) &&
+      !isAlreadyRecordedResponse({}),
+    "Test 10d: isAlreadyRecordedResponse detects cached and alreadyRecorded responses",
+  );
+  assert(
+    formatContributionDate("2026-12-20T19:00:00Z") === "21 Dec 2026",
+    "Test 10e: appeal decision and filing deadline dates format in Asia/Kolkata across UTC midnight",
+  );
+  const appealCardSource = fs.readFileSync(
+    path.join(__dirname, "../components/appeal-decision-card.tsx"),
+    "utf8",
+  );
+  assert(
+    appealCardSource.includes("formatContributionDate") &&
+      !appealCardSource.includes(".toLocaleDateString("),
+    "Test 10f: AppealDecisionCard routes all dates through formatContributionDate instead of toLocaleDateString",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
@@ -656,6 +698,7 @@ function main() {
   testAwardEligibilityAndCounts();
   testSubmissionNotes();
   testLinkedIssueUrlValidation();
+  testSubmissionLineAndDates();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

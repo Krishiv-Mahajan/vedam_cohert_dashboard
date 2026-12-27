@@ -171,6 +171,8 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
+      kind: outcome.kind,
+      alreadyRecorded: outcome.kind === "cached",
       pullRequestId: outcome.pullRequestId,
       repositoryId: outcome.repositoryId,
       number: outcome.resolved.number,

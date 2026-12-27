@@ -79,6 +79,19 @@ function testRecordedPullRequestWithoutClaim() {
     verifiedAfterMerge.eligibilityPreview.expectedAward === "zero",
     "PR merged before repository became verified shows expectedAward zero",
   );
+  const verifiedAfterMergeUtcEvening = mapRecordedPullRequest(baseRow, [
+    {
+      repositoryId: baseRow.repository_id,
+      category: "verified",
+      effectivePeriod: "[2026-12-20T20:00:00+00:00,)",
+    },
+  ]);
+  assert(
+    verifiedAfterMergeUtcEvening.eligibilityPreview.reason.includes(
+      "21 Dec 2026",
+    ),
+    "future verified eligibility date formats in Asia/Kolkata",
+  );
   assert(
     row.mergedAt === "2026-12-01T10:00:00+00:00",
     "the merge time is carried onto the row",
