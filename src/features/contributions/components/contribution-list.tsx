@@ -3,6 +3,8 @@ import { ExternalLink, GitPullRequest } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   describePullRequestState,
+  formatClaimSubmissionLine,
+  formatContributionDate,
   type ClaimStatusTone,
   type MyClaim,
 } from "../types/claims";
@@ -14,21 +16,6 @@ const TONE_CLASSES: Record<ClaimStatusTone, string> = {
   warning: "border-amber-200 bg-amber-50 text-amber-900",
   negative: "border-rose-200 bg-rose-50 text-rose-900",
 };
-
-function formatDate(value: string | null): string {
-  if (!value) {
-    return "Not submitted yet";
-  }
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) {
-    return value;
-  }
-  return new Date(parsed).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 export function ContributionList({ claims }: { claims: MyClaim[] }) {
   return (
@@ -66,7 +53,7 @@ export function ContributionList({ claims }: { claims: MyClaim[] }) {
               </h2>
 
               <p className="mt-1 text-xs text-muted-foreground">
-                Submitted {formatDate(claim.submittedAt)}
+                {formatClaimSubmissionLine(claim.submittedAt)}
                 {claim.issueTitle && claim.pullRequest ? (
                   <>
                     {" · "}
@@ -184,7 +171,7 @@ export function ContributionList({ claims }: { claims: MyClaim[] }) {
                     </span>
                     <span className="text-muted-foreground">
                       {" · "}
-                      {formatDate(entry.createdAt)}
+                      {formatContributionDate(entry.createdAt)}
                     </span>
                     {entry.explanation ? (
                       <p className="mt-0.5 text-muted-foreground">

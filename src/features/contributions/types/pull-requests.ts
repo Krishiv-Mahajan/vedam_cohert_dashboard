@@ -89,6 +89,13 @@ export const GITHUB_FAILURE_STATUS: Record<GitHubIngestionFailure, number> = {
   not_public: 422,
 };
 
+export function isAlreadyRecordedResponse(response: {
+  kind?: string;
+  alreadyRecorded?: boolean;
+}): boolean {
+  return response.alreadyRecorded === true || response.kind === "cached";
+}
+
 export class GitHubIngestionError extends Error {
   readonly failure: GitHubIngestionFailure;
 

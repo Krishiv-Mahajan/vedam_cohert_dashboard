@@ -256,6 +256,33 @@ export function resolvePullRequestDisplay(claim: {
   return { pullRequest: null, unavailable: claim.pullRequestId !== null };
 }
 
+export const CONTRIBUTION_TIME_ZONE = "Asia/Kolkata";
+export const CONTRIBUTION_TIME_ZONE_LABEL =
+  "Times shown in India Standard Time.";
+
+export function formatContributionDate(value: string | number | null): string {
+  if (value === null || value === "") {
+    return "";
+  }
+  const parsed = typeof value === "number" ? value : Date.parse(value);
+  if (Number.isNaN(parsed)) {
+    return String(value);
+  }
+  return new Date(parsed).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: CONTRIBUTION_TIME_ZONE,
+  });
+}
+
+export function formatClaimSubmissionLine(submittedAt: string | null): string {
+  if (!submittedAt) {
+    return "Not submitted yet";
+  }
+  return `Submitted ${formatContributionDate(submittedAt)}`;
+}
+
 export function describePullRequestState(state: ClaimPullRequestState): string {
   if (state === "merged") {
     return "Merged";

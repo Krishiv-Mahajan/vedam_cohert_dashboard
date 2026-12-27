@@ -1,9 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { isAlreadyRecordedResponse } from "../types/pull-requests";
 
 interface IngestResponse {
   ok: boolean;
+  kind?: "recorded" | "cached";
+  alreadyRecorded?: boolean;
+  pullRequestId?: string;
   code?: string;
   message?: string;
   htmlUrl?: string;
@@ -117,24 +122,58 @@ export function RecordPullRequestForm() {
           }
         >
           {result.ok ? (
-            <p>
-              Recorded pull request #{result.number}
-              {result.title ? `: ${result.title}` : ""}
-              {result.state ? ` (${result.state})` : ""}.
-              {result.linkedIssue
-                ? ` Linked to issue #${result.linkedIssue.number}.`
-                : ""}{" "}
-              {result.htmlUrl && (
-                <a
-                  href={result.htmlUrl}
+            isAlreadyRecordedResponse(result) ? (
+              <p>
+                Pull request #{result.number}
+                {result.title ? `: ${result.title}` : ""}
+                {result.state ? ` (${result.state})` : ""} is already recorded.
+                {result.linkedIssue
+                  ? ` Linked to issue #${result.linkedIssue.number}.`
+                  : ""}{" "}
+                <Link
+                  href={
+                    result.pullRequestId
+                      ? `/app/contributions#pr-${result.pullRequestId}`
+                      : "/app/contributions"
+                  }
                   className="font-semibold underline"
-                  target="_blank"
-                  rel="noreferrer"
                 >
-                  Open on GitHub
-                </a>
-              )}
-            </p>
+                  View existing record
+                </Link>
+                {result.htmlUrl && (
+                  <>
+                    {" · "}
+                    <a
+                      href={result.htmlUrl}
+                      className="font-semibold underline"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open on GitHub
+                    </a>
+                  </>
+                )}
+              </p>
+            ) : (
+              <p>
+                Recorded pull request #{result.number}
+                {result.title ? `: ${result.title}` : ""}
+                {result.state ? ` (${result.state})` : ""}.
+                {result.linkedIssue
+                  ? ` Linked to issue #${result.linkedIssue.number}.`
+                  : ""}{" "}
+                {result.htmlUrl && (
+                  <a
+                    href={result.htmlUrl}
+                    className="font-semibold underline"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open on GitHub
+                  </a>
+                )}
+              </p>
+            )
           ) : (
             <p>{result.message ?? "Could not record that pull request."}</p>
           )}
