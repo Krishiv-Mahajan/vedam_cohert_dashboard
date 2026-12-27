@@ -2,6 +2,7 @@ import React from "react";
 import { Trophy } from "lucide-react";
 import { getConsentedRecognition } from "@/features/public-content/queries";
 import { ShowcaseGrid } from "@/features/public-content/components";
+import { resolveShowcaseLeaderboardEmptyState } from "@/features/public-content/types";
 
 export const metadata = {
   title: "Hall of Fame & Consented Showcase | Vedam Cohort",
@@ -12,6 +13,9 @@ export const metadata = {
 export default async function ShowcasePage() {
   const recognition = await getConsentedRecognition();
   const { showcaseItems } = recognition;
+  const leaderboardEmptyState = resolveShowcaseLeaderboardEmptyState(
+    recognition.periodName,
+  );
 
   return (
     <div className="flex flex-col">
@@ -172,12 +176,10 @@ export default async function ShowcasePage() {
               {recognition.entries.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-border bg-card/40 p-6 py-6 text-center text-xs text-muted-foreground">
                   <p className="font-medium text-foreground">
-                    Recognition Period in Progress
+                    {leaderboardEmptyState.heading}
                   </p>
                   <p className="mx-auto mt-1 max-w-md">
-                    Rankings update automatically as contribution reviews are
-                    verified and participants activate public recognition
-                    consent.
+                    {leaderboardEmptyState.description}
                   </p>
                 </div>
               ) : (

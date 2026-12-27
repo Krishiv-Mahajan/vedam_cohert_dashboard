@@ -98,3 +98,22 @@ export interface ConsentedRecognitionData {
   entries: ConsentedLeaderboardEntry[];
   showcaseItems: ConsentedPortfolioItem[];
 }
+
+export function resolveShowcaseLeaderboardEmptyState(
+  periodName: string | null,
+): { heading: string; description: string } {
+  const trimmed = periodName?.trim() ?? "";
+  if (trimmed.length === 0) {
+    return {
+      heading: "No recognition period published yet",
+      description:
+        "Verified contribution rankings will appear here once a public recognition period is published and participants opt in.",
+    };
+  }
+
+  return {
+    heading: `No public entries for ${trimmed} yet`,
+    description:
+      "Rankings update as contribution reviews are verified and participants activate public recognition consent.",
+  };
+}
