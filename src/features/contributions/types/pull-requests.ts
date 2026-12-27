@@ -125,11 +125,9 @@ export type PullRequestIngestOutcome =
   "already_recorded" | "recorded" | "rate_limited" | "failed";
 
 /** The quota carries enough detail to tell the member when to come back. */
-export function hasQuotaDetails(response: {
-  remaining?: number;
-  resetAt?: string;
-  retryAfterSeconds?: number;
-}): boolean {
+export function hasQuotaDetails(
+  response: Partial<PullRequestIngestResponse>,
+): boolean {
   return (
     response.remaining !== undefined ||
     Boolean(response.resetAt) ||
