@@ -177,9 +177,8 @@ async function testAuthorizedLearner() {
   });
 
   assert(
-    admin.calls.length === 1 &&
-      admin.calls[0] === "reserve_github_ingestion_slot",
-    "an authorized learner's request reserves the quota slot through the service-role client",
+    admin.calls.length === 0,
+    "a cached repeat does not reserve a quota slot",
   );
   assert(
     outcome.kind === "cached" &&
@@ -197,7 +196,8 @@ async function testAuthorizedLearner() {
     "a cached answer writes nothing, so last_synced_at keeps the time of the GitHub read",
   );
 
-  const limitedLearner = fakeLearner(row(2));
+  let limitedResolved = false;
+  const limitedLearner = fakeLearner(null);
   const limitedAdmin = fakeAdmin(false);
   const limited = await recordPullRequest({
     supabase: limitedLearner.client,
@@ -205,13 +205,29 @@ async function testAuthorizedLearner() {
     actorId: "33333333-3333-3333-3333-333333333333",
     actorGithubUserId: 4242,
     reference: REF,
+    resolve: async () => {
+      limitedResolved = true;
+      return {
+        pullRequest: freshRow(),
+        linkedIssue: { status: "absent" },
+        coauthors: null,
+      };
+    },
   });
   assert(
-    limited.kind === "rate_limited" && limitedLearner.writes.length === 0,
-    "a learner over the hourly limit is turned away before any row is read or written",
+    limited.kind === "rate_limited" &&
+      limited.quota.remaining === 0 &&
+      limited.quota.limit === 10 &&
+      !Number.isNaN(Date.parse(limited.quota.resetAt)) &&
+      limited.quota.retryAfterSeconds >= 1 &&
+      limitedAdmin.calls[0] === "reserve_github_ingestion_slot" &&
+      !limitedResolved &&
+      limitedLearner.writes.length === 0,
+    "a learner over the hourly limit is turned away before any GitHub read or write, with retry time and remaining count",
   );
 
-  const brokenLearner = fakeLearner(row(2));
+  let brokenResolved = false;
+  const brokenLearner = fakeLearner(null);
   const brokenAdmin = fakeAdmin(null, true);
   const broken = await recordPullRequest({
     supabase: brokenLearner.client,
@@ -219,10 +235,18 @@ async function testAuthorizedLearner() {
     actorId: "33333333-3333-3333-3333-333333333333",
     actorGithubUserId: 4242,
     reference: REF,
+    resolve: async () => {
+      brokenResolved = true;
+      return {
+        pullRequest: freshRow(),
+        linkedIssue: { status: "absent" },
+        coauthors: null,
+      };
+    },
   });
   assert(
-    broken.kind === "unavailable",
-    "a quota check that cannot be recorded fails closed instead of letting the request through",
+    broken.kind === "unavailable" && !brokenResolved,
+    "a quota check that cannot be recorded fails closed before calling GitHub",
   );
 }
 
@@ -273,6 +297,11 @@ async function testFreshLookupStoresLinkedIssue() {
     },
   });
 
+  assert(
+    admin.calls.length === 1 &&
+      admin.calls[0] === "reserve_github_ingestion_slot",
+    "a fresh lookup reserves the quota slot before calling GitHub",
+  );
   assert(
     written.length === 1 &&
       written[0]?.linkedIssue.status === "present" &&
@@ -692,18 +721,19 @@ async function testAttributionGates() {
     "the refusal happens before the quota is spent",
   );
 
-  // Someone else's pull request: refused even though the read succeeds.
+  // Someone else's cached pull request: refused before any quota slot is spent.
+  const foreignAdmin = fakeAdmin(true);
   const foreign = await recordPullRequest({
     supabase: fakeLearner(row(2)).client,
-    admin: fakeAdmin(true).client,
+    admin: foreignAdmin.client,
     actorId: "33333333-3333-3333-3333-333333333333",
     actorGithubUserId: 999,
     reference: REF,
   });
 
   assert(
-    foreign.kind === "not_author",
-    "a pull request authored by another account is refused",
+    foreign.kind === "not_author" && foreignAdmin.calls.length === 0,
+    "a cached pull request authored by another account is refused without spending a quota slot",
   );
 
   // The author's own pull request still records.

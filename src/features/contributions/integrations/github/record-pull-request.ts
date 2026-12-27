@@ -11,13 +11,18 @@ import type { LinkedIssueEvidence, LinkedIssueSummary } from "./linked-issue";
 import { getLastRateLimit } from "./client";
 import { findRecentPullRequestRecord } from "./evidence-cache";
 import { resolvePullRequest } from "./resolve-pull-request";
-import { SUBMISSIONS_PER_HOUR } from "./shared-quota";
+import {
+  SUBMISSIONS_PER_HOUR,
+  buildRateLimitedQuota,
+  type SubmissionQuotaStatus,
+} from "./shared-quota";
 import { upsertPullRequest } from "./upsert-pull-request";
 
 /**
  * The work behind the ingestion route once the caller is known to be a signed-in
- * authorized member: spend a quota slot, then answer from our own rows or ask
- * GitHub and record the answer.
+ * authorized member: answer from our own rows first (and reject cached non-author
+ * hits) without spending a slot; reserve a quota slot immediately before asking
+ * GitHub so every external read is gated and the shared API budget stays protected.
  *
  * The slot is reserved with the service-role client because the reservation
  * spends a counter shared by the whole programme, which a learner must not be
@@ -33,7 +38,7 @@ export type RecordPullRequestResult =
       linkedIssue: LinkedIssueSummary | null;
       rateLimit: ReturnType<typeof getLastRateLimit>;
     }
-  | { kind: "rate_limited" }
+  | { kind: "rate_limited"; quota: SubmissionQuotaStatus }
   | { kind: "unavailable" }
   | { kind: "no_linked_account" }
   | { kind: "not_author"; authorLogin: string };
@@ -63,20 +68,6 @@ export async function recordPullRequest(options: {
     return { kind: "no_linked_account" };
   }
 
-  const { data: slotReserved, error: slotError } = await admin.rpc(
-    "reserve_github_ingestion_slot",
-    { p_actor: actorId, p_limit: SUBMISSIONS_PER_HOUR },
-  );
-
-  if (slotError) {
-    console.error("GitHub ingestion quota check failed", slotError);
-    return { kind: "unavailable" };
-  }
-
-  if (slotReserved !== true) {
-    return { kind: "rate_limited" };
-  }
-
   // A row recorded inside the reuse window answers the paste as it stands, and
   // is not written back: the window is measured from the GitHub read, so a
   // cached answer that refreshed `last_synced_at` would keep a stale row inside
@@ -99,6 +90,50 @@ export async function recordPullRequest(options: {
       resolved: recent.resolved,
       linkedIssue: recent.linkedIssue,
       rateLimit: getLastRateLimit(),
+    };
+  }
+
+  // Reserve a quota slot only when we are about to call GitHub, so a cached
+  // repeat or cached non-author lookup does not spend a slot while every
+  // external read remains protected.
+  const { data: slotReserved, error: slotError } = await admin.rpc(
+    "reserve_github_ingestion_slot",
+    { p_actor: actorId, p_limit: SUBMISSIONS_PER_HOUR },
+  );
+
+  if (slotError) {
+    console.error("GitHub ingestion quota check failed", slotError);
+    return { kind: "unavailable" };
+  }
+
+  if (slotReserved !== true) {
+    let windowStartIso: string | null = null;
+    let used: number | null = null;
+
+    if (typeof admin.from === "function") {
+      try {
+        const { data: latestWindow } = await admin
+          .from("github_ingestion_requests")
+          .select("window_start, requests")
+          .eq("user_id", actorId)
+          .order("window_start", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        windowStartIso = latestWindow?.window_start ?? null;
+        used = latestWindow?.requests ?? null;
+      } catch {
+        // Fall back to the aligned fixed window if reading the counter fails.
+      }
+    }
+
+    return {
+      kind: "rate_limited",
+      quota: buildRateLimitedQuota({
+        windowStartIso,
+        used,
+        limit: SUBMISSIONS_PER_HOUR,
+      }),
     };
   }
 
