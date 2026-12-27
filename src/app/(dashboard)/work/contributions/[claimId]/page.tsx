@@ -9,6 +9,10 @@ import { getVerificationClaim } from "@/features/contributions/queries/get-verif
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
 import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
 import { getClaimAward } from "@/features/contributions/queries/get-claim-award";
+import {
+  normalizeOptionalNote,
+  parseClaimIssueContext,
+} from "@/features/contributions/types/claims";
 import { IssueAwardForm } from "@/features/contributions/components/issue-award-form";
 import { CorrectAwardForm } from "@/features/contributions/components/correct-award-form";
 
@@ -68,6 +72,17 @@ export default async function VerificationClaimPage({
 
   const claim = result.claim;
   const rubric = await getActiveRubric();
+  const submittedContext = parseClaimIssueContext(claim.issueContext);
+  const submittedTestNotes = normalizeOptionalNote(claim.testNotes);
+  const submittedAttributionNotes = normalizeOptionalNote(
+    claim.attributionNotes,
+  );
+  const hasSubmissionNotes = Boolean(
+    submittedContext.linkedIssueUrl ||
+    submittedContext.summary ||
+    submittedTestNotes ||
+    submittedAttributionNotes,
+  );
 
   // The reviewer scores through their own assignment; a verifier who is not
   // assigned sees the evidence and status actions only.
@@ -96,6 +111,67 @@ export default async function VerificationClaimPage({
       </p>
 
       <section className="mt-6 rounded-xl border border-border p-4">
+        <h2 className="text-sm font-semibold text-foreground">
+          Submitted claim notes
+        </h2>
+        {!hasSubmissionNotes ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            No submission notes recorded by the member.
+          </p>
+        ) : (
+          <dl className="mt-3 space-y-3 text-xs">
+            {submittedContext.linkedIssueUrl ? (
+              <div>
+                <dt className="font-semibold text-muted-foreground">
+                  Linked issue
+                </dt>
+                <dd className="mt-0.5">
+                  <a
+                    className="break-all text-primary underline underline-offset-2 hover:opacity-80"
+                    href={submittedContext.linkedIssueUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {submittedContext.linkedIssueUrl}
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+            {submittedContext.summary ? (
+              <div>
+                <dt className="font-semibold text-muted-foreground">
+                  Summary &amp; issue context
+                </dt>
+                <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                  {submittedContext.summary}
+                </dd>
+              </div>
+            ) : null}
+            {submittedTestNotes ? (
+              <div>
+                <dt className="font-semibold text-muted-foreground">
+                  Verification &amp; test notes
+                </dt>
+                <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                  {submittedTestNotes}
+                </dd>
+              </div>
+            ) : null}
+            {submittedAttributionNotes ? (
+              <div>
+                <dt className="font-semibold text-muted-foreground">
+                  Co-author / attribution notes
+                </dt>
+                <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                  {submittedAttributionNotes}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        )}
+      </section>
+
+      <section className="mt-4 rounded-xl border border-border p-4">
         <h2 className="text-sm font-semibold text-foreground">Evidence</h2>
         {claim.missingChecks.length > 0 && (
           <p className="mt-1 text-xs text-amber-700">

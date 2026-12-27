@@ -116,6 +116,61 @@ export function ContributionList({ claims }: { claims: MyClaim[] }) {
             </p>
           ) : null}
 
+          {claim.submittedIssueUrl ||
+          claim.issueContextSummary ||
+          claim.testNotes ||
+          claim.attributionNotes ? (
+            <dl className="mt-3 space-y-2 rounded-lg border border-border/80 bg-muted/30 p-3 text-xs">
+              {claim.submittedIssueUrl ? (
+                <div>
+                  <dt className="font-semibold text-muted-foreground">
+                    Linked issue
+                  </dt>
+                  <dd className="mt-0.5">
+                    <a
+                      className="break-all text-primary underline underline-offset-2 hover:opacity-80"
+                      href={claim.submittedIssueUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {claim.submittedIssueUrl}
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+              {claim.issueContextSummary ? (
+                <div>
+                  <dt className="font-semibold text-muted-foreground">
+                    Summary &amp; issue context
+                  </dt>
+                  <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                    {claim.issueContextSummary}
+                  </dd>
+                </div>
+              ) : null}
+              {claim.testNotes ? (
+                <div>
+                  <dt className="font-semibold text-muted-foreground">
+                    Verification &amp; test notes
+                  </dt>
+                  <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                    {claim.testNotes}
+                  </dd>
+                </div>
+              ) : null}
+              {claim.attributionNotes ? (
+                <div>
+                  <dt className="font-semibold text-muted-foreground">
+                    Co-author / attribution notes
+                  </dt>
+                  <dd className="mt-0.5 break-words whitespace-pre-wrap text-foreground">
+                    {claim.attributionNotes}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+
           {claim.timeline.length > 0 ? (
             <details className="group mt-3">
               <summary className="cursor-pointer text-xs font-semibold text-muted-foreground hover:text-foreground">

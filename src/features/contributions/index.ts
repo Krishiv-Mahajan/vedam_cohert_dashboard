@@ -26,6 +26,8 @@ export {
   getClaimStatusTone,
   isAwardEligibleClaim,
   isClaimOpen,
+  normalizeOptionalNote,
+  parseClaimIssueContext,
   resolvePullRequestDisplay,
   sortTimeline,
   summarizeClaimCounts,
