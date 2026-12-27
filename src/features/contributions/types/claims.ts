@@ -1,4 +1,8 @@
 import type { Database } from "@/types/database";
+import {
+  evaluateEligibilityPreview,
+  type RepositoryClassificationWindow,
+} from "./recorded-pull-requests";
 
 /**
  * Types and pure helpers for the member's own contribution claims (F12 / S09).
@@ -60,6 +64,44 @@ export function getClaimStatusTone(
 
 export function isClaimOpen(status: ContributionClaimStatus): boolean {
   return !CLOSED_CLAIM_STATUSES.includes(status);
+}
+
+export interface ContributionClaimCounts {
+  total: number;
+  approved: number;
+  active: number;
+}
+
+/**
+ * Award-ineligible claims (expected award: 0 XP / 0 VC) do not count as
+ * contributions on the dashboard. An approved claim always counts.
+ */
+export function isAwardEligibleClaim(
+  claim: Pick<MyClaim, "status" | "expectedAward">,
+): boolean {
+  return claim.status === "approved" || claim.expectedAward !== "zero";
+}
+
+export function summarizeClaimCounts(
+  claims: ReadonlyArray<Pick<MyClaim, "status" | "expectedAward">>,
+): ContributionClaimCounts {
+  let total = 0;
+  let approved = 0;
+  let active = 0;
+
+  for (const claim of claims) {
+    if (!isAwardEligibleClaim(claim)) {
+      continue;
+    }
+    total++;
+    if (claim.status === "approved") {
+      approved++;
+    } else if (isClaimOpen(claim.status)) {
+      active++;
+    }
+  }
+
+  return { total, approved, active };
 }
 
 export interface ClaimTimelineEntry {
@@ -148,6 +190,7 @@ export interface MyClaim {
   issueUrl: string | null;
   pullRequest: MyClaimPullRequest | null;
   pullRequestUnavailable: boolean;
+  expectedAward: "eligible" | "zero" | null;
   explanation: string | null;
   timeline: ClaimTimelineEntry[];
 }
@@ -190,10 +233,12 @@ export interface ClaimRowInput {
   pull_request_id: string | null;
   curated_issues: { title: string | null; html_url: string | null } | null;
   pull_requests: {
+    repository_id?: string | null;
     number: number;
     title: string;
     html_url: string;
     state: ClaimPullRequestState;
+    merged_at?: string | null;
   } | null;
   claim_status_events: Array<{
     id: string;
@@ -203,7 +248,10 @@ export interface ClaimRowInput {
   }> | null;
 }
 
-export function mapClaimRow(row: ClaimRowInput): MyClaim {
+export function mapClaimRow(
+  row: ClaimRowInput,
+  classifications?: RepositoryClassificationWindow[],
+): MyClaim {
   const pullRequest: MyClaimPullRequest | null = row.pull_requests
     ? {
         number: row.pull_requests.number,
@@ -212,6 +260,17 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
         state: row.pull_requests.state,
       }
     : null;
+
+  const expectedAward =
+    row.pull_requests && classifications !== undefined
+      ? evaluateEligibilityPreview(
+          {
+            state: row.pull_requests.state,
+            merged_at: row.pull_requests.merged_at ?? null,
+          },
+          classifications,
+        ).expectedAward
+      : null;
 
   const pullRequestDisplay = resolvePullRequestDisplay({
     pullRequest,
@@ -239,6 +298,7 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
     issueUrl: asSafeHttpsUrl(row.curated_issues?.html_url ?? null),
     pullRequest: pullRequestDisplay.pullRequest,
     pullRequestUnavailable: pullRequestDisplay.unavailable,
+    expectedAward,
     explanation: row.safe_explanation?.trim()
       ? row.safe_explanation.trim()
       : null,

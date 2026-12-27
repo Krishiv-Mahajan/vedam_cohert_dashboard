@@ -6,10 +6,12 @@ import {
   describeClaimStatus,
   describePullRequestState,
   getClaimStatusTone,
+  isAwardEligibleClaim,
   isClaimOpen,
   mapClaimRow,
   resolvePullRequestDisplay,
   sortTimeline,
+  summarizeClaimCounts,
   type ClaimRowInput,
   type ContributionClaimStatus,
 } from "../types/claims";
@@ -345,6 +347,133 @@ function testLinkSafety() {
   );
 }
 
+function testAwardEligibilityAndCounts() {
+  const baseRow: ClaimRowInput = {
+    id: "claim-elig",
+    status: "tracking",
+    submitted_at: null,
+    created_at: "2026-12-26T22:19:24.999Z",
+    safe_explanation: null,
+    pull_request_id: "pr-292",
+    curated_issues: null,
+    pull_requests: {
+      repository_id: "repo-krkn",
+      number: 292,
+      title: "test: improve coverage",
+      html_url: "https://github.com/krkn-chaos/krkn-lib/pull/292",
+      state: "open",
+      merged_at: null,
+    },
+    claim_status_events: null,
+  };
+
+  const unclassifiedOpen = mapClaimRow(baseRow, []);
+  assert(
+    unclassifiedOpen.expectedAward === "zero",
+    "Test 7a: open PR in unclassified repo maps to zero expected award",
+  );
+
+  const mergedBeforeVerified = mapClaimRow(
+    {
+      ...baseRow,
+      status: "submitted",
+      pull_requests: {
+        repository_id: "repo-logmorph",
+        number: 13,
+        title: "old merged PR",
+        html_url: "https://github.com/Krishiv-Mahajan/LogMorph/pull/13",
+        state: "merged",
+        merged_at: "2026-09-17T07:49:46Z",
+      },
+    },
+    [
+      {
+        repositoryId: "repo-logmorph",
+        category: "verified",
+        effectivePeriod: '["2026-12-24 14:20:56+00",)',
+      },
+    ],
+  );
+  assert(
+    mergedBeforeVerified.expectedAward === "zero",
+    "Test 7b: PR merged before repository became verified maps to zero expected award",
+  );
+
+  const verifiedOpen = mapClaimRow(baseRow, [
+    {
+      repositoryId: "repo-krkn",
+      category: "verified",
+      effectivePeriod: '["2026-12-24 14:12:11+00",)',
+    },
+  ]);
+  assert(
+    verifiedOpen.expectedAward === "eligible",
+    "Test 7c: open PR in verified repo maps to eligible expected award",
+  );
+
+  const verifiedMerged = mapClaimRow(
+    {
+      ...baseRow,
+      status: "submitted",
+      pull_requests: {
+        repository_id: "repo-vedam",
+        number: 303,
+        title: "merged PR after verified",
+        html_url:
+          "https://github.com/Krishiv-Mahajan/vedam_cohert_dashboard/pull/303",
+        state: "merged",
+        merged_at: "2026-12-26T22:28:45Z",
+      },
+    },
+    [
+      {
+        repositoryId: "repo-vedam",
+        category: "verified",
+        effectivePeriod: '["2026-12-24 14:12:11+00",)',
+      },
+    ],
+  );
+  assert(
+    verifiedMerged.expectedAward === "eligible",
+    "Test 7d: PR merged while verified maps to eligible expected award",
+  );
+
+  const unknownEligibility = mapClaimRow(baseRow);
+  assert(
+    unknownEligibility.expectedAward === null,
+    "Test 7e: omitted classification windows leave expectedAward null",
+  );
+
+  assert(
+    !isAwardEligibleClaim({ status: "tracking", expectedAward: "zero" }) &&
+      !isAwardEligibleClaim({ status: "submitted", expectedAward: "zero" }) &&
+      isAwardEligibleClaim({ status: "approved", expectedAward: "zero" }) &&
+      isAwardEligibleClaim({ status: "tracking", expectedAward: "eligible" }) &&
+      isAwardEligibleClaim({ status: "tracking", expectedAward: null }),
+    "Test 7f: isAwardEligibleClaim excludes unapproved zero-award claims",
+  );
+
+  const counts = summarizeClaimCounts([
+    { status: "tracking", expectedAward: "zero" },
+    { status: "submitted", expectedAward: "zero" },
+    { status: "tracking", expectedAward: "eligible" },
+    { status: "in_review", expectedAward: null },
+    { status: "approved", expectedAward: "eligible" },
+    { status: "declined", expectedAward: "eligible" },
+    { status: "withdrawn", expectedAward: "eligible" },
+  ]);
+  assert(
+    counts.total === 5 && counts.approved === 1 && counts.active === 2,
+    "Test 7g: summarizeClaimCounts excludes zero-award claims from total and active",
+  );
+
+  const empty = summarizeClaimCounts([]);
+  assert(
+    empty.total === 0 && empty.approved === 0 && empty.active === 0,
+    "Test 7h: summarizeClaimCounts returns zeroes for empty input",
+  );
+}
+
 function main() {
   testStatusLabels();
   testOpenAndClosed();
@@ -352,6 +481,7 @@ function main() {
   testPullRequestDisplay();
   testRowMapping();
   testLinkSafety();
+  testAwardEligibilityAndCounts();
 
   console.log(
     `\n=== F12 MY CONTRIBUTIONS UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,
