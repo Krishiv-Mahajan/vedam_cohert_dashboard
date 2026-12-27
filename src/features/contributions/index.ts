@@ -20,21 +20,37 @@ export {
 export {
   CLAIM_STATUS_LABELS,
   CLAIM_STATUS_TONES,
+  CONTRIBUTION_TIME_ZONE,
+  CONTRIBUTION_TIME_ZONE_LABEL,
   buildTimeline,
   describeClaimStatus,
   describePullRequestState,
+  formatClaimSubmissionLine,
+  formatContributionDate,
   getClaimStatusTone,
+  isAwardEligibleClaim,
   isClaimOpen,
+  normalizeOptionalNote,
+  parseClaimIssueContext,
   resolvePullRequestDisplay,
   sortTimeline,
+  summarizeClaimCounts,
   type ClaimStatusTone,
   type ClaimTimelineEntry,
   type ClaimTimelineEventInput,
   type ClaimPullRequestState,
+  type ContributionClaimCounts,
   type ContributionClaimStatus,
   type MyClaim,
   type MyClaimPullRequest,
 } from "./types/claims";
+export {
+  LINKED_ISSUE_URL_ERROR,
+  LINKED_ISSUE_URL_MAX_LENGTH,
+  parseFileContributionClaimInput,
+  parseLinkedGitHubIssueUrl,
+  type ParsedFileContributionClaimInput,
+} from "./utils/claim-submission";
 export { getMyClaims, type MyClaimsResult } from "./queries/get-my-claims";
 export { ContributionList } from "./components/contribution-list";
 
@@ -88,6 +104,7 @@ export {
   GITHUB_FAILURE_STATUS,
   GitHubIngestionError,
   ingestPullRequestInputSchema,
+  isAlreadyRecordedResponse,
   type GitHubIngestionFailure,
   type GitHubPullRequestRef,
   type IngestPullRequestInput,

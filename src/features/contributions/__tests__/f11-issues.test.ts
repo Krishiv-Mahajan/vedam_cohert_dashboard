@@ -16,6 +16,7 @@ import {
   getClassificationLifecycleStatus,
   getPeriodState,
   getRepositoryEligibilityMeta,
+  isIssueAvailableToClaim,
   isValidGitHubIssueUrl,
   mapContributionDbError,
   parseEffectivePeriod,
@@ -25,6 +26,7 @@ import {
   resolveClassificationTimeline,
   resolveEffectivePeriodCursorAnchor,
   safeGitHubUrl,
+  selectCurrentIssueClaims,
   takeBounded,
   upsertCuratedIssueInputSchema,
 } from "../types/issues";
@@ -1918,7 +1920,92 @@ async function runHistoryQueryUnitTests() {
   }
 }
 
+function runCompletedClaimStateTests() {
+  const completedMine = deriveIssueClaimState({
+    status: "completed",
+    expiresAt: "2026-12-30T00:00:00Z",
+    isOwnClaim: true,
+  });
+  const completedOther = deriveIssueClaimState({
+    status: "completed",
+    expiresAt: "2026-12-30T00:00:00Z",
+    isOwnClaim: false,
+  });
+  assert(
+    completedMine.state === "completed_mine" &&
+      !completedMine.isExpiredActive &&
+      completedOther.state === "completed_other" &&
+      !completedOther.isExpiredActive,
+    "deriveIssueClaimState maps completed claims to completed_mine and completed_other",
+  );
+
+  const selected = selectCurrentIssueClaims([
+    {
+      id: "old",
+      status: "completed" as const,
+      claimedAt: "2026-12-01T00:00:00Z",
+      endedAt: "2026-12-05T00:00:00Z",
+    },
+    {
+      id: "latest",
+      status: "completed" as const,
+      claimedAt: "2026-12-06T00:00:00Z",
+      endedAt: "2026-12-10T00:00:00Z",
+    },
+  ]);
+  assert(
+    selected.activeClaim === null && selected.completedClaim?.id === "latest",
+    "selectCurrentIssueClaims picks the most recently ended completed claim",
+  );
+
+  const preferActive = selectCurrentIssueClaims([
+    {
+      id: "done",
+      status: "completed" as const,
+      claimedAt: "2026-12-01T00:00:00Z",
+      endedAt: "2026-12-05T00:00:00Z",
+    },
+    {
+      id: "live",
+      status: "active" as const,
+      claimedAt: "2026-12-06T00:00:00Z",
+      endedAt: null,
+    },
+  ]);
+  assert(
+    preferActive.activeClaim?.id === "live" &&
+      preferActive.completedClaim?.id === "done",
+    "selectCurrentIssueClaims returns both active and latest completed claims",
+  );
+
+  const openRepo = { isArchived: false, isDeleted: false };
+  assert(
+    !isIssueAvailableToClaim({
+      status: "open",
+      claimState: "completed_mine",
+      repository: openRepo,
+    }) &&
+      !isIssueAvailableToClaim({
+        status: "open",
+        claimState: "completed_other",
+        repository: openRepo,
+      }) &&
+      isIssueAvailableToClaim({
+        status: "open",
+        claimState: "unclaimed",
+        repository: openRepo,
+      }) &&
+      isIssueAvailableToClaim({
+        status: "open",
+        claimState: "stale_reclaimable",
+        repository: openRepo,
+      }),
+    "isIssueAvailableToClaim excludes completed issues even while status is open",
+  );
+}
+
 async function main() {
+  runCompletedClaimStateTests();
   await runHistoryQueryUnitTests();
 
   console.log(

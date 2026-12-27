@@ -1,4 +1,8 @@
 import type { Database } from "@/types/database";
+import {
+  evaluateEligibilityPreview,
+  type RepositoryClassificationWindow,
+} from "./recorded-pull-requests";
 
 /**
  * Types and pure helpers for the member's own contribution claims (F12 / S09).
@@ -60,6 +64,44 @@ export function getClaimStatusTone(
 
 export function isClaimOpen(status: ContributionClaimStatus): boolean {
   return !CLOSED_CLAIM_STATUSES.includes(status);
+}
+
+export interface ContributionClaimCounts {
+  total: number;
+  approved: number;
+  active: number;
+}
+
+/**
+ * Award-ineligible claims (expected award: 0 XP / 0 VC) do not count as
+ * contributions on the dashboard. An approved claim always counts.
+ */
+export function isAwardEligibleClaim(
+  claim: Pick<MyClaim, "status" | "expectedAward">,
+): boolean {
+  return claim.status === "approved" || claim.expectedAward !== "zero";
+}
+
+export function summarizeClaimCounts(
+  claims: ReadonlyArray<Pick<MyClaim, "status" | "expectedAward">>,
+): ContributionClaimCounts {
+  let total = 0;
+  let approved = 0;
+  let active = 0;
+
+  for (const claim of claims) {
+    if (!isAwardEligibleClaim(claim)) {
+      continue;
+    }
+    total++;
+    if (claim.status === "approved") {
+      approved++;
+    } else if (isClaimOpen(claim.status)) {
+      active++;
+    }
+  }
+
+  return { total, approved, active };
 }
 
 export interface ClaimTimelineEntry {
@@ -136,6 +178,47 @@ export function asSafeHttpsUrl(
   }
 }
 
+export function normalizeOptionalNote(
+  value: string | null | undefined,
+): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Splits a stored `contribution_claims.issue_context` value into an optional
+ * safe HTTPS linked issue URL (when written as `Issue: <url>`) and the
+ * remaining plain-text summary. Unsafe URLs are never returned as links and
+ * stay in `summary` as plain text.
+ */
+export function parseClaimIssueContext(value: string | null | undefined): {
+  linkedIssueUrl: string | null;
+  summary: string | null;
+} {
+  const trimmed = normalizeOptionalNote(value);
+  if (!trimmed) {
+    return { linkedIssueUrl: null, summary: null };
+  }
+
+  const match = trimmed.match(/^Issue:\s*([^\r\n]+)(?:[\r\n]+([\s\S]*))?$/i);
+  if (!match) {
+    return { linkedIssueUrl: null, summary: trimmed };
+  }
+
+  const safeUrl = asSafeHttpsUrl(match[1]);
+  if (!safeUrl) {
+    return { linkedIssueUrl: null, summary: trimmed };
+  }
+
+  return {
+    linkedIssueUrl: safeUrl,
+    summary: normalizeOptionalNote(match[2]),
+  };
+}
+
 export interface MyClaim {
   id: string;
   status: ContributionClaimStatus;
@@ -146,8 +229,13 @@ export interface MyClaim {
   submittedAt: string | null;
   issueTitle: string | null;
   issueUrl: string | null;
+  submittedIssueUrl: string | null;
+  issueContextSummary: string | null;
+  testNotes: string | null;
+  attributionNotes: string | null;
   pullRequest: MyClaimPullRequest | null;
   pullRequestUnavailable: boolean;
+  expectedAward: "eligible" | "zero" | null;
   explanation: string | null;
   timeline: ClaimTimelineEntry[];
 }
@@ -166,6 +254,33 @@ export function resolvePullRequestDisplay(claim: {
     return { pullRequest: claim.pullRequest, unavailable: false };
   }
   return { pullRequest: null, unavailable: claim.pullRequestId !== null };
+}
+
+export const CONTRIBUTION_TIME_ZONE = "Asia/Kolkata";
+export const CONTRIBUTION_TIME_ZONE_LABEL =
+  "Times shown in India Standard Time.";
+
+export function formatContributionDate(value: string | number | null): string {
+  if (value === null || value === "") {
+    return "";
+  }
+  const parsed = typeof value === "number" ? value : Date.parse(value);
+  if (Number.isNaN(parsed)) {
+    return String(value);
+  }
+  return new Date(parsed).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: CONTRIBUTION_TIME_ZONE,
+  });
+}
+
+export function formatClaimSubmissionLine(submittedAt: string | null): string {
+  if (!submittedAt) {
+    return "Not submitted yet";
+  }
+  return `Submitted ${formatContributionDate(submittedAt)}`;
 }
 
 export function describePullRequestState(state: ClaimPullRequestState): string {
@@ -187,13 +302,18 @@ export interface ClaimRowInput {
   submitted_at: string | null;
   created_at: string;
   safe_explanation: string | null;
+  issue_context?: string | null;
+  test_notes?: string | null;
+  attribution_notes?: string | null;
   pull_request_id: string | null;
   curated_issues: { title: string | null; html_url: string | null } | null;
   pull_requests: {
+    repository_id?: string | null;
     number: number;
     title: string;
     html_url: string;
     state: ClaimPullRequestState;
+    merged_at?: string | null;
   } | null;
   claim_status_events: Array<{
     id: string;
@@ -203,7 +323,10 @@ export interface ClaimRowInput {
   }> | null;
 }
 
-export function mapClaimRow(row: ClaimRowInput): MyClaim {
+export function mapClaimRow(
+  row: ClaimRowInput,
+  classifications?: RepositoryClassificationWindow[],
+): MyClaim {
   const pullRequest: MyClaimPullRequest | null = row.pull_requests
     ? {
         number: row.pull_requests.number,
@@ -212,6 +335,17 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
         state: row.pull_requests.state,
       }
     : null;
+
+  const expectedAward =
+    row.pull_requests && classifications !== undefined
+      ? evaluateEligibilityPreview(
+          {
+            state: row.pull_requests.state,
+            merged_at: row.pull_requests.merged_at ?? null,
+          },
+          classifications,
+        ).expectedAward
+      : null;
 
   const pullRequestDisplay = resolvePullRequestDisplay({
     pullRequest,
@@ -227,6 +361,8 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
     })),
   );
 
+  const parsedContext = parseClaimIssueContext(row.issue_context);
+
   return {
     id: row.id,
     status: row.status,
@@ -237,8 +373,13 @@ export function mapClaimRow(row: ClaimRowInput): MyClaim {
     submittedAt: row.submitted_at,
     issueTitle: row.curated_issues?.title ?? null,
     issueUrl: asSafeHttpsUrl(row.curated_issues?.html_url ?? null),
+    submittedIssueUrl: parsedContext.linkedIssueUrl,
+    issueContextSummary: parsedContext.summary,
+    testNotes: normalizeOptionalNote(row.test_notes),
+    attributionNotes: normalizeOptionalNote(row.attribution_notes),
     pullRequest: pullRequestDisplay.pullRequest,
     pullRequestUnavailable: pullRequestDisplay.unavailable,
+    expectedAward,
     explanation: row.safe_explanation?.trim()
       ? row.safe_explanation.trim()
       : null,

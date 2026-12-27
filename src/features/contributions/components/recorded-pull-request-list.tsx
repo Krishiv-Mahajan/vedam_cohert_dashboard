@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import {
   describeClaimStatus,
   describePullRequestState,
+  formatContributionDate,
   getClaimStatusTone,
   type ClaimStatusTone,
 } from "../types/claims";
@@ -18,21 +19,6 @@ const TONE_CLASSES: Record<ClaimStatusTone, string> = {
   warning: "border-amber-200 bg-amber-50 text-amber-900",
   negative: "border-rose-200 bg-rose-50 text-rose-900",
 };
-
-function formatDate(value: string | null): string {
-  if (!value) {
-    return "";
-  }
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) {
-    return value;
-  }
-  return new Date(parsed).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 /**
  * The pull requests this member has recorded, whether or not a claim was filed
@@ -81,7 +67,7 @@ export function RecordedPullRequestList({
 
                 {pullRequest.mergedAt ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Merged {formatDate(pullRequest.mergedAt)}
+                    Merged {formatContributionDate(pullRequest.mergedAt)}
                   </p>
                 ) : null}
 

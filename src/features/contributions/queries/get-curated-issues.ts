@@ -7,6 +7,7 @@ import {
   TRACK_LIMIT,
   deriveIssueClaimState,
   evaluateIssueClaimPolicy,
+  selectCurrentIssueClaims,
   takeBounded,
   type CuratedIssueItem,
   type IssueBankData,
@@ -126,7 +127,7 @@ export async function getCuratedIssuesWithClient(
         "id, issue_id, membership_id, status, note, claimed_at, expires_at, ended_at",
       )
       .in("issue_id", issueIds)
-      .eq("status", "active"),
+      .in("status", ["active", "completed"]),
   ]);
 
   const secondaryError =
@@ -164,15 +165,15 @@ export async function getCuratedIssuesWithClient(
     }),
   );
 
-  // Active claim lookup (at most one active claim per issue due to partial unique index)
-  const activeClaimByIssue = new Map<string, IssueClaimSummary>();
+  // Group active and completed claims per issue; never expose peer membership_id or notes.
+  const claimsByIssue = new Map<string, IssueClaimSummary[]>();
   for (const c of claimsRes.data ?? []) {
     const isOwnClaim = ownMembershipSet.has(c.membership_id);
     const derived = deriveIssueClaimState(
       { status: c.status, expiresAt: c.expires_at, isOwnClaim },
       nowMs,
     );
-    activeClaimByIssue.set(c.issue_id, {
+    const summary: IssueClaimSummary = {
       id: c.id,
       issueId: c.issue_id,
       status: c.status,
@@ -182,7 +183,13 @@ export async function getCuratedIssuesWithClient(
       endedAt: c.ended_at,
       isOwnClaim,
       isExpiredActive: derived.isExpiredActive,
-    });
+    };
+    const existing = claimsByIssue.get(c.issue_id);
+    if (existing) {
+      existing.push(summary);
+    } else {
+      claimsByIssue.set(c.issue_id, [summary]);
+    }
   }
 
   const issues: CuratedIssueItem[] = [];
@@ -190,8 +197,13 @@ export async function getCuratedIssuesWithClient(
     const repo = repoMap.get(row.repository_id);
     if (!repo) continue;
 
-    const activeClaim = activeClaimByIssue.get(row.id) ?? null;
-    const { state } = deriveIssueClaimState(activeClaim, nowMs);
+    const { activeClaim, completedClaim } = selectCurrentIssueClaims(
+      claimsByIssue.get(row.id) ?? [],
+    );
+    const { state } = deriveIssueClaimState(
+      activeClaim ?? completedClaim,
+      nowMs,
+    );
 
     issues.push({
       id: row.id,
@@ -210,6 +222,7 @@ export async function getCuratedIssuesWithClient(
       updatedAt: row.updated_at,
       repository: repo,
       activeClaim,
+      completedClaim,
       claimState: state,
     });
   }

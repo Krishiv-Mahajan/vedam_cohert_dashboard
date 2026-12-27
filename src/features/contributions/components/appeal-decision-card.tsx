@@ -4,6 +4,7 @@ import React, { useActionState } from "react";
 
 import { submitAppeal, type SubmitAppealState } from "../actions/submit-appeal";
 import type { MyClaimDecision } from "../queries/get-my-claim-decisions";
+import { formatContributionDate } from "../types/claims";
 
 const INITIAL: SubmitAppealState = { status: "idle" };
 
@@ -30,11 +31,7 @@ export function AppealDecisionCard({
 }) {
   const [state, formAction, pending] = useActionState(submitAppeal, INITIAL);
   const deadline = decision.filingDeadline
-    ? new Date(decision.filingDeadline).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
+    ? formatContributionDate(decision.filingDeadline)
     : null;
 
   return (
@@ -50,7 +47,7 @@ export function AppealDecisionCard({
             {decision.safeExplanation}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Decided {new Date(decision.decidedAt).toLocaleDateString()}
+            Decided {formatContributionDate(decision.decidedAt)}
             {deadline && decision.canAppeal ? ` · appeal by ${deadline}` : ""}
           </p>
         </div>

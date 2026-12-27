@@ -26,6 +26,7 @@ import { canAccessImportsAdmin } from "@/features/administration/utils/admin-aut
 import { resolveNavigation } from "@/components/layout";
 import { loadOwnWallet } from "@/features/rewards/queries/load-own-wallet";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
+import { summarizeClaimCounts } from "@/features/contributions/types/claims";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -89,13 +90,11 @@ export default async function HomePage() {
   const walletBalance =
     walletResult && walletResult.ok ? walletResult.data.balance : null;
   const claims = claimsResult ? claimsResult.claims : [];
-  const approvedClaims = claims.filter((c) => c.status === "approved").length;
-  const activeClaims = claims.filter(
-    (c) =>
-      c.status !== "approved" &&
-      c.status !== "declined" &&
-      c.status !== "withdrawn",
-  ).length;
+  const {
+    total: totalClaims,
+    approved: approvedClaims,
+    active: activeClaims,
+  } = summarizeClaimCounts(claims);
 
   const workspaceItems = navigationModel.primaryItems.filter(
     (item) => item.href !== "/welcome",
@@ -367,7 +366,7 @@ export default async function HomePage() {
               Contributions
             </span>
             <span className="font-heading text-3xl font-bold text-foreground tabular-nums sm:text-4xl">
-              {claims.length}
+              {totalClaims}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">
               {approvedClaims} approved · {activeClaims} active

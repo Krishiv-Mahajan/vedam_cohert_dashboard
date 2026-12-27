@@ -1,36 +1,30 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   formatQuotaResetTimeIst,
   formatRetryDuration,
 } from "../integrations/github/shared-quota";
-
-interface IngestResponse {
-  ok: boolean;
-  code?: string;
-  message?: string;
-  htmlUrl?: string;
-  number?: number;
-  title?: string;
-  state?: string;
-  linkedIssue?: { number: number; title: string } | null;
-  remaining?: number;
-  limit?: number;
-  resetAt?: string;
-  retryAfterSeconds?: number;
-}
+import {
+  describePullRequestIngestOutcome,
+  type PullRequestIngestResponse,
+} from "../types/pull-requests";
 
 /**
  * Records one pull request against the signed-in member's contributions.
  *
  * The form only carries a URL: everything that decides whether the PR counts is
  * the server's job, and every failure comes back as a sentence to show as it is.
+ *
+ * Which of those answers the member sees is decided once, by
+ * `describePullRequestIngestOutcome`: an already-recorded repeat wins over the
+ * hourly limit, because the record exists and nothing was spent or refused.
  */
 export function RecordPullRequestForm() {
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<IngestResponse | null>(null);
+  const [result, setResult] = useState<PullRequestIngestResponse | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,7 +40,7 @@ export function RecordPullRequestForm() {
 
       const payload = (await response
         .json()
-        .catch(() => null)) as IngestResponse | null;
+        .catch(() => null)) as PullRequestIngestResponse | null;
 
       const retryHeader = response.headers.get("Retry-After");
       const headerRetrySeconds =
@@ -76,6 +70,8 @@ export function RecordPullRequestForm() {
       setPending(false);
     }
   }
+
+  const outcome = result ? describePullRequestIngestOutcome(result) : null;
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
@@ -128,16 +124,48 @@ export function RecordPullRequestForm() {
         </button>
       </form>
 
-      {result && (
+      {result && outcome && (
         <div
           role="status"
           className={
-            result.ok
+            outcome === "recorded" || outcome === "already_recorded"
               ? "mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
               : "mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
           }
         >
-          {result.ok ? (
+          {outcome === "already_recorded" ? (
+            <p>
+              Pull request #{result.number}
+              {result.title ? `: ${result.title}` : ""}
+              {result.state ? ` (${result.state})` : ""} is already recorded.
+              {result.linkedIssue
+                ? ` Linked to issue #${result.linkedIssue.number}.`
+                : ""}{" "}
+              <Link
+                href={
+                  result.pullRequestId
+                    ? `/app/contributions#pr-${result.pullRequestId}`
+                    : "/app/contributions"
+                }
+                className="font-semibold underline"
+              >
+                View existing record
+              </Link>
+              {result.htmlUrl && (
+                <>
+                  {" · "}
+                  <a
+                    href={result.htmlUrl}
+                    className="font-semibold underline"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open on GitHub
+                  </a>
+                </>
+              )}
+            </p>
+          ) : outcome === "recorded" ? (
             <p>
               Recorded pull request #{result.number}
               {result.title ? `: ${result.title}` : ""}
@@ -156,10 +184,7 @@ export function RecordPullRequestForm() {
                 </a>
               )}
             </p>
-          ) : result.code === "rate_limited" &&
-            (result.remaining !== undefined ||
-              result.resetAt ||
-              result.retryAfterSeconds !== undefined) ? (
+          ) : outcome === "rate_limited" ? (
             <div>
               <p className="font-semibold">Hourly pull request limit reached</p>
               <p className="mt-1">

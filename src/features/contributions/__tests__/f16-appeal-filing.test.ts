@@ -1,4 +1,8 @@
 import { appealFailureMessage } from "../utils/appeal-failure-message";
+import {
+  decideAppealFailureMessage,
+  parseDecideAppealFormData,
+} from "../utils/appeal-decision";
 
 let passed = 0;
 let failed = 0;
@@ -53,7 +57,102 @@ function testFailureMessages() {
   );
 }
 
+function buildFormData(values: Record<string, string>): FormData {
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    formData.set(key, value);
+  }
+  return formData;
+}
+
+function testDecideAppealHelpers() {
+  const missingCorrection = parseDecideAppealFormData(
+    buildFormData({
+      appealId: "appeal-1",
+      outcome: "changed",
+      reason: "Meets B3 criteria",
+      remedySummary: "Upgrade to B3",
+      hasExistingAward: "true",
+      awardCorrection: "",
+    }),
+  );
+  assert(
+    !missingCorrection.ok && missingCorrection.message.includes("award"),
+    "changed decision with existing award requires selecting a correction",
+  );
+
+  const retier = parseDecideAppealFormData(
+    buildFormData({
+      appealId: "appeal-1",
+      outcome: "changed",
+      reason: "Meets B3 criteria",
+      remedySummary: "Upgrade to B3",
+      hasExistingAward: "true",
+      awardCorrection: "B3",
+    }),
+  );
+  assert(
+    retier.ok && retier.outcome === "changed" && retier.newTier === "B3",
+    "changed decision with B3 passes B3 through",
+  );
+
+  const reverse = parseDecideAppealFormData(
+    buildFormData({
+      appealId: "appeal-1",
+      outcome: "changed",
+      reason: "Ineligible PR",
+      remedySummary: "Reverse award",
+      hasExistingAward: "true",
+      awardCorrection: "reverse",
+    }),
+  );
+  assert(
+    reverse.ok && reverse.outcome === "changed" && reverse.newTier === null,
+    "changed decision with reverse maps to null tier",
+  );
+
+  const upheld = parseDecideAppealFormData(
+    buildFormData({
+      appealId: "appeal-1",
+      outcome: "upheld",
+      reason: "Original decision stands",
+      hasExistingAward: "true",
+      awardCorrection: "B4",
+    }),
+  );
+  assert(
+    upheld.ok && upheld.outcome === "upheld" && upheld.newTier === null,
+    "upheld decision never forwards a new tier",
+  );
+
+  const noAward = parseDecideAppealFormData(
+    buildFormData({
+      appealId: "appeal-2",
+      outcome: "changed",
+      reason: "Overturned decline",
+      remedySummary: "Review separately",
+      hasExistingAward: "false",
+    }),
+  );
+  assert(
+    noAward.ok && noAward.newTier === null && !noAward.hasExistingAward,
+    "changed decision without existing award succeeds with null tier",
+  );
+
+  assert(
+    decideAppealFailureMessage("Blocked by unresolved decision D01").includes(
+      "D01",
+    ) &&
+      decideAppealFailureMessage("already been applied").includes(
+        "already been applied",
+      ) &&
+      decideAppealFailureMessage("no issued award").includes("no issued award"),
+    "decideAppealFailureMessage maps D01, duplicate correction, and no-award errors cleanly",
+  );
+}
+
 testFailureMessages();
+testDecideAppealHelpers();
 
 console.log(
   `\n=== F16 APPEAL FILING UNIT TEST SUMMARY: ${passed} passed, ${failed} failed ===`,

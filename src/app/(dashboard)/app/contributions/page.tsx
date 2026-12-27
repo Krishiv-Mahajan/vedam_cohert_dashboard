@@ -8,6 +8,7 @@ import { AccessDeniedState, EmptyState, ErrorState } from "@/components/shared";
 import { ContributionList } from "@/features/contributions/components/contribution-list";
 import { RecordedPullRequestList } from "@/features/contributions/components/recorded-pull-request-list";
 import { canAccessMyContributions } from "@/features/contributions/types/access";
+import { CONTRIBUTION_TIME_ZONE_LABEL } from "@/features/contributions/types/claims";
 import { getMyClaims } from "@/features/contributions/queries/get-my-claims";
 import { getMyRecordedPullRequests } from "@/features/contributions/queries/get-my-recorded-pull-requests";
 import { getMyClaimDecisions } from "@/features/contributions/queries/get-my-claim-decisions";
@@ -88,6 +89,10 @@ export default async function MyContributionsPage() {
           </Link>
         </div>
       </div>
+
+      <p className="mb-4 text-xs text-muted-foreground">
+        {CONTRIBUTION_TIME_ZONE_LABEL}
+      </p>
 
       {error ? (
         <ErrorState title="Unable to load your contributions" message={error} />

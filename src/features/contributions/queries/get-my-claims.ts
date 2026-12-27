@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { mapClaimRow, type ClaimRowInput, type MyClaim } from "../types/claims";
+import type { RepositoryClassificationWindow } from "../types/recorded-pull-requests";
 
 export interface MyClaimsResult {
   claims: MyClaim[];
@@ -61,9 +62,12 @@ export async function getMyClaims(userId?: string): Promise<MyClaimsResult> {
       submitted_at,
       created_at,
       safe_explanation,
+      issue_context,
+      test_notes,
+      attribution_notes,
       pull_request_id,
       curated_issues ( title, html_url ),
-      pull_requests ( number, title, html_url, state ),
+      pull_requests ( repository_id, number, title, html_url, state, merged_at ),
       claim_status_events ( id, to_status, safe_explanation, created_at )
     `,
     )
@@ -75,6 +79,42 @@ export async function getMyClaims(userId?: string): Promise<MyClaimsResult> {
   }
 
   const rows = (data ?? []) as unknown as ClaimRowInput[];
+  const repoIds = Array.from(
+    new Set(
+      rows
+        .map((row) => row.pull_requests?.repository_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
 
-  return { claims: rows.map(mapClaimRow), error: null };
+  let byRepo: Map<string, RepositoryClassificationWindow[]> | null = null;
+  if (repoIds.length > 0) {
+    const { data: classifications, error: classificationsError } =
+      await supabase
+        .from("repository_classifications")
+        .select("repository_id, category, effective_period")
+        .in("repository_id", repoIds);
+
+    if (!classificationsError) {
+      byRepo = new Map<string, RepositoryClassificationWindow[]>();
+      for (const c of classifications ?? []) {
+        const list = byRepo.get(c.repository_id) ?? [];
+        list.push({
+          repositoryId: c.repository_id,
+          category: c.category,
+          effectivePeriod: String(c.effective_period),
+        });
+        byRepo.set(c.repository_id, list);
+      }
+    }
+  }
+
+  return {
+    claims: rows.map((row) => {
+      const repoId = row.pull_requests?.repository_id;
+      const windows = byRepo && repoId ? (byRepo.get(repoId) ?? []) : undefined;
+      return mapClaimRow(row, windows);
+    }),
+    error: null,
+  };
 }

@@ -1,4 +1,8 @@
-import type { ClaimPullRequestState, ContributionClaimStatus } from "./claims";
+import {
+  formatContributionDate,
+  type ClaimPullRequestState,
+  type ContributionClaimStatus,
+} from "./claims";
 import type { RepositoryCategory } from "../utils/issue-domain";
 
 export interface EligibilityPreview {
@@ -103,11 +107,7 @@ function rangeContains(range: string, timestampMs: number): boolean {
 }
 
 function formatShortDate(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return formatContributionDate(ms);
 }
 
 export function evaluateEligibilityPreview(
