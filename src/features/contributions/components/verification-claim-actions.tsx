@@ -16,6 +16,7 @@ interface VerificationClaimActionsProps {
   claimId: string;
   assignmentId: string | null;
   rubric: RubricCriterion[];
+  passThreshold: number | null;
   canScore: boolean;
 }
 
@@ -62,6 +63,7 @@ export function VerificationClaimActions({
   claimId,
   assignmentId,
   rubric,
+  passThreshold,
   canScore,
 }: VerificationClaimActionsProps) {
   const [pending, startTransition] = useTransition();
@@ -273,7 +275,7 @@ export function VerificationClaimActions({
         </Button>
       </section>
 
-      {canScore && assignmentId && (
+      {canScore && assignmentId ? (
         <section className="rounded-xl border border-border p-4">
           <h2 className="text-sm font-semibold text-foreground">
             Submit your review
@@ -302,6 +304,34 @@ export function VerificationClaimActions({
               </label>
             ))}
           </div>
+          {(() => {
+            const totalScore = rubric.reduce((sum, c) => {
+              const val = Number(scores[c.key]);
+              return sum + (Number.isFinite(val) ? val : 0);
+            }, 0);
+            const maxScore = rubric.reduce((sum, c) => sum + c.max, 0);
+            const threshold = passThreshold ?? 75;
+            const meetsThreshold = totalScore >= threshold;
+
+            return (
+              <div
+                className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                  meetsThreshold
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                <span className="font-semibold">
+                  Total score: {totalScore} / {maxScore}
+                </span>
+                <span>
+                  {meetsThreshold
+                    ? `Meets ${threshold}-point pass threshold`
+                    : `Below ${threshold}-point pass threshold`}
+                </span>
+              </div>
+            );
+          })()}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className={labelClass}>
               Recommendation
@@ -388,6 +418,17 @@ export function VerificationClaimActions({
           >
             Submit review
           </Button>
+        </section>
+      ) : (
+        <section className="rounded-xl border border-dashed border-border p-4">
+          <h2 className="text-sm font-semibold text-foreground">
+            Submit your review
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {rubric.length === 0
+              ? "No approved quality rubric is active yet, so rubric scoring is unavailable."
+              : "You are not assigned as an active reviewer on this claim yet. Assign yourself above to enter the five-criterion rubric scores."}
+          </p>
         </section>
       )}
     </div>

@@ -7,6 +7,7 @@ import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-
 import { ErrorState } from "@/components/shared";
 import { getVerificationClaim } from "@/features/contributions/queries/get-verification-claim";
 import { getActiveRubric } from "@/features/contributions/queries/get-active-rubric";
+import { isDecisionResolved } from "@/features/contributions/queries/get-decision-status";
 import { VerificationClaimActions } from "@/features/contributions/components/verification-claim-actions";
 import { getClaimAward } from "@/features/contributions/queries/get-claim-award";
 import { IssueAwardForm } from "@/features/contributions/components/issue-award-form";
@@ -67,7 +68,11 @@ export default async function VerificationClaimPage({
   }
 
   const claim = result.claim;
-  const rubric = await getActiveRubric();
+  const [rubric, d01Resolved] = await Promise.all([
+    getActiveRubric(),
+    isDecisionResolved("D01"),
+  ]);
+  const b1Blocked = !d01Resolved;
 
   // The reviewer scores through their own assignment; a verifier who is not
   // assigned sees the evidence and status actions only.
@@ -163,6 +168,7 @@ export default async function VerificationClaimPage({
         claimId={claim.claimId}
         assignmentId={ownAssignment?.assignmentId ?? null}
         rubric={rubric.criteria}
+        passThreshold={rubric.passThreshold}
         canScore={canScore}
       />
 
@@ -217,11 +223,12 @@ export default async function VerificationClaimPage({
             <CorrectAwardForm
               awardId={award.awardId}
               currentTier={award.tier}
+              b1Blocked={b1Blocked}
             />
           </div>
         ) : (
           <div className="mt-4">
-            <IssueAwardForm claimId={claimId} />
+            <IssueAwardForm claimId={claimId} b1Blocked={b1Blocked} />
           </div>
         )}
       </section>
