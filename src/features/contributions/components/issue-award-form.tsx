@@ -14,7 +14,13 @@ const TIERS = ["B1", "B2", "B3", "B4"] as const;
  * or a retried request resolves to the award that already exists rather than
  * issuing a second one.
  */
-export function IssueAwardForm({ claimId }: { claimId: string }) {
+export function IssueAwardForm({
+  claimId,
+  b1Blocked = false,
+}: {
+  claimId: string;
+  b1Blocked?: boolean;
+}) {
   const [state, formAction, pending] = useActionState(issueAward, INITIAL);
   const [decision, setDecision] = useState<"approved" | "declined">("approved");
   const [requestId] = useState(() => crypto.randomUUID());
@@ -62,11 +68,23 @@ export function IssueAwardForm({ claimId }: { claimId: string }) {
             className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-2 focus:ring-ring/30 focus:outline-none"
           >
             {TIERS.map((tier) => (
-              <option key={tier} value={tier}>
+              <option
+                key={tier}
+                value={tier}
+                disabled={tier === "B1" && b1Blocked}
+              >
                 {tier}
+                {tier === "B1" && b1Blocked
+                  ? " (blocked — D01 unresolved)"
+                  : ""}
               </option>
             ))}
           </select>
+          {b1Blocked && (
+            <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Tier B1 is blocked until policy decision D01 is resolved.
+            </p>
+          )}
           <p className="mt-1 text-xs text-muted-foreground">
             The award splits equally across the verified authors of the pull
             request.

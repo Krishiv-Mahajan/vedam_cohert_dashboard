@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import type {
   StudentPodWorkspaceData,
   PodPeerItem,
+  PodOfficeHourItem,
   PodBlockerItem,
   BlockerUpdateItem,
 } from "../types/blockers";
@@ -92,6 +93,7 @@ export async function getStudentPodWorkspace(): Promise<StudentPodWorkspaceData 
             }
           : null,
         pod: null,
+        officeHours: [],
         blockers: [],
       };
     }
@@ -128,6 +130,7 @@ export async function getStudentPodWorkspace(): Promise<StudentPodWorkspaceData 
             }
           : null,
         pod: null,
+        officeHours: [],
         blockers: [],
       };
     }
@@ -264,6 +267,65 @@ export async function getStudentPodWorkspace(): Promise<StudentPodWorkspaceData 
         : mentorGrant.grantee
       : null;
 
+    // 7. Fetch upcoming/scheduled pod office hours and caller's bookings
+    const [{ data: officeHourRows }, { data: bookingRows }] = await Promise.all(
+      [
+        supabase
+          .from("office_hours")
+          .select(
+            `
+          id,
+          pod_id,
+          starts_at,
+          ends_at,
+          location,
+          capacity,
+          status,
+          notes,
+          host:profiles ( full_name, display_name )
+        `,
+          )
+          .eq("pod_id", podRow.id)
+          .order("starts_at", { ascending: true })
+          .limit(12),
+        supabase
+          .from("office_hour_bookings")
+          .select("office_hour_id, status, topic")
+          .eq("membership_id", membership.id),
+      ],
+    );
+
+    const bookingByOfficeHourId = new Map<
+      string,
+      { status: PodOfficeHourItem["myBookingStatus"]; topic: string | null }
+    >();
+    (bookingRows || []).forEach((bk) => {
+      bookingByOfficeHourId.set(bk.office_hour_id, {
+        status: bk.status,
+        topic: bk.topic,
+      });
+    });
+
+    const officeHours: PodOfficeHourItem[] = (officeHourRows || []).map(
+      (oh) => {
+        const host = Array.isArray(oh.host) ? oh.host[0] : oh.host;
+        const booking = bookingByOfficeHourId.get(oh.id);
+        return {
+          id: oh.id,
+          podId: oh.pod_id,
+          hostName: host?.full_name || host?.display_name || "Pod Mentor",
+          startsAt: oh.starts_at,
+          endsAt: oh.ends_at,
+          location: oh.location,
+          capacity: oh.capacity,
+          status: oh.status,
+          notes: oh.notes,
+          myBookingStatus: booking?.status ?? null,
+          myBookingTopic: booking?.topic ?? null,
+        };
+      },
+    );
+
     const blockers: PodBlockerItem[] = (blockerRows || []).map((b) => {
       const m = Array.isArray(b.membership) ? b.membership[0] : b.membership;
       const learnerProfile = m?.profile
@@ -330,6 +392,7 @@ export async function getStudentPodWorkspace(): Promise<StudentPodWorkspaceData 
           : null,
         peers,
       },
+      officeHours,
       blockers,
     };
   } catch (error) {
