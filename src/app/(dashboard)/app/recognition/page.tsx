@@ -6,7 +6,11 @@ import { ArrowLeft } from "lucide-react";
 import { getDashboardIdentity } from "@/features/identity/queries/get-dashboard-identity";
 import { AccessDeniedState, ErrorState } from "@/components/shared";
 import { RecognitionBoard } from "@/features/recognition/components/recognition-board";
-import { getRecognitionBoard } from "@/features/recognition/queries/get-recognition";
+import { RecognitionConsentCard } from "@/features/recognition/components/recognition-consent-card";
+import {
+  getOwnRecognitionPreference,
+  getRecognitionBoard,
+} from "@/features/recognition/queries/get-recognition";
 
 export const metadata: Metadata = {
   title: "Recognition | Vedam School of Technology",
@@ -43,7 +47,10 @@ export default async function RecognitionPage() {
     );
   }
 
-  const { period, entries, own, error } = await getRecognitionBoard();
+  const [{ period, entries, own, error }, preference] = await Promise.all([
+    getRecognitionBoard(),
+    getOwnRecognitionPreference(),
+  ]);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -69,6 +76,11 @@ export default async function RecognitionPage() {
           Dashboard
         </Link>
       </div>
+
+      <RecognitionConsentCard
+        initialConsent={preference.publicIdentityConsent}
+        initialConsentedAt={preference.consentedAt}
+      />
 
       {error ? (
         <ErrorState title="Unable to load recognition" message={error} />

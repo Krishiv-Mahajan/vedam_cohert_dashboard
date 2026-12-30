@@ -10,12 +10,18 @@ import {
   MessageSquare,
   Plus,
   ShieldCheck,
+  Calendar,
+  MapPin,
 } from "lucide-react";
 import {
   createBlocker,
   closeOwnBlocker,
   postBlockerUpdate,
 } from "../actions/manage-blockers";
+import {
+  bookOfficeHour,
+  cancelOfficeHourBooking,
+} from "../actions/manage-office-hours";
 import type { StudentPodWorkspaceData, BlockerStatus } from "../types/blockers";
 
 interface StudentPodWorkspaceProps {
@@ -49,6 +55,7 @@ export function StudentPodWorkspace({ data }: StudentPodWorkspaceProps) {
     Record<string, string>
   >({});
   const [loading, setLoading] = useState(false);
+  const [officeHourBusyId, setOfficeHourBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -155,6 +162,34 @@ export function StudentPodWorkspace({ data }: StudentPodWorkspaceProps) {
 
     setCommentByBlocker((prev) => ({ ...prev, [blockerId]: "" }));
     setSuccess("Update posted.");
+    router.refresh();
+  };
+
+  const handleBookOfficeHour = async (officeHourId: string) => {
+    setError(null);
+    setSuccess(null);
+    setOfficeHourBusyId(officeHourId);
+    const res = await bookOfficeHour(officeHourId, data.membershipId);
+    setOfficeHourBusyId(null);
+    if (!res.success) {
+      setError(res.error || "Could not book office hour.");
+      return;
+    }
+    setSuccess(res.message || "Office hour slot booked.");
+    router.refresh();
+  };
+
+  const handleCancelOfficeHour = async (officeHourId: string) => {
+    setError(null);
+    setSuccess(null);
+    setOfficeHourBusyId(officeHourId);
+    const res = await cancelOfficeHourBooking(officeHourId, data.membershipId);
+    setOfficeHourBusyId(null);
+    if (!res.success) {
+      setError(res.error || "Could not cancel booking.");
+      return;
+    }
+    setSuccess(res.message || "Office hour booking cancelled.");
     router.refresh();
   };
 
@@ -272,6 +307,97 @@ export function StudentPodWorkspace({ data }: StudentPodWorkspaceProps) {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Pod Office Hours */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-indigo-600" />
+            <h2 className="text-base font-bold text-slate-900">
+              Office Hours ({data.officeHours.length})
+            </h2>
+          </div>
+          <span className="text-xs text-slate-500">
+            Mentor &amp; peer check-in slots
+          </span>
+        </div>
+
+        {data.officeHours.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-500">
+            No office hours scheduled for your pod yet.
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+            {data.officeHours.map((oh) => {
+              const isBooked = oh.myBookingStatus === "booked";
+              const isCancelled = oh.status === "cancelled";
+              const isCompleted = oh.status === "completed";
+              const busy = officeHourBusyId === oh.id;
+
+              return (
+                <div
+                  key={oh.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-slate-900">
+                        {oh.hostName}
+                      </p>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
+                        {oh.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {new Date(oh.startsAt).toLocaleString()} –{" "}
+                      {new Date(oh.endsAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                    {oh.location && (
+                      <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                        <MapPin className="h-3 w-3" />
+                        {oh.location}
+                      </p>
+                    )}
+                    {oh.notes && (
+                      <p className="mt-2 text-xs text-slate-600">{oh.notes}</p>
+                    )}
+                  </div>
+
+                  {!isCancelled && !isCompleted && (
+                    <div className="flex items-center justify-between border-t border-slate-200/60 pt-2.5">
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {isBooked ? "You are booked" : "Open slot"}
+                      </span>
+                      {isBooked ? (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelOfficeHour(oh.id)}
+                          disabled={busy}
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          {busy ? "Updating..." : "Cancel booking"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleBookOfficeHour(oh.id)}
+                          disabled={busy}
+                          className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          {busy ? "Booking..." : "Book slot"}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Feedback alerts */}

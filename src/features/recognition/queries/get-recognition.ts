@@ -206,3 +206,33 @@ export async function getRecognitionBoard(): Promise<RecognitionBoardResult> {
     error: null,
   };
 }
+
+export interface OwnRecognitionPreference {
+  publicIdentityConsent: boolean;
+  consentedAt: string | null;
+}
+
+/**
+ * Fetches the caller's own public recognition consent preference (F26).
+ */
+export async function getOwnRecognitionPreference(): Promise<OwnRecognitionPreference> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { publicIdentityConsent: false, consentedAt: null };
+  }
+
+  const { data } = await supabase
+    .from("recognition_preferences")
+    .select("public_identity_consent, consented_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  return {
+    publicIdentityConsent: Boolean(data?.public_identity_consent),
+    consentedAt: data?.consented_at ?? null,
+  };
+}

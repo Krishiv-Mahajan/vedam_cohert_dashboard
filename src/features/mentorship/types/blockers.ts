@@ -50,6 +50,20 @@ export interface PodPeerItem {
   trackName: string | null;
 }
 
+export interface PodOfficeHourItem {
+  id: string;
+  podId: string;
+  hostName: string;
+  startsAt: string;
+  endsAt: string;
+  location: string | null;
+  capacity: number | null;
+  status: Database["public"]["Enums"]["office_hour_status"];
+  notes: string | null;
+  myBookingStatus: Database["public"]["Enums"]["booking_status"] | null;
+  myBookingTopic: string | null;
+}
+
 export interface StudentPodWorkspaceData {
   userId: string;
   membershipId: string;
@@ -76,6 +90,7 @@ export interface StudentPodWorkspaceData {
     } | null;
     peers: PodPeerItem[];
   } | null;
+  officeHours: PodOfficeHourItem[];
   blockers: PodBlockerItem[];
 }
 
