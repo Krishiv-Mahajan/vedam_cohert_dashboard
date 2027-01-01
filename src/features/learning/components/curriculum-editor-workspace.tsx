@@ -75,6 +75,9 @@ export function CurriculumEditorWorkspace({
   // Feedback states
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = React.useState<string | null>(null);
+  const [formFieldErrors, setFormFieldErrors] = React.useState<
+    Record<string, string>
+  >({});
   const [isPending, startTransition] = React.useTransition();
 
   // Form input state
@@ -141,6 +144,7 @@ export function CurriculumEditorWorkspace({
     setFormEstimatedMinutes(v?.estimated_minutes ?? 90);
     setFormChangeReason(v?.change_reason || "");
     setFormPrereqs(m.prerequisiteIds || []);
+    setFormFieldErrors({});
     setActionError(null);
     setActionSuccess(null);
   }, []);
@@ -228,14 +232,47 @@ export function CurriculumEditorWorkspace({
     setActionError(null);
     setActionSuccess(null);
 
+    const errors: Record<string, string> = {};
     if (!formCode.trim()) {
-      setActionError("Mission code is required (e.g. DAY-01-GIT).");
-      return;
+      errors.code = "Mission code is required (e.g. DAY-04-GIT).";
     }
     if (!formTitle.trim()) {
-      setActionError("Mission title is required.");
+      errors.title = "Mission title is required.";
+    }
+    if (!formObjective.trim()) {
+      errors.objective = "Pedagogical objective is required.";
+    }
+    if (!formEvidenceRequirements.trim()) {
+      errors.evidenceRequirements = "Evidence requirements are required.";
+    }
+    if (
+      !Number.isFinite(formEstimatedMinutes) ||
+      formEstimatedMinutes < 10 ||
+      formEstimatedMinutes > 720
+    ) {
+      errors.estimatedMinutes =
+        "Estimated workload must be between 10 and 720 minutes.";
+    }
+    if (formStarterUrl.trim()) {
+      try {
+        const parsed = new URL(formStarterUrl.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          errors.starterUrl = "Starter URL must use http or https.";
+        }
+      } catch {
+        errors.starterUrl = "Starter URL must be a valid URL.";
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormFieldErrors(errors);
+      setActionError(
+        "Please fill in all required mission fields before saving.",
+      );
       return;
     }
+
+    setFormFieldErrors({});
 
     const payload: SaveCurriculumMissionInput = {
       missionId: isCreatingNew ? undefined : currentMission?.id,
@@ -881,14 +918,31 @@ export function CurriculumEditorWorkspace({
                       </label>
                       <input
                         type="text"
+                        required
+                        aria-invalid={Boolean(formFieldErrors.code)}
                         placeholder="e.g. DAY-04-GIT"
                         value={formCode}
                         disabled={!canEditSelectedTrack}
-                        onChange={(e) =>
-                          setFormCode(e.target.value.toUpperCase())
-                        }
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden disabled:opacity-50"
+                        onChange={(e) => {
+                          setFormCode(e.target.value.toUpperCase());
+                          if (formFieldErrors.code) {
+                            setFormFieldErrors((prev) => ({
+                              ...prev,
+                              code: "",
+                            }));
+                          }
+                        }}
+                        className={`w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs focus:ring-2 focus:outline-hidden disabled:opacity-50 ${
+                          formFieldErrors.code
+                            ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                            : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+                        }`}
                       />
+                      {formFieldErrors.code && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">
+                          {formFieldErrors.code}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -966,15 +1020,34 @@ export function CurriculumEditorWorkspace({
                       </label>
                       <input
                         type="number"
+                        required
+                        aria-invalid={Boolean(formFieldErrors.estimatedMinutes)}
                         min={10}
                         max={720}
                         value={formEstimatedMinutes}
                         disabled={!canEditSelectedTrack}
-                        onChange={(e) =>
-                          setFormEstimatedMinutes(parseInt(e.target.value) || 0)
-                        }
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden disabled:opacity-50"
+                        onChange={(e) => {
+                          setFormEstimatedMinutes(
+                            parseInt(e.target.value) || 0,
+                          );
+                          if (formFieldErrors.estimatedMinutes) {
+                            setFormFieldErrors((prev) => ({
+                              ...prev,
+                              estimatedMinutes: "",
+                            }));
+                          }
+                        }}
+                        className={`w-full rounded-lg border bg-white px-3 py-2 text-xs focus:ring-2 focus:outline-hidden disabled:opacity-50 ${
+                          formFieldErrors.estimatedMinutes
+                            ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                            : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+                        }`}
                       />
+                      {formFieldErrors.estimatedMinutes && (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600">
+                          {formFieldErrors.estimatedMinutes}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -985,12 +1058,31 @@ export function CurriculumEditorWorkspace({
                     </label>
                     <input
                       type="text"
+                      required
+                      aria-invalid={Boolean(formFieldErrors.title)}
                       placeholder="Clear, student-facing action title"
                       value={formTitle}
                       disabled={!canEditSelectedTrack}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden disabled:opacity-50"
+                      onChange={(e) => {
+                        setFormTitle(e.target.value);
+                        if (formFieldErrors.title) {
+                          setFormFieldErrors((prev) => ({
+                            ...prev,
+                            title: "",
+                          }));
+                        }
+                      }}
+                      className={`w-full rounded-lg border bg-white px-3 py-2 text-xs focus:ring-2 focus:outline-hidden disabled:opacity-50 ${
+                        formFieldErrors.title
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+                      }`}
                     />
+                    {formFieldErrors.title && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600">
+                        {formFieldErrors.title}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -999,12 +1091,31 @@ export function CurriculumEditorWorkspace({
                     </label>
                     <textarea
                       rows={2}
+                      required
+                      aria-invalid={Boolean(formFieldErrors.objective)}
                       placeholder="Clear statement of core skill mastery or conceptual deliverable..."
                       value={formObjective}
                       disabled={!canEditSelectedTrack}
-                      onChange={(e) => setFormObjective(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden disabled:opacity-50"
+                      onChange={(e) => {
+                        setFormObjective(e.target.value);
+                        if (formFieldErrors.objective) {
+                          setFormFieldErrors((prev) => ({
+                            ...prev,
+                            objective: "",
+                          }));
+                        }
+                      }}
+                      className={`w-full rounded-lg border bg-white px-3 py-2 text-xs focus:ring-2 focus:outline-hidden disabled:opacity-50 ${
+                        formFieldErrors.objective
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+                      }`}
                     />
+                    {formFieldErrors.objective && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600">
+                        {formFieldErrors.objective}
+                      </p>
+                    )}
                   </div>
 
                   {/* Evidence Requirements */}
@@ -1015,14 +1126,33 @@ export function CurriculumEditorWorkspace({
                     </label>
                     <textarea
                       rows={3}
+                      required
+                      aria-invalid={Boolean(
+                        formFieldErrors.evidenceRequirements,
+                      )}
                       placeholder="Specify repo link, commit hash, screen recording, or diagnostic checks required..."
                       value={formEvidenceRequirements}
                       disabled={!canEditSelectedTrack}
-                      onChange={(e) =>
-                        setFormEvidenceRequirements(e.target.value)
-                      }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-hidden disabled:opacity-50"
+                      onChange={(e) => {
+                        setFormEvidenceRequirements(e.target.value);
+                        if (formFieldErrors.evidenceRequirements) {
+                          setFormFieldErrors((prev) => ({
+                            ...prev,
+                            evidenceRequirements: "",
+                          }));
+                        }
+                      }}
+                      className={`w-full rounded-lg border bg-white px-3 py-2 text-xs focus:ring-2 focus:outline-hidden disabled:opacity-50 ${
+                        formFieldErrors.evidenceRequirements
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                          : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/20"
+                      }`}
                     />
+                    {formFieldErrors.evidenceRequirements && (
+                      <p className="mt-1 text-[11px] font-medium text-rose-600">
+                        {formFieldErrors.evidenceRequirements}
+                      </p>
+                    )}
                   </div>
 
                   {/* Deliberate Failure Case & Build Target */}
@@ -1097,6 +1227,14 @@ export function CurriculumEditorWorkspace({
                   </div>
 
                   {/* Action Buttons */}
+                  {Object.values(formFieldErrors).some(Boolean) && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                    >
+                      Please complete all required fields highlighted above.
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
                     <div className="flex items-center gap-2">
                       <button

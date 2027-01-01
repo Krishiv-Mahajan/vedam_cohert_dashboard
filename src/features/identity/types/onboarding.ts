@@ -32,13 +32,91 @@ export interface PathwayAssignment {
   ended_at: string | null;
 }
 
+export type OnboardingStepCategory =
+  "environment" | "git" | "runtime" | "verification";
+
 export interface SetupChecklistItem {
   id: string;
-  category: "environment" | "git" | "runtime" | "verification";
+  category: OnboardingStepCategory;
   title: string;
   description: string;
   commandSnippet?: string;
   required: boolean;
+}
+
+export interface OnboardingStepRecord {
+  id: string;
+  cohort_id: string | null;
+  slug: string;
+  category: OnboardingStepCategory;
+  title: string;
+  description: string;
+  command_snippet: string | null;
+  required: boolean;
+  sort_order: number;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OnboardingStepCompletionRecord {
+  id: string;
+  membership_id: string;
+  step_id: string;
+  completed_at: string;
+  completed_by: string;
+}
+
+export interface StudentSetupProgressSummary {
+  membershipId: string;
+  userId: string;
+  displayName: string;
+  membershipStatus: string;
+  totalActiveSteps: number;
+  completedCount: number;
+  requiredCount: number;
+  completedRequiredCount: number;
+  completedStepIds: string[];
+  lastCompletedAt: string | null;
+}
+
+export interface ToggleOnboardingStepInput {
+  membership_id: string;
+  step_id: string;
+  completed: boolean;
+}
+
+export interface ToggleOnboardingStepResult {
+  success: boolean;
+  data?: {
+    membership_id: string;
+    step_id: string;
+    completed: boolean;
+    completed_at: string | null;
+  };
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+export interface SaveOnboardingStepInput {
+  step_id?: string | null;
+  cohort_id?: string | null;
+  title: string;
+  description: string;
+  category: OnboardingStepCategory;
+  command_snippet?: string | null;
+  required: boolean;
+  sort_order: number;
+  is_active?: boolean;
+  reason?: string | null;
+}
+
+export interface SaveOnboardingStepResult {
+  success: boolean;
+  step?: OnboardingStepRecord;
+  error?: string;
+  fieldErrors?: Record<string, string>;
 }
 
 export interface SaveDiagnosticInput {
@@ -486,5 +564,188 @@ export function validateStartReattemptInput(raw: unknown): {
   return {
     valid: true,
     data: { membership_id },
+  };
+}
+
+const VALID_STEP_CATEGORIES = new Set<OnboardingStepCategory>([
+  "environment",
+  "git",
+  "runtime",
+  "verification",
+]);
+
+export function validateToggleOnboardingStepInput(raw: unknown): {
+  valid: boolean;
+  data?: ToggleOnboardingStepInput;
+  fieldErrors?: Record<string, string>;
+} {
+  const fieldErrors: Record<string, string> = {};
+  if (!raw || typeof raw !== "object") {
+    return { valid: false, fieldErrors: { general: "Invalid input payload." } };
+  }
+
+  const payload = raw as Record<string, unknown>;
+  const membership_id =
+    typeof payload.membership_id === "string"
+      ? payload.membership_id.trim()
+      : "";
+  const step_id =
+    typeof payload.step_id === "string" ? payload.step_id.trim() : "";
+
+  if (!membership_id || !UUID_REGEX.test(membership_id)) {
+    fieldErrors.membership_id = "A valid cohort membership ID is required.";
+  }
+  if (!step_id || !UUID_REGEX.test(step_id)) {
+    fieldErrors.step_id = "A valid onboarding step ID is required.";
+  }
+  if (typeof payload.completed !== "boolean") {
+    fieldErrors.completed = "Completion state must be true or false.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { valid: false, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    data: {
+      membership_id,
+      step_id,
+      completed: payload.completed as boolean,
+    },
+  };
+}
+
+export function validateSaveOnboardingStepInput(raw: unknown): {
+  valid: boolean;
+  data?: SaveOnboardingStepInput;
+  fieldErrors?: Record<string, string>;
+} {
+  const fieldErrors: Record<string, string> = {};
+  if (!raw || typeof raw !== "object") {
+    return { valid: false, fieldErrors: { general: "Invalid input payload." } };
+  }
+
+  const payload = raw as Record<string, unknown>;
+
+  let step_id: string | null = null;
+  if (
+    payload.step_id !== undefined &&
+    payload.step_id !== null &&
+    payload.step_id !== ""
+  ) {
+    if (
+      typeof payload.step_id !== "string" ||
+      !UUID_REGEX.test(payload.step_id.trim())
+    ) {
+      fieldErrors.step_id = "Invalid onboarding step ID.";
+    } else {
+      step_id = payload.step_id.trim();
+    }
+  }
+
+  let cohort_id: string | null = null;
+  if (
+    payload.cohort_id !== undefined &&
+    payload.cohort_id !== null &&
+    payload.cohort_id !== ""
+  ) {
+    if (
+      typeof payload.cohort_id !== "string" ||
+      !UUID_REGEX.test(payload.cohort_id.trim())
+    ) {
+      fieldErrors.cohort_id = "Invalid cohort ID.";
+    } else {
+      cohort_id = payload.cohort_id.trim();
+    }
+  }
+
+  const title = typeof payload.title === "string" ? payload.title.trim() : "";
+  if (title.length < 3 || title.length > 160) {
+    fieldErrors.title = "Step title must be between 3 and 160 characters.";
+  }
+
+  const description =
+    typeof payload.description === "string" ? payload.description.trim() : "";
+  if (description.length < 5 || description.length > 2000) {
+    fieldErrors.description =
+      "Step description must be between 5 and 2000 characters.";
+  }
+
+  const category =
+    typeof payload.category === "string"
+      ? (payload.category.trim().toLowerCase() as OnboardingStepCategory)
+      : ("" as OnboardingStepCategory);
+  if (!VALID_STEP_CATEGORIES.has(category)) {
+    fieldErrors.category =
+      "Category must be environment, git, runtime, or verification.";
+  }
+
+  let command_snippet: string | null = null;
+  if (
+    payload.command_snippet !== undefined &&
+    payload.command_snippet !== null
+  ) {
+    if (typeof payload.command_snippet !== "string") {
+      fieldErrors.command_snippet = "Command snippet must be text.";
+    } else {
+      const trimmed = payload.command_snippet.trim();
+      if (trimmed.length > 1000) {
+        fieldErrors.command_snippet =
+          "Command snippet cannot exceed 1000 characters.";
+      } else if (trimmed.length > 0) {
+        command_snippet = trimmed;
+      }
+    }
+  }
+
+  const sortOrderNum =
+    typeof payload.sort_order === "number"
+      ? payload.sort_order
+      : typeof payload.sort_order === "string" &&
+          payload.sort_order.trim() !== ""
+        ? Number(payload.sort_order)
+        : 100;
+  if (
+    !Number.isInteger(sortOrderNum) ||
+    sortOrderNum < 0 ||
+    sortOrderNum > 10000
+  ) {
+    fieldErrors.sort_order =
+      "Sort order must be an integer between 0 and 10000.";
+  }
+
+  const required =
+    typeof payload.required === "boolean" ? payload.required : true;
+  const is_active =
+    typeof payload.is_active === "boolean" ? payload.is_active : true;
+
+  let reason: string | null = null;
+  if (typeof payload.reason === "string" && payload.reason.trim().length > 0) {
+    if (payload.reason.trim().length > 500) {
+      fieldErrors.reason = "Reason cannot exceed 500 characters.";
+    } else {
+      reason = payload.reason.trim();
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { valid: false, fieldErrors };
+  }
+
+  return {
+    valid: true,
+    data: {
+      step_id,
+      cohort_id,
+      title,
+      description,
+      category,
+      command_snippet,
+      required,
+      sort_order: sortOrderNum,
+      is_active,
+      reason,
+    },
   };
 }

@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
-import type { DiagnosticAttempt, PathwayAssignment } from "../types/onboarding";
+import type {
+  DiagnosticAttempt,
+  OnboardingStepCompletionRecord,
+  OnboardingStepRecord,
+  PathwayAssignment,
+} from "../types/onboarding";
 
 export interface StudentOnboardingData {
   membership: {
@@ -13,6 +18,8 @@ export interface StudentOnboardingData {
   diagnosticAttempts: DiagnosticAttempt[];
   currentAttempt: DiagnosticAttempt | null;
   activePathway: PathwayAssignment | null;
+  onboardingSteps: OnboardingStepRecord[];
+  stepCompletions: OnboardingStepCompletionRecord[];
   error?: string;
 }
 
@@ -42,6 +49,8 @@ export async function getStudentOnboarding(
           diagnosticAttempts: [],
           currentAttempt: null,
           activePathway: null,
+          onboardingSteps: [],
+          stepCompletions: [],
           error: "Unauthenticated",
         };
       }
@@ -64,16 +73,30 @@ export async function getStudentOnboarding(
         diagnosticAttempts: [],
         currentAttempt: null,
         activePathway: null,
+        onboardingSteps: [],
+        stepCompletions: [],
         error: "Failed to load cohort membership.",
       };
     }
 
     if (!memberRows || memberRows.length === 0) {
+      const { data: globalSteps } = await supabase
+        .from("onboarding_steps")
+        .select(
+          "id, cohort_id, slug, category, title, description, command_snippet, required, sort_order, is_active, created_by, created_at, updated_at",
+        )
+        .is("cohort_id", null)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+
       return {
         membership: null,
         diagnosticAttempts: [],
         currentAttempt: null,
         activePathway: null,
+        onboardingSteps: (globalSteps || []) as OnboardingStepRecord[],
+        stepCompletions: [],
       };
     }
 
@@ -91,10 +114,12 @@ export async function getStudentOnboarding(
       status: memberRow.status,
     };
 
-    // Both reads depend only on the selected membership.
+    // All reads depend only on the selected membership.
     const [
       { data: attempts, error: attemptsError },
       { data: pathways, error: pathwayError },
+      { data: steps, error: stepsError },
+      { data: completions, error: completionsError },
     ] = await Promise.all([
       supabase
         .from("diagnostic_attempts")
@@ -112,10 +137,32 @@ export async function getStudentOnboarding(
         .is("ended_at", null)
         .order("started_at", { ascending: false })
         .limit(1),
+      supabase
+        .from("onboarding_steps")
+        .select(
+          "id, cohort_id, slug, category, title, description, command_snippet, required, sort_order, is_active, created_by, created_at, updated_at",
+        )
+        .or(`cohort_id.is.null,cohort_id.eq.${membership.cohort_id}`)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("onboarding_step_completions")
+        .select("id, membership_id, step_id, completed_at, completed_by")
+        .eq("membership_id", membership.id),
     ]);
 
     if (attemptsError) {
       console.error("[GET_DIAGNOSTIC_ATTEMPTS_ERROR]", attemptsError.message);
+    }
+    if (stepsError) {
+      console.error("[GET_ONBOARDING_STEPS_ERROR]", stepsError.message);
+    }
+    if (completionsError) {
+      console.error(
+        "[GET_ONBOARDING_COMPLETIONS_ERROR]",
+        completionsError.message,
+      );
     }
 
     const diagnosticAttempts = (attempts || []) as DiagnosticAttempt[];
@@ -135,6 +182,8 @@ export async function getStudentOnboarding(
       diagnosticAttempts,
       currentAttempt,
       activePathway,
+      onboardingSteps: (steps || []) as OnboardingStepRecord[],
+      stepCompletions: (completions || []) as OnboardingStepCompletionRecord[],
     };
   } catch (err) {
     console.error("[GET_STUDENT_ONBOARDING_UNEXPECTED]", err);
@@ -143,6 +192,8 @@ export async function getStudentOnboarding(
       diagnosticAttempts: [],
       currentAttempt: null,
       activePathway: null,
+      onboardingSteps: [],
+      stepCompletions: [],
       error: "An unexpected error occurred while loading onboarding data.",
     };
   }

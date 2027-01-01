@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   getProgrammeOverview,
   isPublicApplicationSubmissionOpen,
+  isPublicSessionSignedIn,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -18,10 +19,16 @@ export const metadata = {
 };
 
 export default async function ProgrammeSyllabusPage() {
-  const [overview, applicationsOpen] = await Promise.all([
+  const [overview, applicationsOpen, isSignedIn] = await Promise.all([
     getProgrammeOverview(),
     isPublicApplicationSubmissionOpen(),
+    isPublicSessionSignedIn(),
   ]);
+  const primaryHref = isSignedIn
+    ? "/welcome"
+    : applicationsOpen
+      ? "/apply"
+      : "/login";
   const { tracks } = overview;
 
   return (
@@ -51,8 +58,12 @@ export default async function ProgrammeSyllabusPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild size="sm">
-                <Link href={applicationsOpen ? "/apply" : "/login"}>
-                  {applicationsOpen ? "Apply to Cohort" : "Login"}
+                <Link href={primaryHref}>
+                  {isSignedIn
+                    ? "Dashboard"
+                    : applicationsOpen
+                      ? "Apply to Cohort"
+                      : "Login"}
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
@@ -152,8 +163,12 @@ export default async function ProgrammeSyllabusPage() {
 
           <div className="mt-14 text-center">
             <Button asChild size="lg" className="gap-2 font-semibold">
-              <Link href={applicationsOpen ? "/apply" : "/login"}>
-                {applicationsOpen ? "Start Your Application" : "Login"}
+              <Link href={primaryHref}>
+                {isSignedIn
+                  ? "Dashboard"
+                  : applicationsOpen
+                    ? "Start Your Application"
+                    : "Login"}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>

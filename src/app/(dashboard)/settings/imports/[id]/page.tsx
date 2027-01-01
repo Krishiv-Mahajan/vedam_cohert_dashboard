@@ -55,11 +55,27 @@ export default async function ImportDetailPage({
     redirect("/access-denied");
   }
 
+  const { data: approverRows } = await identity.supabase.rpc(
+    "list_eligible_import_approvers",
+    { p_job_id: id },
+  );
+
+  const eligibleApprovers = Array.isArray(approverRows)
+    ? approverRows.map((row) => ({
+        userId: row.user_id,
+        displayName: row.display_name,
+        role: row.role,
+      }))
+    : [];
+
   return (
     <div className="py-6 sm:py-8">
       {/* Main Content Area */}
       <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <ImportDetailView detail={detail} />
+        <ImportDetailView
+          detail={detail}
+          eligibleApprovers={eligibleApprovers}
+        />
       </main>
     </div>
   );

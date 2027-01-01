@@ -59,6 +59,21 @@ export default async function VerificationClaimPage({
 
   const { award } = result.ok ? await getClaimAward(claimId) : { award: null };
 
+  const { data: eligibleReviewerRows } = result.ok
+    ? await identity.supabase.rpc("list_eligible_claim_reviewers", {
+        p_claim_id: claimId,
+      })
+    : { data: [] };
+
+  const eligibleReviewers = Array.isArray(eligibleReviewerRows)
+    ? eligibleReviewerRows.map((row) => ({
+        userId: row.user_id,
+        displayName: row.display_name,
+        isSenior: row.is_senior,
+        scopeType: row.scope_type,
+      }))
+    : [];
+
   if (!result.ok) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -170,6 +185,7 @@ export default async function VerificationClaimPage({
         rubric={rubric.criteria}
         passThreshold={rubric.passThreshold}
         canScore={canScore}
+        eligibleReviewers={eligibleReviewers}
       />
 
       {claim.decisions.length > 0 && (

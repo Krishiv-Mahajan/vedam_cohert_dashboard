@@ -29,8 +29,12 @@ export default async function OnboardingPage() {
     currentAttempt,
     diagnosticAttempts,
     activePathway,
+    onboardingSteps,
+    stepCompletions,
     error,
   } = await getStudentOnboarding(user.id);
+
+  const completedStepIds = stepCompletions.map((c) => c.step_id);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -126,7 +130,11 @@ export default async function OnboardingPage() {
               You may review and verify the recommended local development
               environment tooling ahead of enrolment.
             </p>
-            <OnboardingChecklist />
+            <OnboardingChecklist
+              membershipId={null}
+              steps={onboardingSteps}
+              initialCompletedStepIds={[]}
+            />
           </div>
         </div>
       ) : (
@@ -139,7 +147,11 @@ export default async function OnboardingPage() {
             >
               1. Local Developer Workstation Verification
             </h2>
-            <OnboardingChecklist />
+            <OnboardingChecklist
+              membershipId={membership.id}
+              steps={onboardingSteps}
+              initialCompletedStepIds={completedStepIds}
+            />
           </section>
 
           {/* Initial Diagnostic Practical Card */}

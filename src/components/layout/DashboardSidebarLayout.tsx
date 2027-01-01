@@ -81,6 +81,8 @@ function getNavIcon(href: string) {
     return <FolderGit2 className="size-5 shrink-0" />;
   if (href.startsWith("/app/assessments"))
     return <ClipboardCheck className="size-5 shrink-0" />;
+  if (href.startsWith("/app/recognition"))
+    return <Award className="size-5 shrink-0" />;
   if (href.startsWith("/app/issues"))
     return <Bug className="size-5 shrink-0" />;
   if (href.startsWith("/app/contributions"))
@@ -120,6 +122,8 @@ function getNavIcon(href: string) {
     return <MessageSquare className="size-5 shrink-0" />;
   if (href.startsWith("/work/contributions"))
     return <GitMerge className="size-5 shrink-0" />;
+  if (href.startsWith("/work/appeals"))
+    return <Scale className="size-5 shrink-0" />;
   if (href.startsWith("/work/repositories"))
     return <GitFork className="size-5 shrink-0" />;
   if (href.startsWith("/work/curriculum"))

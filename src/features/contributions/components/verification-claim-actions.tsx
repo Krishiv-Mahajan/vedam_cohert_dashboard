@@ -12,12 +12,20 @@ import {
 } from "../actions/verification";
 import type { RubricCriterion } from "../queries/get-active-rubric";
 
+export interface EligibleClaimReviewerOption {
+  userId: string;
+  displayName: string;
+  isSenior: boolean;
+  scopeType: string;
+}
+
 interface VerificationClaimActionsProps {
   claimId: string;
   assignmentId: string | null;
   rubric: RubricCriterion[];
   passThreshold: number | null;
   canScore: boolean;
+  eligibleReviewers?: EligibleClaimReviewerOption[];
 }
 
 const EVIDENCE_TYPES = [
@@ -65,6 +73,7 @@ export function VerificationClaimActions({
   rubric,
   passThreshold,
   canScore,
+  eligibleReviewers = [],
 }: VerificationClaimActionsProps) {
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<VerificationActionResult | null>(null);
@@ -237,19 +246,40 @@ export function VerificationClaimActions({
           Assign a reviewer
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Paste the reviewer&apos;s member id. A verification lead cannot list
-          other people&apos;s role grants, so the queue does not pretend to
-          offer a picker it cannot fill.
+          Choose an eligible, unconflicted scorer for this claim (requires an
+          active verification_lead grant).
         </p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          <label className={labelClass}>
-            Reviewer member id
-            <input
-              className={inputClass}
-              value={reviewerId}
-              onChange={(event) => setReviewerId(event.target.value)}
-            />
-          </label>
+          {eligibleReviewers.length > 0 ? (
+            <label className={labelClass}>
+              Eligible scorer
+              <select
+                className={inputClass}
+                value={reviewerId}
+                onChange={(event) => setReviewerId(event.target.value)}
+              >
+                <option value="">Select a scorer...</option>
+                {eligibleReviewers
+                  .filter((r) => reviewKind !== "senior" || r.isSenior)
+                  .map((r) => (
+                    <option key={r.userId} value={r.userId}>
+                      {r.displayName} ({r.scopeType}
+                      {r.isSenior ? " · senior" : ""})
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : (
+            <label className={labelClass}>
+              Reviewer member id
+              <input
+                className={inputClass}
+                placeholder="UUID (no eligible scorers listed for your scope)"
+                value={reviewerId}
+                onChange={(event) => setReviewerId(event.target.value)}
+              />
+            </label>
+          )}
           <label className={labelClass}>
             Review kind
             <select

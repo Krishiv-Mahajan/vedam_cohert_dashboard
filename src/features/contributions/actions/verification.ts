@@ -209,8 +209,30 @@ export async function assignClaimReviewer(input: {
   });
 
   if (error) {
+    const msg = error.message || "";
+    if (msg.includes("Missing role") || msg.includes("verification_lead")) {
+      return refusal(
+        "Only a staff member with an active verification_lead role grant for this cohort can assign reviewers.",
+      );
+    }
+    if (msg.includes("claim_reviewer_assignments_not_self_check")) {
+      return refusal(
+        "Separation of duties: you cannot assign yourself as the reviewer.",
+      );
+    }
+    if (msg.includes("authors cannot route their own claim")) {
+      return refusal(
+        "Separation of duties: claim authors cannot assign reviewers to their own claim.",
+      );
+    }
+    if (msg.includes("not an eligible, unconflicted")) {
+      return refusal(
+        "That member is not an eligible, unconflicted scorer for this review kind in this claim's cohort/repository (senior reviews require an is_senior scorer grant).",
+      );
+    }
     return refusal(
-      "Could not assign that reviewer. They may not be eligible for this claim.",
+      msg ||
+        "Could not assign that reviewer. They may not be eligible for this claim.",
     );
   }
 

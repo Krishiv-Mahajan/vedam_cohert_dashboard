@@ -134,7 +134,7 @@ export function CohortCard({ cohort }: CohortCardProps) {
       </div>
 
       {/* Footer / Manage CTA */}
-      <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <span className="text-[11px] text-muted-foreground">
           Created:{" "}
           {new Date(cohort.createdAt).toLocaleDateString("en-IN", {
@@ -142,13 +142,21 @@ export function CohortCard({ cohort }: CohortCardProps) {
           })}
         </span>
 
-        <Link
-          href={`/settings/cohorts/${cohort.id}`}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-900"
-        >
-          <span>Manage Cohort &amp; Schedule</span>
-          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/settings/cohorts/${cohort.id}?tab=onboarding`}
+            className="text-xs font-medium text-muted-foreground hover:text-purple-700"
+          >
+            Onboarding Steps
+          </Link>
+          <Link
+            href={`/settings/cohorts/${cohort.id}`}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-900"
+          >
+            <span>Manage Cohort &amp; Schedule</span>
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
       </div>
     </div>
   );
