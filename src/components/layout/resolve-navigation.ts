@@ -247,6 +247,12 @@ export function resolveNavigation(
       description:
         "Manage cohort schedules, calendar pauses, and track capacity",
     });
+    adminWorkspaceItems.push({
+      href: "/settings/onboarding",
+      label: "Onboarding Steps",
+      description:
+        "Configure developer setup checklist steps and monitor student progress",
+    });
   }
 
   if (caps.canManagePlacements) {

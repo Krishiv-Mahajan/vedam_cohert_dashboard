@@ -283,6 +283,24 @@ export async function submitVerificationReview(input: {
     return refusal("That is not a contribution tier.");
   }
 
+  if (
+    input.recommendation === "recommend_award" &&
+    recommendedTier.length === 0
+  ) {
+    return refusal(
+      "Choose a recommended tier (B1–B4) when recommending an award.",
+    );
+  }
+
+  if (
+    input.recommendation !== "recommend_award" &&
+    recommendedTier.length > 0
+  ) {
+    return refusal(
+      "Leave the recommended tier blank unless you are recommending an award.",
+    );
+  }
+
   const scores: Record<string, { score: number; reason: string }> = {};
 
   for (const [key, entry] of Object.entries(input.scores)) {
@@ -314,8 +332,34 @@ export async function submitVerificationReview(input: {
   });
 
   if (error) {
+    const msg = error.message || "";
+    if (msg.includes("claim_reviews_tier_check")) {
+      return refusal(
+        "A recommended tier (B1–B4) is required when recommending an award, and must be blank otherwise.",
+      );
+    }
+    if (msg.includes("claim_reviews_award_requires_pass_check")) {
+      return refusal(
+        "You can only recommend an award when the total score meets the pass threshold and there is no critical failure.",
+      );
+    }
+    if (msg.includes("claim_reviews_critical_notes_check")) {
+      return refusal(
+        "Add notes explaining what failed when marking a critical failure.",
+      );
+    }
+    if (msg.includes("exceeds its maximum")) {
+      return refusal(msg);
+    }
+    if (
+      msg.includes("active assignment") ||
+      msg.includes("Stale authorization")
+    ) {
+      return refusal(msg);
+    }
     return refusal(
-      "Could not submit the review. Check that every criterion is scored within its maximum.",
+      msg ||
+        "Could not submit the review. Check your scores, tier, and rationale.",
     );
   }
 

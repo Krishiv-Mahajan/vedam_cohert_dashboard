@@ -368,7 +368,13 @@ export function VerificationClaimActions({
               <select
                 className={inputClass}
                 value={recommendation}
-                onChange={(event) => setRecommendation(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setRecommendation(next);
+                  if (next !== "recommend_award") {
+                    setTier("");
+                  }
+                }}
               >
                 {RECOMMENDATIONS.map((value) => (
                   <option key={value} value={value}>
@@ -378,22 +384,25 @@ export function VerificationClaimActions({
               </select>
             </label>
             <label className={labelClass}>
-              Recommended tier
+              {recommendation === "recommend_award"
+                ? "Recommended tier * (required for award)"
+                : "Recommended tier (only for award)"}
               <select
                 className={inputClass}
                 value={tier}
+                disabled={recommendation !== "recommend_award"}
                 onChange={(event) => setTier(event.target.value)}
               >
                 {TIERS.map((value) => (
                   <option key={value} value={value}>
-                    {value === "" ? "no tier" : value}
+                    {value === "" ? "Select tier..." : value}
                   </option>
                 ))}
               </select>
             </label>
           </div>
           <label className={`${labelClass} mt-3`}>
-            Rationale
+            Rationale *
             <textarea
               className={inputClass}
               rows={3}
