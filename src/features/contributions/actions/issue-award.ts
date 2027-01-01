@@ -73,7 +73,7 @@ export async function issueAward(
   });
 
   if (error) {
-    console.error("[ISSUE_AWARD_ERROR]", error.code);
+    console.error("[ISSUE_AWARD_ERROR]", error.code, error.message);
     return { status: "error", message: awardFailureMessage(error.message) };
   }
 
@@ -93,16 +93,60 @@ export async function issueAward(
 
 /** Turns a command refusal into a sentence, without echoing database detail. */
 function awardFailureMessage(message: string): string {
+  if (
+    message.includes("Missing required role") ||
+    message.includes("Authentication required") ||
+    message.includes("not authorized")
+  ) {
+    return "Only a Verification Lead for this cohort can issue or decline an award.";
+  }
+
+  if (message.includes("senior review")) {
+    return "Tier B4 requires at least one senior review.";
+  }
+
   if (message.includes("required reviews") || message.includes("review")) {
     return "The claim does not have the reviews the policy requires yet.";
+  }
+
+  if (message.includes("exceeds the lowest independent recommendation")) {
+    return "The selected tier exceeds the lowest independent reviewer recommendation.";
   }
 
   if (message.includes("D01")) {
     return "A B1 award is blocked until decision D01 is resolved.";
   }
 
+  if (message.includes("D11")) {
+    return "This repository has a revocation classification and is blocked until decision D11 is resolved.";
+  }
+
   if (message.includes("Separation of duties")) {
     return "You cannot decide a claim you are conflicted on.";
+  }
+
+  if (message.includes("before the claimant joined")) {
+    return "This pull request was merged before the claimant joined the cohort.";
+  }
+
+  if (message.includes("not verified on the merge date")) {
+    return "The repository was not verified on the pull request's merge date.";
+  }
+
+  if (message.includes("evidence checks must pass")) {
+    return "All five evidence checks must pass before an award can be approved.";
+  }
+
+  if (message.includes("without merge evidence")) {
+    return "A claim without merge evidence cannot be approved.";
+  }
+
+  if (message.includes("policy")) {
+    return "An active contribution awards policy version with this tier's XP and VC values is required.";
+  }
+
+  if (message.includes("Shares must list")) {
+    return "Award share allocations must include every verified author and total 100%.";
   }
 
   if (message.includes("was declined")) {
@@ -111,6 +155,10 @@ function awardFailureMessage(message: string): string {
 
   if (message.includes("cannot be finalized")) {
     return "This claim is no longer open for a decision.";
+  }
+
+  if (message.includes("not found")) {
+    return "This claim could not be found.";
   }
 
   return "Could not record the decision. Try again in a moment.";

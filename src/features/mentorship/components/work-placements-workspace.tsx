@@ -105,7 +105,7 @@ export function WorkPlacementsWorkspace({
           {deskData.isTransferWindowOpen ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Day 49 Transfer Window Open
+              Transfer Window Open (Through Day 49)
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
