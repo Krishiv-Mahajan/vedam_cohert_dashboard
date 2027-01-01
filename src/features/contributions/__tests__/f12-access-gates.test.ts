@@ -4,7 +4,6 @@ import {
   canAccessMyContributions,
   canClaimIssues,
   isActivelyEnrolled,
-  isIssueCurator,
 } from "../types/access";
 
 let passed = 0;

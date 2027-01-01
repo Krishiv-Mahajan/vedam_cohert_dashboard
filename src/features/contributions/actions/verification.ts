@@ -308,7 +308,11 @@ export async function submitVerificationReview(input: {
       return refusal("Every criterion needs a score of zero or more.");
     }
 
-    scores[key] = { score: entry.score, reason: entry.reason.trim() };
+    const criterionReason = entry.reason.trim() || rationale;
+    scores[key] = {
+      score: entry.score,
+      reason: criterionReason.slice(0, 5000),
+    };
   }
 
   if (Object.keys(scores).length === 0) {
