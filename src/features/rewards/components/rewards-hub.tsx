@@ -34,7 +34,6 @@ interface RewardsHubProps {
   canManage: boolean;
   canFulfill?: boolean;
   isMember: boolean;
-  userRoleLabels: string[];
 }
 
 export function RewardsHub({
@@ -54,7 +53,6 @@ export function RewardsHub({
   canManage,
   canFulfill = false,
   isMember,
-  userRoleLabels,
 }: RewardsHubProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
@@ -77,17 +75,10 @@ export function RewardsHub({
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Future Benefits & Rewards
-            </h1>
-            {userRoleLabels.length > 0 && (
-              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                {userRoleLabels.join(", ")}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Future Benefits &amp; Rewards
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Activate future passes and sponsored benefits only after real
             rights, quantities, and terms are confirmed.
           </p>
@@ -106,19 +97,21 @@ export function RewardsHub({
         )}
       </div>
 
-      <Button asChild variant="outline" className="min-h-11">
-        <Link href="/rewards/catalogue">Browse all rewards &amp; sizes</Link>
-      </Button>
-
-      <Button asChild variant="outline" className="min-h-11">
-        <Link href="/rewards/reservations">My reservation requests</Link>
-      </Button>
-
-      {canFulfill && (
-        <Button asChild variant="outline" className="min-h-11">
-          <Link href="/rewards/fulfillment">Reward fulfillment desk</Link>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link href="/rewards/catalogue">Browse all rewards &amp; sizes</Link>
         </Button>
-      )}
+
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link href="/rewards/reservations">My reservation requests</Link>
+        </Button>
+
+        {canFulfill && (
+          <Button asChild variant="outline" size="sm" className="rounded-full">
+            <Link href="/rewards/fulfillment">Reward fulfillment desk</Link>
+          </Button>
+        )}
+      </div>
       {/* Wallet Balance Cards (Feature F17 / F18 / F37) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-card">
