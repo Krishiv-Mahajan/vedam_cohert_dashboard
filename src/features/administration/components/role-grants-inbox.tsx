@@ -9,7 +9,6 @@ import {
   Filter,
   ChevronLeft,
   ChevronRight,
-  Info,
   Inbox,
   RefreshCw,
   UserPlus,
@@ -136,19 +135,6 @@ export function RoleGrantsInbox({
 
   return (
     <div className="space-y-6">
-      {/* Governance Policy Banner */}
-      <div className="flex items-start gap-3 rounded-xl border border-purple-100 bg-purple-50/60 p-4 text-xs text-purple-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-700" />
-        <div>
-          <span className="font-semibold">
-            F31 Access Governance &amp; Policy Notice:
-          </span>{" "}
-          Role assignments require an approved grant in an active validity
-          window with two-person separation of duties (Feature Book F31).
-          Requesters cannot approve their own role requests.
-        </div>
-      </div>
-
       {/* Tabs and Refresh Header */}
       <div className="flex flex-col gap-4 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Navigation Tabs */}

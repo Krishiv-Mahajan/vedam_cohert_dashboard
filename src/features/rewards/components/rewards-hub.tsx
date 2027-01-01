@@ -299,7 +299,7 @@ export function RewardsHub({
       {activeTab === "management" && canManage && (
         <div className="space-y-8">
           {/* Governance Notice Banner */}
-          {!isD05Resolved ? (
+          {!isD05Resolved && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-card">
               <div className="flex items-center gap-2 text-sm font-bold text-amber-950">
                 <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-500" />
@@ -312,14 +312,6 @@ export function RewardsHub({
                 capacity confirmed; however, live publication remains blocked
                 until an approved policy version ratifies D05.
               </p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900 shadow-card">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span>
-                <strong>Decision D05 Resolved:</strong> Publication of confirmed
-                offers with approved terms is fully operational.
-              </span>
             </div>
           )}
 
