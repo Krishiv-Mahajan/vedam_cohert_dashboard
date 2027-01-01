@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   History,
   Settings,
+  ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AdminSubNavCapabilities } from "./AdminSubNav";
@@ -24,6 +25,12 @@ const adminLinks = [
     href: "/settings/cohorts",
     label: "Cohorts & Tracks",
     icon: GraduationCap,
+    key: "canCohorts" as const,
+  },
+  {
+    href: "/settings/onboarding",
+    label: "Onboarding Steps",
+    icon: ListChecks,
     key: "canCohorts" as const,
   },
   {

@@ -78,6 +78,7 @@ function getIconForHref(href: string): LucideIcon {
   if (href.startsWith("/admin/notifications")) return Megaphone;
   if (href.startsWith("/admin/content")) return Globe;
   if (href.startsWith("/settings/cohorts")) return Building;
+  if (href.startsWith("/settings/onboarding")) return ClipboardList;
   if (href.startsWith("/settings/roles")) return KeyRound;
   if (href.startsWith("/settings/policies")) return Scale;
   if (href.startsWith("/settings/imports")) return Upload;

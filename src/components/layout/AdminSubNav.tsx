@@ -11,12 +11,18 @@ import {
   History,
   Settings,
   Newspaper,
+  ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const adminDesks = [
   { href: "/settings/roles", label: "Roles & Access", icon: ShieldCheck },
   { href: "/settings/cohorts", label: "Cohorts & Tracks", icon: GraduationCap },
+  {
+    href: "/settings/onboarding",
+    label: "Onboarding Steps",
+    icon: ListChecks,
+  },
   { href: "/settings/policies", label: "Policies & Governance", icon: Scale },
   { href: "/settings/imports", label: "Data Imports", icon: FileSpreadsheet },
   { href: "/settings/audit", label: "Audit Trail", icon: History },
@@ -46,6 +52,8 @@ export function AdminSubNav({ className, capabilities }: AdminSubNavProps) {
     if (!capabilities) return true;
     if (desk.href === "/settings/roles") return Boolean(capabilities.canRoles);
     if (desk.href === "/settings/cohorts")
+      return Boolean(capabilities.canCohorts);
+    if (desk.href === "/settings/onboarding")
       return Boolean(capabilities.canCohorts);
     if (desk.href === "/settings/policies")
       return Boolean(capabilities.canPolicies);
