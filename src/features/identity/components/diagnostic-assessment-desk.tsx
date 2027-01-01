@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -32,6 +33,7 @@ interface DiagnosticAssessmentDeskProps {
 }
 
 export function DiagnosticAssessmentDesk({
+  cohortId,
   cohortCode,
   cohortName,
   diagnostics,
@@ -159,11 +161,20 @@ export function DiagnosticAssessmentDesk({
           </p>
         </div>
 
-        {!canAssess && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
-            Read-only desk view (Curriculum Lead grant required to assess)
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/settings/cohorts/${cohortId}?tab=onboarding`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60"
+          >
+            Onboarding Steps &amp; Setup Progress
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+          {!canAssess && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+              Read-only desk view (Curriculum Lead grant required to assess)
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Summary Metric Cards */}

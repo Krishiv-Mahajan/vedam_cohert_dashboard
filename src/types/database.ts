@@ -4124,6 +4124,103 @@ export type Database = {
           },
         ];
       };
+      onboarding_step_completions: {
+        Row: {
+          completed_at: string;
+          completed_by: string;
+          id: string;
+          membership_id: string;
+          step_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string;
+          completed_by: string;
+          id?: string;
+          membership_id: string;
+          step_id: string;
+        };
+        Update: {
+          completed_at?: string;
+          completed_by?: string;
+          id?: string;
+          membership_id?: string;
+          step_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_step_completions_membership_id_fkey";
+            columns: ["membership_id"];
+            isOneToOne: false;
+            referencedRelation: "cohort_memberships";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "onboarding_step_completions_step_id_fkey";
+            columns: ["step_id"];
+            isOneToOne: false;
+            referencedRelation: "onboarding_steps";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      onboarding_steps: {
+        Row: {
+          category: string;
+          cohort_id: string | null;
+          command_snippet: string | null;
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          id: string;
+          is_active: boolean;
+          required: boolean;
+          slug: string;
+          sort_order: number;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: string;
+          cohort_id?: string | null;
+          command_snippet?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description: string;
+          id?: string;
+          is_active?: boolean;
+          required?: boolean;
+          slug: string;
+          sort_order?: number;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          category?: string;
+          cohort_id?: string | null;
+          command_snippet?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          id?: string;
+          is_active?: boolean;
+          required?: boolean;
+          slug?: string;
+          sort_order?: number;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_steps_cohort_id_fkey";
+            columns: ["cohort_id"];
+            isOneToOne: false;
+            referencedRelation: "cohorts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       pathway_assignments: {
         Row: {
           assigned_by: string;
@@ -7454,6 +7551,28 @@ export type Database = {
         };
         Returns: string;
       };
+      list_eligible_claim_reviewers: {
+        Args: {
+          p_claim_id: string;
+          p_kind?: Database["public"]["Enums"]["review_kind"];
+        };
+        Returns: {
+          display_name: string;
+          is_senior: boolean;
+          scope_type: Database["public"]["Enums"]["grant_scope_type"];
+          user_id: string;
+        }[];
+      };
+      list_eligible_import_approvers: {
+        Args: {
+          p_job_id: string;
+        };
+        Returns: {
+          display_name: string;
+          role: Database["public"]["Enums"]["app_role"];
+          user_id: string;
+        }[];
+      };
       approve_offer_terms: { Args: { p_terms_id: string }; Returns: undefined };
       draft_offer_terms: {
         Args: {
@@ -7512,6 +7631,41 @@ export type Database = {
           p_reason: string;
         };
         Returns: string;
+      };
+      create_onboarding_step: {
+        Args: {
+          p_category: string;
+          p_cohort_id: string | null;
+          p_command_snippet?: string | null;
+          p_description: string;
+          p_reason?: string | null;
+          p_required?: boolean;
+          p_sort_order?: number;
+          p_title: string;
+        };
+        Returns: Json;
+      };
+      toggle_onboarding_step_completion: {
+        Args: {
+          p_completed: boolean;
+          p_membership_id: string;
+          p_step_id: string;
+        };
+        Returns: Json;
+      };
+      update_onboarding_step: {
+        Args: {
+          p_category: string;
+          p_command_snippet?: string | null;
+          p_description: string;
+          p_is_active?: boolean;
+          p_reason?: string | null;
+          p_required?: boolean;
+          p_sort_order?: number;
+          p_step_id: string;
+          p_title: string;
+        };
+        Returns: Json;
       };
       assign_pod: {
         Args: {

@@ -17,6 +17,7 @@ import {
   ClipboardList,
   BookOpen,
   ArrowRightLeft,
+  ListChecks,
 } from "lucide-react";
 import type {
   CohortDetail,
@@ -33,6 +34,7 @@ import type {
   StaffDiagnosticItem,
   CohortDiagnosticsSummary,
 } from "@/features/identity/types/onboarding";
+import type { CohortOnboardingSetupData } from "@/features/identity/queries/get-cohort-onboarding-setup";
 
 const TrackPlacementDesk = dynamic(() =>
   import("./track-placement-desk").then((m) => m.TrackPlacementDesk),
@@ -62,6 +64,11 @@ const DiagnosticAssessmentDesk = dynamic(() =>
     (m) => m.DiagnosticAssessmentDesk,
   ),
 );
+const OnboardingSetupDesk = dynamic(() =>
+  import("@/features/identity/components/onboarding-setup-desk").then(
+    (m) => m.OnboardingSetupDesk,
+  ),
+);
 
 interface CohortDetailViewProps {
   cohort: CohortDetail;
@@ -70,6 +77,7 @@ interface CohortDetailViewProps {
   applications?: AdmissionsApplicationItem[];
   diagnostics?: StaffDiagnosticItem[];
   diagnosticsSummary?: CohortDiagnosticsSummary;
+  onboardingSetup?: CohortOnboardingSetupData | null;
   placementsDeskData?: CohortPlacementDeskData | null;
   activeTab?:
     | "overview"
@@ -78,6 +86,7 @@ interface CohortDetailViewProps {
     | "schedule"
     | "members"
     | "admissions"
+    | "onboarding"
     | "diagnostics"
     | "placements";
   currentUserId?: string | null;
@@ -104,6 +113,7 @@ export function CohortDetailView({
   applications = [],
   diagnostics = [],
   diagnosticsSummary = emptyDiagnosticsSummary,
+  onboardingSetup = null,
   placementsDeskData = null,
   activeTab = "overview",
   currentUserId,
@@ -400,6 +410,23 @@ export function CohortDetailView({
               {diagnostics.length}
             </span>
           )}
+        </Link>
+
+        <Link
+          href={`/settings/cohorts/${cohort.id}?tab=onboarding`}
+          aria-current={activeTab === "onboarding" ? "page" : undefined}
+          scroll={false}
+          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors ${
+            activeTab === "onboarding"
+              ? "border-purple-700 text-purple-900"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <ListChecks className="h-4 w-4" />
+          <span>Onboarding Steps</span>
+          <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-muted-foreground">
+            {onboardingSetup?.steps.filter((s) => s.is_active).length ?? 0}
+          </span>
         </Link>
 
         {canManagePlacements && (
@@ -1006,6 +1033,19 @@ export function CohortDetailView({
           summary={diagnosticsSummary}
           canAssess={canManageDiagnostics}
           currentUserId={currentUserId}
+        />
+      )}
+
+      {/* TAB 7b: ONBOARDING SETUP STEPS & STUDENT PROGRESS (F04) */}
+      {activeTab === "onboarding" && (
+        <OnboardingSetupDesk
+          cohortId={cohort.id}
+          cohortCode={cohort.code}
+          cohortName={cohort.name}
+          steps={onboardingSetup?.steps ?? []}
+          studentProgress={onboardingSetup?.studentProgress ?? []}
+          canManageSteps={onboardingSetup?.canManageSteps ?? false}
+          canManageGlobalSteps={onboardingSetup?.canManageGlobalSteps ?? false}
         />
       )}
 

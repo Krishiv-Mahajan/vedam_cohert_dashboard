@@ -144,6 +144,7 @@ export function resolveNavigation(
   if (caps.isEnrolledStudent || caps.isGraduatedAlumni) {
     primaryItems.push({ href: "/app/projects", label: "Projects" });
     primaryItems.push({ href: "/app/assessments", label: "Assessments" });
+    primaryItems.push({ href: "/app/recognition", label: "Recognition" });
   }
 
   if (
@@ -310,6 +311,15 @@ export function resolveNavigation(
       label: "Contribution Queue",
       description:
         "Verify merged pull request claims, assign scorers, and approve awards",
+    });
+  }
+
+  if (activeRoles.some((r) => r.role === "appeals_panel")) {
+    adminWorkspaceItems.push({
+      href: "/work/appeals",
+      label: "Appeal Panel",
+      description:
+        "Review and decide contribution appeals assigned to you as a panelist",
     });
   }
 

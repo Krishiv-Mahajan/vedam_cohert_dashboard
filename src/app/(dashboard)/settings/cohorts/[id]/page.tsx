@@ -10,6 +10,7 @@ import {
   getCohortDiagnostics,
   canAccessDiagnosticsReview,
 } from "@/features/identity/queries/get-cohort-diagnostics";
+import { getCohortOnboardingSetup } from "@/features/identity/queries/get-cohort-onboarding-setup";
 import { getCohortDetail } from "@/features/administration/queries/get-cohort-detail";
 import { getCohortSchedule } from "@/features/administration/queries/get-cohort-schedule";
 import { getCohortMembers } from "@/features/administration/queries/get-cohort-members";
@@ -69,6 +70,7 @@ export default async function SettingsCohortDetailPage({
     members,
     admissionsRes,
     diagnosticsRes,
+    onboardingSetup,
     placementsDeskData,
     roleGrantsRes,
     d12Res,
@@ -78,6 +80,7 @@ export default async function SettingsCohortDetailPage({
     getCohortMembers(id),
     getAdmissionsApplications({ cohortId: id }),
     getCohortDiagnostics({ cohortId: id }),
+    getCohortOnboardingSetup(id),
     getTrackPlacementsDesk(id),
     supabase
       .from("role_grants")
@@ -131,19 +134,21 @@ export default async function SettingsCohortDetailPage({
   const activeTab =
     queryParams.tab === "placements"
       ? "placements"
-      : queryParams.tab === "diagnostics"
-        ? "diagnostics"
-        : queryParams.tab === "admissions"
-          ? "admissions"
-          : queryParams.tab === "members"
-            ? "members"
-            : queryParams.tab === "tracks"
-              ? "tracks"
-              : queryParams.tab === "calendar"
-                ? "calendar"
-                : queryParams.tab === "schedule"
-                  ? "schedule"
-                  : "overview";
+      : queryParams.tab === "onboarding"
+        ? "onboarding"
+        : queryParams.tab === "diagnostics"
+          ? "diagnostics"
+          : queryParams.tab === "admissions"
+            ? "admissions"
+            : queryParams.tab === "members"
+              ? "members"
+              : queryParams.tab === "tracks"
+                ? "tracks"
+                : queryParams.tab === "calendar"
+                  ? "calendar"
+                  : queryParams.tab === "schedule"
+                    ? "schedule"
+                    : "overview";
 
   return (
     <div className="py-6 sm:py-8">
@@ -156,6 +161,7 @@ export default async function SettingsCohortDetailPage({
           applications={admissionsRes.applications}
           diagnostics={diagnosticsRes.diagnostics}
           diagnosticsSummary={diagnosticsRes.summary}
+          onboardingSetup={onboardingSetup}
           placementsDeskData={placementsDeskData}
           activeTab={activeTab}
           currentUserId={user.id}

@@ -24,11 +24,31 @@ import { ApproveImportDialog } from "./approve-import-dialog";
 import { ExecuteImportDialog } from "./execute-import-dialog";
 import { CancelImportDialog } from "./cancel-import-dialog";
 
-interface ImportDetailViewProps {
-  detail: ImportJobDetail;
+export interface EligibleImportApprover {
+  userId: string;
+  displayName: string;
+  role: string;
 }
 
-export function ImportDetailView({ detail }: ImportDetailViewProps) {
+interface ImportDetailViewProps {
+  detail: ImportJobDetail;
+  eligibleApprovers?: EligibleImportApprover[];
+}
+
+function getRequiredApproverRoleText(importType: string): string {
+  if (importType === "admissions_roster") {
+    return "governance (global)";
+  }
+  if (importType === "budget") {
+    return "governance or finance lead";
+  }
+  return "governance, curriculum lead, rewards custodian, or finance lead";
+}
+
+export function ImportDetailView({
+  detail,
+  eligibleApprovers = [],
+}: ImportDetailViewProps) {
   const { job, rows, canApprove, canExecute, canCancel, currentUserId } =
     detail;
   const isRequester = currentUserId === job.requestedBy;
@@ -137,13 +157,37 @@ export function ImportDetailView({ detail }: ImportDetailViewProps) {
       {isRequester && job.status === "validated" && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <div>
-            <span className="font-semibold">
-              Separation of Duties Required:{" "}
-            </span>
-            You requested this import job. Under governance standards, a second
-            staff member with governance or curriculum lead authority must audit
-            and approve this job before it can be applied to live data.
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-semibold">
+                Separation of Duties Required:{" "}
+              </span>
+              You requested this import job. Under governance standards, a
+              second staff member with{" "}
+              <strong>{getRequiredApproverRoleText(job.importType)}</strong>{" "}
+              authority must audit and approve this job before it can be applied
+              to live data.
+            </div>
+            {eligibleApprovers.length > 0 ? (
+              <div>
+                <span className="font-semibold">Eligible approvers: </span>
+                {eligibleApprovers
+                  .map(
+                    (approver) =>
+                      `${approver.displayName} (${approver.role.replace(/_/g, " ")})`,
+                  )
+                  .join(", ")}
+              </div>
+            ) : (
+              <div>
+                <span className="font-semibold">
+                  No other eligible approver found:{" "}
+                </span>
+                Grant a second staff member{" "}
+                <strong>{getRequiredApproverRoleText(job.importType)}</strong>{" "}
+                access in Roles &amp; Grants so they can approve this import.
+              </div>
+            )}
           </div>
         </div>
       )}

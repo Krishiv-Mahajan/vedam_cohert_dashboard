@@ -1,65 +1,104 @@
 "use client";
 
-import React, { useSyncExternalStore, useMemo, useState } from "react";
+import React, { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   ONBOARDING_SETUP_ITEMS,
+  type OnboardingStepRecord,
   type SetupChecklistItem,
 } from "../types/onboarding";
+import { toggleOnboardingStep } from "../actions/toggle-onboarding-step";
 
-const STORAGE_KEY = "vedam_onboarding_checklist";
-
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
+interface OnboardingChecklistProps {
+  membershipId?: string | null;
+  steps?: OnboardingStepRecord[];
+  initialCompletedStepIds?: string[];
 }
 
-function getSnapshot(): string {
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? "[]";
-  } catch {
-    return "[]";
+function toDisplayItems(steps?: OnboardingStepRecord[]): SetupChecklistItem[] {
+  if (steps && steps.length > 0) {
+    return steps
+      .filter((step) => step.is_active)
+      .map((step) => ({
+        id: step.id,
+        category: step.category,
+        title: step.title,
+        description: step.description,
+        commandSnippet: step.command_snippet ?? undefined,
+        required: step.required,
+      }));
   }
+
+  return ONBOARDING_SETUP_ITEMS;
 }
 
-function getServerSnapshot(): string {
-  return "[]";
-}
+export function OnboardingChecklist({
+  membershipId = null,
+  steps,
+  initialCompletedStepIds = [],
+}: OnboardingChecklistProps) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
 
-export function OnboardingChecklist() {
-  const rawStored = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
+  const items = useMemo(() => toDisplayItems(steps), [steps]);
+
+  const [completedIds, setCompletedIds] = useState<string[]>(
+    initialCompletedStepIds,
   );
-
-  const completedIds = useMemo(() => {
-    try {
-      const parsed = JSON.parse(rawStored);
-      return Array.isArray(parsed) ? (parsed as string[]) : [];
-    } catch {
-      return [];
-    }
-  }, [rawStored]);
-
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [lastSavedId, setLastSavedId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Save to localStorage when changed
-  const toggleItem = (id: string) => {
-    const next = completedIds.includes(id)
-      ? completedIds.filter((item) => item !== id)
-      : [...completedIds, id];
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      window.dispatchEvent(new Event("storage"));
-      setLastSavedId(id);
-    } catch (e) {
-      console.warn("Could not save checklist to localStorage", e);
+  const canPersistToAccount = Boolean(membershipId);
+
+  const toggleItem = async (id: string) => {
+    if (!membershipId) {
+      return;
     }
+
+    const wasCompleted = completedIds.includes(id);
+    const nextCompleted = !wasCompleted;
+    const nextIds = nextCompleted
+      ? [...completedIds, id]
+      : completedIds.filter((item) => item !== id);
+
+    setErrorMsg(null);
+    setSavingId(id);
+    setCompletedIds(nextIds);
+
+    const res = await toggleOnboardingStep({
+      membership_id: membershipId,
+      step_id: id,
+      completed: nextCompleted,
+    });
+
+    setSavingId(null);
+
+    if (!res.success) {
+      // Revert optimistic update
+      setCompletedIds(completedIds);
+      setErrorMsg(
+        res.error || "Could not save onboarding step progress to your account.",
+      );
+      return;
+    }
+
+    setLastSavedId(id);
+    startTransition(() => {
+      router.refresh();
+    });
   };
 
-  const totalCount = ONBOARDING_SETUP_ITEMS.length;
-  const completedCount = completedIds.length;
-  const percent = Math.round((completedCount / totalCount) * 100);
+  const totalCount = items.length;
+  const activeStepIdSet = useMemo(
+    () => new Set(items.map((item) => item.id)),
+    [items],
+  );
+  const completedCount = completedIds.filter((id) =>
+    activeStepIdSet.has(id),
+  ).length;
+  const percent =
+    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   return (
     <div className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8">
@@ -71,6 +110,9 @@ export function OnboardingChecklist() {
           <p className="mt-1 text-xs text-muted-foreground">
             Complete the core developer tooling setup required for cohort
             workshops and missions.
+            {canPersistToAccount
+              ? " Progress saves automatically to your account so staff can track readiness."
+              : " Active cohort membership is required to save progress to your account."}
           </p>
         </div>
 
@@ -80,6 +122,15 @@ export function OnboardingChecklist() {
           </span>
         </div>
       </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700"
+        >
+          {errorMsg}
+        </div>
+      )}
 
       {/* Progress Bar */}
       <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
@@ -91,74 +142,104 @@ export function OnboardingChecklist() {
 
       {/* Checklist Items */}
       <div className="space-y-4 pt-1">
-        {ONBOARDING_SETUP_ITEMS.map((item: SetupChecklistItem) => {
-          const isDone = completedIds.includes(item.id);
+        {items.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+            No onboarding steps are currently configured for this cohort.
+          </div>
+        ) : (
+          items.map((item: SetupChecklistItem) => {
+            const isDone = completedIds.includes(item.id);
+            const isSaving = savingId === item.id;
 
-          return (
-            <div
-              key={item.id}
-              className={`rounded-xl border p-4 transition-all ${
-                isDone
-                  ? "border-emerald-200 bg-emerald-50/40"
-                  : "border-border bg-card hover:border-border"
-              }`}
-            >
-              <div className="flex items-start gap-2">
-                <label
-                  htmlFor={`item-${item.id}`}
-                  className="-m-1.5 flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 hover:bg-muted/60"
-                >
-                  <input
-                    id={`item-${item.id}`}
-                    type="checkbox"
-                    checked={isDone}
-                    onChange={() => toggleItem(item.id)}
-                    className="h-6 w-6 cursor-pointer rounded border-border text-purple-600 focus:ring-purple-500"
-                  />
-                </label>
+            return (
+              <div
+                key={item.id}
+                className={`rounded-xl border p-4 transition-all ${
+                  isDone
+                    ? "border-emerald-200 bg-emerald-50/40"
+                    : "border-border bg-card hover:border-border"
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <label
+                    htmlFor={`item-${item.id}`}
+                    className={`-m-1.5 flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg p-1.5 ${
+                      canPersistToAccount
+                        ? "cursor-pointer hover:bg-muted/60"
+                        : "cursor-not-allowed opacity-60"
+                    }`}
+                  >
+                    <input
+                      id={`item-${item.id}`}
+                      type="checkbox"
+                      checked={isDone}
+                      disabled={!canPersistToAccount || isSaving}
+                      onChange={() => void toggleItem(item.id)}
+                      className="h-6 w-6 cursor-pointer rounded border-border text-purple-600 focus:ring-purple-500 disabled:cursor-not-allowed"
+                    />
+                  </label>
 
-                <div className="flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor={`item-${item.id}`}
-                      className={`cursor-pointer text-sm font-semibold ${
-                        isDone
-                          ? "text-emerald-900 line-through opacity-80"
-                          : "text-foreground"
-                      }`}
-                    >
-                      {item.title}
-                    </label>
+                  <div className="flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor={`item-${item.id}`}
+                        className={`text-sm font-semibold ${
+                          canPersistToAccount
+                            ? "cursor-pointer"
+                            : "cursor-default"
+                        } ${
+                          isDone
+                            ? "text-emerald-900 line-through opacity-80"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {item.title}
+                      </label>
 
-                    <div className="flex items-center gap-2">
-                      {lastSavedId === item.id && (
+                      <div className="flex items-center gap-2">
+                        {isSaving && (
+                          <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
+                            Saving...
+                          </span>
+                        )}
+                        {!isSaving && lastSavedId === item.id && (
+                          <span
+                            role="status"
+                            className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                          >
+                            Saved to account
+                          </span>
+                        )}
                         <span
-                          role="status"
-                          className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                          className={`rounded-sm px-2 py-0.5 text-[10px] font-medium uppercase ${
+                            item.required
+                              ? "bg-purple-50 text-purple-700"
+                              : "bg-gray-100 text-muted-foreground"
+                          }`}
                         >
-                          Saved
+                          {item.required ? "Required" : "Optional"}
                         </span>
-                      )}
-                      <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                        {item.category}
-                      </span>
+                        <span className="rounded-sm bg-gray-100 px-2 py-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                          {item.category}
+                        </span>
+                      </div>
                     </div>
+
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {item.description}
+                    </p>
+
+                    {item.commandSnippet && (
+                      <div className="mt-2 overflow-x-auto rounded-lg bg-gray-900 p-2 font-mono text-[11px] text-purple-200">
+                        <code>$ {item.commandSnippet}</code>
+                      </div>
+                    )}
                   </div>
-
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-
-                  {item.commandSnippet && (
-                    <div className="mt-2 overflow-x-auto rounded-lg bg-gray-900 p-2 font-mono text-[11px] text-purple-200">
-                      <code>$ {item.commandSnippet}</code>
-                    </div>
-                  )}
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* Setup Support & Alternatives Panel (Feature Book F04 Rule) */}

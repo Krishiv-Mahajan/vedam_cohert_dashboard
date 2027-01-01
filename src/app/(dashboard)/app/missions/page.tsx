@@ -40,6 +40,10 @@ export default async function MissionsIndexPage({
     );
   }
 
+  if (!auth.isStudent && auth.isStaff) {
+    redirect("/access-denied");
+  }
+
   if (!auth.isAuthorized) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
