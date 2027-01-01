@@ -72,19 +72,19 @@ export default async function RewardsPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap justify-end gap-3">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
         {inventoryAccess(auth).manage && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm" className="rounded-full">
             <Link href="/rewards/inventory">Merchandise inventory</Link>
           </Button>
         )}
         {procurementScope(auth) && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" size="sm" className="rounded-full">
             <Link href="/rewards/procurement">Budgets and quotes</Link>
           </Button>
         )}
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" size="sm" className="rounded-full">
           <Link href="/rewards/wallet">My wallet &amp; history</Link>
         </Button>
       </div>
@@ -114,7 +114,6 @@ export default async function RewardsPage() {
         canManage={canManage}
         canFulfill={canOperateFulfillment(auth)}
         isMember={isMember}
-        userRoleLabels={userRoles}
       />
     </div>
   );
