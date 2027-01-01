@@ -165,16 +165,19 @@ export function ApprovalsInbox({
   };
 
   return (
-    <div className="mx-auto max-w-6xl min-w-0 space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="space-y-1">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold tracking-wider text-primary uppercase">
+            Operations · Approvals
+          </span>
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Operational Approvals
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Operational review desk for governance, financial, and policy
-            exceptions under F38.
+          </h1>
+          <p className="text-sm text-muted-foreground sm:text-base">
+            Review and resolve operational approvals, financial commitments, and
+            policy exceptions with separation of duties.
           </p>
         </div>
         <SubmitApprovalDialog />
