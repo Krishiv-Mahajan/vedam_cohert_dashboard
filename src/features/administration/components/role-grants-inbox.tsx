@@ -136,19 +136,16 @@ export function RoleGrantsInbox({
 
   return (
     <div className="space-y-6">
-      {/* Governance & D04 Policy Banner */}
+      {/* Governance Policy Banner */}
       <div className="flex items-start gap-3 rounded-xl border border-purple-100 bg-purple-50/60 p-4 text-xs text-purple-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-purple-700" />
         <div>
           <span className="font-semibold">
-            F31 Access Governance & Policy Notice:
+            F31 Access Governance &amp; Policy Notice:
           </span>{" "}
           Role assignments require an approved grant in an active validity
-          window with separation of duties (Feature Book F31). The operational
-          approver roster and initial roles remain unresolved under Launch
-          Decision D04. Direct self-service grant creation is not enabled until
-          an approved policy version names the approver roster and scope
-          boundaries.
+          window with two-person separation of duties (Feature Book F31).
+          Requesters cannot approve their own role requests.
         </div>
       </div>
 

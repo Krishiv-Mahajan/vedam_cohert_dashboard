@@ -35,7 +35,7 @@ export function RecognitionBoardWidget({
             <Award className="size-4.5" aria-hidden="true" />
           </div>
           <p className="font-heading text-xs font-bold text-foreground">
-            Recognition Period Open
+            Verified Contribution Recognition
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
             Rankings reflect verified contribution XP with explicit public

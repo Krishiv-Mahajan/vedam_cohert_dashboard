@@ -90,6 +90,9 @@ export function VerificationClaimActions({
   const [reviewKind, setReviewKind] = useState<string>("primary");
 
   const [scores, setScores] = useState<Record<string, string>>({});
+  const [criterionReasons, setCriterionReasons] = useState<
+    Record<string, string>
+  >({});
   const [recommendation, setRecommendation] = useState<string>(
     RECOMMENDATIONS[0],
   );
@@ -316,22 +319,39 @@ export function VerificationClaimActions({
           </p>
           <div className="mt-2 space-y-2">
             {rubric.map((criterion) => (
-              <label key={criterion.key} className={labelClass}>
-                {criterion.key} (max {criterion.max})
-                <input
-                  className={inputClass}
-                  type="number"
-                  min={0}
-                  max={criterion.max}
-                  value={scores[criterion.key] ?? ""}
-                  onChange={(event) =>
-                    setScores((prev) => ({
-                      ...prev,
-                      [criterion.key]: event.target.value,
-                    }))
-                  }
-                />
-              </label>
+              <div key={criterion.key} className="grid gap-2 sm:grid-cols-3">
+                <label className={labelClass}>
+                  {criterion.key} (max {criterion.max})
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={0}
+                    max={criterion.max}
+                    value={scores[criterion.key] ?? ""}
+                    onChange={(event) =>
+                      setScores((prev) => ({
+                        ...prev,
+                        [criterion.key]: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Criterion note (optional; defaults to rationale)
+                  <input
+                    className={inputClass}
+                    type="text"
+                    placeholder="Specific note for this criterion..."
+                    value={criterionReasons[criterion.key] ?? ""}
+                    onChange={(event) =>
+                      setCriterionReasons((prev) => ({
+                        ...prev,
+                        [criterion.key]: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
             ))}
           </div>
           {(() => {
@@ -368,7 +388,13 @@ export function VerificationClaimActions({
               <select
                 className={inputClass}
                 value={recommendation}
-                onChange={(event) => setRecommendation(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setRecommendation(next);
+                  if (next !== "recommend_award") {
+                    setTier("");
+                  }
+                }}
               >
                 {RECOMMENDATIONS.map((value) => (
                   <option key={value} value={value}>
@@ -378,22 +404,25 @@ export function VerificationClaimActions({
               </select>
             </label>
             <label className={labelClass}>
-              Recommended tier
+              {recommendation === "recommend_award"
+                ? "Recommended tier * (required for award)"
+                : "Recommended tier (only for award)"}
               <select
                 className={inputClass}
                 value={tier}
+                disabled={recommendation !== "recommend_award"}
                 onChange={(event) => setTier(event.target.value)}
               >
                 {TIERS.map((value) => (
                   <option key={value} value={value}>
-                    {value === "" ? "no tier" : value}
+                    {value === "" ? "Select tier..." : value}
                   </option>
                 ))}
               </select>
             </label>
           </div>
           <label className={`${labelClass} mt-3`}>
-            Rationale
+            Rationale *
             <textarea
               className={inputClass}
               rows={3}
@@ -434,7 +463,12 @@ export function VerificationClaimActions({
                   scores: Object.fromEntries(
                     Object.entries(scores).map(([key, value]) => [
                       key,
-                      { score: Number(value), reason: "" },
+                      {
+                        score: Number(value),
+                        reason:
+                          (criterionReasons[key] ?? "").trim() ||
+                          rationale.trim(),
+                      },
                     ]),
                   ),
                   recommendation,

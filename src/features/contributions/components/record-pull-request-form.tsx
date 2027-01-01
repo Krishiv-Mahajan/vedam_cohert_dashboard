@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 
 interface IngestResponse {
   ok: boolean;
@@ -20,6 +21,7 @@ interface IngestResponse {
  * the server's job, and every failure comes back as a sentence to show as it is.
  */
 export function RecordPullRequestForm() {
+  const router = useRouter();
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<IngestResponse | null>(null);
@@ -46,6 +48,9 @@ export function RecordPullRequestForm() {
           message: "Could not record that pull request. Try again in a moment.",
         },
       );
+      if (payload?.ok) {
+        router.refresh();
+      }
     } catch {
       setResult({
         ok: false,

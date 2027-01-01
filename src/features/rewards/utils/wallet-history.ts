@@ -32,8 +32,9 @@ export function walletEntryLabel(kind: WalletEntry["kind"]) {
     first_merge_bonus: "First-merge bonus",
     redemption_debit: "Reward fulfillment",
     reversal: "Linked reversal",
+    qa_adjustment: "QA credit",
   };
-  return labels[kind];
+  return labels[kind] ?? "Wallet adjustment";
 }
 
 export function formatWalletAmount(

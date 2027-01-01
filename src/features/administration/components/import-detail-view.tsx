@@ -407,6 +407,11 @@ export function ImportDetailView({
                         </td>
                         <td className="px-3 py-3">
                           <ImportRowStatusBadge status={r.status} />
+                          {r.error && (
+                            <p className="mt-1 max-w-xs text-[11px] text-rose-700">
+                              {r.error}
+                            </p>
+                          )}
                         </td>
                         <td className="px-3 py-3 font-mono text-muted-foreground">
                           {r.targetTable ?? "—"}

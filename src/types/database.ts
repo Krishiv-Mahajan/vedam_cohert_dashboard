@@ -8471,7 +8471,8 @@ export type Database = {
         | "award_correction"
         | "first_merge_bonus"
         | "redemption_debit"
-        | "reversal";
+        | "reversal"
+        | "qa_adjustment";
       xp_transaction_kind:
         "contribution_award" | "award_correction" | "reversal";
     };
@@ -8943,6 +8944,7 @@ export const Constants = {
         "first_merge_bonus",
         "redemption_debit",
         "reversal",
+        "qa_adjustment",
       ],
       xp_transaction_kind: [
         "contribution_award",

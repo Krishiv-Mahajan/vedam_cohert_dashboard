@@ -108,6 +108,8 @@ function getNavIcon(href: string) {
     return <CheckCircle2 className="size-5 shrink-0" />;
   if (href.startsWith("/settings/cohorts"))
     return <Building className="size-5 shrink-0" />;
+  if (href.startsWith("/settings/onboarding"))
+    return <ClipboardList className="size-5 shrink-0" />;
   if (href.startsWith("/work/placements"))
     return <GitBranch className="size-5 shrink-0" />;
   if (href.startsWith("/work/pod-blockers"))
