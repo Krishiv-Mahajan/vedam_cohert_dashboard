@@ -143,6 +143,7 @@ declare
   v_merch_variant_id uuid;
   v_benefit_item_id uuid;
   v_benefit_variant_id uuid;
+  v_benefit_terms_id uuid;
   v_cohort_id uuid;
   v_cal_version integer;
   v_content_public_id uuid;
@@ -181,10 +182,11 @@ begin
     return;
   end if;
 
-  -- 1. Ensure an approved programme-wide reward_offer_terms version exists
+  -- 1. Ensure an approved programme-wide reward_offer_terms version exists (benefit_item_id IS NULL)
   select id into v_terms_id
   from public.reward_offer_terms
   where status = 'approved'
+    and benefit_item_id is null
   order by version_number desc
   limit 1;
 
@@ -271,7 +273,7 @@ begin
     );
   end if;
 
-  -- 3. Seed a published sample future benefit item + variant
+  -- 3. Seed a published sample future benefit item + benefit-scoped approved terms + variant
   if not exists (
     select 1 from public.reward_variants where sku = 'TEST-QA-MENTOR-SESSION'
   ) then
@@ -280,7 +282,6 @@ begin
       description,
       kind,
       status,
-      offer_terms_id,
       provider_confirmed_by,
       provider_confirmed_at,
       created_by
@@ -289,13 +290,46 @@ begin
       '1-on-1 Architecture Review (QA Sample)',
       'Sample confirmed future benefit for QA & pilot verification. Retire before general launch.',
       'benefit',
-      'published',
-      v_terms_id,
+      'draft',
       v_staff_2,
       now(),
       v_staff_1
     )
     returning id into v_benefit_item_id;
+
+    select coalesce(max(version_number), 0) + 1 into v_next_version
+    from public.reward_offer_terms;
+
+    insert into public.reward_offer_terms (
+      version_number,
+      status,
+      hold_duration,
+      collection_window,
+      cancellation_terms,
+      exchange_rules,
+      benefit_item_id,
+      drafted_by,
+      approved_by,
+      approved_at
+    )
+    values (
+      v_next_version,
+      'approved',
+      interval '7 days',
+      'Schedule within 14 days of reservation confirmation (QA Sample)',
+      'Free cancellation up to 24 hours before session.',
+      'One reschedule permitted within 14 days.',
+      v_benefit_item_id,
+      v_staff_1,
+      v_staff_2,
+      now()
+    )
+    returning id into v_benefit_terms_id;
+
+    update public.reward_items
+    set status = 'published',
+        offer_terms_id = v_benefit_terms_id
+    where id = v_benefit_item_id;
 
     insert into public.reward_variants (
       item_id,
