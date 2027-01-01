@@ -72,8 +72,8 @@ using (
           'governance',
           'curriculum_lead',
           'track_lead',
-          'pod_mentor',
-          'operations'
+          'mentor',
+          'event_operations'
         ]::public.app_role[],
         cohort_id
       )

@@ -36,7 +36,7 @@ begin
       'curriculum_lead',
       'rewards_custodian',
       'finance_lead',
-      'operations'
+      'event_operations'
     ]::public.app_role[],
     v_job.cohort_id
   );
