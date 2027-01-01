@@ -112,6 +112,14 @@ export function ReservationsView({ data }: { data: Data }) {
                   {row.status.replaceAll("_", " ")} · {row.vc_price} VC ·{" "}
                   {reservationDate(row.created_at)}
                 </p>
+                {["reserved", "ready_for_collection"].includes(row.status) && (
+                  <Link
+                    className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+                    href={managementHref(row.id)}
+                  >
+                    Manage / Cancel reservation
+                  </Link>
+                )}
               </article>
             );
           })}

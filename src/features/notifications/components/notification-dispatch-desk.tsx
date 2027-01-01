@@ -137,20 +137,22 @@ export function NotificationDispatchDesk({
       </div>
 
       {/* D09 Policy Banner */}
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-        <Info
-          className="mt-0.5 size-4 shrink-0 text-amber-600"
-          aria-hidden="true"
-        />
-        <div>
-          <span className="font-semibold">Channel Policy (Decision D09):</span>{" "}
-          <code>in_app</code> delivery is active. External <code>email</code>{" "}
-          delivery remains{" "}
-          {initialData.isD09Resolved
-            ? "enabled by governance."
-            : "disabled and policy-gated until Decision D09 is resolved."}
+      {!initialData.isD09Resolved && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+          <Info
+            className="mt-0.5 size-4 shrink-0 text-amber-600"
+            aria-hidden="true"
+          />
+          <div>
+            <span className="font-semibold">
+              Channel Policy (Decision D09):
+            </span>{" "}
+            <code>in_app</code> delivery is active. External <code>email</code>{" "}
+            delivery remains disabled and policy-gated until Decision D09 is
+            resolved.
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Scope Lookup Error Banner */}
       {initialData.lookupError && (
