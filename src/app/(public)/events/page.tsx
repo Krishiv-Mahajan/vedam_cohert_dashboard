@@ -6,6 +6,7 @@ import {
   getPublicSessions,
   getProgrammeOverview,
   isPublicApplicationSubmissionOpen,
+  isPublicSessionSignedIn,
 } from "@/features/public-content/queries";
 import { SessionCard } from "@/features/public-content/components";
 import { EmptyState } from "@/components/shared";
@@ -17,11 +18,17 @@ export const metadata = {
 };
 
 export default async function PublicEventsPage() {
-  const [sessions, overview, applicationsOpen] = await Promise.all([
+  const [sessions, overview, applicationsOpen, isSignedIn] = await Promise.all([
     getPublicSessions(),
     getProgrammeOverview(),
     isPublicApplicationSubmissionOpen(),
+    isPublicSessionSignedIn(),
   ]);
+  const primaryHref = isSignedIn
+    ? "/welcome"
+    : applicationsOpen
+      ? "/apply"
+      : "/login";
 
   return (
     <div className="flex flex-col">
@@ -67,8 +74,12 @@ export default async function PublicEventsPage() {
                       <Link href="/programme">Explore Programme Syllabus</Link>
                     </Button>
                     <Button asChild variant="outline" size="sm">
-                      <Link href={applicationsOpen ? "/apply" : "/login"}>
-                        {applicationsOpen ? "Apply to Cohort" : "Login"}
+                      <Link href={primaryHref}>
+                        {isSignedIn
+                          ? "Dashboard"
+                          : applicationsOpen
+                            ? "Apply to Cohort"
+                            : "Login"}
                       </Link>
                     </Button>
                   </div>
@@ -111,8 +122,12 @@ export default async function PublicEventsPage() {
             </p>
             <div className="mt-5">
               <Button asChild size="sm" className="gap-1.5 font-medium">
-                <Link href={applicationsOpen ? "/apply" : "/login"}>
-                  {applicationsOpen ? "Apply for Admission" : "Login"}
+                <Link href={primaryHref}>
+                  {isSignedIn
+                    ? "Dashboard"
+                    : applicationsOpen
+                      ? "Apply for Admission"
+                      : "Login"}
                   <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </Button>

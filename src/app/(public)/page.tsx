@@ -8,6 +8,7 @@ import {
   getPublicSessions,
   getConsentedRecognition,
   isPublicApplicationSubmissionOpen,
+  isPublicSessionSignedIn,
 } from "@/features/public-content/queries";
 import {
   TrackCardGrid,
@@ -26,12 +27,24 @@ export const metadata = {
 };
 
 export default async function ProgrammeOverviewPage() {
-  const [data, sessions, recognition, applicationsOpen] = await Promise.all([
-    getProgrammeOverview(),
-    getPublicSessions(2),
-    getConsentedRecognition(),
-    isPublicApplicationSubmissionOpen(),
-  ]);
+  const [data, sessions, recognition, applicationsOpen, isSignedIn] =
+    await Promise.all([
+      getProgrammeOverview(),
+      getPublicSessions(2),
+      getConsentedRecognition(),
+      isPublicApplicationSubmissionOpen(),
+      isPublicSessionSignedIn(),
+    ]);
+  const primaryHref = isSignedIn
+    ? "/welcome"
+    : applicationsOpen
+      ? "/apply"
+      : "/login";
+  const primaryLabel = isSignedIn
+    ? "Dashboard"
+    : applicationsOpen
+      ? "Apply"
+      : "Login";
 
   const { showcaseItems } = recognition;
 
@@ -82,8 +95,8 @@ export default async function ProgrammeOverviewPage() {
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Button asChild size="lg">
-                <Link href={applicationsOpen ? "/apply" : "/login"}>
-                  {applicationsOpen ? "Apply" : "Login"}
+                <Link href={primaryHref}>
+                  {primaryLabel}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
@@ -365,8 +378,8 @@ export default async function ProgrammeOverviewPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <Button asChild size="lg" className="gap-2 font-semibold">
-                <Link href={applicationsOpen ? "/apply" : "/login"}>
-                  {applicationsOpen ? "Apply" : "Login"}
+                <Link href={primaryHref}>
+                  {primaryLabel}
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>

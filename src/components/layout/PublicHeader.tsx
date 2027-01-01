@@ -18,13 +18,29 @@ const navItems = [
 
 interface PublicHeaderProps {
   applicationsOpen?: boolean;
+  isSignedIn?: boolean;
 }
 
-export function PublicHeader({ applicationsOpen = false }: PublicHeaderProps) {
+export function PublicHeader({
+  applicationsOpen = false,
+  isSignedIn = false,
+}: PublicHeaderProps) {
   const pathname = usePathname();
-  const actionHref = applicationsOpen ? "/apply" : "/login";
-  const actionLabel = applicationsOpen ? "Apply" : "Login";
-  const mobileActionLabel = applicationsOpen ? "Apply to Cohort" : "Login";
+  const actionHref = isSignedIn
+    ? "/welcome"
+    : applicationsOpen
+      ? "/apply"
+      : "/login";
+  const actionLabel = isSignedIn
+    ? "Dashboard"
+    : applicationsOpen
+      ? "Apply"
+      : "Login";
+  const mobileActionLabel = isSignedIn
+    ? "Dashboard"
+    : applicationsOpen
+      ? "Apply to Cohort"
+      : "Login";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (

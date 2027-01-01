@@ -53,20 +53,34 @@ export {
   type UpdateProfileResult,
 } from "./types/profile";
 export { getStudentOnboarding } from "./queries/get-student-onboarding";
+export { getCohortOnboardingSetup } from "./queries/get-cohort-onboarding-setup";
 export { saveDiagnosticAttempt } from "./actions/save-diagnostic-attempt";
 export { startDiagnosticReattempt } from "./actions/start-diagnostic-reattempt";
+export { toggleOnboardingStep } from "./actions/toggle-onboarding-step";
+export { saveOnboardingStep } from "./actions/manage-onboarding-steps";
 export { OnboardingChecklist } from "./components/onboarding-checklist";
+export { OnboardingSetupDesk } from "./components/onboarding-setup-desk";
 export { DiagnosticPracticalCard } from "./components/diagnostic-practical-card";
 export {
   validateDiagnosticInput,
   validateAssessDiagnosticInput,
   validateStartReattemptInput,
+  validateToggleOnboardingStepInput,
+  validateSaveOnboardingStepInput,
   ONBOARDING_SETUP_ITEMS,
   type DiagnosticAttempt,
   type DiagnosticStatus,
   type ReadinessPathway,
   type PathwayAssignment,
   type SetupChecklistItem,
+  type OnboardingStepCategory,
+  type OnboardingStepRecord,
+  type OnboardingStepCompletionRecord,
+  type StudentSetupProgressSummary,
+  type ToggleOnboardingStepInput,
+  type ToggleOnboardingStepResult,
+  type SaveOnboardingStepInput,
+  type SaveOnboardingStepResult,
   type SaveDiagnosticInput,
   type SaveDiagnosticResult,
   type StartReattemptInput,

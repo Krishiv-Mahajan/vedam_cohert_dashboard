@@ -528,3 +528,13 @@ export const isPublicApplicationSubmissionOpen = cache(
     }
   },
 );
+
+export const isPublicSessionSignedIn = cache(async (): Promise<boolean> => {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    return Boolean(data?.claims?.sub);
+  } catch {
+    return false;
+  }
+});

@@ -88,6 +88,7 @@ function getIconForHref(href: string): LucideIcon {
   if (href.startsWith("/work/support")) return Headset;
   if (href.startsWith("/work/reviews")) return MessageSquare;
   if (href.startsWith("/work/contributions")) return GitMerge;
+  if (href.startsWith("/work/appeals")) return Scale;
   if (href.startsWith("/work/repositories")) return GitFork;
   if (href.startsWith("/work/curriculum")) return BookOpen;
   if (href.startsWith("/work/sessions")) return CalendarClock;
