@@ -180,35 +180,6 @@ export function ApprovalsInbox({
         <SubmitApprovalDialog />
       </div>
 
-      {/* Governed Operational Routing Banner */}
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-primary">
-        <div className="flex items-start gap-3">
-          <Shield className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary" />
-          <div className="space-y-1 text-sm">
-            <p className="font-semibold text-foreground">
-              Governed Operational Routing Active
-            </p>
-            <p className="leading-relaxed text-muted-foreground">
-              Requests are routed according to ratified operational policy:
-              Budgets, Quotes & Commitments route to{" "}
-              <span className="font-medium text-foreground">
-                Finance Lead (W11)
-              </span>
-              ; Stock Exceptions route to{" "}
-              <span className="font-medium text-foreground">
-                Rewards Custodian (W09)
-              </span>
-              ; Policy Exceptions route to{" "}
-              <span className="font-medium text-foreground">
-                Governance Council (A04)
-              </span>
-              . Separation of duties and append-only decision audit trails are
-              enforced at database boundary.
-            </p>
-          </div>
-        </div>
-      </div>
-
       {/* Tabs and Filters Bar */}
       <div className="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-center">
         {/* Navigation Tabs */}
