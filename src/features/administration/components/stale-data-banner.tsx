@@ -68,7 +68,7 @@ export function StaleDataBanner({ metadata, className }: StaleDataBannerProps) {
               aria-hidden="true"
             />
             <span>
-              Freshness:{" "}
+              Latest record update:{" "}
               <strong className="font-semibold text-foreground">
                 {new Date(metadata.dataFreshnessTimestamp).toLocaleTimeString(
                   "en-IN",

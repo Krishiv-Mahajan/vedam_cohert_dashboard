@@ -20,33 +20,6 @@ export const metadata: Metadata = {
 export default async function ApplyPage() {
   const supabase = await createClient();
 
-  const { data: submissionConsent } = await supabase
-    .rpc("get_application_submission_consent")
-    .maybeSingle();
-  if (!submissionConsent) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-        <div className="max-w-md space-y-5 rounded-2xl border border-border bg-card p-8 text-center shadow-card">
-          <h1 className="font-heading text-2xl font-semibold text-foreground">
-            Vedam student pilot
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Existing Vedam students can sign in with the Google account on their
-            approved roster. No application is required. If your account does
-            not match, contact the programme team to review your cohort
-            assignment.
-          </p>
-          <Link
-            href="/login"
-            className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors duration-120 hover:bg-[#5c0fb0]"
-          >
-            Sign in with Google
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -104,6 +77,30 @@ export default async function ApplyPage() {
       getApplicantApplication(user.id),
       supabase.rpc("get_application_submission_consent").maybeSingle(),
     ]);
+
+  if (!consentResult.data) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+        <div className="max-w-md space-y-5 rounded-2xl border border-border bg-card p-8 text-center shadow-card">
+          <h1 className="font-heading text-2xl font-semibold text-foreground">
+            Vedam student pilot
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            Existing Vedam students can sign in with the Google account on their
+            approved roster. No application is required. If your account does
+            not match, contact the programme team to review your cohort
+            assignment.
+          </p>
+          <Link
+            href="/login"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors duration-120 hover:bg-[#5c0fb0]"
+          >
+            Sign in with Google
+          </Link>
+        </div>
+      </main>
+    );
+  }
   const { cohorts, error: cohortError } = cohortResult;
   const { application, history, error: appError } = applicationResult;
   const selectedCohort =

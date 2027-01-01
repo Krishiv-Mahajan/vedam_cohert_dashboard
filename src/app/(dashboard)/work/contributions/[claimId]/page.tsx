@@ -50,6 +50,9 @@ export default async function VerificationClaimPage({
     (grant) =>
       grant.role === "verification_lead" || grant.role === "governance",
   );
+  const canFinalize = auth.activeRoles.some(
+    (grant) => grant.role === "verification_lead",
+  );
 
   if (!isVerifier) {
     redirect("/access-denied");
@@ -244,7 +247,14 @@ export default async function VerificationClaimPage({
           </div>
         ) : (
           <div className="mt-4">
-            <IssueAwardForm claimId={claimId} b1Blocked={b1Blocked} />
+            {canFinalize ? (
+              <IssueAwardForm claimId={claimId} b1Blocked={b1Blocked} />
+            ) : (
+              <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+                Only a Verification Lead for this cohort can finalise or decline
+                a claim.
+              </p>
+            )}
           </div>
         )}
       </section>
